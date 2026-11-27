@@ -6,3 +6,6 @@ public import BoundedSystem.System
 public import BoundedSystem.Adjacency
 public import BoundedSystem.Propagator
 public import BoundedSystem.Infinite
+public import BoundedSystem.InternalAlgebra
+public import BoundedSystem.GNS
+public import BoundedSystem.HilbertRep
