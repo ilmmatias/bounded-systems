@@ -9,3 +9,5 @@ public import BoundedSystem.Infinite
 public import BoundedSystem.InternalAlgebra
 public import BoundedSystem.GNS
 public import BoundedSystem.HilbertRep
+public import BoundedSystem.States
+public import BoundedSystem.Dynamics
