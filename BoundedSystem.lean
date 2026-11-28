@@ -14,3 +14,5 @@ public import BoundedSystem.Dynamics
 public import BoundedSystem.CausalDynamics
 public import BoundedSystem.LocalNet
 public import BoundedSystem.Foliation
+public import BoundedSystem.Subsystems
+public import BoundedSystem.BoundedDegree
