@@ -13,3 +13,4 @@ public import BoundedSystem.States
 public import BoundedSystem.Dynamics
 public import BoundedSystem.CausalDynamics
 public import BoundedSystem.LocalNet
+public import BoundedSystem.Foliation
