@@ -11,3 +11,4 @@ public import BoundedSystem.GNS
 public import BoundedSystem.HilbertRep
 public import BoundedSystem.States
 public import BoundedSystem.Dynamics
+public import BoundedSystem.CausalDynamics
