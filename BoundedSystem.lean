@@ -16,3 +16,4 @@ public import BoundedSystem.LocalNet
 public import BoundedSystem.Foliation
 public import BoundedSystem.Subsystems
 public import BoundedSystem.BoundedDegree
+public import BoundedSystem.Growth
