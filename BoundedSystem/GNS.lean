@@ -1,41 +1,26 @@
 module
 
-public import BoundedSystem.InternalAlgebra
+public import BoundedSystem.Propagator
 public import Mathlib.Analysis.CStarAlgebra.GelfandNaimarkSegal
 public import Mathlib.Analysis.Normed.Operator.Extend
 public import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
 
 /-!
-This module develops the Gelfand–Naimark–Segal (GNS) representation theory of the internal channel
-C⋆-subalgebra `𝒜_int(G, ℓ)`, connecting directly to
-`Mathlib.Analysis.CStarAlgebra.GelfandNaimarkSegal` and deriving structural constraints on states
-and Hilbert spaces:
+This module develops the Gelfand–Naimark–Segal (GNS) representation theory for a
+`BoundedSystem` `B`:
 
-* For any positive linear functional `ω : 𝒜_int(G, ℓ) →ₚ[ℂ] ℂ`, we wrap `ω.GNS` and
-  `ω.gnsStarAlgHom` and construct the explicit cyclic vector `gnsCyclicVector ω : ω.GNS` satisfying:
-  - Expectation recovery: `⟪Ω_ω, π_ω(X) Ω_ω⟫_ℂ = ω X`.
-  - Unit norm for states: `‖Ω_ω‖ ^ 2 = (ω 1).re`, hence `‖Ω_ω‖ = 1` when `ω 1 = 1`.
-  - Cyclicity: `DenseRange (fun X ↦ π_ω X Ω_ω)`.
-* Any unital `StarAlgEquiv` `Φ : A₁ ≃⋆ₐ[ℂ] A₂` between star-ordered unital C⋆-algebras pulls back
-  positive linear functionals (`pullbackPosMap`) and induces a canonical unitary equivalence
-  `gnsIntertwiner Φ ω₂ : (pullbackPosMap Φ ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS` preserving the cyclic vector and
-  intertwining the GNS representations. Applied to `internalAlgebraEquivOfIso`, the GNS triple of
-  `(G, ℓ)` is invariant up to canonical unitary equivalence across all representatives and labelings
-  of `B = [G]_≅`.
-* For the null system (`IsEmpty G.Node`), no normalized state (`ω 1 = 1`) exists.
-* When `IsEmpty G.Channel`, any two states (`ω₁ 1 = 1`, `ω₂ 1 = 1`) on `𝒜_int(G, ℓ)` are necessarily
-  equal.
-* Every unital ⋆-character `χ : 𝒜_int(G, ℓ) →⋆ₐ[ℂ] ℂ` annihilates `genA`, `star genA`, and
-  `causalPropagatorElem z`, and maps `retardedPropagatorElem z ↦ 1`.
-* Whenever `A^(L+1) = 0` and `π_ω(A^L) ≠ 0` (in particular, for every faithful state when `L` is the
-  maximal directed walk length), `ω.GNS` contains `L + 1` linearly independent vectors and hence
-  satisfies `L + 1 ≤ Module.rank ℂ ω.GNS`. For any system with at least one channel
-  (`Nonempty G.Channel`) and any faithful state `ω`, `2 ≤ Module.rank ℂ ω.GNS`.
+- Generic GNS cyclic vector, expectation recovery, unit norm, cyclicity, pullback `pullbackPosMap`,
+  unitary intertwiner `gnsIntertwiner`, and faithfulness (`IsFaithful`).
+- When `B.fwd = 0`, any two normalized states on `B.Alg` coincide.
+- Every unital `*-character` `χ : B.Alg →⋆ₐ[ℂ] ℂ` annihilates `B.fwd`, `B.bwd`, `B.symGen`,
+  `B.fluxGen`, and `B.causalPropagator z`, and maps `B.fwdPropagator z ↦ 1`.
+- Whenever `B.fwd ≠ 0`, any faithful positive linear functional `ω` satisfies
+  `2 ≤ Module.rank ℂ ω.GNS`.
 -/
 
 @[expose] public section
 
-open scoped InnerProductSpace ComplexOrder
+open scoped ComplexOrder InnerProductSpace
 open UniformSpace
 
 universe u
@@ -246,86 +231,56 @@ theorem gnsStarAlgHom_injective_of_isFaithful {ω : A →ₚ[ℂ] ℂ} (hf : IsF
 
 end GeneralGNS
 
-namespace AcyclicMultigraph
+namespace BoundedSystem
 
-section GaugeInvarianceOfGNS
+variable (B : BoundedSystem.{u})
 
-/-- Any graph isomorphism `φ : G₁ ≅ G₂` and labelings `ℓ₁, ℓ₂` induce a canonical unitary
-equivalence between the GNS Hilbert spaces of `G₁.InternalAlgebra ℓ₁` and `G₂.InternalAlgebra ℓ₂`,
-independent of which isomorphism `φ` is chosen. -/
-noncomputable def gnsIntertwinerOfIso {G₁ G₂ : AcyclicMultigraph.{u}}
-    (φ : Iso G₁ G₂) {n : ℕ} (ℓ₁ : Fin n ≃ G₁.Node) (ℓ₂ : Fin n ≃ G₂.Node)
-    (ω₂ : G₂.InternalAlgebra ℓ₂ →ₚ[ℂ] ℂ) :
-    (pullbackPosMap (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂).toStarAlgHom ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS :=
-  gnsIntertwiner (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂) ω₂
-
-theorem gnsIntertwinerOfIso_intertwines {G₁ G₂ : AcyclicMultigraph.{u}}
-    (φ : Iso G₁ G₂) {n : ℕ} (ℓ₁ : Fin n ≃ G₁.Node) (ℓ₂ : Fin n ≃ G₂.Node)
-    (ω₂ : G₂.InternalAlgebra ℓ₂ →ₚ[ℂ] ℂ)
-    (x : G₁.InternalAlgebra ℓ₁)
-    (ψ : (pullbackPosMap (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂).toStarAlgHom ω₂).GNS) :
-    gnsIntertwinerOfIso φ ℓ₁ ℓ₂ ω₂
-        ((pullbackPosMap (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂).toStarAlgHom ω₂).gnsStarAlgHom x ψ) =
-      ω₂.gnsStarAlgHom (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂ x)
-        (gnsIntertwinerOfIso φ ℓ₁ ℓ₂ ω₂ ψ) :=
-  gnsIntertwiner_intertwines (internalAlgebraEquivOfIso φ ℓ₁ ℓ₂) ω₂ x ψ
-
-end GaugeInvarianceOfGNS
-
-section AxiomaticStateConstraints
-
-variable (G : AcyclicMultigraph.{u})
-
-/-- When `IsEmpty G.Node` (the null system), no positive linear functional `ω` on `𝒜_int(G, ℓ)` can
-be normalized (`ω 1 = 1`). -/
-theorem no_state_of_isEmpty_node [IsEmpty G.Node] {n : ℕ} (ℓ : Fin n ≃ G.Node)
-    (ω : G.InternalAlgebra ℓ →ₚ[ℂ] ℂ) : ω 1 ≠ 1 := by
-  have h10 : (1 : G.InternalAlgebra ℓ) = 0 := by
-    apply InternalAlgebra.ext
-    rw [map_one, map_zero]
-    ext i _
-    exact isEmptyElim (ℓ i)
-  rw [h10, map_zero]
-  exact zero_ne_one
-
-/-- When `G` has no channels (`IsEmpty G.Channel`), there is at most one normalized state
-(`ω 1 = 1`) on `𝒜_int(G, ℓ)`. -/
-theorem state_unique_of_isEmpty_channel [Finite G.Channel] [IsEmpty G.Channel]
-    {n : ℕ} (ℓ : Fin n ≃ G.Node) (ω₁ ω₂ : G.InternalAlgebra ℓ →ₚ[ℂ] ℂ)
-    (h₁ : ω₁ 1 = 1) (h₂ : ω₂ 1 = 1) : ω₁ = ω₂ := by
+/-- When `B.fwd = 0`, any two normalized states on `B.Alg` coincide. -/
+theorem state_unique_of_fwd_eq_zero (hf : B.fwd = 0)
+    (ω₁ ω₂ : B.Alg →ₚ[ℂ] ℂ) (h₁ : ω₁ 1 = 1) (h₂ : ω₂ 1 = 1) : ω₁ = ω₂ := by
   ext x
-  obtain ⟨c, rfl⟩ := G.internalAlgebra_eq_scalars_of_isEmpty_channel ℓ x
-  rw [Algebra.algebraMap_eq_smul_one, map_smul, map_smul, h₁, h₂]
+  rcases B.exists_smul_one_of_fwd_eq_zero hf x with ⟨c, rfl⟩
+  simp [map_smul, h₁, h₂]
 
-/-- Every unital ⋆-character `χ : 𝒜_int(G, ℓ) →⋆ₐ[ℂ] ℂ` annihilates the adjacency generator `A`, its
-adjoint `Aᴴ`, and every causal propagator `Δ(z)`, while evaluating every retarded propagator
-`G_ret(z)` to `1`. -/
-theorem character_genA_eq_zero [Finite G.Channel] {n : ℕ} (ℓ : Fin n ≃ G.Node)
-    (χ : G.InternalAlgebra ℓ →⋆ₐ[ℂ] ℂ) : χ (G.genA ℓ) = 0 := by
-  have hpow : (χ (G.genA ℓ)) ^ n = 0 := by
-    rw [← map_pow, G.genA_pow_card_eq_zero ℓ, map_zero]
-  exact eq_zero_of_pow_eq_zero hpow
+/-- Every unital `*-character` on `B.Alg` annihilates `B.fwd` (Axiom 5). -/
+@[simp]
+theorem character_fwd_eq_zero (χ : B.Alg →⋆ₐ[ℂ] ℂ) : χ B.fwd = 0 := by
+  by_contra hne
+  have hu : IsUnit (χ (1 - (χ B.fwd)⁻¹ • B.fwd)) :=
+    (B.acyclic (χ B.fwd)⁻¹).map χ.toRingHom
+  rw [map_sub, map_one, map_smul, smul_eq_mul, inv_mul_cancel₀ hne, sub_self] at hu
+  exact not_isUnit_zero hu
 
-theorem character_star_genA_eq_zero [Finite G.Channel] {n : ℕ} (ℓ : Fin n ≃ G.Node)
-    (χ : G.InternalAlgebra ℓ →⋆ₐ[ℂ] ℂ) : χ (star (G.genA ℓ)) = 0 := by
-  rw [map_star, G.character_genA_eq_zero ℓ χ, star_zero]
+@[simp]
+theorem character_bwd_eq_zero (χ : B.Alg →⋆ₐ[ℂ] ℂ) : χ B.bwd = 0 := by
+  rw [bwd, map_star, B.character_fwd_eq_zero χ, star_zero]
 
-theorem character_retardedPropagatorElem_eq_one [Finite G.Channel] {n : ℕ} [NeZero n]
-    (ℓ : Fin n ≃ G.Node) (χ : G.InternalAlgebra ℓ →⋆ₐ[ℂ] ℂ) (z : ℂ) :
-    χ (G.retardedPropagatorElem ℓ z) = 1 := by
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (NeZero.ne n)
-  unfold retardedPropagatorElem
-  rw [Finset.sum_range_succ', map_add, pow_zero, map_one, map_sum]
-  have htail : ∑ k ∈ Finset.range m, χ ((z • G.genA ℓ) ^ (k + 1)) = 0 := by
-    refine Finset.sum_eq_zero fun k _ ↦ ?_
-    rw [map_pow, map_smul, G.character_genA_eq_zero ℓ χ, smul_zero, zero_pow (Nat.succ_ne_zero k)]
-  rw [htail, zero_add]
+@[simp]
+theorem character_symGen_eq_zero (χ : B.Alg →⋆ₐ[ℂ] ℂ) : χ B.symGen = 0 := by
+  rw [symGen, map_add, B.character_fwd_eq_zero χ, B.character_bwd_eq_zero χ, add_zero]
 
-theorem character_causalPropagatorElem_eq_zero [Finite G.Channel] {n : ℕ} [NeZero n]
-    (ℓ : Fin n ≃ G.Node) (χ : G.InternalAlgebra ℓ →⋆ₐ[ℂ] ℂ) (z : ℂ) :
-    χ (G.causalPropagatorElem ℓ z) = 0 := by
-  rw [causalPropagatorElem, map_sub, map_star,
-    G.character_retardedPropagatorElem_eq_one ℓ χ z, star_one, sub_self]
+@[simp]
+theorem character_fluxGen_eq_zero (χ : B.Alg →⋆ₐ[ℂ] ℂ) : χ B.fluxGen = 0 := by
+  rw [fluxGen, map_smul, map_sub, B.character_fwd_eq_zero χ, B.character_bwd_eq_zero χ,
+    sub_zero, smul_zero]
+
+@[simp]
+theorem character_fwdPropagator_eq_one (χ : B.Alg →⋆ₐ[ℂ] ℂ) (z : ℂ) :
+    χ (B.fwdPropagator z) = 1 := by
+  have h := congrArg χ (B.fwdPropagator_mul_one_sub z)
+  rw [map_mul, map_sub, map_one, map_smul, B.character_fwd_eq_zero χ, smul_zero, sub_zero,
+    mul_one] at h
+  exact h
+
+@[simp]
+theorem character_causalPropagator_eq_zero (χ : B.Alg →⋆ₐ[ℂ] ℂ) (z : ℂ) :
+    χ (B.causalPropagator z) = 0 := by
+  have hb : χ (B.bwdPropagator z) = 1 := by
+    have h := congrArg χ (B.bwdPropagator_mul_one_sub z)
+    rw [map_mul, map_sub, map_one, map_smul, B.character_bwd_eq_zero χ, smul_zero, sub_zero,
+      mul_one] at h
+    exact h
+  rw [causalPropagator, map_sub, B.character_fwdPropagator_eq_one χ z, hb, sub_self]
 
 /-- If `T : E →ₗ[ℂ] E` satisfies `T ^ (L + 1) = 0` and `(T ^ L) v ≠ 0`, then `{v, T v, ..., T^L v}`
 is linearly independent. -/
@@ -373,92 +328,81 @@ theorem linearIndependent_nilpotent_orbit {E : Type*} [AddCommGroup E] [Module �
   · exact hcm hcm0
   · exact hne hTv0
 
-/-- For any positive linear functional `ω : 𝒜_int(G, ℓ) →ₚ[ℂ] ℂ`, if `(G.genA ℓ) ^ (L + 1) = 0` and
-`π_ω((G.genA ℓ) ^ L) ≠ 0`, then the GNS Hilbert space `ω.GNS` has dimension at least `L + 1`. -/
-theorem causal_depth_le_rank_gns {n : ℕ} (ℓ : Fin n ≃ G.Node)
-    (ω : G.InternalAlgebra ℓ →ₚ[ℂ] ℂ) (L : ℕ)
-    (hzero : (G.genA ℓ) ^ (L + 1) = 0)
-    (hne : ω.gnsStarAlgHom ((G.genA ℓ) ^ L) ≠ 0) :
+/-- If `B.fwd ^ (L + 1) = 0` and `π_ω(B.fwd ^ L) ≠ 0`, then `L + 1 ≤ Module.rank ℂ ω.GNS`. -/
+theorem causal_depth_le_rank_gns (ω : B.Alg →ₚ[ℂ] ℂ) (L : ℕ)
+    (hzero : B.fwd ^ (L + 1) = 0) (hne : ω.gnsStarAlgHom (B.fwd ^ L) ≠ 0) :
     ((L + 1 : ℕ) : Cardinal) ≤ Module.rank ℂ ω.GNS := by
-  let T : ω.GNS →ₗ[ℂ] ω.GNS := (ω.gnsStarAlgHom (G.genA ℓ)).toLinearMap
-  have hTpow : ∀ k : ℕ, T ^ k = (ω.gnsStarAlgHom ((G.genA ℓ) ^ k)).toLinearMap := by
+  have hexv : ∃ v : ω.GNS, ω.gnsStarAlgHom (B.fwd ^ L) v ≠ 0 := by
+    by_contra hall
+    push Not at hall
+    exact hne (ContinuousLinearMap.ext hall)
+  rcases hexv with ⟨v, hv⟩
+  let T : ω.GNS →ₗ[ℂ] ω.GNS := (ω.gnsStarAlgHom B.fwd).toLinearMap
+  have hTpow : ∀ k : ℕ, T ^ k = (ω.gnsStarAlgHom (B.fwd ^ k)).toLinearMap := by
     intro k
     induction k with
     | zero =>
       rw [pow_zero, pow_zero, map_one]
       rfl
     | succ k ih =>
-      rw [pow_succ, ih, pow_succ, map_mul]
-      ext v
+      rw [pow_succ, pow_succ, map_mul, ih]
       rfl
-  have hTzero : T ^ (L + 1) = 0 := by
-    rw [hTpow (L + 1), hzero, map_zero]
+  have hTz : T ^ (L + 1) = 0 := by
+    rw [hTpow, hzero, map_zero]
     rfl
-  have hTne : T ^ L ≠ 0 := by
-    intro h0
-    apply hne
-    ext v
-    have hv := congrFun (congrArg DFunLike.coe h0) v
-    rw [hTpow L] at hv
+  have hTv : (T ^ L) v ≠ 0 := by
+    rw [hTpow]
     exact hv
-  have hex : ∃ v : ω.GNS, (T ^ L) v ≠ 0 := by
-    by_contra hall
-    push Not at hall
-    exact hTne (LinearMap.ext hall)
-  rcases hex with ⟨v, hv⟩
-  have hli := linearIndependent_nilpotent_orbit T L hTzero hv
-  have hrank := hli.cardinal_lift_le_rank
-  simpa using hrank
+  have hli := linearIndependent_nilpotent_orbit T L hTz hTv
+  have hcard := hli.cardinal_lift_le_rank
+  simpa [Cardinal.mk_fin] using hcard
 
-/-- Whenever a finite bounded system has at least one directed channel (`Nonempty G.Channel`) and
-`ω` is any faithful positive linear functional on `𝒜_int(G, ℓ)`, the GNS Hilbert space necessarily
-has dimension at least `2` (`2 ≤ Module.rank ℂ ω.GNS`). -/
-theorem two_le_rank_gns_of_faithful [Finite G.Channel] [Nonempty G.Channel]
-    {n : ℕ} (ℓ : Fin n ≃ G.Node) (ω : G.InternalAlgebra ℓ →ₚ[ℂ] ℂ)
-    (hf : IsFaithful ω) :
+/-- Whenever `B.fwd ≠ 0`, any faithful positive linear functional `ω` on `B.Alg` has a GNS
+Hilbert space of dimension at least 2 (`2 ≤ Module.rank ℂ ω.GNS`). -/
+theorem two_le_rank_gns_of_faithful (hne : B.fwd ≠ 0)
+    {ω : B.Alg →ₚ[ℂ] ℂ} (hfaith : IsFaithful ω) :
     (2 : Cardinal) ≤ Module.rank ℂ ω.GNS := by
-  classical
-  have hA_ne : G.genA ℓ ≠ 0 := by
-    intro h0
-    have hEmpty := (G.genA_eq_zero_iff_isEmpty_channel ℓ).mp h0
-    exact not_nonempty_iff.mpr hEmpty inferInstance
-  have hA_pow0 : (G.genA ℓ) ^ n = 0 := G.genA_pow_card_eq_zero ℓ
-  let S : Finset ℕ := (Finset.range (n + 1)).filter fun k ↦ (G.genA ℓ) ^ k ≠ 0
-  have h1_mem : 1 ∈ S := by
-    refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr ?_, by simpa using hA_ne⟩
-    by_contra hlt
-    have hn1 : n = 0 ∨ n = 1 := by omega
-    rcases hn1 with rfl | rfl
-    · have e : G.Channel := Classical.arbitrary G.Channel
-      exact Fin.elim0 (ℓ.symm (G.src e))
-    · simp only [pow_one] at hA_pow0
-      exact hA_ne hA_pow0
-  let L : ℕ := S.max' ⟨1, h1_mem⟩
-  have hL_ge1 : 1 ≤ L := Finset.le_max' S 1 h1_mem
-  have hL_mem : L ∈ S := Finset.max'_mem S ⟨1, h1_mem⟩
-  have hL_ne : (G.genA ℓ) ^ L ≠ 0 := (Finset.mem_filter.mp hL_mem).2
-  have hL_lt : L < n := by
-    have hle : L < n + 1 := Finset.mem_range.mp (Finset.mem_filter.mp hL_mem).1
-    by_contra hge
-    have hLn : L = n := by omega
-    rw [hLn] at hL_ne
-    exact hL_ne hA_pow0
-  have hL1_zero : (G.genA ℓ) ^ (L + 1) = 0 := by
-    by_contra hne
-    have hmem : L + 1 ∈ S :=
-      Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), hne⟩
-    have hle : L + 1 ≤ L := Finset.le_max' S (L + 1) hmem
-    omega
-  have hpi_ne : ω.gnsStarAlgHom ((G.genA ℓ) ^ L) ≠ 0 := by
-    intro h0
-    apply hL_ne
-    apply gnsStarAlgHom_injective_of_isFaithful hf
-    rw [h0, map_zero]
-  have hbound := G.causal_depth_le_rank_gns ℓ ω L hL1_zero hpi_ne
-  have h2le : (2 : Cardinal) ≤ ((L + 1 : ℕ) : Cardinal) := by
-    exact_mod_cast (by omega : 2 ≤ L + 1)
-  exact h2le.trans hbound
+  by_contra hlt
+  push Not at hlt
+  have hcomm_op : Commute (ω.gnsStarAlgHom B.bwd) (ω.gnsStarAlgHom B.fwd) := by
+    change ω.gnsStarAlgHom B.bwd * ω.gnsStarAlgHom B.fwd =
+      ω.gnsStarAlgHom B.fwd * ω.gnsStarAlgHom B.bwd
+    ext v
+    by_cases hv : v = 0
+    · simp [hv]
+    · have hspan : ∀ w : ω.GNS, ∃ c : ℂ, w = c • v := by
+        intro w
+        by_contra hnot
+        have hli : LinearIndependent ℂ ![v, w] := by
+          rw [Fintype.linearIndependent_iff]
+          intro c hc
+          simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one] at hc
+          by_cases hc1 : c 1 = 0
+          · rw [hc1, zero_smul, add_zero] at hc
+            have hc0 : c 0 = 0 := (smul_eq_zero.mp hc).resolve_right hv
+            intro i
+            fin_cases i <;> assumption
+          · exfalso
+            apply hnot
+            refine ⟨-((c 1)⁻¹ * c 0), ?_⟩
+            have hw : c 1 • w = -(c 0 • v) := eq_neg_of_add_eq_zero_right hc
+            have hw2 := congrArg ((c 1)⁻¹ • ·) hw
+            simp only [smul_smul, inv_mul_cancel₀ hc1, one_smul, smul_neg] at hw2
+            rw [neg_smul]
+            exact hw2
+        have h2 : (2 : Cardinal) ≤ Module.rank ℂ ω.GNS := by
+          have hcard := hli.cardinal_lift_le_rank
+          simpa [Cardinal.mk_fin] using hcard
+        exact not_le_of_gt hlt h2
+      rcases hspan (ω.gnsStarAlgHom B.fwd v) with ⟨c₁, hc₁⟩
+      rcases hspan (ω.gnsStarAlgHom B.bwd v) with ⟨c₂, hc₂⟩
+      change ω.gnsStarAlgHom B.bwd (ω.gnsStarAlgHom B.fwd v) =
+        ω.gnsStarAlgHom B.fwd (ω.gnsStarAlgHom B.bwd v)
+      rw [hc₁, hc₂, map_smul, map_smul, hc₁, hc₂, smul_smul, smul_smul, mul_comm]
+  have hcomm : Commute B.bwd B.fwd := by
+    apply gnsStarAlgHom_injective_of_isFaithful hfaith
+    rw [map_mul, map_mul]
+    exact hcomm_op.eq
+  exact hne (B.commute_bwd_fwd_iff_fwd_eq_zero.mp hcomm)
 
-end AxiomaticStateConstraints
-
-end AcyclicMultigraph
+end BoundedSystem
