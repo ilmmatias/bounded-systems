@@ -7,8 +7,8 @@ public import Mathlib.Order.WellFounded
 public import Mathlib.Order.Zorn
 
 /-!
-This module extends the theory of bounded systems `B = [(N, E, s, t)]_≅` to arbitrary (possibly
-infinite, uncountable, non-locally-finite, unbounded-degree) acyclic directed multigraphs:
+This module extends the theory of bounded systems `B = [(N, E, s, t)]_≅` to arbitrary non-finite
+acyclic directed multigraph:
 
 * Causal future `J⁺(u)`, causal past `J⁻(u)`, order-convex causal diamonds `J⁺(u) ∩ J⁻(v)`,
   spacelike slices (`IsSpacelikeSlice`), Zorn existence of maximal spacelike slices
@@ -440,47 +440,40 @@ private theorem intChainGraph_walk_endpoint {u : ℤ} :
       _ = u + ((q.cons e).length : ℤ) := by
         simp [DirectedMultigraph.Walk.length_cons, add_assoc]
 
-/-- The bi-infinite directed integer chain `⋯ → -1 → 0 → 1 → 2 → ⋯` (`Node = ℤ`,
-`Channel = ℤ`, `src k = k`, `tgt k = k + 1`). Satisfies Axioms 1–5 while having no causal
-source, no causal sink, no bounded depth, and non-well-founded past. -/
-def intChain : AcyclicMultigraph.{0} where
-  toDirectedMultigraph := intChainGraph
-  acyclic := by
-    intro u p
-    have h := intChainGraph_walk_endpoint p
-    omega
+/-- As a raw directed multigraph, `intChainGraph` is acyclic. -/
+theorem intChainGraph_isAcyclic : intChainGraph.IsAcyclic := by
+  intro u p
+  have h := intChainGraph_walk_endpoint p
+  omega
 
-instance instNonemptyIntChainNode : Nonempty intChain.Node := ⟨(0 : ℤ)⟩
+/-- The bi-infinite integer chain `intChainGraph` fails orbit-quotient acyclicity via the shift
+automorphism `k ↦ k + 1`, which collapses every edge into a 1-cycle in `intChainGraph / Aut`. -/
+theorem intChainGraph_not_isAcyclic_orbitQuotient : ¬ intChainGraph.orbitQuotient.IsAcyclic := by
+  intro hacyc
+  let shift : DirectedMultigraph.Iso intChainGraph intChainGraph :=
+    { nodeEquiv := (Equiv.addRight (1 : ℤ) : ℤ ≃ ℤ)
+      channelEquiv := (Equiv.addRight (1 : ℤ) : ℤ ≃ ℤ)
+      src_comm := fun _ ↦ rfl
+      tgt_comm := fun _ ↦ rfl }
+  have hmk : Quotient.mk intChainGraph.autOrbitSetoid (1 : ℤ) =
+      Quotient.mk intChainGraph.autOrbitSetoid (0 : ℤ) :=
+    (@Quotient.sound _ intChainGraph.autOrbitSetoid _ _
+      ⟨shift, by change (0 : ℤ) + 1 = 1; omega⟩).symm
+  let e : intChainGraph.orbitQuotient.ChannelBetween
+      (Quotient.mk intChainGraph.autOrbitSetoid (0 : ℤ))
+      (Quotient.mk intChainGraph.autOrbitSetoid (0 : ℤ)) :=
+    ⟨(0 : ℤ), rfl, by
+      change Quotient.mk intChainGraph.autOrbitSetoid ((0 : ℤ) + 1) = _
+      exact hmk⟩
+  have h0 := hacyc _ (.cons .nil e)
+  simp [DirectedMultigraph.Walk.length_cons] at h0
 
-/-- `intChain` represents a genuine infinite `BoundedSystem` satisfying all five axioms. -/
-def intChainSystem : BoundedSystem.{0} :=
-  BoundedSystem.ofGraph intChain
-
-/-- `intChain` has no causal source node. -/
-theorem intChain_no_source :
-    ¬ ∃ u : intChain.Node, ∀ v : intChain.Node, IsEmpty (intChain.ChannelBetween v u) := by
-  rintro ⟨u, hu⟩
-  let k : ℤ := u
-  have hchan : intChain.ChannelBetween (k - 1) k := ⟨k - 1, rfl, by change k - 1 + 1 = k; omega⟩
-  exact (hu (k - 1)).false hchan
-
-/-- `intChain` has no causal sink node. -/
-theorem intChain_no_sink :
-    ¬ ∃ w : intChain.Node, ∀ v : intChain.Node, IsEmpty (intChain.ChannelBetween w v) := by
-  rintro ⟨w, hw⟩
-  let k : ℤ := w
-  have hchan : intChain.ChannelBetween k (k + 1) := ⟨k, rfl, rfl⟩
-  exact (hw (k + 1)).false hchan
-
-/-- `intChain` does not have bounded causal depth. -/
-theorem intChain_not_hasBoundedDepth : ¬ ∃ d : ℕ, intChain.HasBoundedDepth d := by
-  rintro ⟨d, hd⟩
-  exact intChain_no_source (intChain.exists_source_of_hasBoundedDepth hd)
-
-/-- `intChain` does not have well-founded causal past. -/
-theorem intChain_not_hasWellFoundedPast : ¬ intChain.HasWellFoundedPast := by
-  intro hwf
-  exact intChain_no_source (intChain.exists_source_of_hasWellFoundedPast hwf)
+/-- No `AcyclicMultigraph` (and hence no `BoundedSystem`) can have `intChainGraph` as its
+underlying directed multigraph. -/
+theorem no_acyclicMultigraph_of_intChainGraph :
+    ¬ ∃ G : AcyclicMultigraph.{0}, G.toDirectedMultigraph = intChainGraph := by
+  rintro ⟨G, hG⟩
+  exact intChainGraph_not_isAcyclic_orbitQuotient (hG ▸ G.orbit_acyclic)
 
 /-- A 2-node bounded system with countably infinitely many parallel channels `false → true`.
 Violates local finiteness and finite channel multiplicity, yet has bounded causal depth `2`. -/
@@ -499,6 +492,19 @@ def infiniteParallelGraph : AcyclicMultigraph.{0} where
         have h1 : false = u := e.2.1
         have h2 : true = u := e.2.2
         exact absurd (h1.trans h2.symm) (by decide)
+      | cons _ f =>
+        have h1 : true = _ := f.2.2
+        have h2 : false = _ := e.2.1
+        exact absurd (h1.trans h2.symm) (by decide)
+  orbit_acyclic := by
+    refine DirectedMultigraph.isAcyclic_orbitQuotient_of_walk_length_le_one _ ?_
+      (fun _ _ h ↦ by cases h)
+    intro u v p
+    cases p with
+    | nil => simp
+    | cons q e =>
+      cases q with
+      | nil => simp [DirectedMultigraph.Walk.length_cons]
       | cons _ f =>
         have h1 : true = _ := f.2.2
         have h2 : false = _ := e.2.1
@@ -541,6 +547,19 @@ def infiniteStarGraph : AcyclicMultigraph.{0} where
         have h1 : some f.1 = _ := f.2.2
         have h2 : (none : Option ℕ) = _ := e.2.1
         exact absurd (h1.trans h2.symm) (Option.some_ne_none f.1)
+  orbit_acyclic := by
+    refine DirectedMultigraph.isAcyclic_orbitQuotient_of_walk_length_le_one _ ?_
+      (fun _ e₂ h ↦ Option.some_ne_none e₂ h.symm)
+    intro u v p
+    cases p with
+    | nil => simp
+    | cons q e =>
+      cases q with
+      | nil => simp [DirectedMultigraph.Walk.length_cons]
+      | cons _ f =>
+        have h1 : some f.1 = _ := f.2.2
+        have h2 : (none : Option ℕ) = _ := e.2.1
+        exact absurd (h1.trans h2.symm) (Option.some_ne_none f.1)
 
 instance instNonemptyInfiniteStarGraphNode : Nonempty infiniteStarGraph.Node := ⟨none⟩
 
@@ -563,34 +582,56 @@ end InfiniteExamples
 
 end AcyclicMultigraph
 
+theorem AcyclicMultigraph.hasBoundedDepth_op_iff (G : AcyclicMultigraph.{u}) (d : ℕ) :
+    G.op.HasBoundedDepth d ↔ G.HasBoundedDepth d := by
+  constructor
+  · intro h u v p
+    have hp := h v u p.reverse
+    simpa [DirectedMultigraph.Walk.length_reverse] using hp
+  · intro h u v p
+    have hp := h v u p.reverse
+    simpa [DirectedMultigraph.Walk.length_reverse] using hp
+
 namespace BoundedSystem
 
 /-- A `BoundedSystem` has bounded causal depth `d`. -/
 def HasBoundedDepth (B : BoundedSystem.{u}) (d : ℕ) : Prop :=
   Quotient.liftOn B.toSystem (fun G : AcyclicMultigraph.{u} ↦ G.HasBoundedDepth d)
-    (fun _ _ ⟨φ⟩ ↦ propext (AcyclicMultigraph.hasBoundedDepth_iff_of_iso φ d))
+    (fun _ _ ⟨φ⟩ ↦ propext <| by
+      rcases φ with φ | φ
+      · exact AcyclicMultigraph.hasBoundedDepth_iff_of_iso φ d
+      · exact (AcyclicMultigraph.hasBoundedDepth_iff_of_iso φ d).trans
+          (AcyclicMultigraph.hasBoundedDepth_op_iff _ d))
 
 @[simp]
 theorem hasBoundedDepth_ofGraph (G : AcyclicMultigraph.{u}) [Nonempty G.Node] (d : ℕ) :
     (BoundedSystem.ofGraph G).HasBoundedDepth d ↔ G.HasBoundedDepth d :=
   Iff.rfl
 
-/-- A `BoundedSystem` has well-founded causal past. -/
-def HasWellFoundedPast (B : BoundedSystem.{u}) : Prop :=
-  Quotient.liftOn B.toSystem (fun G : AcyclicMultigraph.{u} ↦ G.HasWellFoundedPast)
-    (fun _ _ ⟨φ⟩ ↦ propext (AcyclicMultigraph.hasWellFoundedPast_iff_of_iso φ))
+/-- A `BoundedSystem` is well-founded in at least one causal direction (reversal-invariant under
+`G ↦ G.op`). -/
+def HasWellFoundedDirection (B : BoundedSystem.{u}) : Prop :=
+  Quotient.liftOn B.toSystem
+    (fun G : AcyclicMultigraph.{u} ↦ G.HasWellFoundedPast ∨ G.op.HasWellFoundedPast)
+    (fun G₁ G₂ ⟨φ⟩ ↦ propext <| by
+      rcases φ with φ | φ
+      · exact or_congr (AcyclicMultigraph.hasWellFoundedPast_iff_of_iso φ)
+          (AcyclicMultigraph.hasWellFoundedPast_iff_of_iso φ.op)
+      · exact (or_congr (AcyclicMultigraph.hasWellFoundedPast_iff_of_iso φ)
+          (AcyclicMultigraph.hasWellFoundedPast_iff_of_iso φ.op)).trans or_comm)
 
 @[simp]
-theorem hasWellFoundedPast_ofGraph (G : AcyclicMultigraph.{u}) [Nonempty G.Node] :
-    (BoundedSystem.ofGraph G).HasWellFoundedPast ↔ G.HasWellFoundedPast :=
+theorem hasWellFoundedDirection_ofGraph (G : AcyclicMultigraph.{u}) [Nonempty G.Node] :
+    (BoundedSystem.ofGraph G).HasWellFoundedDirection ↔
+      (G.HasWellFoundedPast ∨ G.op.HasWellFoundedPast) :=
   Iff.rfl
 
-/-- Every bounded-depth `BoundedSystem` has well-founded causal past. -/
-theorem hasWellFoundedPast_of_hasBoundedDepth {B : BoundedSystem.{u}} {d : ℕ}
-    (hd : B.HasBoundedDepth d) : B.HasWellFoundedPast := by
+/-- Every bounded-depth `BoundedSystem` is well-founded in both causal directions. -/
+theorem hasWellFoundedDirection_of_hasBoundedDepth {B : BoundedSystem.{u}} {d : ℕ}
+    (hd : B.HasBoundedDepth d) : B.HasWellFoundedDirection := by
   rcases B with ⟨S, _⟩
   induction S using Quotient.ind with
-  | _ G => exact G.hasWellFoundedPast_of_hasBoundedDepth hd
+  | _ G => exact Or.inl (G.hasWellFoundedPast_of_hasBoundedDepth hd)
 
 end BoundedSystem
 

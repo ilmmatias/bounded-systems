@@ -21,3 +21,4 @@ public import BoundedSystem.LiebRobinson
 public import BoundedSystem.Information
 public import BoundedSystem.Limits
 public import BoundedSystem.Entropy
+public import BoundedSystem.CausalDiamonds

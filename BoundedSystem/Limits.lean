@@ -66,9 +66,10 @@ def CausalEmbedding.ofIso {G₁ G₂ : DirectedMultigraph.{u}} (φ : Iso G₁ G�
   src_comm := φ.src_comm
   tgt_comm := φ.tgt_comm
 
-/-- Canonical causal embedding of `G` into any one-node future extension `G.futureExtend P`. -/
+/-- Canonical causal embedding of `G` into any one-node future extension
+`G.futureExtendGraph P`. -/
 def CausalEmbedding.ofFutureExtend (G : AcyclicMultigraph.{u}) (P : Set G.Node) :
-    CausalEmbedding G.toDirectedMultigraph (G.futureExtend P).toDirectedMultigraph where
+    CausalEmbedding G.toDirectedMultigraph (G.futureExtendGraph P) where
   nodeMap := ⟨some, Option.some_injective _⟩
   channelMap := ⟨Sum.inl, Sum.inl_injective⟩
   src_comm _ := rfl

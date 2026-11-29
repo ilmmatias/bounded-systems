@@ -633,6 +633,15 @@ private theorem permMat_conj_pow_submatrix {n : ℕ} (σ : Equiv.Perm (Fin n))
   rw [permMat_conj_pow σ M k, permMat_conj_eq_submatrix]
 
 theorem isPermInvariant_propagatorEntrySum : IsPermInvariant propagatorEntrySum := by
+  refine ⟨?_, ?_⟩
+  swap
+  · intro n M
+    unfold propagatorEntrySum
+    have htr : (∑ k ∈ Finset.range n, Mᵀ ^ k) = (∑ k ∈ Finset.range n, M ^ k)ᵀ := by
+      rw [Matrix.transpose_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ (Matrix.transpose_pow M k).symm
+    rw [htr]
+    exact Finset.sum_comm
   intro n σ M
   unfold propagatorEntrySum
   have hsum : (∑ k ∈ Finset.range n,
@@ -651,6 +660,15 @@ theorem isPermInvariant_propagatorEntrySum : IsPermInvariant propagatorEntrySum 
         Equiv.sum_comp σ fun i ↦ ∑ j : Fin n, (∑ k ∈ Finset.range n, M ^ k) i j
 
 theorem isPermInvariant_propagatorHSSq : IsPermInvariant propagatorHSSq := by
+  refine ⟨?_, ?_⟩
+  swap
+  · intro n M
+    unfold propagatorHSSq
+    have htr : (∑ k ∈ Finset.range n, Mᵀ ^ k) = (∑ k ∈ Finset.range n, M ^ k)ᵀ := by
+      rw [Matrix.transpose_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ (Matrix.transpose_pow M k).symm
+    rw [htr]
+    exact Finset.sum_comm
   intro n σ M
   unfold propagatorHSSq
   have hsum : (∑ k ∈ Finset.range n,

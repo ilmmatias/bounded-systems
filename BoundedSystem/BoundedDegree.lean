@@ -8,14 +8,13 @@ This module proves the bounded-degree Schur-test counterpart to
 `infiniteStarGraph_partial_sum_norm_ge_sqrt` and bridges finite internal dynamics to infinite
 bounded-degree systems:
 
-* `BoundedDegree G dOut dIn`: finite outgoing and incoming channel fibers of cardinality `≤ dOut`
-  and `≤ dIn` at every node `u : G.Node` (with `BoundedDegree.ofFinite`, `BoundedDegree.mapIso`,
-  and the bi-infinite chain example `intChainBoundedDegree : intChainGraph.BoundedDegree 1 1`).
-* `globalAdj G h : G.NodeHilbert →L[ℂ] G.NodeHilbert`: the canonical global bounded adjacency
-  operator `(A ψ) u = ∑_{src e = u} ψ (tgt e)` constructed via the exact Schur-test bound
-  `‖A‖ ≤ √(dOut * dIn)` (`norm_globalAdj_le`), independent of the `BoundedDegree` witness
-  (`globalAdj_eq_of_boundedDegree`) and unitarily covariant under multigraph isomorphisms
-  (`Iso.conjOpEquiv_globalAdj`).
+* Finite outgoing and incoming channel fibers of cardinality `≤ dOut` and `≤ dIn` at every node
+  `u : G.Node` (with `BoundedDegree.ofFinite`, `BoundedDegree.mapIso`, and the bi-infinite chain
+  example `intChainBoundedDegree : intChainGraph.BoundedDegree 1 1`).
+* The canonical global bounded adjacency operator `(A ψ) u = ∑_{src e = u} ψ (tgt e)` constructed
+  via the exact Schur-test bound `‖A‖ ≤ √(dOut * dIn)` (`norm_globalAdj_le`), independent of the
+  `BoundedDegree` witness (`globalAdj_eq_of_boundedDegree`) and unitarily covariant under
+  multigraph isomorphisms (`Iso.conjOpEquiv_globalAdj`).
 * On any channel-finite graph, `globalAdj G h = ∑ e, channelOp G e`, landing in
   `LocalChannelAlgebra G` and `LocalChannelCStar G` and fixed by every graph automorphism
   `φ : Iso G G`.
@@ -94,8 +93,7 @@ noncomputable def BoundedDegree.mapIso {G₁ G₂ : DirectedMultigraph.{u}} {dOu
     exact h.card_inEdges_le _
 
 /-- Pointwise coordinate formula for the global adjacency operator:
-`(A ψ) u = ∑_{src e = u} ψ(tgt e)`.
--/
+`(A ψ) u = ∑_{src e = u} ψ(tgt e)`. -/
 def globalAdjCoord {dOut dIn : ℕ} (h : G.BoundedDegree dOut dIn)
     (ψ : G.NodeHilbert) (u : G.Node) : ℂ :=
   ∑ e ∈ h.outEdges u, ψ (G.tgt e)

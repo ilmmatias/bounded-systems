@@ -292,11 +292,81 @@ theorem isFinite_iff (φ : Iso G₁ G₂) : G₁.IsFinite ↔ G₂.IsFinite :=
 
 end Iso
 
-/-- Equivalence relation of isomorphism on `DirectedMultigraph`. -/
+/-- Reversed directed multigraph obtained by swapping `src` and `tgt` on every channel. -/
+abbrev op (G : DirectedMultigraph.{u}) : DirectedMultigraph.{u} where
+  Node := G.Node
+  Channel := G.Channel
+  src := G.tgt
+  tgt := G.src
+
+@[simp]
+theorem op_op (G : DirectedMultigraph.{u}) : G.op.op = G := rfl
+
+/-- Transport a multigraph isomorphism `φ : Iso G₁ G₂` to an isomorphism `Iso G₁.op G₂.op`. -/
+def Iso.op {G₁ G₂ : DirectedMultigraph.{u}} (φ : Iso G₁ G₂) : Iso G₁.op G₂.op where
+  nodeEquiv := φ.nodeEquiv
+  channelEquiv := φ.channelEquiv
+  src_comm := φ.tgt_comm
+  tgt_comm := φ.src_comm
+
+/-- Reversing a directed walk `u ⇝ v` in `G` yields a directed walk `v ⇝ u` in `G.op`. -/
+def Walk.reverse {G : DirectedMultigraph.{u}} {u : G.Node} :
+    ∀ {v : G.Node}, G.Walk u v → G.op.Walk v u
+  | _, .nil => .nil
+  | _, .cons p e =>
+      (Walk.ofChannel (G := G.op) ⟨e.1, e.2.2, e.2.1⟩).comp p.reverse
+
+@[simp]
+theorem Walk.length_reverse {G : DirectedMultigraph.{u}} {u v : G.Node} (p : G.Walk u v) :
+    p.reverse.length = p.length := by
+  induction p with
+  | nil => rfl
+  | cons p e ih =>
+    rw [Walk.reverse, Walk.length_comp, Walk.length_ofChannel, ih, Walk.length_cons, Nat.add_comm]
+
+/-- Reversal-equivariant isomorphism (`S_n × ℤ₂`): either a direction-preserving isomorphism
+`G₁ ≅ G₂` or a direction-reversing isomorphism `G₁ ≅ G₂.op`. -/
+abbrev SymIso (G₁ G₂ : DirectedMultigraph.{u}) : Type u :=
+  Iso G₁ G₂ ⊕ Iso G₁ G₂.op
+
+namespace SymIso
+
+def refl (G : DirectedMultigraph.{u}) : SymIso G G :=
+  Sum.inl (Iso.refl G)
+
+def symm {G₁ G₂ : DirectedMultigraph.{u}} : SymIso G₁ G₂ → SymIso G₂ G₁
+  | Sum.inl φ => Sum.inl φ.symm
+  | Sum.inr φ => Sum.inr φ.symm.op
+
+def trans {G₁ G₂ G₃ : DirectedMultigraph.{u}} :
+    SymIso G₁ G₂ → SymIso G₂ G₃ → SymIso G₁ G₃
+  | Sum.inl φ, Sum.inl ψ => Sum.inl (φ.trans ψ)
+  | Sum.inl φ, Sum.inr ψ => Sum.inr (φ.trans ψ)
+  | Sum.inr φ, Sum.inl ψ => Sum.inr (φ.trans ψ.op)
+  | Sum.inr φ, Sum.inr ψ => Sum.inl (φ.trans ψ.op)
+
+def nodeEquiv {G₁ G₂ : DirectedMultigraph.{u}} : SymIso G₁ G₂ → (G₁.Node ≃ G₂.Node)
+  | Sum.inl φ => φ.nodeEquiv
+  | Sum.inr φ => φ.nodeEquiv
+
+def channelEquiv {G₁ G₂ : DirectedMultigraph.{u}} : SymIso G₁ G₂ → (G₁.Channel ≃ G₂.Channel)
+  | Sum.inl φ => φ.channelEquiv
+  | Sum.inr φ => φ.channelEquiv
+
+theorem isFinite_iff {G₁ G₂ : DirectedMultigraph.{u}} (φ : SymIso G₁ G₂) :
+    G₁.IsFinite ↔ G₂.IsFinite := by
+  rcases φ with φ | φ
+  · exact φ.isFinite_iff
+  · exact φ.isFinite_iff
+
+end SymIso
+
+/-- Equivalence relation of reversal-equivariant (`S_n × ℤ₂`) isomorphism on `DirectedMultigraph`.
+-/
 instance instSetoid : Setoid DirectedMultigraph.{u} where
-  r G₁ G₂ := Nonempty (Iso G₁ G₂)
+  r G₁ G₂ := Nonempty (SymIso G₁ G₂)
   iseqv :=
-    { refl := fun G ↦ ⟨Iso.refl G⟩
+    { refl := fun G ↦ ⟨SymIso.refl G⟩
       symm := fun ⟨φ⟩ ↦ ⟨φ.symm⟩
       trans := fun ⟨φ⟩ ⟨ψ⟩ ↦ ⟨φ.trans ψ⟩ }
 
@@ -309,5 +379,63 @@ def edgelessIsoOfNodeEquiv {G₁ G₂ : DirectedMultigraph.{u}}
   channelEquiv := Equiv.equivOfIsEmpty G₁.Channel G₂.Channel
   src_comm e := isEmptyElim e
   tgt_comm e := isEmptyElim e
+
+section OrbitQuotient
+
+variable (G : DirectedMultigraph.{u})
+
+/-- Two nodes lie in the same `Aut(G)`-orbit if some automorphism of `G` maps one to the other. -/
+def autOrbitSetoid : Setoid G.Node where
+  r u v := ∃ φ : Iso G G, φ.nodeEquiv u = v
+  iseqv :=
+    { refl := fun u ↦ ⟨Iso.refl _, rfl⟩
+      symm := fun {u _} ⟨φ, h⟩ ↦ ⟨φ.symm, by rw [← h]; exact φ.nodeEquiv.symm_apply_apply u⟩
+      trans := fun ⟨φ, h₁⟩ ⟨ψ, h₂⟩ ↦
+        ⟨φ.trans ψ, by change ψ.nodeEquiv (φ.nodeEquiv _) = _; rw [h₁, h₂]⟩ }
+
+/-- The symmetry-reduced orbit-quotient multigraph `G / Aut(G)`, collapsing `Aut(G)`-equivalent
+nodes to a single orbit while keeping all channels. -/
+abbrev orbitQuotient : DirectedMultigraph.{u} where
+  Node := Quotient G.autOrbitSetoid
+  Channel := G.Channel
+  src e := Quotient.mk G.autOrbitSetoid (G.src e)
+  tgt e := Quotient.mk G.autOrbitSetoid (G.tgt e)
+
+/-- Every directed walk in `G` projects to a walk of the same length in `G / Aut(G)`. -/
+theorem orbitQuotient_mapWalk {u : G.Node} :
+    ∀ {v : G.Node} (p : G.Walk u v),
+      ∃ q : G.orbitQuotient.Walk (Quotient.mk G.autOrbitSetoid u)
+        (Quotient.mk G.autOrbitSetoid v), q.length = p.length
+  | _, .nil => ⟨.nil, rfl⟩
+  | _, .cons p e => by
+    obtain ⟨q, hq⟩ := orbitQuotient_mapWalk p
+    refine ⟨q.cons ⟨e.1, congrArg (Quotient.mk G.autOrbitSetoid) e.2.1,
+      congrArg (Quotient.mk G.autOrbitSetoid) e.2.2⟩,
+      by simp [Walk.length_cons, hq]⟩
+
+/-- Every directed walk in `G / Aut(G)` lifts to a walk of the same length in `G` starting from
+any chosen representative of its initial orbit. -/
+theorem orbitQuotient_liftWalk {x : G.orbitQuotient.Node} :
+    ∀ {y : G.orbitQuotient.Node} (q : G.orbitQuotient.Walk x y)
+      {u : G.Node}, x = Quotient.mk G.autOrbitSetoid u →
+      ∃ (v : G.Node) (p : G.Walk u v),
+        Quotient.mk G.autOrbitSetoid v = y ∧ p.length = q.length
+  | _, .nil, u, hx => ⟨u, .nil, hx.symm, rfl⟩
+  | _, .cons q e, u, hx => by
+    obtain ⟨m, p, hm, hlen⟩ := orbitQuotient_liftWalk q hx
+    have hsrc_eq : Quotient.mk G.autOrbitSetoid (G.src e.1) = Quotient.mk G.autOrbitSetoid m :=
+      e.2.1.trans hm.symm
+    obtain ⟨φ, hφ⟩ := Quotient.exact hsrc_eq
+    let e' : G.ChannelBetween m (φ.nodeEquiv (G.tgt e.1)) :=
+      ⟨φ.channelEquiv e.1, by rw [φ.src_comm, hφ], φ.tgt_comm e.1⟩
+    refine ⟨φ.nodeEquiv (G.tgt e.1), p.cons e', ?_, ?_⟩
+    · have htgt_eq : Quotient.mk G.autOrbitSetoid (φ.nodeEquiv (G.tgt e.1)) =
+          Quotient.mk G.autOrbitSetoid (G.tgt e.1) :=
+        (@Quotient.sound _ G.autOrbitSetoid _ _ ⟨φ, rfl⟩).symm
+      exact htgt_eq.trans e.2.2
+    · rw [Walk.length_cons, hlen]
+      rfl
+
+end OrbitQuotient
 
 end DirectedMultigraph

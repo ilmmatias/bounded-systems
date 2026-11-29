@@ -29,6 +29,7 @@ def empty : AcyclicMultigraph.{u} where
   src := PEmpty.elim
   tgt := PEmpty.elim
   acyclic u := PEmpty.elim u
+  orbit_acyclic x := Quotient.inductionOn x fun u _ ↦ PEmpty.elim u
 
 instance instIsEmptyNodeEmpty : IsEmpty empty.{u}.Node :=
   inferInstanceAs (IsEmpty PEmpty)
@@ -85,11 +86,11 @@ theorem eq_null_iff_not_hasNodes (S : System.{u}) : S = null ↔ ¬ S.HasNodes :
     rw [hasNodes_mk, not_nonempty_iff]
     constructor
     · intro h
-      have ⟨φ⟩ : Nonempty (AcyclicMultigraph.Iso G AcyclicMultigraph.empty) :=
+      have ⟨φ⟩ : Nonempty (AcyclicMultigraph.SymIso G AcyclicMultigraph.empty) :=
         Quotient.exact h
       exact ⟨fun u ↦ PEmpty.elim (φ.nodeEquiv u)⟩
     · intro _
-      exact Quotient.sound ⟨G.isoEmpty⟩
+      exact Quotient.sound ⟨Sum.inl G.isoEmpty⟩
 
 /-- An isomorphism class `[(N, E, s, t)]_≅` is distinguished from `System.null` if and only if nodes
 are present (`HasNodes`). -/
@@ -177,7 +178,7 @@ def equivNeNull : BoundedSystem.{u} ≃ { S : System.{u} // S ≠ System.null } 
 isomorphic. -/
 theorem ofGraph_eq_ofGraph_iff (G₁ G₂ : AcyclicMultigraph.{u})
     [Nonempty G₁.Node] [Nonempty G₂.Node] :
-    ofGraph G₁ = ofGraph G₂ ↔ Nonempty (AcyclicMultigraph.Iso G₁ G₂) := by
+    ofGraph G₁ = ofGraph G₂ ↔ Nonempty (AcyclicMultigraph.SymIso G₁ G₂) := by
   constructor
   · intro h
     have hsys : System.mk G₁ = System.mk G₂ := congrArg toSystem h
@@ -185,6 +186,12 @@ theorem ofGraph_eq_ofGraph_iff (G₁ G₂ : AcyclicMultigraph.{u})
   · intro h
     ext
     exact Quotient.sound h
+
+/-- Global edge reversal `G ↦ G.op` is pure gauge in `BoundedSystem`. -/
+theorem ofGraph_op_eq (G : AcyclicMultigraph.{u}) [Nonempty G.Node] :
+    ofGraph G.op = ofGraph G :=
+  (ofGraph_eq_ofGraph_iff G.op G).mpr
+    ⟨Sum.inr (DirectedMultigraph.Iso.refl G.toDirectedMultigraph.op)⟩
 
 /-- Finiteness predicate for a bounded system. -/
 def IsFinite (B : BoundedSystem.{u}) : Prop :=
@@ -206,5 +213,25 @@ theorem nodeCard_pos (B : BoundedSystem.{u}) (hfin : B.IsFinite) : 0 < B.nodeCar
     have : Nonempty G.Node := hNodes
     have : Finite G.Node := hfin.1
     exact Nat.card_pos
+
+/-- Reversal-invariant (`S_n × ℤ₂`) orbit-quotient acyclicity predicate on `BoundedSystem`. -/
+def HasOrbitAcyclicity (B : BoundedSystem.{u}) : Prop :=
+  Quotient.liftOn B.toSystem (fun G : AcyclicMultigraph.{u} ↦ G.HasNoCausalShift)
+    (fun _ _ ⟨φ⟩ ↦ propext <| by
+      rcases φ with φ | φ
+      · exact AcyclicMultigraph.hasNoCausalShift_iff_of_iso φ
+      · exact (AcyclicMultigraph.hasNoCausalShift_iff_of_iso φ).trans
+          (AcyclicMultigraph.hasNoCausalShift_op_iff _))
+
+@[simp]
+theorem hasOrbitAcyclicity_ofGraph (G : AcyclicMultigraph.{u}) [Nonempty G.Node] :
+    (BoundedSystem.ofGraph G).HasOrbitAcyclicity ↔ G.HasNoCausalShift :=
+  Iff.rfl
+
+/-- Every bounded system unconditionally satisfies orbit-quotient acyclicity. -/
+theorem hasOrbitAcyclicity (B : BoundedSystem.{u}) : B.HasOrbitAcyclicity := by
+  rcases B with ⟨S, _⟩
+  induction S using Quotient.ind with
+  | _ G => exact G.hasNoCausalShift
 
 end BoundedSystem

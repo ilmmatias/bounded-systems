@@ -7,9 +7,8 @@ public import Mathlib.Analysis.InnerProductSpace.l2Space
 public import Mathlib.Topology.Algebra.StarSubalgebra
 
 /-!
-This module extends the operator-algebraic theory of bounded systems `B = [(N, E, s, t)]_≅`
-to arbitrary (possibly uncountable, non-locally-finite, unbounded-degree) acyclic directed
-multigraphs:
+This module extends the operator-algebraic theory of bounded systems `B = [(N, E, s, t)]_≅` to any
+arbitrary non-finite acyclic directed multigraph:
 
 * Equipped with orthonormal basis kets `nodeKet G u = lp.single 2 u 1` and rank-1 partial isometries
   (matrix units) `nodeMatrixUnit G u v = rankOne ℂ (nodeKet G u) (nodeKet G v)` satisfying
@@ -201,6 +200,61 @@ theorem star_channelOp_mul_channelOp (e : G.Channel) :
 theorem channelOp_mul_star_channelOp (e : G.Channel) :
     G.channelOp e * star (G.channelOp e) = G.nodeProj (G.src e) := by
   rw [channelOp, star_nodeMatrixUnit, nodeMatrixUnit_mul_match, nodeProj]
+
+/-- Symmetrized link operator `(u, l, v) + (v, l, u) = T_e + T_e†` summing both orientations of a
+channel `e` without privileging source over target. -/
+noncomputable def channelSymOp (e : G.Channel) : G.NodeHilbert →L[ℂ] G.NodeHilbert :=
+  G.channelOp e + star (G.channelOp e)
+
+/-- Signed edge-addition flux operator `(u, l, v) - (v, l, u) = T_e - T_e†`, conjugate to endpoint
+reflection under the `+1 ↔ -1` flux-sign symmetry. -/
+noncomputable def channelFluxOp (e : G.Channel) : G.NodeHilbert →L[ℂ] G.NodeHilbert :=
+  G.channelOp e - star (G.channelOp e)
+
+@[simp]
+theorem star_channelSymOp (e : G.Channel) :
+    star (G.channelSymOp e) = G.channelSymOp e := by
+  simp [channelSymOp, add_comm]
+
+@[simp]
+theorem star_channelFluxOp (e : G.Channel) :
+    star (G.channelFluxOp e) = -G.channelFluxOp e := by
+  simp [channelFluxOp, neg_sub]
+
+/-- Global edge reversal `G ↦ G.op` leaves the symmetrized link operator `T_e + T_e†` strictly
+invariant. -/
+@[simp]
+theorem channelSymOp_op (e : G.Channel) :
+    G.op.channelSymOp e = G.channelSymOp e := by
+  change G.nodeMatrixUnit (G.tgt e) (G.src e) + star (G.nodeMatrixUnit (G.tgt e) (G.src e)) =
+    G.nodeMatrixUnit (G.src e) (G.tgt e) + star (G.nodeMatrixUnit (G.src e) (G.tgt e))
+  rw [star_nodeMatrixUnit, star_nodeMatrixUnit, add_comm]
+
+/-- Global edge reversal `G ↦ G.op` acts on the signed flux operator `T_e - T_e†` as the conjugate
+sign flip `+1 ↔ -1`. -/
+@[simp]
+theorem channelFluxOp_op (e : G.Channel) :
+    G.op.channelFluxOp e = -G.channelFluxOp e := by
+  change G.nodeMatrixUnit (G.tgt e) (G.src e) - star (G.nodeMatrixUnit (G.tgt e) (G.src e)) =
+    -(G.nodeMatrixUnit (G.src e) (G.tgt e) - star (G.nodeMatrixUnit (G.src e) (G.tgt e)))
+  rw [star_nodeMatrixUnit, star_nodeMatrixUnit, neg_sub]
+
+/-- Adding the symmetrized link and signed flux operators recovers `2 • T_e`. -/
+theorem channelSymOp_add_channelFluxOp (e : G.Channel) :
+    G.channelSymOp e + G.channelFluxOp e = (2 : ℂ) • G.channelOp e := by
+  rw [channelSymOp, channelFluxOp, two_smul]
+  abel
+
+/-- Subtracting the signed flux operator from the symmetrized link operator recovers `2 • T_e†`. -/
+theorem channelSymOp_sub_channelFluxOp (e : G.Channel) :
+    G.channelSymOp e - G.channelFluxOp e = (2 : ℂ) • star (G.channelOp e) := by
+  rw [channelSymOp, channelFluxOp, two_smul]
+  abel
+
+/-- The imaginary flux generator `i • (T_e - T_e†)` is self-adjoint (`(i F_e)† = i F_e`). -/
+theorem star_I_smul_channelFluxOp (e : G.Channel) :
+    star (Complex.I • G.channelFluxOp e) = Complex.I • G.channelFluxOp e := by
+  rw [star_smul, Complex.star_def, Complex.conj_I, star_channelFluxOp, smul_neg, neg_smul, neg_neg]
 
 /-- Sum of pairwise orthogonal node projections over any finite node set `S` is a self-adjoint
 idempotent projection (`(∑_{u ∈ S} P_u)^2 = ∑_{u ∈ S} P_u`). -/
@@ -1020,31 +1074,31 @@ theorem no_faithful_tracial_posMap_cstar_of_infinite_weakComponent
     apply h.2
     exact Subtype.ext (congrArg (fun x : G.LocalChannelCStar ↦ x.1) h0)
 
-/-- Every two nodes of `intChain` are weakly connected, so every weak component is all of `ℤ`
+/-- Every two nodes of `intChainGraph` are weakly connected, so every weak component is all of `ℤ`
 (hence infinite). -/
-theorem intChain_weakComponent_infinite (u : intChain.Node) :
-    (intChain.weakComponent u).Infinite := by
+theorem intChainGraphGraph_weakComponent_infinite (u : intChainGraph.Node) :
+    (intChainGraph.weakComponent u).Infinite := by
   let u₀ : ℤ := u
-  let ofInt : ℤ → intChain.Node := id
-  have huniv : intChain.weakComponent u = Set.univ := by
+  let ofInt : ℤ → intChainGraph.Node := id
+  have huniv : intChainGraph.weakComponent u = Set.univ := by
     ext v
     simp only [DirectedMultigraph.weakComponent, Set.mem_ofPred_eq, Set.mem_univ, iff_true]
     have hstep : ∀ k : ℕ,
-        intChain.WeaklyConnected u (ofInt (u₀ + (k : ℤ))) ∧
-        intChain.WeaklyConnected u (ofInt (u₀ - (k : ℤ))) := by
+        intChainGraph.WeaklyConnected u (ofInt (u₀ + (k : ℤ))) ∧
+        intChainGraph.WeaklyConnected u (ofInt (u₀ - (k : ℤ))) := by
       intro k
       induction k with
       | zero =>
         have h1 : ofInt (u₀ + (0 : ℕ)) = u := by change u₀ + 0 = u₀; omega
         have h2 : ofInt (u₀ - (0 : ℕ)) = u := by change u₀ - 0 = u₀; omega
         rw [h1, h2]
-        exact ⟨intChain.weaklyConnected_refl u, intChain.weaklyConnected_refl u⟩
+        exact ⟨intChainGraph.weaklyConnected_refl u, intChainGraph.weaklyConnected_refl u⟩
       | succ k ih =>
         constructor
-        · refine intChain.weaklyConnected_trans ih.1 (Relation.EqvGen.rel _ _ (Or.inl ?_))
+        · refine intChainGraph.weaklyConnected_trans ih.1 (Relation.EqvGen.rel _ _ (Or.inl ?_))
           exact ⟨⟨u₀ + (k : ℤ), rfl,
             by change u₀ + (k : ℤ) + 1 = u₀ + ((k + 1 : ℕ) : ℤ); omega⟩⟩
-        · refine intChain.weaklyConnected_trans ih.2 (Relation.EqvGen.rel _ _ (Or.inr ?_))
+        · refine intChainGraph.weaklyConnected_trans ih.2 (Relation.EqvGen.rel _ _ (Or.inr ?_))
           exact ⟨⟨u₀ - ((k + 1 : ℕ) : ℤ), rfl,
             by change u₀ - ((k + 1 : ℕ) : ℤ) + 1 = u₀ - (k : ℤ); omega⟩⟩
     let v₀ : ℤ := v
@@ -1054,7 +1108,7 @@ theorem intChain_weakComponent_infinite (u : intChain.Node) :
     · have hv : v = ofInt (u₀ - (k : ℤ)) := by change v₀ = u₀ - k; omega
       exact hv ▸ (hstep k).2
   rw [huniv]
-  have : Infinite intChain.Node := inferInstanceAs (Infinite ℤ)
+  have : Infinite intChainGraph.Node := inferInstanceAs (Infinite ℤ)
   exact Set.infinite_univ
 
 /-- Every two nodes of `infiniteStarGraph` are weakly connected, so every weak component is
@@ -1151,5 +1205,116 @@ theorem infiniteStarGraph_partial_sum_norm_ge_sqrt (N : ℕ) :
     nlinarith
 
 end InfiniteChannelAlgebraTheorems
+
+end AcyclicMultigraph
+
+namespace DirectedMultigraph
+
+/-- If finite partial sums `∑_{e ∈ F} w e • T_e` are uniformly bounded in operator norm by `M`,
+then for any finite set `F` of outgoing channels from a common source `u` with pairwise distinct
+targets and constant weight `c`, `‖c‖ * √|F| ≤ M`. -/
+theorem norm_weight_mul_sqrt_card_le_of_uniform_bound (G : DirectedMultigraph.{u})
+    {w : G.Channel → ℂ} {M : ℝ} (hM : 0 ≤ M)
+    (hbound : ∀ F : Finset G.Channel, ‖∑ e ∈ F, w e • G.channelOp e‖ ≤ M)
+    {u : G.Node} {c : ℂ} (F : Finset G.Channel)
+    (hsrc : ∀ e ∈ F, G.src e = u)
+    (htgt_inj : ∀ e₁ ∈ F, ∀ e₂ ∈ F, G.tgt e₁ = G.tgt e₂ → e₁ = e₂)
+    (hw : ∀ e ∈ F, w e = c) :
+    ‖c‖ * Real.sqrt (F.card : ℝ) ≤ M := by
+  classical
+  let ψ : G.NodeHilbert := ∑ e ∈ F, G.nodeKet (G.tgt e)
+  have hψ_apply : ∀ e ∈ F, ψ (G.tgt e) = 1 := by
+    intro e he
+    rw [lp.coeFn_sum, Finset.sum_apply, Finset.sum_eq_single e]
+    · simp [nodeKet_apply]
+    · intro e' he' hne
+      have hne_tgt : G.tgt e ≠ G.tgt e' := fun h ↦ hne (htgt_inj e' he' e he h.symm)
+      simp [nodeKet_apply, hne_tgt]
+    · intro hnot; exact (hnot he).elim
+  have hnorm_ψ_sq : ‖ψ‖ ^ 2 = (F.card : ℝ) := by
+    have hinner : ⟪ψ, ψ⟫_ℂ = (‖ψ‖ : ℂ) ^ 2 := inner_self_eq_norm_sq_to_K ψ
+    rw [← Complex.ofReal_inj, Complex.ofReal_pow, ← hinner]
+    simp only [ψ, sum_inner, inner_sum]
+    have hdiag : ∀ e ∈ F, ∑ e' ∈ F, ⟪G.nodeKet (G.tgt e'), G.nodeKet (G.tgt e)⟫_ℂ = 1 := by
+      intro e he
+      rw [Finset.sum_eq_single e]
+      · exact G.inner_nodeKet_self _
+      · intro e' he' hne
+        exact G.inner_nodeKet_of_ne (fun h ↦ hne (htgt_inj e' he' e he h))
+      · intro hnot; exact (hnot he).elim
+    rw [Finset.sum_congr rfl hdiag, Finset.sum_const, nsmul_eq_mul, mul_one,
+      Complex.ofReal_natCast]
+  have hnorm_ψ : ‖ψ‖ = Real.sqrt (F.card : ℝ) := by
+    rw [← hnorm_ψ_sq, Real.sqrt_sq (norm_nonneg ψ)]
+  have hact : (∑ e ∈ F, w e • G.channelOp e) ψ = ((F.card : ℂ) * c) • G.nodeKet u := by
+    rw [sum_apply]
+    have hterm : ∀ e ∈ F, (w e • G.channelOp e) ψ = c • G.nodeKet u := by
+      intro e he
+      rw [smul_apply, channelOp, nodeMatrixUnit_apply, hψ_apply e he, one_smul, hw e he, hsrc e he]
+    rw [Finset.sum_congr rfl hterm, Finset.sum_const, ← Nat.cast_smul_eq_nsmul ℂ, smul_smul]
+  have hle : (F.card : ℝ) * ‖c‖ ≤ M * Real.sqrt (F.card : ℝ) := by
+    have hop := (∑ e ∈ F, w e • G.channelOp e).le_opNorm ψ
+    rw [hact, norm_smul, norm_mul, Complex.norm_natCast, G.norm_nodeKet, mul_one, hnorm_ψ] at hop
+    exact hop.trans (mul_le_mul_of_nonneg_right (hbound F) (Real.sqrt_nonneg _))
+  by_cases h0 : F.card = 0
+  · simp [h0, hM]
+  · have hpos : (0 : ℝ) < Real.sqrt (F.card : ℝ) :=
+      Real.sqrt_pos.mpr (Nat.cast_pos.mpr (Nat.pos_of_ne_zero h0))
+    have hsq : (F.card : ℝ) = Real.sqrt (F.card : ℝ) * Real.sqrt (F.card : ℝ) :=
+      (Real.mul_self_sqrt (Nat.cast_nonneg _)).symm
+    have hmul : (‖c‖ * Real.sqrt (F.card : ℝ)) * Real.sqrt (F.card : ℝ) ≤
+        M * Real.sqrt (F.card : ℝ) := by
+      calc
+        (‖c‖ * Real.sqrt (F.card : ℝ)) * Real.sqrt (F.card : ℝ)
+          = (Real.sqrt (F.card : ℝ) * Real.sqrt (F.card : ℝ)) * ‖c‖ := by ring
+        _ = (F.card : ℝ) * ‖c‖ := by rw [← hsq]
+        _ ≤ M * Real.sqrt (F.card : ℝ) := hle
+    exact le_of_mul_le_mul_right hmul hpos
+
+end DirectedMultigraph
+
+namespace AcyclicMultigraph
+
+/-- On `infiniteStarGraph`, the zero weight is the only `Aut`-invariant channel weighting whose
+finite partial sums are uniformly bounded in operator norm. -/
+theorem eq_zero_of_autInvariant_uniform_bound_infiniteStarGraph
+    {w : infiniteStarGraph.Channel → ℂ} {M : ℝ} (hM : 0 ≤ M)
+    (hAut : ∀ (φ : Iso infiniteStarGraph infiniteStarGraph) (e : infiniteStarGraph.Channel),
+      w (φ.channelEquiv e) = w e)
+    (hbound : ∀ F : Finset infiniteStarGraph.Channel,
+      ‖∑ e ∈ F, w e • infiniteStarGraph.channelOp e‖ ≤ M) :
+    ∀ e : infiniteStarGraph.Channel, w e = 0 := by
+  let e0 : infiniteStarGraph.Channel := (0 : ℕ)
+  have hconst : ∀ e : infiniteStarGraph.Channel, w e = w e0 := by
+    intro e
+    let n : ℕ := e
+    let φ : Iso infiniteStarGraph infiniteStarGraph :=
+      { nodeEquiv := (Equiv.optionCongr (Equiv.swap (0 : ℕ) n) : Option ℕ ≃ Option ℕ)
+        channelEquiv := (Equiv.swap (0 : ℕ) n : ℕ ≃ ℕ)
+        src_comm := fun _ ↦ rfl
+        tgt_comm := fun _ ↦ rfl }
+    have h := hAut φ e0
+    change w ((Equiv.swap (0 : ℕ) n) 0) = w e0 at h
+    rw [Equiv.swap_apply_left] at h
+    exact h
+  have hw0 : w e0 = 0 := by
+    by_contra hne
+    have hpos : 0 < ‖w e0‖ := norm_pos_iff.mpr hne
+    obtain ⟨N, hN⟩ := exists_nat_gt (M / ‖w e0‖)
+    let F : Finset infiniteStarGraph.Channel := (Finset.range (N * N) : Finset ℕ)
+    have hle :=
+      infiniteStarGraph.toDirectedMultigraph.norm_weight_mul_sqrt_card_le_of_uniform_bound
+        hM hbound (u := (none : infiniteStarGraph.Node)) (c := w e0) F
+        (fun _ _ ↦ rfl)
+        (fun _ _ _ _ h ↦ Option.some.inj h)
+        (fun e _ ↦ hconst e)
+    have hcard : (F.card : ℝ) = (N : ℝ) * (N : ℝ) := by
+      change ((Finset.range (N * N)).card : ℝ) = (N : ℝ) * (N : ℝ)
+      simp
+    rw [hcard, Real.sqrt_mul_self (Nat.cast_nonneg N)] at hle
+    have hdiv : (N : ℝ) ≤ M / ‖w e0‖ := (le_div_iff₀' hpos).mpr hle
+    linarith
+  intro e
+  rw [hconst e, hw0]
 
 end AcyclicMultigraph

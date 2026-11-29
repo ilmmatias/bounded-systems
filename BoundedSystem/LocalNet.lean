@@ -4,26 +4,21 @@ public import BoundedSystem.HilbertRep
 
 /-!
 This module constructs the Haag–Kastler-style net of local operator algebras `R ↦ 𝒜(R)` over
-regions `R : Set G.Node` of an arbitrary (possibly infinite, uncountable, unbounded-degree)
-directed or acyclic multigraph `G`, acting on `NodeHilbert G = ℓ²(G.Node, ℂ)`:
+regions `R : Set G.Node` of an arbitrary non-finite acyclic directed multigraph, acting on
+`NodeHilbert G = ℓ²(G.Node, ℂ)`:
 
 * `regionGenerators G R` collects the node projections `{P_u | u ∈ R}` together with all internal
   channel operators `{T_e | src e ∈ R ∧ tgt e ∈ R}`, generating the local `⋆`-subalgebra
   `regionAlgebra G R` and its norm-closed local C⋆-subalgebra `regionCStar G R`.
-* Isotony (`regionAlgebra_mono`, `regionCStar_mono`): `R₁ ⊆ R₂` implies `𝒜(R₁) ≤ 𝒜(R₂)`, with
-  `𝒜(∅) = ⊥` and `LocalChannelCStar G ≤ 𝒜(Set.univ)`.
-* Gauge / isomorphism covariance (`Iso.regionAlgebraEquiv`, `Iso.regionCStarEquiv`): every
-  multigraph isomorphism `φ : G₁ ≅ G₂` unitarily intertwines `𝒜(R)` with `𝒜(φ '' R)`, and
+* `R₁ ⊆ R₂` implies `𝒜(R₁) ≤ 𝒜(R₂)`, with `𝒜(∅) = ⊥` and `LocalChannelCStar G ≤ 𝒜(Set.univ)`.
+* Every multigraph isomorphism `φ : G₁ ≅ G₂` unitarily intertwines `𝒜(R)` with `𝒜(φ '' R)`, and
   transports causal-diamond algebras `𝒜(J⁺(u) ∩ J⁻(v))` to `𝒜(J⁺(φ u) ∩ J⁻(φ v))`.
-* Einstein locality (`regionCStar_commute_of_disjoint`,
-  `regionCStar_commute_of_spacelikeSeparated`): operators supported on disjoint—in particular
-  spacelike-separated—regions strictly commute (`[𝒜(R₁), 𝒜(R₂)] = 0`), as do the past, slice, and
-  future algebras of any maximal spacelike slice `S`.
-* Spacelike-classical vs. causal-quantum dichotomy (`isMulCommutative_regionAlgebra_iff`,
-  `isMulCommutative_regionCStar_iff`): on any acyclic multigraph, `𝒜(R)` is commutative if and only
-  if `R` contains no internal directed channel. Consequently, `𝒜(S)` is purely commutative on every
-  spacelike slice `S`, whereas every causal diamond containing a channel is strictly
-  non-commutative.
+* Operators supported on disjoint, in particular spacelike-separated, regions strictly commute
+  (`[𝒜(R₁), 𝒜(R₂)] = 0`), as do the past, slice, and future algebras of any maximal spacelike
+  slice `S`.
+* On any acyclic multigraph, `𝒜(R)` is commutative if and only if `R` contains no internal directed
+  channel. Consequently, `𝒜(S)` is purely commutative on every spacelike slice `S`, whereas every
+  causal diamond containing a channel is strictly non-commutative.
 -/
 
 @[expose] public section

@@ -156,7 +156,7 @@ theorem adjacencyMatrix_apply {n : ℕ} (ℓ : Fin n ≃ G.Node) (i j : Fin n) :
   rfl
 
 /-- Explicit `Finset` filter formula for `A_{ij}` when `G.Channel` is a `Fintype` and `G.Node` has
-decidable equality: `A_{ij} = #{e : G.Channel | G.src e = ℓ i ∧ G.tgt e = ℓ j}`. -/
+decidable equality `A_{ij} = #{e : G.Channel | G.src e = ℓ i ∧ G.tgt e = ℓ j}`. -/
 theorem adjacencyMatrix_apply_eq_card_filter [Fintype G.Channel] [DecidableEq G.Node]
     {n : ℕ} (ℓ : Fin n ≃ G.Node) (i j : Fin n) :
     G.adjacencyMatrix ℓ i j =
@@ -269,8 +269,8 @@ theorem iso_iff_permSimilar_adjacencyMatrix {G₁ G₂ : DirectedMultigraph.{u}}
       tgt_comm := fun e ↦ ((hfib (G₁.src e, G₁.tgt e)) ⟨e, rfl, rfl⟩).2.2 }⟩
 
 /-- For any channel-finite directed multigraph `G`, the `(i, j)` entry of
-`(G.adjacencyMatrix ℓ) ^ k` equals the number of directed walks of
-length `k` from `ℓ i` to `ℓ j`. -/
+`(G.adjacencyMatrix ℓ) ^ k` equals the number of directed walks of length `k` from
+`ℓ i` to `ℓ j`. -/
 theorem adjacencyMatrix_pow_apply [Finite G.Channel] {n : ℕ} (ℓ : Fin n ≃ G.Node)
     (k : ℕ) (i j : Fin n) :
     ((G.adjacencyMatrix ℓ) ^ k) i j = Nat.card (G.WalkOfLength k (ℓ i) (ℓ j)) := by
@@ -385,7 +385,7 @@ end AcyclicMultigraph
 
 namespace DirectedMultigraph
 
-/-- Helper building the `t`-fold iteration of a closed walk `p : G.Walk u u`. -/
+/-- Builder for the `t`-fold iteration of a closed walk `p : G.Walk u u`. -/
 private def iterateClosedWalk {G : DirectedMultigraph.{u}} {u : G.Node} (p : G.Walk u u) :
     ℕ → G.Walk u u
   | 0 => .nil
@@ -403,7 +403,9 @@ theorem isAcyclic_iff_isNilpotent_adjacencyMatrix (G : DirectedMultigraph.{u})
     G.IsAcyclic ↔ IsNilpotent (G.adjacencyMatrix ℓ) := by
   constructor
   · intro hacyc
-    let G' : AcyclicMultigraph.{u} := ⟨G, hacyc⟩
+    have : Finite G.Node := Finite.of_equiv (Fin n) ℓ
+    let G' : AcyclicMultigraph.{u} :=
+      ⟨G, hacyc, G.isAcyclic_orbitQuotient_of_isAcyclic_finite hacyc⟩
     exact ⟨n, G'.adjacencyMatrix_pow_card_eq_zero ℓ⟩
   · rintro ⟨m, hm⟩ u p
     obtain ⟨i, rfl⟩ := ℓ.surjective u
@@ -431,26 +433,125 @@ theorem isAcyclic_iff_isNilpotent_adjacencyMatrix (G : DirectedMultigraph.{u})
 theorem isAcyclic_iff_adjacencyMatrix_pow_eq_zero (G : DirectedMultigraph.{u})
     [Finite G.Channel] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
     G.IsAcyclic ↔ (G.adjacencyMatrix ℓ) ^ n = 0 :=
-  ⟨fun h ↦ (⟨G, h⟩ : AcyclicMultigraph.{u}).adjacencyMatrix_pow_card_eq_zero ℓ,
+  ⟨fun h ↦ by
+      have : Finite G.Node := Finite.of_equiv (Fin n) ℓ
+      exact (⟨G, h, G.isAcyclic_orbitQuotient_of_isAcyclic_finite h⟩ :
+        AcyclicMultigraph.{u}).adjacencyMatrix_pow_card_eq_zero ℓ,
    fun h ↦ (G.isAcyclic_iff_isNilpotent_adjacencyMatrix ℓ).mpr ⟨n, h⟩⟩
 
 end DirectedMultigraph
 
 section PermutationInvariants
 
+/-- Reversing all channels transposes the adjacency matrix over any semiring `R`. -/
+theorem DirectedMultigraph.adjacencyMatrixOver_op (G : DirectedMultigraph.{u}) (R : Type*)
+    [Semiring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    G.op.adjacencyMatrixOver R ℓ = (G.adjacencyMatrixOver R ℓ)ᵀ := by
+  ext i j
+  change (Nat.card (G.op.ChannelBetween (ℓ i) (ℓ j)) : R) =
+    (Nat.card (G.ChannelBetween (ℓ j) (ℓ i)) : R)
+  congr 1
+  exact Nat.card_congr
+    { toFun := fun e ↦ ⟨e.1, e.2.2, e.2.1⟩
+      invFun := fun e ↦ ⟨e.1, e.2.2, e.2.1⟩
+      left_inv := fun _ ↦ rfl
+      right_inv := fun _ ↦ rfl }
+
+/-- Two `n × n` matrices are related by the `S_n × ℤ₂` gauge group if one is permutation-similar
+either to the other or to its transpose. -/
+def PermOrTransposeSimilar {R : Type*} [Semiring R] {n : ℕ}
+    (M₁ M₂ : Matrix (Fin n) (Fin n) R) : Prop :=
+  PermSimilar M₁ M₂ ∨ PermSimilar M₁ M₂ᵀ
+
+theorem permSimilar_transpose_iff {R : Type*} [CommSemiring R] {n : ℕ}
+    {M₁ M₂ : Matrix (Fin n) (Fin n) R} :
+    PermSimilar M₁ᵀ M₂ᵀ ↔ PermSimilar M₁ M₂ := by
+  constructor
+  · rintro ⟨σ, hσ⟩
+    refine ⟨σ, ?_⟩
+    have h := congrArg Matrix.transpose hσ
+    simp only [Matrix.transpose_transpose, Matrix.transpose_mul, permMat_transpose,
+      val_inv_permMatUnit, val_permMatUnit, inv_inv, Matrix.mul_assoc] at h
+    simpa [val_inv_permMatUnit, val_permMatUnit, Matrix.mul_assoc] using h
+  · rintro ⟨σ, hσ⟩
+    refine ⟨σ, ?_⟩
+    have h := congrArg Matrix.transpose hσ
+    simp only [Matrix.transpose_mul, permMat_transpose, val_inv_permMatUnit, val_permMatUnit,
+      inv_inv, Matrix.mul_assoc] at h
+    simpa [val_inv_permMatUnit, val_permMatUnit, Matrix.mul_assoc] using h
+
+theorem DirectedMultigraph.nonempty_symIso_iff_permOrTransposeSimilar
+    {G₁ G₂ : DirectedMultigraph.{u}} [Finite G₁.Channel] [Finite G₂.Channel] {n : ℕ}
+    (ℓ₁ : Fin n ≃ G₁.Node) (ℓ₂ : Fin n ≃ G₂.Node) :
+    Nonempty (SymIso G₁ G₂) ↔
+      PermOrTransposeSimilar (G₁.adjacencyMatrix ℓ₁) (G₂.adjacencyMatrix ℓ₂) := by
+  have h1 := iso_iff_permSimilar_adjacencyMatrix ℓ₁ ℓ₂
+  have h2 := iso_iff_permSimilar_adjacencyMatrix (G₁ := G₁) (G₂ := G₂.op) ℓ₁ ℓ₂
+  have hop : G₂.op.adjacencyMatrix ℓ₂ = (G₂.adjacencyMatrix ℓ₂)ᵀ := by
+    ext i j
+    exact Nat.card_congr
+      { toFun := fun e ↦ ⟨e.1, e.2.2, e.2.1⟩
+        invFun := fun e ↦ ⟨e.1, e.2.2, e.2.1⟩
+        left_inv := fun _ ↦ rfl
+        right_inv := fun _ ↦ rfl }
+  rw [hop] at h2
+  constructor
+  · rintro ⟨φ | φ⟩
+    · exact Or.inl (h1.mp ⟨φ⟩)
+    · exact Or.inr (h2.mp ⟨φ⟩)
+  · rintro (h | h)
+    · obtain ⟨φ⟩ := h1.mpr h
+      exact ⟨Sum.inl φ⟩
+    · obtain ⟨φ⟩ := h2.mpr h
+      exact ⟨Sum.inr φ⟩
+
+/-- Skew-symmetric adjacency encoding `S = A - Aᵀ` over any ring `R`. -/
+noncomputable def DirectedMultigraph.skewAdjacency (G : DirectedMultigraph.{u}) (R : Type*)
+    [Ring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) : Matrix (Fin n) (Fin n) R :=
+  G.adjacencyMatrixOver R ℓ - (G.adjacencyMatrixOver R ℓ)ᵀ
+
+/-- On `S = A - Aᵀ`, time reversal (`S ↦ Sᵀ`) and charge/sign flip (`S ↦ -S`) coincide. -/
+theorem DirectedMultigraph.skewAdjacency_transpose (G : DirectedMultigraph.{u}) (R : Type*)
+    [Ring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    (G.skewAdjacency R ℓ)ᵀ = -G.skewAdjacency R ℓ := by
+  simp [skewAdjacency, Matrix.transpose_sub]
+
+/-- Exact `C ∘ T = id` lock on `S = A - Aᵀ`: `-(Sᵀ) = S`. -/
+theorem DirectedMultigraph.neg_skewAdjacency_transpose (G : DirectedMultigraph.{u}) (R : Type*)
+    [Ring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    -((G.skewAdjacency R ℓ)ᵀ) = G.skewAdjacency R ℓ := by
+  rw [G.skewAdjacency_transpose, neg_neg]
+
+/-- Global edge reversal `G ↦ G.op` acts on `S = A - Aᵀ` as the sign flip `S ↦ -S`. -/
+theorem DirectedMultigraph.skewAdjacency_op (G : DirectedMultigraph.{u}) (R : Type*)
+    [Ring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    G.op.skewAdjacency R ℓ = -G.skewAdjacency R ℓ := by
+  rw [skewAdjacency, G.adjacencyMatrixOver_op R ℓ, Matrix.transpose_transpose, skewAdjacency,
+    neg_sub]
+
 /-- Predicate stating that a family of matrix quantities `F n : Matrix (Fin n) (Fin n) R → α` is
-invariant under permutation similarity `A ↦ P⁻¹ A P`. -/
+invariant under the `S_n × ℤ₂` gauge group (permutation similarity `A ↦ P⁻¹ A P` and transposition
+`A ↦ Aᵀ`). -/
 def IsPermInvariant {R α : Type*} [Semiring R]
     (F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α) : Prop :=
-  ∀ (n : ℕ) (σ : Equiv.Perm (Fin n)) (M : Matrix (Fin n) (Fin n) R),
-    F n (((permMatUnit R σ)⁻¹).val * M * (permMatUnit R σ).val) = F n M
+  (∀ (n : ℕ) (σ : Equiv.Perm (Fin n)) (M : Matrix (Fin n) (Fin n) R),
+    F n (((permMatUnit R σ)⁻¹).val * M * (permMatUnit R σ).val) = F n M) ∧
+  (∀ (n : ℕ) (M : Matrix (Fin n) (Fin n) R), F n Mᵀ = F n M)
 
 theorem IsPermInvariant.eq_of_permSimilar {R α : Type*} [Semiring R]
     {F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α} (hF : IsPermInvariant F)
     {n : ℕ} {M₁ M₂ : Matrix (Fin n) (Fin n) R} (hsim : PermSimilar M₁ M₂) :
     F n M₁ = F n M₂ := by
   rcases hsim with ⟨σ, rfl⟩
-  exact (hF n σ M₁).symm
+  exact (hF.1 n σ M₁).symm
+
+theorem IsPermInvariant.eq_of_permOrTransposeSimilar {R α : Type*} [Semiring R]
+    {F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α} (hF : IsPermInvariant F)
+    {n : ℕ} {M₁ M₂ : Matrix (Fin n) (Fin n) R} (hsim : PermOrTransposeSimilar M₁ M₂) :
+    F n M₁ = F n M₂ := by
+  rcases hsim with hsim | hsim
+  · exact hF.eq_of_permSimilar hsim
+  · exact (hF.eq_of_permSimilar hsim).trans (hF.2 n M₂)
 
 namespace System
 
@@ -477,7 +578,7 @@ theorem evalInvariant_mk {R α : Type*} [Semiring R]
     evalInvariant F hF (mk G) hG = F n (G.adjacencyMatrixOver R ℓ) := by
   unfold evalInvariant
   set G₀ := Quotient.out (mk G)
-  have ⟨φ⟩ : Nonempty (AcyclicMultigraph.Iso G₀ G) :=
+  have ⟨φ⟩ : Nonempty (AcyclicMultigraph.SymIso G₀ G) :=
     Quotient.exact (Quotient.out_eq (mk G))
   have hG₀ : G₀.IsFinite := φ.symm.isFinite_iff.mp hG
   let inst₀ : Fintype G₀.Node := @Fintype.ofFinite _ hG₀.1
@@ -487,7 +588,11 @@ theorem evalInvariant_mk {R α : Type*} [Semiring R]
     rw [@Fintype.card_eq_nat_card G₀.Node inst₀, Nat.card_congr φ.nodeEquiv,
       Nat.card_eq_of_equiv_fin ℓ.symm]
   subst hn
-  exact hF.eq_of_permSimilar (φ.permSimilar_adjacencyMatrixOver R ℓ₀ ℓ)
+  rcases φ with φ | φ
+  · exact hF.eq_of_permSimilar (φ.permSimilar_adjacencyMatrixOver R ℓ₀ ℓ)
+  · have hsim := φ.permSimilar_adjacencyMatrixOver R ℓ₀ ℓ
+    rw [G.toDirectedMultigraph.adjacencyMatrixOver_op R ℓ] at hsim
+    exact hF.eq_of_permOrTransposeSimilar (Or.inr hsim)
 
 end System
 
@@ -560,11 +665,121 @@ theorem permInvariantOnNilpotent_of_labeling_indep {α : Type*}
     rw [(multigraphOfMatrix M).isAcyclic_iff_isNilpotent_adjacencyMatrix ℓ₀,
       adjacencyMatrix_multigraphOfMatrix]
     exact hM
-  let G : AcyclicMultigraph.{0} := ⟨multigraphOfMatrix M, hacyc⟩
+  have : Finite (multigraphOfMatrix M).Node := inferInstanceAs (Finite (Fin n))
+  let G : AcyclicMultigraph.{0} :=
+    ⟨multigraphOfMatrix M, hacyc,
+      (multigraphOfMatrix M).isAcyclic_orbitQuotient_of_isAcyclic_finite hacyc⟩
   have : Nonempty G.Node := inferInstanceAs (Nonempty (Fin n))
   have hfin : G.IsFinite := ⟨inferInstanceAs (Finite (Fin n)), inferInstance⟩
   have hrel := G.toDirectedMultigraph.adjacencyMatrix_relabel_unit ℓ₀ σ
   rw [adjacencyMatrix_multigraphOfMatrix] at hrel
   rw [← hrel, hindep G hfin (σ.trans ℓ₀) ℓ₀, adjacencyMatrix_multigraphOfMatrix]
+
+section SymmetrizedLinkAndFluxGauge
+
+/-- Symmetrized link adjacency matrix `A + Aᵀ` summing `(u, l, v) + (v, l, u)` over each channel
+without privileging a direction. -/
+noncomputable def DirectedMultigraph.symAdjacency (G : DirectedMultigraph.{u}) (R : Type*)
+    [Semiring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) : Matrix (Fin n) (Fin n) R :=
+  G.adjacencyMatrixOver R ℓ + (G.adjacencyMatrixOver R ℓ)ᵀ
+
+/-- `A + Aᵀ` is symmetric (`(A + Aᵀ)ᵀ = A + Aᵀ`). -/
+theorem DirectedMultigraph.symAdjacency_transpose (G : DirectedMultigraph.{u}) (R : Type*)
+    [Semiring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    (G.symAdjacency R ℓ)ᵀ = G.symAdjacency R ℓ := by
+  simp [symAdjacency, Matrix.transpose_add, add_comm]
+
+/-- Global edge reversal `G ↦ G.op` leaves `A + Aᵀ` strictly invariant. -/
+theorem DirectedMultigraph.symAdjacency_op (G : DirectedMultigraph.{u}) (R : Type*)
+    [Semiring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    G.op.symAdjacency R ℓ = G.symAdjacency R ℓ := by
+  rw [symAdjacency, G.adjacencyMatrixOver_op R ℓ, Matrix.transpose_transpose, symAdjacency,
+    add_comm]
+
+/-- Adding the symmetrized link matrix `A + Aᵀ` and the signed-flux matrix `A - Aᵀ` recovers
+`2 • A`. -/
+theorem DirectedMultigraph.symAdjacency_add_skewAdjacency (G : DirectedMultigraph.{u}) (R : Type*)
+    [Ring R] {n : ℕ} (ℓ : Fin n ≃ G.Node) :
+    G.symAdjacency R ℓ + G.skewAdjacency R ℓ = (2 : ℕ) • G.adjacencyMatrixOver R ℓ := by
+  rw [symAdjacency, skewAdjacency, two_nsmul]
+  abel
+
+/-- Full relational-A3 signed-flux similarity (`S_n × ℤ₂ × ℤ₂`): two matrices are equivalent up to
+node permutation `P⁻¹ M P`, endpoint reflection `Mᵀ`, and global signed flux flip `-M`
+(`+1 ↔ -1`). -/
+def SignedFluxSimilar {R : Type*} [Ring R] {n : ℕ}
+    (M₁ M₂ : Matrix (Fin n) (Fin n) R) : Prop :=
+  PermOrTransposeSimilar M₁ M₂ ∨ PermOrTransposeSimilar M₁ (-M₂)
+
+/-- Predicate stating that a matrix functional `F` is invariant under the full `S_n × ℤ₂ × ℤ₂`
+relational-A3 gauge group: node relabeling `P⁻¹ M P`, reflection `Mᵀ`, and global signed
+edge-addition flux flip `-M` (`+1 ↔ -1`). -/
+def IsSignedFluxInvariant {R α : Type*} [Ring R]
+    (F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α) : Prop :=
+  IsPermInvariant F ∧ ∀ (n : ℕ) (M : Matrix (Fin n) (Fin n) R), F n (-M) = F n M
+
+theorem IsSignedFluxInvariant.eq_of_signedFluxSimilar {R α : Type*} [Ring R]
+    {F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α} (hF : IsSignedFluxInvariant F)
+    {n : ℕ} {M₁ M₂ : Matrix (Fin n) (Fin n) R} (hsim : SignedFluxSimilar M₁ M₂) :
+    F n M₁ = F n M₂ := by
+  rcases hsim with h | h
+  · exact hF.1.eq_of_permOrTransposeSimilar h
+  · rw [hF.1.eq_of_permOrTransposeSimilar h, hF.2 n M₂]
+
+/-- Relabeling `G` by `σ` conjugates its signed-flux matrix `S = A - Aᵀ` by `P_σ`. -/
+theorem DirectedMultigraph.skewAdjacency_relabel_unit (G : DirectedMultigraph.{u}) (R : Type*)
+    [CommRing R] [Finite G.Channel] {n : ℕ} (ℓ : Fin n ≃ G.Node) (σ : Equiv.Perm (Fin n)) :
+    G.skewAdjacency R (σ.trans ℓ) =
+      ((permMatUnit R σ)⁻¹).val * G.skewAdjacency R ℓ * (permMatUnit R σ).val := by
+  have hA := G.adjacencyMatrixOver_relabel_unit R ℓ σ
+  have hAT : (G.adjacencyMatrixOver R (σ.trans ℓ))ᵀ =
+      ((permMatUnit R σ)⁻¹).val * (G.adjacencyMatrixOver R ℓ)ᵀ * (permMatUnit R σ).val := by
+    rw [hA]
+    simp only [Matrix.transpose_mul, permMat_transpose, val_inv_permMatUnit, val_permMatUnit,
+      inv_inv, Matrix.mul_assoc]
+  rw [skewAdjacency, hAT, hA, skewAdjacency, Matrix.mul_sub, Matrix.sub_mul]
+
+/-- Any `S_n × ℤ₂` isomorphism `SymIso G₁ G₂` induces a `SignedFluxSimilar` relation between the
+signed-flux matrices `S = A - Aᵀ` (locking reflection `T` and flux sign flip `C`). -/
+theorem DirectedMultigraph.symIso_imp_signedFluxSimilar_skewAdjacency
+    {G₁ G₂ : DirectedMultigraph.{u}} (R : Type*) [CommRing R]
+    [Finite G₁.Channel] [Finite G₂.Channel] {n : ℕ}
+    (ℓ₁ : Fin n ≃ G₁.Node) (ℓ₂ : Fin n ≃ G₂.Node) (φ : SymIso G₁ G₂) :
+    SignedFluxSimilar (G₁.skewAdjacency R ℓ₁) (G₂.skewAdjacency R ℓ₂) := by
+  have hdir : ∀ {A B : DirectedMultigraph.{u}} [Finite A.Channel] [Finite B.Channel]
+      (ψ : Iso A B) (m₁ : Fin n ≃ A.Node) (m₂ : Fin n ≃ B.Node),
+      PermSimilar (A.skewAdjacency R m₁) (B.skewAdjacency R m₂) := by
+    intro A B _ _ ψ m₁ m₂
+    let σ : Equiv.Perm (Fin n) := (m₁.trans ψ.nodeEquiv).trans m₂.symm
+    have hcomp : m₁.trans ψ.nodeEquiv = σ.trans m₂ := by
+      ext i
+      simp [σ]
+    have hmat : A.skewAdjacency R m₁ = B.skewAdjacency R (m₁.trans ψ.nodeEquiv) := by
+      rw [skewAdjacency, skewAdjacency]
+      have hA : A.adjacencyMatrixOver R m₁ = B.adjacencyMatrixOver R (m₁.trans ψ.nodeEquiv) := by
+        ext i j
+        simp only [adjacencyMatrixOver_apply, adjacencyMatrix_apply]
+        exact congrArg (Nat.cast : ℕ → R) (Nat.card_congr (ψ.channelBetweenEquiv _ _))
+      rw [hA]
+    exact PermSimilar.symm ⟨σ, by rw [hmat, hcomp, B.skewAdjacency_relabel_unit R m₂ σ]⟩
+  rcases φ with ψ | ψ
+  · exact Or.inl (Or.inl (hdir ψ ℓ₁ ℓ₂))
+  · have h := hdir ψ ℓ₁ ℓ₂
+    rw [G₂.skewAdjacency_op R ℓ₂] at h
+    exact Or.inr (Or.inl h)
+
+/-- Every `IsSignedFluxInvariant` matrix functional evaluated on `S = A - Aᵀ` is independent of
+labeling, endpoint reflection, and global flux sign (`+1 ↔ -1`), hence descends to a well-defined
+invariant of finite bounded systems. -/
+theorem AcyclicMultigraph.evalSignedFluxInvariant_eq_of_symIso
+    {R α : Type*} [CommRing R] {F : ∀ n : ℕ, Matrix (Fin n) (Fin n) R → α}
+    (hF : IsSignedFluxInvariant F)
+    {G₁ G₂ : AcyclicMultigraph.{u}} [Finite G₁.Channel] [Finite G₂.Channel]
+    {n : ℕ} (ℓ₁ : Fin n ≃ G₁.Node) (ℓ₂ : Fin n ≃ G₂.Node) (φ : SymIso G₁ G₂) :
+    F n (G₁.skewAdjacency R ℓ₁) = F n (G₂.skewAdjacency R ℓ₂) :=
+  hF.eq_of_signedFluxSimilar
+    (DirectedMultigraph.symIso_imp_signedFluxSimilar_skewAdjacency R ℓ₁ ℓ₂ φ)
+
+end SymmetrizedLinkAndFluxGauge
 
 end PermutationInvariants

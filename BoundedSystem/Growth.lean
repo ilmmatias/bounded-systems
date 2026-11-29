@@ -705,8 +705,10 @@ private theorem futureExtendGraph_liftWalk_some (P : Set G.Node) {u : G.Node} :
       cases hnone
 
 /-- Adjoining a fresh future node `none` with incoming channels from any parent subset `P ⊆ G.Node`
-always preserves acyclicity (Axiom 5). -/
-def futureExtend (P : Set G.Node) : AcyclicMultigraph.{u} where
+preserves acyclicity (Axiom 5) and yields an `AcyclicMultigraph` whenever the extended orbit
+quotient remains acyclic. -/
+def futureExtend (P : Set G.Node)
+    (horb : (G.futureExtendGraph P).orbitQuotient.IsAcyclic) : AcyclicMultigraph.{u} where
   toDirectedMultigraph := G.futureExtendGraph P
   acyclic := by
     intro x p
@@ -716,12 +718,13 @@ def futureExtend (P : Set G.Node) : AcyclicMultigraph.{u} where
       obtain ⟨q, hq⟩ := G.futureExtendGraph_liftWalk_some P p rfl
       rw [← hq]
       exact G.acyclic u q
+  orbit_acyclic := horb
 
 /-- For any channel-finite acyclic multigraph `G` with at least one node `u₀`, attaching a new
-future node with `0` incoming channels vs. `1` incoming channel yields non-isomorphic acyclic
+future node with `0` incoming channels vs. `1` incoming channel yields non-isomorphic directed
 multigraphs. -/
 theorem futureExtend_empty_not_iso_singleton [Finite G.Channel] (u₀ : G.Node) :
-    IsEmpty (Iso (G.futureExtend ∅) (G.futureExtend {u₀})) := by
+    IsEmpty (DirectedMultigraph.Iso (G.futureExtendGraph ∅) (G.futureExtendGraph {u₀})) := by
   let _ := Fintype.ofFinite G.Channel
   refine ⟨fun φ ↦ ?_⟩
   have hcard : Fintype.card (G.Channel ⊕ (∅ : Set G.Node)) =
@@ -744,10 +747,10 @@ theorem not_isAutInvariantSubset_singleton_of_moved {φ : Iso G G} {u : G.Node}
   exact hmove hmem
 
 /-- Canonical lifting of any automorphism `φ : Iso G G` to an `Aut(G)`-invariant one-node future
-extension `G.futureExtend P`, fixing the new node `none`. -/
+extension `G.futureExtendGraph P`, fixing the new node `none`. -/
 def Iso.extendFuture {G : AcyclicMultigraph.{u}} {P : Set G.Node}
     (φ : Iso G G) (hP : G.IsAutInvariantSubset P) :
-    Iso (G.futureExtend P) (G.futureExtend P) where
+    DirectedMultigraph.Iso (G.futureExtendGraph P) (G.futureExtendGraph P) where
   nodeEquiv := Equiv.optionCongr φ.nodeEquiv
   channelEquiv := Equiv.sumCongr φ.channelEquiv
     { toFun := fun u ↦ ⟨φ.nodeEquiv u.1, (hP φ u.1).mpr u.2⟩
@@ -769,7 +772,8 @@ def Iso.extendFuture {G : AcyclicMultigraph.{u}} {P : Set G.Node}
 /-- `G₂` is obtained from `G₁` by a single deterministic internal growth step if it is isomorphic
 to an `Aut(G₁)`-invariant one-node future extension of `G₁`. -/
 def IsDetInternalGrowthStep (G₁ G₂ : AcyclicMultigraph.{u}) : Prop :=
-  ∃ P : Set G₁.Node, G₁.IsAutInvariantSubset P ∧ Nonempty (Iso G₂ (G₁.futureExtend P))
+  ∃ P : Set G₁.Node, G₁.IsAutInvariantSubset P ∧
+    Nonempty (DirectedMultigraph.Iso G₂.toDirectedMultigraph (G₁.futureExtendGraph P))
 
 /-- A graph is non-rigid (possesses a non-trivial internal symmetry) if some automorphism moves at
 least one node. -/
@@ -782,8 +786,9 @@ theorem hasNonTrivialAut_of_isDetInternalGrowthStep {G₁ G₂ : AcyclicMultigra
     HasNonTrivialAut G₂ := by
   rcases hstep with ⟨P, hP, ⟨ψ⟩⟩
   rcases hsym with ⟨φ, u, hmove⟩
-  let φ' : Iso (G₁.futureExtend P) (G₁.futureExtend P) := φ.extendFuture hP
-  let x : (G₁.futureExtend P).Node := some u
+  let φ' : DirectedMultigraph.Iso (G₁.futureExtendGraph P) (G₁.futureExtendGraph P) :=
+    φ.extendFuture hP
+  let x : (G₁.futureExtendGraph P).Node := some u
   refine ⟨ψ.trans (φ'.trans ψ.symm), ψ.symm.nodeEquiv x, ?_⟩
   intro heq
   have h1 : ψ.nodeEquiv ((ψ.trans (φ'.trans ψ.symm)).nodeEquiv (ψ.symm.nodeEquiv x)) =
@@ -803,9 +808,10 @@ theorem no_deterministic_symmetry_breaking {G₀ G₁ : AcyclicMultigraph.{u}}
   | tail _ hstep ih => exact hasNonTrivialAut_of_isDetInternalGrowthStep hstep ih
 
 /-- Transporting a one-node future extension along any multigraph isomorphism `φ : G₁ ≅ G₂`
-yields an isomorphism `G₁.futureExtend P ≅ G₂.futureExtend (φ.nodeEquiv '' P)`. -/
+yields an isomorphism `G₁.futureExtendGraph P ≅ G₂.futureExtendGraph (φ.nodeEquiv '' P)`. -/
 def Iso.futureExtendImage {G₁ G₂ : AcyclicMultigraph.{u}} (φ : Iso G₁ G₂) (P : Set G₁.Node) :
-    Iso (G₁.futureExtend P) (G₂.futureExtend (φ.nodeEquiv '' P)) where
+    DirectedMultigraph.Iso (G₁.futureExtendGraph P)
+      (G₂.futureExtendGraph (φ.nodeEquiv '' P)) where
   nodeEquiv := Equiv.optionCongr φ.nodeEquiv
   channelEquiv := Equiv.sumCongr φ.channelEquiv
     { toFun := fun u ↦ ⟨φ.nodeEquiv u.1, ⟨u.1, u.2, rfl⟩⟩
@@ -827,23 +833,29 @@ def Iso.futureExtendImage {G₁ G₂ : AcyclicMultigraph.{u}} (φ : Iso G₁ G�
       rw [φ.tgt_comm]
     · rfl
 
-/-- Attaching a fresh future node to `{u}` vs. `{φ u}` produces isomorphic acyclic multigraphs
+/-- Attaching a fresh future node to `{u}` vs. `{φ u}` produces isomorphic directed multigraphs
 for any automorphism `φ : Iso G G`. -/
 def futureExtend_singleton_iso_of_aut (φ : Iso G G) (u : G.Node) :
-    Iso (G.futureExtend {u}) (G.futureExtend {φ.nodeEquiv u}) := by
+    DirectedMultigraph.Iso (G.futureExtendGraph {u})
+      (G.futureExtendGraph {φ.nodeEquiv u}) := by
   have himg : φ.nodeEquiv '' ({u} : Set G.Node) = {φ.nodeEquiv u} := Set.image_singleton
   exact himg ▸ φ.futureExtendImage {u}
 
-instance instNonemptyFutureExtendNode (P : Set G.Node) :
-    Nonempty (G.futureExtend P).Node :=
+instance instNonemptyFutureExtendNode (P : Set G.Node)
+    (horb : (G.futureExtendGraph P).orbitQuotient.IsAcyclic) :
+    Nonempty (G.futureExtend P horb).Node :=
   ⟨none⟩
 
 /-- In the `BoundedSystem` quotient, single-parent future extensions depend only on the
 `Aut(G)`-orbit of the parent node. -/
-theorem ofGraph_futureExtend_singleton_eq_of_aut (φ : Iso G G) (u : G.Node) :
-    BoundedSystem.ofGraph (G.futureExtend {u}) =
-      BoundedSystem.ofGraph (G.futureExtend {φ.nodeEquiv u}) :=
-  (BoundedSystem.ofGraph_eq_ofGraph_iff _ _).mpr ⟨G.futureExtend_singleton_iso_of_aut φ u⟩
+theorem ofGraph_futureExtend_singleton_eq_of_aut (φ : Iso G G) (u : G.Node)
+    (horb : (G.futureExtendGraph {u}).orbitQuotient.IsAcyclic) :
+    BoundedSystem.ofGraph (G.futureExtend {u} horb) =
+      BoundedSystem.ofGraph (G.futureExtend {φ.nodeEquiv u}
+        ((DirectedMultigraph.isAcyclic_orbitQuotient_iff_of_iso
+          (G.futureExtend_singleton_iso_of_aut φ u)).mp horb)) :=
+  (BoundedSystem.ofGraph_eq_ofGraph_iff _ _).mpr
+    ⟨Sum.inl (G.futureExtend_singleton_iso_of_aut φ u)⟩
 
 end GrowthDeterminismNoGo
 
