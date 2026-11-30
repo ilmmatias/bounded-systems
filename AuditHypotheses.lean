@@ -79,7 +79,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
   for (declName, idx) in env.const2ModIdx.toList do
     if h : idx.toNat < mods.size then
       let modName := mods[idx]
-      if root.isPrefixOf modName && !isPrivateName declName then
+      if root.isPrefixOf modName && !isPrivateName declName && !declName.isInternalDetail then
         if let some (.thmInfo info) := env.find? declName then
           checked := checked + 1
           let (localForbidden, localSide, localData) ←
