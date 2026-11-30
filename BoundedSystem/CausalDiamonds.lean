@@ -387,8 +387,14 @@ theorem localizedSubalgebra_subset_algComplement {P Q : B.Alg}
             smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
     _ = a * b := by rw [← ha, ← hb]
 
-theorem localizedSubalgebra_zero (h0 : IsProjection (0 : B.Alg)) :
-    B.localizedSubalgebra 0 h0 = ⊥ := by
+theorem isProjection_zero : IsProjection (0 : B.Alg) :=
+  ⟨mul_zero 0, by change star (0 : B.Alg) = 0; exact star_zero B.Alg⟩
+
+theorem isProjection_one : IsProjection (1 : B.Alg) :=
+  ⟨mul_one 1, by change star (1 : B.Alg) = 1; exact star_one B.Alg⟩
+
+theorem localizedSubalgebra_zero :
+    B.localizedSubalgebra 0 B.isProjection_zero = ⊥ := by
   apply le_antisymm
   · rintro a ⟨c, hla, _⟩
     rw [sub_zero, one_mul] at hla
@@ -396,8 +402,8 @@ theorem localizedSubalgebra_zero (h0 : IsProjection (0 : B.Alg)) :
     exact (⊥ : StarSubalgebra ℂ B.Alg).algebraMap_mem' c
   · exact bot_le
 
-theorem localizedSubalgebra_one (h1 : IsProjection (1 : B.Alg)) :
-    B.localizedSubalgebra 1 h1 = ⊤ := by
+theorem localizedSubalgebra_one :
+    B.localizedSubalgebra 1 B.isProjection_one = ⊤ := by
   apply top_unique
   intro a _
   exact ⟨0, by rw [sub_self, zero_mul, smul_zero], by rw [sub_self, mul_zero, smul_zero]⟩

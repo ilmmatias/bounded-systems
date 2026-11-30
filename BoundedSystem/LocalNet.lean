@@ -109,34 +109,26 @@ theorem futureLayerNet_mapFlipAut : B.futureLayerNet.mapFlipAut = B.pastLayerNet
           (B.flipAut_futureRegionProj I)
 
 @[simp]
-theorem pastLayerNet_empty : B.pastLayerNet.region ∅ = ⊥ := by
-  have h0 : IsProjection (0 : B.Alg) :=
-    ⟨mul_zero 0, by change star (0 : B.Alg) = 0; exact star_zero B.Alg⟩
-  exact (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj ∅) h0
-    B.pastRegionProj_empty).trans (B.localizedSubalgebra_zero h0)
+theorem pastLayerNet_empty : B.pastLayerNet.region ∅ = ⊥ :=
+  (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj ∅) B.isProjection_zero
+    B.pastRegionProj_empty).trans B.localizedSubalgebra_zero
 
 @[simp]
-theorem futureLayerNet_empty : B.futureLayerNet.region ∅ = ⊥ := by
-  have h0 : IsProjection (0 : B.Alg) :=
-    ⟨mul_zero 0, by change star (0 : B.Alg) = 0; exact star_zero B.Alg⟩
-  exact (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj ∅) h0
-    B.futureRegionProj_empty).trans (B.localizedSubalgebra_zero h0)
+theorem futureLayerNet_empty : B.futureLayerNet.region ∅ = ⊥ :=
+  (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj ∅) B.isProjection_zero
+    B.futureRegionProj_empty).trans B.localizedSubalgebra_zero
 
 @[simp]
 theorem pastLayerNet_range_causalDepth :
-    B.pastLayerNet.region (Finset.range B.causalDepth) = ⊤ := by
-  have h1 : IsProjection (1 : B.Alg) :=
-    ⟨mul_one 1, by change star (1 : B.Alg) = 1; exact star_one B.Alg⟩
-  exact (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj _) h1
-    B.pastRegionProj_range_causalDepth).trans (B.localizedSubalgebra_one h1)
+    B.pastLayerNet.region (Finset.range B.causalDepth) = ⊤ :=
+  (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj _) B.isProjection_one
+    B.pastRegionProj_range_causalDepth).trans B.localizedSubalgebra_one
 
 @[simp]
 theorem futureLayerNet_range_causalDepth :
-    B.futureLayerNet.region (Finset.range B.causalDepth) = ⊤ := by
-  have h1 : IsProjection (1 : B.Alg) :=
-    ⟨mul_one 1, by change star (1 : B.Alg) = 1; exact star_one B.Alg⟩
-  exact (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj _) h1
-    B.futureRegionProj_range_causalDepth).trans (B.localizedSubalgebra_one h1)
+    B.futureLayerNet.region (Finset.range B.causalDepth) = ⊤ :=
+  (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj _) B.isProjection_one
+    B.futureRegionProj_range_causalDepth).trans B.localizedSubalgebra_one
 
 theorem pastLayerProj_mem_pastLayerNet (k : ℕ) :
     B.pastLayerProj k ∈ B.pastLayerNet.region {k} := by
