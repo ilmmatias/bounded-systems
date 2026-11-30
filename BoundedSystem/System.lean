@@ -11,10 +11,13 @@ This module defines `BoundedSystem` from Axioms 1–5:
 
 - `Alg`: the unital C⋆-algebra of internal observables (Axiom 1), nontrivial so that `1 ≠ 0`
   distinguishes a bounded system from the null system (Axiom 2).
-- `flipAut` (`T`), `signAut` (`C`), and `uniform_scale`: two involutive `*-automorphisms` of `Alg`
-  generating the Klein four-group `ℤ₂ × ℤ₂` (`flipAut fwd = bwd`, `signAut fwd = -fwd`), proved to
-  commute on all of `Alg` from `generated`, together with a uniform lower scale on non-vanishing
-  powers of `fwd` ruling out decaying weights that would distinguish nodes (Axiom 3).
+- `flipAut` (`T`), `signAut` (`C`), `uniform_scale`, `power_scaled_partial_isometry`, and
+  `trivial_center`: two involutive `*-automorphisms` generating `ℤ₂ × ℤ₂` (`flipAut fwd = bwd`,
+  `signAut fwd = -fwd`, proved to commute on all of `Alg` from `generated`), a uniform lower scale
+  on non-vanishing powers of `fwd`, uniform `k`-step bond strength
+  `fwd ^ k * bwd ^ k * fwd ^ k = ‖fwd ^ k‖² • fwd ^ k` (forcing
+  `spectrum ℂ (bwd ^ k * fwd ^ k) ⊆ {0, ‖fwd ^ k‖²}`), and trivial center `Z(Alg) = ℂ · 1`
+  (Axioms 1 and 3).
 - `fwd`: the internal directed communication generator, with `StarAlgebra.elemental ℂ fwd = ⊤`
   (Axiom 4) and `1 - z • fwd` invertible for every `z : ℂ` (Axiom 5).
 - Nilpotency and non-commutativity: `B.isNilpotent_fwd`, minimal `B.causalDepth`, and
@@ -58,6 +61,14 @@ structure BoundedSystem : Type (u + 1) where
   /-- Uniform interaction scale (Axiom 3): non-vanishing powers of `fwd` admit a positive
   exponential lower bound, ruling out decaying edge weights that would distinguish nodes. -/
   uniform_scale : ∃ c : ℝ, 0 < c ∧ ∀ k : ℕ, fwd ^ k ≠ 0 → c ^ k ≤ ‖fwd ^ k‖
+  /-- Uniform `k`-step bond strength (Axiom 3): every power `fwd ^ k` is a scaled partial isometry,
+  so all active `k`-step causal paths share the single singular value `‖fwd ^ k‖` while still
+  allowing non-commuting mixing angles (`‖fwd ^ k‖ < ‖fwd‖ ^ k`). -/
+  power_scaled_partial_isometry :
+    ∀ k : ℕ, fwd ^ k * star (fwd ^ k) * fwd ^ k = ((‖fwd ^ k‖ ^ 2 : ℝ) : ℂ) • fwd ^ k
+  /-- Trivial center (Axioms 1 and 3): every central element of `Alg` is a scalar multiple of `1`,
+  ruling out distinguishable superselection sectors and `c₀`-direct sums. -/
+  trivial_center : ∀ z : Alg, (∀ x : Alg, Commute z x) → ∃ c : ℂ, z = c • (1 : Alg)
   /-- `Alg` is internally generated as a unital C⋆-algebra by `fwd` (Axioms 1 and 4). -/
   generated : StarAlgebra.elemental ℂ fwd = ⊤
   /-- Acyclicity: `1 - z • fwd` is invertible for every complex coupling `z` (Axiom 5). -/
@@ -403,6 +414,229 @@ theorem not_commute_symGen_fluxGen_of_fwd_ne_zero (hne : B.fwd ≠ 0) :
   intro h
   exact hne (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp h)
 
+/-- Any observable commuting with both `B.fwd` and `B.bwd` is central, hence a scalar multiple
+of `1`. -/
+theorem exists_smul_one_of_commute_fwd_bwd {z : B.Alg}
+    (hf : Commute z B.fwd) (hb : Commute z B.bwd) :
+    ∃ c : ℂ, z = c • (1 : B.Alg) := by
+  let S : StarSubalgebra ℂ B.Alg :=
+    { carrier := { x : B.Alg | Commute z x ∧ Commute z (star x) }
+      mul_mem' := fun {a b} ha hb' ↦ by
+        refine ⟨ha.1.mul_right hb'.1, ?_⟩
+        rw [star_mul]
+        exact hb'.2.mul_right ha.2
+      one_mem' := by
+        refine ⟨Commute.one_right z, ?_⟩
+        rw [star_one]
+        exact Commute.one_right z
+      add_mem' := fun {a b} ha hb' ↦ by
+        refine ⟨ha.1.add_right hb'.1, ?_⟩
+        rw [star_add]
+        exact ha.2.add_right hb'.2
+      zero_mem' := by
+        refine ⟨Commute.zero_right z, ?_⟩
+        rw [star_zero]
+        exact Commute.zero_right z
+      algebraMap_mem' := fun c ↦ by
+        refine ⟨?_, ?_⟩
+        · change z * algebraMap ℂ B.Alg c = algebraMap ℂ B.Alg c * z
+          exact (Algebra.commutes c z).symm
+        · rw [Algebra.algebraMap_eq_smul_one, star_smul, star_one, ← Algebra.algebraMap_eq_smul_one]
+          change z * algebraMap ℂ B.Alg (star c) = algebraMap ℂ B.Alg (star c) * z
+          exact (Algebra.commutes (star c) z).symm
+      star_mem' := fun {a} ha ↦ by
+        refine ⟨ha.2, ?_⟩
+        rw [star_star]
+        exact ha.1 }
+  have hfwd : B.fwd ∈ S := ⟨hf, hb⟩
+  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.fwd} : Set B.Alg) ≤ S := by
+    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
+    exact hfwd
+  have hclosed : IsClosed (S : Set B.Alg) := by
+    have h1 : IsClosed { x : B.Alg | z * x = x * z } :=
+      isClosed_eq (continuous_const.mul continuous_id) (continuous_id.mul continuous_const)
+    have h2 : IsClosed { x : B.Alg | z * star x = star x * z } :=
+      isClosed_eq (continuous_const.mul continuous_star) (continuous_star.mul continuous_const)
+    exact h1.inter h2
+  have hle_elem : StarAlgebra.elemental ℂ B.fwd ≤ S :=
+    StarSubalgebra.topologicalClosure_minimal hle_adjoin hclosed
+  apply B.trivial_center z
+  intro x
+  have hx : x ∈ S := by
+    have hmem : x ∈ StarAlgebra.elemental ℂ B.fwd := by
+      rw [B.generated]
+      trivial
+    exact hle_elem hmem
+  exact hx.1
+
+/-- Level-1 specialization (`k = 1`): `B.fwd * B.bwd * B.fwd = ‖B.fwd‖² • B.fwd`. -/
+theorem scaled_partial_isometry :
+    B.fwd * B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd := by
+  have h := B.power_scaled_partial_isometry 1
+  rw [pow_one, star_fwd] at h
+  exact h
+
+/-- Depth-2 CAR rigidity: whenever `B.fwd ^ 2 = 0`, the anticommutator equals `‖B.fwd‖² • 1`,
+ruling out multi-block or `c₀`-direct-sum constructions with distinct block weights. -/
+theorem bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
+    B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+  have hsq : B.fwd * B.fwd = 0 := by rwa [sq] at h2
+  have hb2 : B.bwd * B.bwd = 0 := by
+    have h := congrArg star hsq
+    simpa [star_mul] using h
+  have hcf : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.fwd := by
+    change (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
+      B.fwd * (B.bwd * B.fwd + B.fwd * B.bwd)
+    rw [add_mul, mul_add, mul_assoc B.bwd, hsq, mul_zero, zero_add,
+      ← mul_assoc B.fwd B.fwd, hsq, zero_mul, add_zero, mul_assoc]
+  have hcb : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.bwd := by
+    change (B.bwd * B.fwd + B.fwd * B.bwd) * B.bwd =
+      B.bwd * (B.bwd * B.fwd + B.fwd * B.bwd)
+    rw [add_mul, mul_add, mul_assoc B.fwd, hb2, mul_zero, add_zero,
+      ← mul_assoc B.bwd B.bwd, hb2, zero_mul, zero_add, mul_assoc]
+  rcases B.exists_smul_one_of_commute_fwd_bwd hcf hcb with ⟨c, hc⟩
+  by_cases hf : B.fwd = 0
+  · simp [bwd, hf]
+  · have hmul : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd = c • B.fwd := by
+      rw [hc, smul_mul_assoc, one_mul]
+    have hlhs : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
+        ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd := by
+      rw [add_mul, mul_assoc B.bwd, hsq, mul_zero, zero_add, B.scaled_partial_isometry]
+    have heq : (c - ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)) • B.fwd = 0 := by
+      rw [sub_smul, ← hmul, hlhs, sub_self]
+    have hc_eq : c = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) :=
+      sub_eq_zero.mp ((smul_eq_zero.mp heq).resolve_right hf)
+    rwa [hc_eq] at hc
+
+/-- Adjoint scaled partial-isometry law for every power `k`. -/
+theorem bwd_pow_mul_fwd_pow_mul_bwd_pow (k : ℕ) :
+    B.bwd ^ k * B.fwd ^ k * B.bwd ^ k = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.bwd ^ k := by
+  have h := congrArg star (B.power_scaled_partial_isometry k)
+  simp only [star_mul, star_smul, star_pow, star_fwd, star_bwd, mul_assoc,
+    Complex.star_def, Complex.conj_ofReal] at h
+  simpa [mul_assoc] using h
+
+/-- Adjoint scaled partial-isometry law (`k = 1`): `B.bwd * B.fwd * B.bwd = ‖B.fwd‖² • B.bwd`. -/
+theorem bwd_mul_fwd_mul_bwd :
+    B.bwd * B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.bwd := by
+  have h := B.bwd_pow_mul_fwd_pow_mul_bwd_pow 1
+  rw [pow_one, pow_one] at h
+  exact h
+
+/-- For every `k`, `B.bwd ^ k * B.fwd ^ k` is a scaled orthogonal projection. -/
+theorem bwd_pow_mul_fwd_pow_sq (k : ℕ) :
+    (B.bwd ^ k * B.fwd ^ k) * (B.bwd ^ k * B.fwd ^ k) =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (B.bwd ^ k * B.fwd ^ k) := by
+  have hpi : B.fwd ^ k * B.bwd ^ k * B.fwd ^ k =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k := by
+    have h := B.power_scaled_partial_isometry k
+    rw [star_pow, star_fwd] at h
+    exact h
+  calc
+    (B.bwd ^ k * B.fwd ^ k) * (B.bwd ^ k * B.fwd ^ k)
+      = B.bwd ^ k * (B.fwd ^ k * B.bwd ^ k * B.fwd ^ k) := by simp only [mul_assoc]
+    _ = B.bwd ^ k * (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k) := by rw [hpi]
+    _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (B.bwd ^ k * B.fwd ^ k) := by rw [mul_smul_comm]
+
+/-- For every `k`, `B.fwd ^ k * B.bwd ^ k` is a scaled orthogonal projection. -/
+theorem fwd_pow_mul_bwd_pow_sq (k : ℕ) :
+    (B.fwd ^ k * B.bwd ^ k) * (B.fwd ^ k * B.bwd ^ k) =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (B.fwd ^ k * B.bwd ^ k) := by
+  have hpi : B.fwd ^ k * B.bwd ^ k * B.fwd ^ k =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k := by
+    have h := B.power_scaled_partial_isometry k
+    rw [star_pow, star_fwd] at h
+    exact h
+  calc
+    (B.fwd ^ k * B.bwd ^ k) * (B.fwd ^ k * B.bwd ^ k)
+      = (B.fwd ^ k * B.bwd ^ k * B.fwd ^ k) * B.bwd ^ k := by simp only [mul_assoc]
+    _ = (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k) * B.bwd ^ k := by rw [hpi]
+    _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (B.fwd ^ k * B.bwd ^ k) := by rw [smul_mul_assoc]
+
+/-- `B.bwd * B.fwd` is a scaled orthogonal projection: `(bwd * fwd)² = ‖fwd‖² • (bwd * fwd)`. -/
+theorem bwd_mul_fwd_sq :
+    (B.bwd * B.fwd) * (B.bwd * B.fwd) = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd * B.fwd) := by
+  have h := B.bwd_pow_mul_fwd_pow_sq 1
+  rw [pow_one, pow_one] at h
+  exact h
+
+/-- `B.fwd * B.bwd` is a scaled orthogonal projection: `(fwd * bwd)² = ‖fwd‖² • (fwd * bwd)`. -/
+theorem fwd_mul_bwd_sq :
+    (B.fwd * B.bwd) * (B.fwd * B.bwd) = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.fwd * B.bwd) := by
+  have h := B.fwd_pow_mul_bwd_pow_sq 1
+  rw [pow_one, pow_one] at h
+  exact h
+
+/-- Spectral rigidity of every `k`-step Gram operator:
+`spectrum ℂ (B.bwd ^ k * B.fwd ^ k) ⊆ {0, ‖B.fwd ^ k‖²}`. -/
+theorem spectrum_bwd_pow_mul_fwd_pow_subset (k : ℕ) :
+    spectrum ℂ (B.bwd ^ k * B.fwd ^ k) ⊆ ({0, ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ)} : Set ℂ) := by
+  intro μ hμ
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+  by_contra hne
+  rw [not_or] at hne
+  rcases hne with ⟨hμ0, hμc⟩
+  set c : ℂ := ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ)
+  set x : B.Alg := B.bwd ^ k * B.fwd ^ k
+  have hmc : μ - c ≠ 0 := sub_ne_zero.mpr hμc
+  have hx2 : x * x = c • x := B.bwd_pow_mul_fwd_pow_sq k
+  have hcoeff : μ * (μ⁻¹ * (μ - c)⁻¹) - μ⁻¹ - μ⁻¹ * (μ - c)⁻¹ * c = 0 := by
+    have h1 : μ * (μ⁻¹ * (μ - c)⁻¹) = (μ - c)⁻¹ := by
+      rw [← mul_assoc, mul_inv_cancel₀ hμ0, one_mul]
+    have h2 : (μ - c)⁻¹ - μ⁻¹ * (μ - c)⁻¹ * c = μ⁻¹ := by
+      calc
+        (μ - c)⁻¹ - μ⁻¹ * (μ - c)⁻¹ * c
+          = μ⁻¹ * (μ - c)⁻¹ * μ - μ⁻¹ * (μ - c)⁻¹ * c := by
+              rw [mul_right_comm μ⁻¹ (μ - c)⁻¹ μ, inv_mul_cancel₀ hμ0, one_mul]
+        _ = μ⁻¹ * (μ - c)⁻¹ * (μ - c) := by rw [← mul_sub]
+        _ = μ⁻¹ := by rw [mul_assoc, inv_mul_cancel₀ hmc, mul_one]
+    rw [h1, sub_right_comm, h2, sub_self]
+  let inv : B.Alg := μ⁻¹ • (1 : B.Alg) + (μ⁻¹ * (μ - c)⁻¹) • x
+  have hmul_r : (algebraMap ℂ B.Alg μ - x) * inv = 1 := by
+    rw [Algebra.algebraMap_eq_smul_one, sub_mul, mul_add, mul_add,
+      smul_mul_smul_comm, mul_one, mul_inv_cancel₀ hμ0, one_smul,
+      smul_mul_smul_comm, one_mul, mul_smul_comm, mul_one,
+      mul_smul_comm, hx2, smul_smul]
+    have hcomb :
+        (μ * (μ⁻¹ * (μ - c)⁻¹)) • x - (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x) =
+          (μ * (μ⁻¹ * (μ - c)⁻¹) - μ⁻¹ - μ⁻¹ * (μ - c)⁻¹ * c) • x := by
+      rw [sub_smul, sub_smul, sub_add_eq_sub_sub]
+    calc
+      (1 + (μ * (μ⁻¹ * (μ - c)⁻¹)) • x) -
+          (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x)
+        = 1 + ((μ * (μ⁻¹ * (μ - c)⁻¹)) • x -
+            (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x)) := by abel
+      _ = 1 + (μ * (μ⁻¹ * (μ - c)⁻¹) - μ⁻¹ - μ⁻¹ * (μ - c)⁻¹ * c) • x := by rw [hcomb]
+      _ = 1 := by rw [hcoeff, zero_smul, add_zero]
+  have hmul_l : inv * (algebraMap ℂ B.Alg μ - x) = 1 := by
+    rw [Algebra.algebraMap_eq_smul_one, mul_sub, add_mul, add_mul,
+      smul_mul_smul_comm, one_mul, inv_mul_cancel₀ hμ0, one_smul,
+      smul_mul_smul_comm, mul_one, smul_mul_assoc, one_mul,
+      smul_mul_assoc, hx2, smul_smul]
+    have hcoeff' : (μ⁻¹ * (μ - c)⁻¹) * μ - μ⁻¹ - (μ⁻¹ * (μ - c)⁻¹) * c = 0 := by
+      rw [mul_comm (μ⁻¹ * (μ - c)⁻¹) μ]
+      exact hcoeff
+    have hcomb :
+        ((μ⁻¹ * (μ - c)⁻¹) * μ) • x - (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x) =
+          ((μ⁻¹ * (μ - c)⁻¹) * μ - μ⁻¹ - (μ⁻¹ * (μ - c)⁻¹) * c) • x := by
+      rw [sub_smul, sub_smul, sub_add_eq_sub_sub]
+    calc
+      (1 + ((μ⁻¹ * (μ - c)⁻¹) * μ) • x) -
+          (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x)
+        = 1 + (((μ⁻¹ * (μ - c)⁻¹) * μ) • x -
+            (μ⁻¹ • x + ((μ⁻¹ * (μ - c)⁻¹) * c) • x)) := by abel
+      _ = 1 + ((μ⁻¹ * (μ - c)⁻¹) * μ - μ⁻¹ - (μ⁻¹ * (μ - c)⁻¹) * c) • x := by rw [hcomb]
+      _ = 1 := by rw [hcoeff', zero_smul, add_zero]
+  rw [spectrum.mem_iff] at hμ
+  exact hμ ⟨⟨algebraMap ℂ B.Alg μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
+
+/-- Spectral rigidity of the 1-step Gram operator: `spectrum ℂ (B.bwd * B.fwd) ⊆ {0, ‖B.fwd‖²}`. -/
+theorem spectrum_bwd_mul_fwd_subset :
+    spectrum ℂ (B.bwd * B.fwd) ⊆ ({0, ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)} : Set ℂ) := by
+  have h := B.spectrum_bwd_pow_mul_fwd_pow_subset 1
+  rw [pow_one, pow_one] at h
+  exact h
+
 /-- Canonical communication-free bounded system (`Alg = ℂ`, `fwd = 0`), witnessing consistency of
 Axioms 1–5. -/
 noncomputable def trivial : BoundedSystem.{0} where
@@ -422,6 +656,11 @@ noncomputable def trivial : BoundedSystem.{0} where
     cases k with
     | zero => simp
     | succ k => exact absurd (zero_pow (Nat.succ_ne_zero k)) hk⟩
+  power_scaled_partial_isometry k := by
+    cases k with
+    | zero => simp
+    | succ k => simp [zero_pow (Nat.succ_ne_zero k)]
+  trivial_center z _ := ⟨z, by simp⟩
   generated := by
     apply top_unique
     intro c _
