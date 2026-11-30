@@ -261,6 +261,99 @@ theorem fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj
         rw [← mul_assoc, mul_inv_cancel₀ hr2_ne, one_mul]
       _ = ‖B.fwd‖ ^ 2 := by rw [hinv, mul_one]
 
+/-- All-order `(j, k)` quantum-mixing dichotomy: if `B.sourceProj j` and `B.targetProj k`
+commute, then either `B.fwd ^ (j + k) = 0` or `‖B.fwd ^ (j + k)‖ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖`. -/
+theorem fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj {j k : ℕ}
+    (hcomm : Commute (B.sourceProj j) (B.targetProj k)) :
+    B.fwd ^ (j + k) = 0 ∨ ‖B.fwd ^ (j + k)‖ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ := by
+  by_cases hjk : B.fwd ^ (j + k) = 0
+  · exact Or.inl hjk
+  · right
+    have hj : B.fwd ^ j ≠ 0 := by
+      intro h0
+      exact hjk (by rw [pow_add, h0, zero_mul])
+    have hk : B.fwd ^ k ≠ 0 := by
+      intro h0
+      exact hjk (by rw [pow_add, h0, mul_zero])
+    have hrj_pos : 0 < ‖B.fwd ^ j‖ := norm_pos_iff.mpr hj
+    have hrk_pos : 0 < ‖B.fwd ^ k‖ := norm_pos_iff.mpr hk
+    have hrj_ne : ‖B.fwd ^ j‖ ≠ 0 := hrj_pos.ne'
+    have hrk_ne : ‖B.fwd ^ k‖ ≠ 0 := hrk_pos.ne'
+    let V : B.Alg := ((‖B.fwd ^ j‖⁻¹ : ℝ) : ℂ) • B.fwd ^ j
+    let W : B.Alg := ((‖B.fwd ^ k‖⁻¹ : ℝ) : ℂ) • B.fwd ^ k
+    have hVstarV : star V * V = B.sourceProj j := by
+      rw [sourceProj, star_smul, Complex.star_def, Complex.conj_ofReal, star_pow, star_fwd,
+        smul_mul_smul_comm]
+      congr 1
+      rw [← Complex.ofReal_mul, ← sq, inv_pow]
+    have hWWstar : W * star W = B.targetProj k := by
+      rw [targetProj, star_smul, Complex.star_def, Complex.conj_ofReal, star_pow, star_fwd,
+        smul_mul_smul_comm]
+      congr 1
+      rw [← Complex.ofReal_mul, ← sq, inv_pow]
+    have hQW : B.targetProj k * W = W := by
+      rw [mul_smul_comm, B.targetProj_mul_fwd_pow k]
+    let X : B.Alg := star (V * W) * (V * W)
+    have hX_eq : X = star W * B.sourceProj j * W := by
+      change star (V * W) * (V * W) = star W * B.sourceProj j * W
+      rw [star_mul, ← hVstarV]
+      simp only [mul_assoc]
+    have hX_idem : X * X = X := by
+      calc
+        X * X
+          = (star W * B.sourceProj j * W) * (star W * B.sourceProj j * W) := by rw [hX_eq]
+        _ = star W * B.sourceProj j * (W * star W) * B.sourceProj j * W := by
+            simp only [mul_assoc]
+        _ = star W * (B.sourceProj j * B.targetProj k) * B.sourceProj j * W := by
+            rw [hWWstar]
+            simp only [mul_assoc]
+        _ = star W * B.targetProj k * (B.sourceProj j * B.sourceProj j) * W := by
+            rw [hcomm.eq]
+            simp only [mul_assoc]
+        _ = star W * (B.targetProj k * B.sourceProj j) * W := by
+            rw [B.sourceProj_mul_self j]
+            simp only [mul_assoc]
+        _ = star W * B.sourceProj j * (B.targetProj k * W) := by
+            rw [← hcomm.eq]
+            simp only [mul_assoc]
+        _ = star W * B.sourceProj j * W := by rw [hQW]
+        _ = X := hX_eq.symm
+    have hX_star : star X = X := by
+      change star (star (V * W) * (V * W)) = star (V * W) * (V * W)
+      rw [star_mul, star_star]
+    have hX_norm : ‖X‖ = ‖V * W‖ * ‖V * W‖ := CStarRing.norm_star_mul_self
+    have hX_sq : ‖X‖ * ‖X‖ = ‖X‖ := by
+      calc
+        ‖X‖ * ‖X‖ = ‖star X * X‖ := (CStarRing.norm_star_mul_self).symm
+        _ = ‖X * X‖ := by rw [hX_star]
+        _ = ‖X‖ := by rw [hX_idem]
+    have hVW_eq : V * W = (((‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ : ℝ)⁻¹ : ℝ) : ℂ) • B.fwd ^ (j + k) := by
+      rw [smul_mul_smul_comm, ← pow_add]
+      congr 1
+      rw [← Complex.ofReal_mul, mul_inv_rev, mul_comm]
+    have hVW_ne : V * W ≠ 0 := by
+      rw [hVW_eq]
+      exact smul_ne_zero
+        (Complex.ofReal_ne_zero.mpr (inv_ne_zero (mul_ne_zero hrj_ne hrk_ne))) hjk
+    have hX_ne : ‖X‖ ≠ 0 := by
+      rw [hX_norm]
+      exact mul_ne_zero (norm_ne_zero_iff.mpr hVW_ne) (norm_ne_zero_iff.mpr hVW_ne)
+    have hX_one : ‖X‖ = 1 := mul_left_cancel₀ hX_ne (by simpa [mul_one] using hX_sq)
+    have hVW_norm : ‖V * W‖ = 1 := by
+      have hsq1 : ‖V * W‖ * ‖V * W‖ = 1 := by rw [← hX_norm, hX_one]
+      nlinarith [norm_nonneg (V * W)]
+    have hVW_norm_eq : ‖V * W‖ = (‖B.fwd ^ j‖ * ‖B.fwd ^ k‖)⁻¹ * ‖B.fwd ^ (j + k)‖ := by
+      rw [hVW_eq, norm_smul, Complex.norm_real,
+        Real.norm_of_nonneg (inv_nonneg.mpr (mul_nonneg hrj_pos.le hrk_pos.le))]
+    have hinv : (‖B.fwd ^ j‖ * ‖B.fwd ^ k‖)⁻¹ * ‖B.fwd ^ (j + k)‖ = 1 := by
+      rw [← hVW_norm_eq, hVW_norm]
+    have hprod_ne : ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ ≠ 0 := mul_ne_zero hrj_ne hrk_ne
+    calc
+      ‖B.fwd ^ (j + k)‖ = (‖B.fwd ^ j‖ * ‖B.fwd ^ k‖) *
+          ((‖B.fwd ^ j‖ * ‖B.fwd ^ k‖)⁻¹ * ‖B.fwd ^ (j + k)‖) := by
+        rw [← mul_assoc, mul_inv_cancel₀ hprod_ne, one_mul]
+      _ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ := by rw [hinv, mul_one]
+
 /-- Quantum mixing theorem: any system with `B.fwd ^ 2 ≠ 0` and strict sub-multiplicativity
 `‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has non-commuting source and target projections. -/
 theorem not_commute_proj_of_norm_fwd_sq_lt (h2 : B.fwd ^ 2 ≠ 0)

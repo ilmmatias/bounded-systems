@@ -3,16 +3,19 @@ module
 public import BoundedSystem.LocalNet
 
 /-!
-This module develops commutator derivations `adOp H` and iterated norm bounds on a normed algebra
-and on `B.Alg`:
+This module develops commutator derivations `adOp H`, iterated norm bounds, and causal-horizon
+Heisenberg isolation on a normed algebra and on `B.Alg`:
 
 - `adOp H X = H * X - X * H` with `‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖` and
   `‖(adOp H ^ k) X‖ ≤ (2 * ‖H‖) ^ k * ‖X‖`.
 - Vanishing of `(adOp H ^ (k + 1)) X` whenever `Commute H X`, and in particular whenever
   `H ∈ B.pastLayerNet.region I` and `X ∈ B.pastLayerNet.region J` for `Disjoint I J`.
-- Nilpotency of `adOp x` when `x ^ d = 0`: `(adOp x ^ (2 * d - 1)) y = 0`, specialized to
-  `(adOp B.fwd ^ (2 * B.causalDepth - 1)) X = 0`.
-- Covariance of `adOp` under `B.flipAut` and `B.signAut` on `B.symGen` and `B.fluxGen`.
+- Exact Heisenberg isolation (`heisenbergEvol_eq_of_disjoint_pastLayerNet`,
+  `heisenbergEvol_eq_of_disjoint_futureLayerNet`), unitary norm preservation
+  (`norm_heisenbergEvol`, `norm_unitaryEvol`), and commutator-displacement equality
+  `‖B.heisenbergEvol H hH t X - X‖ = ‖B.unitaryEvol H t * X - X * B.unitaryEvol H t‖`.
+- Nilpotency of `adOp B.fwd` and `adOp B.bwd` at order `2 * B.causalDepth - 1`, Klein-4
+  covariance, and non-vanishing `adOp B.symGen B.fluxGen ≠ 0` whenever `B.fwd ≠ 0`.
 -/
 
 @[expose] public section
@@ -143,6 +146,71 @@ theorem adOp_pow_eq_zero_of_disjoint_pastLayerNet {I J : Finset ℕ} (hdisj : Di
     {H X : B.Alg} (hH : H ∈ B.pastLayerNet.region I) (hX : X ∈ B.pastLayerNet.region J)
     (k : ℕ) : (adOp H ^ (k + 1)) X = 0 :=
   adOp_pow_eq_zero_of_commute (B.pastLayerNet_isEinsteinLocal hdisj hH X hX).symm k
+
+/-- Causal-horizon isolation: any self-adjoint Hamiltonian localized in `B.pastLayerNet.region I`
+leaves every observable in a disjoint region `J` strictly invariant for all `t : ℝ`. -/
+theorem heisenbergEvol_eq_of_disjoint_pastLayerNet {I J : Finset ℕ} (hdisj : Disjoint I J)
+    {H X : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ B.pastLayerNet.region I)
+    (hXmem : X ∈ B.pastLayerNet.region J) (t : ℝ) :
+    B.heisenbergEvol H hH t X = X :=
+  B.heisenbergEvol_eq_of_commute hH (B.pastLayerNet_isEinsteinLocal hdisj hHmem X hXmem).symm t
+
+/-- Future-layer counterpart of `heisenbergEvol_eq_of_disjoint_pastLayerNet`. -/
+theorem heisenbergEvol_eq_of_disjoint_futureLayerNet {I J : Finset ℕ} (hdisj : Disjoint I J)
+    {H X : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ B.futureLayerNet.region I)
+    (hXmem : X ∈ B.futureLayerNet.region J) (t : ℝ) :
+    B.heisenbergEvol H hH t X = X :=
+  B.heisenbergEvol_eq_of_commute hH (B.futureLayerNet_isEinsteinLocal hdisj hHmem X hXmem).symm t
+
+theorem norm_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
+    ‖B.heisenbergEvol H hH t X‖ = ‖X‖ :=
+  StarAlgEquiv.norm_map (B.heisenbergEvol H hH t) X
+
+theorem norm_unitaryEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) :
+    ‖B.unitaryEvol H t‖ = 1 := by
+  have hsq : ‖B.unitaryEvol H t‖ * ‖B.unitaryEvol H t‖ = 1 := by
+    rw [← CStarRing.norm_star_mul_self, B.star_unitaryEvol_mul_self hH t, norm_one]
+  nlinarith [norm_nonneg (B.unitaryEvol H t)]
+
+theorem norm_heisenbergEvol_sub_eq_commutator (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ)
+    (X : B.Alg) :
+    ‖B.heisenbergEvol H hH t X - X‖ =
+      ‖B.unitaryEvol H t * X - X * B.unitaryEvol H t‖ := by
+  set U := B.unitaryEvol H t
+  have hU1 : U * star U = 1 := B.unitaryEvol_mul_star_self hH t
+  have hU2 : star U * U = 1 := B.star_unitaryEvol_mul_self hH t
+  have hnormU : ‖U‖ = 1 := B.norm_unitaryEvol H hH t
+  have hnormUs : ‖star U‖ = 1 := by rw [norm_star, hnormU]
+  have heq : B.heisenbergEvol H hH t X - X = (U * X - X * U) * star U := by
+    rw [B.heisenbergEvol_apply, ← B.star_unitaryEvol hH t]
+    change U * X * star U - X = (U * X - X * U) * star U
+    rw [sub_mul, mul_assoc X U (star U), hU1, mul_one]
+  apply le_antisymm
+  · rw [heq]
+    calc
+      ‖(U * X - X * U) * star U‖ ≤ ‖U * X - X * U‖ * ‖star U‖ := norm_mul_le _ _
+      _ = ‖U * X - X * U‖ := by rw [hnormUs, mul_one]
+  · have hrev : U * X - X * U = (B.heisenbergEvol H hH t X - X) * U := by
+      rw [heq, mul_assoc, hU2, mul_one]
+    rw [hrev]
+    calc
+      ‖(B.heisenbergEvol H hH t X - X) * U‖ ≤ ‖B.heisenbergEvol H hH t X - X‖ * ‖U‖ :=
+        norm_mul_le _ _
+      _ = ‖B.heisenbergEvol H hH t X - X‖ := by rw [hnormU, mul_one]
+
+theorem norm_heisenbergEvol_sub_le (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
+    ‖B.heisenbergEvol H hH t X - X‖ ≤ 2 * ‖X‖ := by
+  calc
+    ‖B.heisenbergEvol H hH t X - X‖ ≤ ‖B.heisenbergEvol H hH t X‖ + ‖X‖ := norm_sub_le _ _
+    _ = ‖X‖ + ‖X‖ := by rw [B.norm_heisenbergEvol]
+    _ = 2 * ‖X‖ := by ring
+
+/-- Non-trivial communication (`B.fwd ≠ 0`) forces non-vanishing commutator derivation between
+the internal generators `B.symGen` and `B.fluxGen`. -/
+theorem adOp_symGen_fluxGen_ne_zero (hf : B.fwd ≠ 0) : adOp B.symGen B.fluxGen ≠ 0 := by
+  intro h0
+  rw [adOp_apply, sub_eq_zero] at h0
+  exact B.not_commute_symGen_fluxGen_of_fwd_ne_zero hf h0
 
 /-- Nilpotency of the forward commutator derivation `adOp B.fwd`: `(adOp B.fwd)^(2d - 1) = 0`. -/
 theorem adOp_fwd_pow_causalDepth (X : B.Alg) :
