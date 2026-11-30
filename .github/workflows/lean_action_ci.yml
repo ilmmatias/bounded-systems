@@ -20,4 +20,6 @@ jobs:
       - uses: leanprover/lean-action@v1
       - name: Audit axioms
         run: lake env lean AuditAxioms.lean
+      - name: Audit hypotheses
+        run: lake env lean AuditHypotheses.lean
       - uses: leanprover-community/docgen-action@v1
