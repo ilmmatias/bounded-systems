@@ -331,25 +331,6 @@ theorem isFaithful_symPropagatorState (τ : B.FaithfulTracialState) :
     (Complex.le_def.mp h1).2.symm
   exact B.isFaithful_propagatorState τ x (Complex.ext hre him)
 
-/-- Canonical faithful tracial state on `BoundedSystem.trivial` (`Alg = ℂ`). -/
-noncomputable def trivialTracialState : BoundedSystem.trivial.FaithfulTracialState where
-  toPosMap :=
-    { toLinearMap := LinearMap.id
-      monotone' := fun _ _ h ↦ h }
-  map_one := rfl
-  tracial := fun (x y : ℂ) ↦ mul_comm x y
-  faithful := fun (x : ℂ) hx ↦ by
-    change star x * x = 0 at hx
-    change x = (0 : ℂ)
-    have hre := congrArg Complex.re hx
-    simp only [Complex.zero_re, Complex.mul_re, Complex.star_def, Complex.conj_re,
-      Complex.conj_im, neg_mul, sub_neg_eq_add] at hre
-    exact Complex.ext (by simp; nlinarith [sq_nonneg x.re, sq_nonneg x.im])
-      (by simp; nlinarith [sq_nonneg x.re, sq_nonneg x.im])
-  flipAut_inv _ := rfl
-  signAut_inv _ := rfl
-
-
 /-- Any `signAut`-invariant tracial state annihilates every odd power of `B.fwd`. -/
 theorem FaithfulTracialState.odd_pow_fwd_eq_zero (τ : B.FaithfulTracialState) (k : ℕ) :
     τ.toPosMap (B.fwd ^ (2 * k + 1)) = 0 := by

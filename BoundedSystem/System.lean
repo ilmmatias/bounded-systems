@@ -22,7 +22,6 @@ This module defines `BoundedSystem` from Axioms 1–5:
   (Axiom 4) and `1 - z • fwd` invertible for every `z : ℂ` (Axiom 5).
 - Nilpotency and non-commutativity: `B.isNilpotent_fwd`, minimal `B.causalDepth`, and
   `Commute B.symGen B.fluxGen ↔ B.fwd = 0`.
-- `BoundedSystem.trivial` (`Alg = ℂ`, `fwd = 0`) witnesses consistency of the axioms.
 -/
 
 @[expose] public section
@@ -636,39 +635,5 @@ theorem spectrum_bwd_mul_fwd_subset :
   have h := B.spectrum_bwd_pow_mul_fwd_pow_subset 1
   rw [pow_one, pow_one] at h
   exact h
-
-/-- Canonical communication-free bounded system (`Alg = ℂ`, `fwd = 0`), witnessing consistency of
-Axioms 1–5. -/
-noncomputable def trivial : BoundedSystem.{0} where
-  Alg := ℂ
-  cstar := inferInstance
-  partialOrder := inferInstance
-  starOrdered := inferInstance
-  nontrivial := inferInstance
-  fwd := 0
-  flipAut := StarAlgEquiv.refl ℂ ℂ
-  flipAut_involutive _ := rfl
-  flipAut_fwd := by simp
-  signAut := StarAlgEquiv.refl ℂ ℂ
-  signAut_involutive _ := rfl
-  signAut_fwd := by simp
-  uniform_scale := ⟨1, zero_lt_one, fun k hk ↦ by
-    cases k with
-    | zero => simp
-    | succ k => exact absurd (zero_pow (Nat.succ_ne_zero k)) hk⟩
-  power_scaled_partial_isometry k := by
-    cases k with
-    | zero => simp
-    | succ k => simp [zero_pow (Nat.succ_ne_zero k)]
-  trivial_center z _ := ⟨z, by simp⟩
-  generated := by
-    apply top_unique
-    intro c _
-    have h1 : (1 : ℂ) ∈ StarAlgebra.elemental ℂ (0 : ℂ) :=
-      (StarAlgebra.elemental ℂ (0 : ℂ)).one_mem
-    have hc := (StarAlgebra.elemental ℂ (0 : ℂ)).smul_mem h1 c
-    simpa using hc
-  acyclic z := by
-    simp
 
 end BoundedSystem

@@ -17,3 +17,9 @@ public import BoundedSystem.Limits
 public import BoundedSystem.HilbertRep
 public import BoundedSystem.LocalNet
 public import BoundedSystem.Foliation
+public import BoundedSystem.FiniteOperators
+public import BoundedSystem.TrivialModel
+public import BoundedSystem.ChainModels
+public import BoundedSystem.AxiomNecessity
+public import BoundedSystem.QuantumMixingModel
+public import BoundedSystem.BranchMixingModels
