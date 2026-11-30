@@ -9,7 +9,8 @@ in any unital ring, specialized to `BoundedSystem`:
 - `nilpotentPropagator x n = ∑ k ∈ Finset.range n, x ^ k` for `x ^ n = 0`.
 - Two-sided inverse identities, left and right Dyson equations, and the two-operator resolvent
   identity `G_x - G_y = G_x * (x - y) * G_y`.
-- Identification of `B.fwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`.
+- Identification of both `B.fwdPropagator z` and `B.bwdPropagator z` with
+  `nilpotentPropagator` at `B.causalDepth`, and norm upper bounds.
 -/
 
 @[expose] public section
@@ -80,5 +81,19 @@ theorem fwdPropagator_eq_nilpotentPropagator {d : ℕ} (hd : B.fwd ^ d = 0) (z :
 theorem fwdPropagator_eq_nilpotentPropagator_causalDepth (z : ℂ) :
     B.fwdPropagator z = nilpotentPropagator (z • B.fwd) B.causalDepth :=
   B.fwdPropagator_eq_nilpotentPropagator B.fwd_pow_causalDepth z
+
+/-- Identification of `B.bwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`. -/
+theorem bwdPropagator_eq_nilpotentPropagator_causalDepth (z : ℂ) :
+    B.bwdPropagator z = nilpotentPropagator (z • B.bwd) B.causalDepth := by
+  rw [B.bwdPropagator_eq_sum z, nilpotentPropagator]
+  simp only [smul_pow]
+
+/-- Norm upper bound for the forward propagator via the finite Neumann series at `B.causalDepth`. -/
+theorem norm_fwdPropagator_le (z : ℂ) :
+    ‖B.fwdPropagator z‖ ≤ ∑ k ∈ Finset.range B.causalDepth, ‖z‖ ^ k * ‖B.fwd ^ k‖ := by
+  rw [B.fwdPropagator_eq_sum z]
+  refine (norm_sum_le _ _).trans ?_
+  refine Finset.sum_le_sum fun k _ ↦ ?_
+  rw [norm_smul, norm_pow]
 
 end BoundedSystem
