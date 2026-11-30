@@ -5,6 +5,8 @@ public import BoundedSystem.Propagator
 public import BoundedSystem.GNS
 public import BoundedSystem.States
 public import BoundedSystem.Dynamics
+public import BoundedSystem.CausalFiltration
+public import BoundedSystem.PauliClifford
 public import BoundedSystem.Entropy
 public import BoundedSystem.Subsystems
 public import BoundedSystem.Information
