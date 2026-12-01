@@ -6,8 +6,8 @@ public import BoundedSystem.TrivialModel
 /-!
 This module defines `flipAut`-equivariant `*-algebra` embeddings between bounded systems:
 
-- `AlgebraEmbedding B₁ B₂`: unital `*-algebra` homomorphisms `B₁.Alg →⋆ₐ[ℂ] B₂.Alg` intertwining
-  `B₁.flipAut` and `B₂.flipAut`.
+- Unital `*-algebra` homomorphisms `AlgebraEmbedding B₁ B₂` intertwining `B₁.flipAut` and
+  `B₂.flipAut`.
 - Identity, composition, and state pullback preserving normalization and `flipAut`-invariance.
 - Pushforward of `LocalNet`s (`mapLocalNet`) intertwining `LocalNet.mapFlipAut`, preservation of
   `IsProjection`, and the canonical embedding `fromTrivial : AlgebraEmbedding trivial B` into any

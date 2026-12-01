@@ -1,21 +1,24 @@
 module
 
 public import BoundedSystem.Dynamics
+public import BoundedSystem.Information
+public import BoundedSystem.LiebRobinson
+public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module develops purity, Hilbert–Schmidt distance, causal asymmetry, and binary Shannon entropy
-on a `BoundedSystem` `B`:
+This module develops binary Shannon entropy, Hilbert–Schmidt purity, causal asymmetry, cumulative
+horizon volume, and measurement purity decrease on a `BoundedSystem` `B`:
 
-- Purity `B.purity τ ρ = (τ (star ρ * ρ)).re` and squared Hilbert–Schmidt distance
-  `B.hsDistSq τ ρ₁ ρ₂ = (τ (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re`.
-- Pythagorean identity `B.purity τ ρ - 1 = B.hsDistSq τ ρ 1` for self-adjoint unit-trace `ρ`,
-  giving `1 ≤ B.purity τ ρ` with equality iff `ρ = 1`, plus invariance under `B.heisenbergEvol`
-  and `B.flipAut`.
-- Causal asymmetry `B.causalAsymmetry τ = purity ρ_K - 1 ≥ 0`, vanishing if and only if
-  `B.fwd = 0`.
-- Binary Shannon entropy `0 ≤ H(p) ≤ Real.log 2` and conservation of projection entropy under
-  commuting Heisenberg evolution.
+- Binary Shannon entropy `binaryShannonEntropy`, projection entropy, Hilbert–Schmidt distance
+  `hsDistSq`, purity `purity τ ρ ≥ 1`, and causal asymmetry `causalAsymmetry τ`.
+- Cumulative causal-horizon volume `B.horizonVolume τ k` increasing from `0` to `1`, exact `flipAut`
+  balance between past and future slice entropies, and localized Heisenberg invariance.
+- Arrow-of-time contrast (`τ B.causalTimeOp = 0` alongside `0 < B.causalAsymmetry τ`), modular
+  invariance of `B.propagatorState τ`, and exact depth-2 values (`horizonVolume τ 1 = 1 / 2` and
+  `projectionEntropy τ (B.pastLayerProj 0) = Real.log 2`).
+- Pythagorean purity-drop identity under `B.pastPinch`, showing layer measurement never increases
+  purity and strictly lowers purity on `B.symGen` and `B.fluxGen` whenever `B.fwd ≠ 0`.
 -/
 
 @[expose] public section
@@ -215,5 +218,295 @@ theorem projectionEntropy_heisenbergEvol_of_commute (ω : B.Alg →ₚ[ℂ] ℂ)
     B.projectionEntropy ω (B.heisenbergEvol H hH t P) = B.projectionEntropy ω P := by
   unfold projectionEntropy
   rw [B.heisenbergEvol_eq_of_commute hH hcomm t]
+
+end BoundedSystem
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+theorem tracial_proj_re_nonneg (τ : B.FaithfulTracialState) {P : B.Alg} (hP : IsProjection P) :
+    0 ≤ (τ.toPosMap P).re := by
+  have hmul : star P * P = P := by rw [hP.2.star_eq, hP.1]
+  have hpos : (0 : ℂ) ≤ τ.toPosMap P := by
+    simpa [hmul] using τ.toPosMap.monotone' (star_mul_self_nonneg P)
+  exact (Complex.le_def.mp hpos).1
+
+theorem tracial_proj_re_le_one (τ : B.FaithfulTracialState) {P : B.Alg} (hP : IsProjection P) :
+    (τ.toPosMap P).re ≤ 1 := by
+  have hc := B.tracial_proj_re_nonneg τ hP.complement
+  rw [map_sub, τ.map_one, Complex.sub_re, Complex.one_re] at hc
+  linarith
+
+theorem tracial_proj_re_pos (τ : B.FaithfulTracialState) {P : B.Alg} (hP : IsProjection P)
+    (hne : P ≠ 0) : 0 < (τ.toPosMap P).re := by
+  have hnn := B.tracial_proj_re_nonneg τ hP
+  refine lt_of_le_of_ne hnn ?_
+  intro h0
+  have hmul : star P * P = P := by rw [hP.2.star_eq, hP.1]
+  have hpos : (0 : ℂ) ≤ τ.toPosMap P := by
+    simpa [hmul] using τ.toPosMap.monotone' (star_mul_self_nonneg P)
+  have him : (τ.toPosMap P).im = 0 := (Complex.le_def.mp hpos).2.symm
+  have hzero : τ.toPosMap (star P * P) = 0 := by
+    rw [hmul]
+    exact Complex.ext h0.symm him
+  exact hne (τ.faithful P hzero)
+
+/-- Cumulative tracial volume of the first `k` past causal layers. -/
+noncomputable def horizonVolume (τ : B.FaithfulTracialState) (k : ℕ) : ℝ :=
+  (τ.toPosMap (B.pastRegionProj (Finset.range k))).re
+
+@[simp]
+theorem horizonVolume_zero (τ : B.FaithfulTracialState) : B.horizonVolume τ 0 = 0 := by
+  simp [horizonVolume]
+
+@[simp]
+theorem horizonVolume_causalDepth (τ : B.FaithfulTracialState) :
+    B.horizonVolume τ B.causalDepth = 1 := by
+  rw [horizonVolume, B.pastRegionProj_range_causalDepth, τ.map_one, Complex.one_re]
+
+theorem horizonVolume_succ (τ : B.FaithfulTracialState) (k : ℕ) :
+    B.horizonVolume τ (k + 1) =
+      B.horizonVolume τ k + (τ.toPosMap (B.pastLayerProj k)).re := by
+  unfold horizonVolume
+  rw [pastRegionProj, Finset.sum_range_succ, map_add, Complex.add_re, ← pastRegionProj]
+
+theorem horizonVolume_mono (τ : B.FaithfulTracialState) : Monotone (B.horizonVolume τ) := by
+  intro j k hle
+  induction hle with
+  | refl => exact le_rfl
+  | @step m _ ih =>
+    rw [B.horizonVolume_succ]
+    linarith [B.tracial_proj_re_nonneg τ (B.isProjection_pastLayerProj m)]
+
+/-- Whenever `B.fwd ≠ 0`, the first horizon slice carries strictly positive tracial volume. -/
+theorem horizonVolume_one_pos (τ : B.FaithfulTracialState) (hf : B.fwd ≠ 0) :
+    0 < B.horizonVolume τ 1 := by
+  rw [B.horizonVolume_succ, B.horizonVolume_zero, zero_add]
+  exact B.tracial_proj_re_pos τ (B.isProjection_pastLayerProj 0) (B.pastLayerProj_zero_ne_zero hf)
+
+/-- Exact time-reversal symmetry of cumulative horizon volume. -/
+theorem horizonVolume_eq_future (τ : B.FaithfulTracialState) (k : ℕ) :
+    B.horizonVolume τ k = (τ.toPosMap (B.futureRegionProj (Finset.range k))).re := by
+  unfold horizonVolume
+  rw [B.tracial_pastRegionProj_eq_futureRegionProj τ]
+
+theorem projectionEntropy_pastLayerProj_eq_future (τ : B.FaithfulTracialState) (k : ℕ) :
+    B.projectionEntropy τ.toPosMap (B.pastLayerProj k) =
+      B.projectionEntropy τ.toPosMap (B.futureLayerProj k) := by
+  unfold projectionEntropy
+  rw [B.tracial_pastLayerProj_eq_futureLayerProj τ k]
+
+theorem projectionEntropy_pastRegionProj_eq_future (τ : B.FaithfulTracialState) (I : Finset ℕ) :
+    B.projectionEntropy τ.toPosMap (B.pastRegionProj I) =
+      B.projectionEntropy τ.toPosMap (B.futureRegionProj I) := by
+  unfold projectionEntropy
+  rw [B.tracial_pastRegionProj_eq_futureRegionProj τ I]
+
+theorem projectionEntropy_pastRegionProj_nonneg (τ : B.FaithfulTracialState) (I : Finset ℕ) :
+    0 ≤ B.projectionEntropy τ.toPosMap (B.pastRegionProj I) :=
+  binaryShannonEntropy_nonneg
+    (B.tracial_proj_re_nonneg τ (B.isProjection_pastRegionProj I))
+    (B.tracial_proj_re_le_one τ (B.isProjection_pastRegionProj I))
+
+theorem projectionEntropy_pastRegionProj_le_log_two (τ : B.FaithfulTracialState) (I : Finset ℕ) :
+    B.projectionEntropy τ.toPosMap (B.pastRegionProj I) ≤ Real.log 2 :=
+  binaryShannonEntropy_le_log_two
+    (B.tracial_proj_re_nonneg τ (B.isProjection_pastRegionProj I))
+    (B.tracial_proj_re_le_one τ (B.isProjection_pastRegionProj I))
+
+/-- Any self-adjoint Hamiltonian localized in `B.pastLayerNet.region I` conserves the projection
+entropy of `B.pastRegionProj I` in every state `ω`. -/
+theorem projectionEntropy_pastRegionProj_heisenbergEvol_of_mem (ω : B.Alg →ₚ[ℂ] ℂ)
+    {I : Finset ℕ} {H : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ B.pastLayerNet.region I)
+    (t : ℝ) :
+    B.projectionEntropy ω (B.heisenbergEvol H hH t (B.pastRegionProj I)) =
+      B.projectionEntropy ω (B.pastRegionProj I) :=
+  B.projectionEntropy_heisenbergEvol_of_commute ω hH
+    (B.commute_of_mem_localizedSubalgebra (B.isProjection_pastRegionProj I) hHmem).symm t
+
+/-- Any self-adjoint Hamiltonian localized in `B.pastLayerNet.region I` conserves the
+projection entropy of any disjoint region `J` in every state `ω`. -/
+theorem projectionEntropy_heisenbergEvol_of_disjoint_pastLayerNet (ω : B.Alg →ₚ[ℂ] ℂ)
+    {I J : Finset ℕ} (hdisj : Disjoint I J) {H : B.Alg} (hH : IsSelfAdjoint H)
+    (hHmem : H ∈ B.pastLayerNet.region I) (t : ℝ) :
+    B.projectionEntropy ω (B.heisenbergEvol H hH t (B.pastRegionProj J)) =
+      B.projectionEntropy ω (B.pastRegionProj J) := by
+  have hPJ : B.pastRegionProj J ∈ B.pastLayerNet.region J :=
+    B.self_mem_localizedSubalgebra (B.isProjection_pastRegionProj J)
+  unfold projectionEntropy
+  rw [B.heisenbergEvol_eq_of_disjoint_pastLayerNet hdisj hH hHmem hPJ t]
+
+/-- In any non-trivial bounded system (`B.fwd ≠ 0`), every `B.FaithfulTracialState` assigns zero
+mean causal time (`τ T_causal = 0`) and balanced past/future horizon volume, while the causal
+propagator state exhibits strictly positive causal asymmetry (`0 < B.causalAsymmetry τ`). -/
+theorem arrow_of_time_asymmetry (τ : B.FaithfulTracialState) (hf : B.fwd ≠ 0) :
+    τ.toPosMap B.causalTimeOp = 0 ∧ 0 < B.causalAsymmetry τ := by
+  refine ⟨B.tracial_causalTimeOp τ, ?_⟩
+  refine lt_of_le_of_ne (B.causalAsymmetry_nonneg τ) ?_
+  intro h0
+  exact hf ((B.causalAsymmetry_eq_zero_iff_fwd_eq_zero τ).mp h0.symm)
+
+/-- Modular invariance `ω_prop (σ_τ x) = ω_prop x` of the propagator state. -/
+theorem propagatorState_modularAutomorphism_inv (τ : B.FaithfulTracialState) (x : B.Alg) :
+    B.propagatorState τ (B.modularAutomorphism τ x) = B.propagatorState τ x := by
+  have h := B.propagatorState_kms τ x 1
+  rw [mul_one, one_mul] at h
+  exact h.symm
+
+/-- Non-triviality of modular flow is equivalent to strictly positive causal asymmetry. -/
+theorem modularAutomorphism_ne_refl_iff_causalAsymmetry_pos (τ : B.FaithfulTracialState) :
+    B.modularAutomorphism τ ≠ AlgEquiv.refl ↔ 0 < B.causalAsymmetry τ := by
+  rw [ne_eq, B.modularAutomorphism_eq_refl_iff_fwd_eq_zero τ]
+  constructor
+  · intro hf
+    exact (B.arrow_of_time_asymmetry τ hf).2
+  · intro hpos hf
+    have h0 := (B.causalAsymmetry_eq_zero_iff_fwd_eq_zero τ).mpr hf
+    linarith
+
+/-- On any modular-fixed observable (`σ_τ x = x`), the propagator state is tracial. -/
+theorem propagatorState_mul_comm_of_modular_fixed (τ : B.FaithfulTracialState) {x : B.Alg}
+    (hfix : B.modularAutomorphism τ x = x) (y : B.Alg) :
+    B.propagatorState τ (x * y) = B.propagatorState τ (y * x) := by
+  rw [B.propagatorState_kms τ x y, hfix]
+
+/-- Whenever `B.fwd ^ 2 = 0` and `B.fwd ≠ 0`, the causal depth is exactly `2`. -/
+theorem causalDepth_eq_two_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
+    B.causalDepth = 2 := by
+  apply le_antisymm
+  · exact @Nat.find_min' (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd 2 h2
+  · by_contra hlt
+    have hle : B.causalDepth ≤ 1 := by omega
+    have h1 : B.fwd ^ 1 = 0 := B.fwd_pow_eq_zero_of_causalDepth_le hle
+    rw [pow_one] at h1
+    exact hf h1
+
+/-- At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), `B.pastLayerProj 0 = B.targetProj 1`. -/
+theorem pastLayerProj_zero_eq_targetProj_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0)
+    (hf : B.fwd ≠ 0) : B.pastLayerProj 0 = B.targetProj 1 := by
+  have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+  have hcar := B.bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero h2
+  have hsum : B.sourceProj 1 + B.targetProj 1 = 1 := by
+    rw [sourceProj, targetProj, pow_one, pow_one, ← smul_add, hcar, smul_smul,
+      ← Complex.ofReal_mul, inv_mul_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
+  rw [pastLayerProj, B.sourceProj_zero]
+  exact eq_sub_of_add_eq' hsum |>.symm
+
+/-- At depth 2 (`B.fwd ^ 2 = 0`), `B.pastLayerProj 1 = B.sourceProj 1`. -/
+theorem pastLayerProj_one_eq_sourceProj_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
+    B.pastLayerProj 1 = B.sourceProj 1 := by
+  have h2s : B.sourceProj (1 + 1) = 0 := by
+    change B.sourceProj 2 = 0
+    rw [sourceProj, h2, mul_zero, smul_zero]
+  rw [pastLayerProj, h2s, sub_zero]
+
+/-- At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), every `B.FaithfulTracialState` assigns weight `1/2`
+to `B.pastLayerProj 0`. -/
+theorem tracial_pastLayerProj_zero_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState)
+    (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
+    τ.toPosMap (B.pastLayerProj 0) = (2 : ℂ)⁻¹ := by
+  have hd : B.causalDepth = 2 := B.causalDepth_eq_two_of_fwd_sq_eq_zero h2 hf
+  have hsum : B.pastLayerProj 0 + B.pastLayerProj 1 = 1 := by
+    have h := B.sum_pastLayerProj
+    rw [hd, Finset.sum_range_succ, Finset.sum_range_one] at h
+    exact h
+  have hflip : B.flipAut (B.pastLayerProj 0) = B.pastLayerProj 1 := by
+    rw [B.pastLayerProj_zero_eq_targetProj_one_of_fwd_sq_eq_zero h2 hf,
+      B.pastLayerProj_one_eq_sourceProj_one_of_fwd_sq_eq_zero h2, B.flipAut_targetProj]
+  have heq : τ.toPosMap (B.pastLayerProj 0) = τ.toPosMap (B.pastLayerProj 1) := by
+    rw [← hflip, τ.flipAut_inv]
+  have htr : τ.toPosMap (B.pastLayerProj 0) + τ.toPosMap (B.pastLayerProj 1) = 1 := by
+    rw [← map_add, hsum, τ.map_one]
+  rw [← heq, ← two_mul] at htr
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have hmul := congrArg (fun z : ℂ ↦ (2 : ℂ)⁻¹ * z) htr
+  rw [← mul_assoc, inv_mul_cancel₀ h2ne, one_mul, mul_one] at hmul
+  exact hmul
+
+/-- At depth 2, `B.horizonVolume τ 1 = 1 / 2`. -/
+theorem horizonVolume_one_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState) (h2 : B.fwd ^ 2 = 0)
+    (hf : B.fwd ≠ 0) : B.horizonVolume τ 1 = 1 / 2 := by
+  rw [B.horizonVolume_succ, B.horizonVolume_zero, zero_add,
+    B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero τ h2 hf]
+  norm_num
+
+/-- At depth 2, `B.projectionEntropy τ (B.pastLayerProj 0) = Real.log 2`. -/
+theorem projectionEntropy_pastLayerProj_zero_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState)
+    (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
+    B.projectionEntropy τ.toPosMap (B.pastLayerProj 0) = Real.log 2 := by
+  unfold projectionEntropy
+  rw [B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero τ h2 hf]
+  have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
+  rw [hre, binaryShannonEntropy_half]
+
+end BoundedSystem
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+/-- Pythagorean purity-drop identity under layer pinching
+`purity τ (E(ρ)) + hsDistSq τ ρ (E(ρ)) = purity τ ρ`. -/
+theorem purity_pastPinch_add_hsDistSq (τ : B.FaithfulTracialState) {ρ : B.Alg}
+    (hρ : IsSelfAdjoint ρ) :
+    B.purity τ (B.pastPinch ρ) + B.hsDistSq τ ρ (B.pastPinch ρ) = B.purity τ ρ := by
+  have hEρ : IsSelfAdjoint (B.pastPinch ρ) := B.isSelfAdjoint_pastPinch hρ
+  have hcross1 : τ.toPosMap (ρ * B.pastPinch ρ) = τ.toPosMap (B.pastPinch ρ * B.pastPinch ρ) := by
+    have h2 := B.tracial_star_mul_pastPinch τ ρ (B.pastPinch ρ)
+    rw [hρ.star_eq, hEρ.star_eq, B.pastPinch_idem] at h2
+    exact h2
+  have hcross2 : τ.toPosMap (B.pastPinch ρ * ρ) = τ.toPosMap (B.pastPinch ρ * B.pastPinch ρ) := by
+    rw [τ.tracial, hcross1]
+  have hdiff : τ.toPosMap (star (ρ - B.pastPinch ρ) * (ρ - B.pastPinch ρ)) =
+      τ.toPosMap (ρ * ρ) - τ.toPosMap (B.pastPinch ρ * B.pastPinch ρ) := by
+    rw [star_sub, hρ.star_eq, hEρ.star_eq, sub_mul, mul_sub, mul_sub,
+      map_sub, map_sub, map_sub, hcross1, hcross2]
+    ring
+  unfold purity hsDistSq
+  rw [hdiff, hρ.star_eq, hEρ.star_eq, Complex.sub_re]
+  ring
+
+/-- Projective causal-layer measurement never increases Hilbert–Schmidt purity. -/
+theorem purity_pastPinch_le (τ : B.FaithfulTracialState) {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
+    B.purity τ (B.pastPinch ρ) ≤ B.purity τ ρ := by
+  linarith [B.purity_pastPinch_add_hsDistSq τ hρ, B.hsDistSq_nonneg τ ρ (B.pastPinch ρ)]
+
+/-- Purity is preserved by `B.pastPinch` if and only if `ρ` is already layer-diagonal. -/
+theorem purity_pastPinch_eq_iff (τ : B.FaithfulTracialState) {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
+    B.purity τ (B.pastPinch ρ) = B.purity τ ρ ↔ B.pastPinch ρ = ρ := by
+  constructor
+  · intro heq
+    have h0 : B.hsDistSq τ ρ (B.pastPinch ρ) = 0 := by
+      linarith [B.purity_pastPinch_add_hsDistSq τ hρ]
+    exact ((B.hsDistSq_eq_zero_iff τ ρ (B.pastPinch ρ)).mp h0).symm
+  · intro heq
+    rw [heq]
+
+/-- Whenever `B.fwd ≠ 0`, measuring past causal layers strictly lowers the purity of `B.symGen` from
+`B.purity τ B.symGen > 0` down to `0`. -/
+theorem purity_pastPinch_symGen_lt (τ : B.FaithfulTracialState) (hf : B.fwd ≠ 0) :
+    B.purity τ (B.pastPinch B.symGen) < B.purity τ B.symGen := by
+  refine lt_of_le_of_ne (B.purity_pastPinch_le τ B.isSelfAdjoint_symGen) ?_
+  intro heq
+  have hfix := (B.purity_pastPinch_eq_iff τ B.isSelfAdjoint_symGen).mp heq
+  rw [B.pastPinch_symGen] at hfix
+  have hcomm : Commute B.symGen B.fluxGen := by
+    rw [← hfix]
+    exact Commute.zero_left _
+  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
+
+/-- Whenever `B.fwd ≠ 0`, measuring past causal layers strictly lowers the purity of `B.fluxGen`
+from `B.purity τ B.fluxGen > 0` down to `0`. -/
+theorem purity_pastPinch_fluxGen_lt (τ : B.FaithfulTracialState) (hf : B.fwd ≠ 0) :
+    B.purity τ (B.pastPinch B.fluxGen) < B.purity τ B.fluxGen := by
+  refine lt_of_le_of_ne (B.purity_pastPinch_le τ B.isSelfAdjoint_fluxGen) ?_
+  intro heq
+  have hfix := (B.purity_pastPinch_eq_iff τ B.isSelfAdjoint_fluxGen).mp heq
+  rw [B.pastPinch_fluxGen] at hfix
+  have hcomm : Commute B.symGen B.fluxGen := by
+    rw [← hfix]
+    exact Commute.zero_right _
+  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
 
 end BoundedSystem

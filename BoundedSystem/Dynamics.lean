@@ -10,8 +10,8 @@ This module develops reversible unitary, Heisenberg, and algebraic modular dynam
 - Inner `*-derivations` `innerDeriv H : x ↦ i • (H * x - x * H)`.
 - One-parameter unitary evolution `B.unitaryEvol H t = exp ((t * i) • H)` and Heisenberg
   `*-automorphisms` `B.heisenbergEvol H hH t`, preserving every `B.FaithfulTracialState`.
-- Covariance under `B.flipAut`: `symGen` generates `flipAut`-invariant evolution, while `fluxGen`
-  and `hermitianCausalOp z` reverse time (`B.flipAut (U(t)) = U(-t)`).
+- Under `B.flipAut`, `symGen` generates `flipAut`-invariant evolution while `fluxGen` and
+  `hermitianCausalOp z` reverse time (`B.flipAut (U(t)) = U(-t)`).
 - Algebraic modular automorphism `B.modularAutomorphism τ` satisfying the KMS identity
   `ω_K(x * y) = ω_K(y * Δ_{ω_K}(x))`; both `modularAutomorphism τ = refl` and vanishing of all
   self-adjoint inner derivations hold if and only if `B.fwd = 0`.
@@ -252,7 +252,7 @@ theorem modularAutomorphism_apply (τ : B.FaithfulTracialState) (x : B.Alg) :
     B.modularAutomorphism τ x = B.propagatorDensity τ * x * B.propagatorDensityInv τ :=
   rfl
 
-/-- Exact algebraic KMS identity: `ω_K (x * y) = ω_K (y * Δ_{ω_K}(x))`. -/
+/-- Algebraic KMS identity `ω_K (x * y) = ω_K (y * Δ_{ω_K}(x))`. -/
 theorem propagatorState_kms (τ : B.FaithfulTracialState) (x y : B.Alg) :
     B.propagatorState τ (x * y) = B.propagatorState τ (y * B.modularAutomorphism τ x) := by
   rw [propagatorState_apply, propagatorState_apply, modularAutomorphism_apply]
@@ -293,7 +293,7 @@ theorem modularAutomorphism_eq_refl_iff_fwd_eq_zero (τ : B.FaithfulTracialState
         τ.tracial y (x * B.propagatorDensity τ)]
     rw [hcomm, mul_assoc, B.propagatorDensity_mul_inv τ, mul_one]
 
-/-- Exact internal dynamics dichotomy: all self-adjoint inner derivations on `B.Alg` vanish if and
+/-- All self-adjoint inner derivations on `B.Alg` vanish if and
 only if `B.fwd = 0` (for nilpotent communication). -/
 theorem trivial_innerDeriv_iff_fwd_eq_zero :
     (∀ H : B.Alg, IsSelfAdjoint H → innerDeriv H = 0) ↔ B.fwd = 0 := by

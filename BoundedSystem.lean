@@ -8,13 +8,11 @@ public import BoundedSystem.Dynamics
 public import BoundedSystem.CausalFiltration
 public import BoundedSystem.PauliClifford
 public import BoundedSystem.Entropy
-public import BoundedSystem.Subsystems
+public import BoundedSystem.Projections
 public import BoundedSystem.Information
-public import BoundedSystem.CausalDynamics
 public import BoundedSystem.CausalDiamonds
 public import BoundedSystem.LiebRobinson
 public import BoundedSystem.Limits
-public import BoundedSystem.HilbertRep
 public import BoundedSystem.LocalNet
 public import BoundedSystem.Foliation
 public import BoundedSystem.FiniteOperators
@@ -24,10 +22,8 @@ public import BoundedSystem.AxiomNecessity
 public import BoundedSystem.QuantumMixingModel
 public import BoundedSystem.BranchMixingModels
 public import BoundedSystem.CausalGrowth
-public import BoundedSystem.CausalThermodynamics
 public import BoundedSystem.QuantumUncertainty
 public import BoundedSystem.SpectralSymmetry
 public import BoundedSystem.SymmetricDiamondModel
-public import BoundedSystem.CausalMetric
 public import BoundedSystem.TracialUniqueness
 public import BoundedSystem.DelayedDiamondModels

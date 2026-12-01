@@ -3,8 +3,7 @@ import Lean
 
 open Lean Meta
 
-/-- Constants that are suspicious when they occur in a hypothesis depending on a
-`BoundedSystem`. -/
+/-- Constants that are suspicious when they occur in a hypothesis depending on a `BoundedSystem`. -/
 def forbiddenHypConstants : NameSet :=
   {``IsNilpotent, ``FiniteDimensional, ``Fintype, ``Finite}
 
@@ -13,20 +12,14 @@ def allowedRegimeBinders : List (Name × Name × List Name) :=
   [ (`BoundedSystem.fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj,
       `hcomm, [``Commute, `BoundedSystem.sourceProj, `BoundedSystem.targetProj]),
     (`BoundedSystem.not_commute_proj_of_norm_fwd_sq_lt,
-      `h2, [`BoundedSystem.fwd, ``Eq]),
-    (`BoundedSystem.not_commute_proj_of_norm_fwd_sq_lt,
       `hlt, [`BoundedSystem.fwd, ``LT.lt]) ]
 
-/-- Standard data types used to quantify over mathematical objects associated with a
-`BoundedSystem` (handle this with care, we should probably always try to minimize it as much as
-possible). -/
-def safeDependentDataHeads : NameSet :=
+/-- Standard data types used to quantify over mathematical objects associated with a `BoundedSystem`
+(handle this with care, we should probably always try to minimize it as much as possible). -/
+def allowedDependentDataHeads : NameSet :=
   { `BoundedSystem.Alg, `BoundedSystem.FaithfulTracialState, `BoundedSystem.LocalNet,
-    `BoundedSystem.AlgebraEmbedding, `BoundedSystem.HilbertRep, `PositiveLinearMap,
-    `PositiveLinearMap.GNS, `StarSubalgebra, `StarAlgHom, `StarAlgEquiv, `AlgEquiv, `LinearMap,
-    `LinearEquiv, `ContinuousLinearMap, `ContinuousLinearEquiv, `LinearIsometry,
-    `LinearIsometryEquiv, `Matrix, `EuclideanSpace, `Set, `Finset, `Multiset, `Array, `List,
-    `Finsupp, `CStarAlgebra, `PartialOrder, `StarOrderedRing, `Nontrivial, `Subtype }
+    `BoundedSystem.AlgebraEmbedding, `BoundedSystem.HilbertRep, `PositiveLinearMap, `StarAlgHom,
+    `StarAlgEquiv, `LinearMap, `Set, `Subtype }
 
 private def dependsOnAny (e : Expr) (ids : Array FVarId) : Bool :=
   ids.any fun id => e.containsFVar id
@@ -56,12 +49,12 @@ private def isApprovedRegimeBinder (declName binderName : Name) (ty : Expr) : Bo
   allowedRegimeBinders.any fun (n, b, required) =>
     declName == n && binderName == b && hasAllConstants ty required
 
-private def isSafeDependentData (ty : Expr) : Bool :=
+private def isAllowedDependentData (ty : Expr) : Bool :=
   if ty.isForall then
     true
   else
     match typeHeadName? ty with
-    | some n => safeDependentDataHeads.contains n
+    | some n => allowedDependentDataHeads.contains n
     | none => false
 
 /-- Audit every theorem in modules prefixed by `root`, reporting forbidden constants in hypotheses
@@ -72,9 +65,9 @@ def auditHypotheses (root : Name) : MetaM Unit := do
   let env ← getEnv
   let mods := env.header.moduleNames
   let mut checked : Nat := 0
-  let mut forbiddenHits : Array (Name × Name × List Name × String) := #[]
-  let mut systemSideHyps : Array (Name × Name × String) := #[]
-  let mut dependentData : Array (Name × Name × String) := #[]
+  let mut forbiddenHits : Array (Name × Name × Name × List Name × String) := #[]
+  let mut systemSideHyps : Array (Name × Name × Name × String) := #[]
+  let mut dependentData : Array (Name × Name × Name × String) := #[]
 
   for (declName, idx) in env.const2ModIdx.toList do
     if h : idx.toNat < mods.size then
@@ -103,9 +96,9 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                   otherIds := otherIds.push fv.fvarId!
 
               let mut dependentIds := systemIds
-              let mut badAcc : Array (Name × Name × List Name × String) := #[]
-              let mut sideAcc : Array (Name × Name × String) := #[]
-              let mut dataAcc : Array (Name × Name × String) := #[]
+              let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
+              let mut sideAcc : Array (Name × Name × Name × String) := #[]
+              let mut dataAcc : Array (Name × Name × Name × String) := #[]
 
               for i in [:hypCount] do
                 let fv := fvars[i]!
@@ -120,7 +113,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
                 if directSystemDep && !bad.isEmpty then
                   let rendered ← ppExpr ty
-                  badAcc := badAcc.push (declName, decl.userName, bad, s!"{rendered}")
+                  badAcc := badAcc.push (modName, declName, decl.userName, bad, s!"{rendered}")
 
                 if isPropHyp && directSystemDep && !usesOther then
                   let rendered ← ppExpr ty
@@ -132,11 +125,11 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                     pure found
                   let approved := isApprovedRegimeBinder declName decl.userName ty
                   unless simpleRegime || approved || !bad.isEmpty do
-                    sideAcc := sideAcc.push (declName, decl.userName, s!"{rendered}")
+                    sideAcc := sideAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
-                if transitiveSystemDep && !isPropHyp && !isSafeDependentData ty then
+                if transitiveSystemDep && !isPropHyp && !isAllowedDependentData ty then
                   let rendered ← ppExpr ty
-                  dataAcc := dataAcc.push (declName, decl.userName, s!"{rendered}")
+                  dataAcc := dataAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
                 if transitiveSystemDep then
                   dependentIds := dependentIds.push fv.fvarId!
@@ -149,8 +142,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
   unless forbiddenHits.isEmpty do
     let listing := String.intercalate "\n"
-      (forbiddenHits.toList.map fun (declName, binderName, constants, ty) =>
-        s!"  {declName} [{binderName}] : {ty}\n      forbidden constants: {constants}")
+      (forbiddenHits.toList.map fun (modName, declName, binderName, constants, ty) =>
+        s!"  ({modName}) {declName} [{binderName}] : {ty}\n      forbidden constants: {constants}")
     throwError m!"hypothesis audit `{root}`: {forbiddenHits.size} forbidden \
       hypotheses:\n{listing}"
 
@@ -159,8 +152,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
       0 suspicious system-only propositions"
   else
     let listing := String.intercalate "\n"
-      (systemSideHyps.toList.map fun (declName, binderName, ty) =>
-        s!"  {declName} [{binderName}] : {ty}")
+      (systemSideHyps.toList.map fun (modName, declName, binderName, ty) =>
+        s!"  ({modName}) {declName} [{binderName}] : {ty}")
     logWarning m!"hypothesis audit `{root}`: {systemSideHyps.size} unrecognized \
       system-only proposition(s) (verify regime split vs. missing axiom):\n{listing}"
 
@@ -168,8 +161,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
     logInfo m!"dependent-data audit `{root}`: 0 unclassified system-dependent data binders"
   else
     let listing := String.intercalate "\n"
-      (dependentData.toList.map fun (declName, binderName, ty) =>
-        s!"  {declName} [{binderName}] : {ty}")
+      (dependentData.toList.map fun (modName, declName, binderName, ty) =>
+        s!"  ({modName}) {declName} [{binderName}] : {ty}")
     logWarning m!"dependent-data audit `{root}`: {dependentData.size} unclassified \
       system-dependent non-propositional binder(s):\n{listing}"
 

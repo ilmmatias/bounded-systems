@@ -7,20 +7,18 @@ public import BoundedSystem.BranchMixingModels
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module formalizes the intrinsic, single-system causal growth and branching mechanism forced
-by Axioms 1–5 without any external growth law, oracle, or cross-system comparison:
+This module derives the causal growth and branching mechanism of a `BoundedSystem` `B`:
 
-- Mandatory boundary: every non-trivial `B : BoundedSystem` (`B.fwd ≠ 0`) has non-vanishing
-  initial sink and source layers (`B.pastLayerProj 0 ≠ 0`, `B.futureLayerProj 0 ≠ 0`), together
-  with the two-sided exponential amplitude envelope `c ^ k ≤ ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k` for
-  `k < B.causalDepth`.
-- Intrinsic causal-horizon growth inside `B`: `B.pastHorizon k := B.pastLayerNet.region (range k)`
-  forms a monotone filtration from `B.pastHorizon 0 = ⊥` to `B.pastHorizon B.causalDepth = ⊤`,
-  with strict initial growth `B.pastHorizon 0 < B.pastHorizon 1` whenever `B.fwd ≠ 0`.
+- Every non-trivial `B : BoundedSystem` (`B.fwd ≠ 0`) has non-vanishing initial sink and source
+  layers (`B.pastLayerProj 0 ≠ 0`, `B.futureLayerProj 0 ≠ 0`), together with the two-sided
+  exponential amplitude envelope `c ^ k ≤ ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k` for `k < B.causalDepth`.
+- Intrinsic causal-horizon filtration `B.pastHorizon k := B.pastLayerNet.region (range k)` forms a
+  monotone filtration from `B.pastHorizon 0 = ⊥` to `B.pastHorizon B.causalDepth = ⊤`, with strict
+  initial growth `B.pastHorizon 0 < B.pastHorizon 1` whenever `B.fwd ≠ 0`.
 - Orthogonal step-splitting (`fwd_step_orthogonal_split`) and 2-step branching fraction
   `B.branchingFraction = 1 - ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 ∈ [0, 1]`.
 - Multi-step survival ratio `B.survivalRatio k = ‖B.fwd ^ k‖ ^ 2 / ‖B.fwd‖ ^ (2 * k) ∈ [0, 1]`
-  (submultiplicative: `σ_{j+k} ≤ σ_j * σ_k`) and intrinsic branching-rate functional
+  (submultiplicative `σ_{j+k} ≤ σ_j * σ_k`) and intrinsic branching-rate functional
   `B.branchingRate k = -Real.log (B.survivalRatio k)` (non-negative and superadditive for
   `j + k < B.causalDepth`), evaluated explicitly on `chainModel` (`σ_k = 1`, rate `0`) and
   `branchingMixingModel` (`σ_{k+1} = (sin θ)^(2k)`, constant rate `-2 * k * log (sin θ)`).
@@ -34,8 +32,8 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- No non-trivial bounded system can have `B.sourceProj 1 = 1` (otherwise `B.fwd` would be a
-scaled isometry, contradicting nilpotency at `B.causalDepth`). -/
+/-- No non-trivial bounded system can have `B.sourceProj 1 = 1` (otherwise `B.fwd` would be a scaled
+isometry, contradicting nilpotency at `B.causalDepth`). -/
 theorem sourceProj_one_ne_one_of_fwd_ne_zero (hf : B.fwd ≠ 0) : B.sourceProj 1 ≠ 1 := by
   intro h1
   have hnorm : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
@@ -115,7 +113,7 @@ theorem pastHorizon_causalDepth : B.pastHorizon B.causalDepth = ⊤ :=
   B.pastLayerNet_range_causalDepth
 
 /-- In any non-trivial bounded system (`B.fwd ≠ 0`), the initial causal horizon grows strictly
-beyond the scalar algebra: `B.pastHorizon 0 < B.pastHorizon 1`. -/
+beyond the scalar algebra (`B.pastHorizon 0 < B.pastHorizon 1`). -/
 theorem pastHorizon_zero_lt_one (hf : B.fwd ≠ 0) : B.pastHorizon 0 < B.pastHorizon 1 := by
   refine lt_of_le_of_ne (B.pastHorizon_mono (Nat.zero_le 1)) ?_
   intro heq
@@ -151,8 +149,8 @@ theorem pastHorizon_zero_lt_one (hf : B.fwd ≠ 0) : B.pastHorizon 0 < B.pastHor
     rw [pow_one, hs0, mul_zero] at hmul
     exact hf hmul.symm
 
-/-- Orthogonal step-splitting identity: `B.fwd` acting on the active subspace `P_{k+1}` splits
-orthogonally into its continuing piece inside `P_k` and its branching-off piece in `1 - P_k`. -/
+/-- `B.fwd` acting on the active subspace `P_{k+1}` splits orthogonally into its continuing piece
+inside `P_k` and its branching-off piece in `1 - P_k`. -/
 theorem fwd_step_orthogonal_split (k : ℕ) :
     star (B.fwd * B.sourceProj (k + 1)) * (B.fwd * B.sourceProj (k + 1)) =
       star (B.sourceProj k * B.fwd * B.sourceProj (k + 1)) *
@@ -218,8 +216,8 @@ theorem branchingFraction_lt_one_iff (hf : B.fwd ≠ 0) :
     have hdiv : 0 < ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 := div_pos hnum hpos
     linarith
 
-/-- Unconditional commuting/mixing branching dichotomy: every bounded system satisfies either
-`B.fwd ^ 2 = 0`, zero branching (`B.branchingFraction = 0`), or genuine quantum mixing
+/-- Every bounded system satisfies either `B.fwd ^ 2 = 0`, zero branching
+(`B.branchingFraction = 0`), or genuine quantum mixing
 (`¬ Commute (B.sourceProj 1) (B.targetProj 1)`). -/
 theorem branchingFraction_dichotomy :
     B.fwd ^ 2 = 0 ∨ B.branchingFraction = 0 ∨ ¬ Commute (B.sourceProj 1) (B.targetProj 1) := by
@@ -291,8 +289,8 @@ theorem survivalRatio_eq_zero_of_causalDepth_le {k : ℕ} (hk : B.causalDepth �
   unfold survivalRatio
   rw [B.fwd_pow_eq_zero_of_causalDepth_le hk, norm_zero, zero_pow (by norm_num), zero_div]
 
-/-- Exact submultiplicativity of the multi-step survival ratio:
-`σ_{j+k}(B) ≤ σ_j(B) * σ_k(B)` for all `j, k : ℕ`. -/
+/-- Exact submultiplicativity of the multi-step survival ratio `σ_{j+k}(B) ≤ σ_j(B) * σ_k(B)` for
+all `j, k : ℕ`. -/
 theorem survivalRatio_add_le (j k : ℕ) :
     B.survivalRatio (j + k) ≤ B.survivalRatio j * B.survivalRatio k := by
   rcases Nat.eq_zero_or_pos j with rfl | hj
@@ -345,8 +343,8 @@ theorem branchingRate_superadditive {j k : ℕ} (hjk : j + k < B.causalDepth) :
   rw [Real.log_mul hj.ne' hk.ne'] at hlog
   linarith
 
-/-- Whenever `B.sourceProj j` and `B.targetProj k` commute on an active step `j + k < d`,
-the survival ratio is strictly multiplicative: `σ_{j+k} = σ_j * σ_k`. -/
+/-- Whenever `B.sourceProj j` and `B.targetProj k` commute on an active step `j + k < d`, the
+survival ratio is strictly multiplicative (`σ_{j+k} = σ_j * σ_k`). -/
 theorem survivalRatio_add_eq_of_commute_proj {j k : ℕ} (hjk : j + k < B.causalDepth)
     (hcomm : Commute (B.sourceProj j) (B.targetProj k)) :
     B.survivalRatio (j + k) = B.survivalRatio j * B.survivalRatio k := by
@@ -356,8 +354,8 @@ theorem survivalRatio_add_eq_of_commute_proj {j k : ℕ} (hjk : j + k < B.causal
   unfold survivalRatio
   rw [hnorm, mul_pow, mul_add, pow_add, mul_div_mul_comm]
 
-/-- Whenever `B.sourceProj j` and `B.targetProj k` commute on an active step `j + k < d`,
-the intrinsic branching rate is strictly additive. -/
+/-- Whenever `B.sourceProj j` and `B.targetProj k` commute on an active step `j + k < d`, the
+intrinsic branching rate is strictly additive. -/
 theorem branchingRate_add_eq_of_commute_proj {j k : ℕ} (hjk : j + k < B.causalDepth)
     (hcomm : Commute (B.sourceProj j) (B.targetProj k)) :
     B.branchingRate (j + k) = B.branchingRate j + B.branchingRate k := by

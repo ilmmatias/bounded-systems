@@ -14,8 +14,8 @@ quantum-mixing bounded systems `branchingMixingModel m hm θ hθ : BoundedSystem
   pair `(e_{2r+1}, e_{2r+2})`; layer `m + 1` has a single source `e_{2m+1}`.
 - `branchingOp m hm θ` is a partial isometry (`‖W‖ = 1`) whose `k`-th power (`1 ≤ k ≤ m + 1`) is a
   scaled partial isometry of uniform norm `(sin θ) ^ (k - 1)`, with `W ^ (m + 2) = 0`.
-- `branchingMixingModel_causalDepth`: `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`.
-- `branchingMixingModel_not_commute_proj`: `¬ Commute (sourceProj 1) (targetProj 1)` for every
+- Exact causal depth `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`.
+- Non-commutativity `¬ Commute (sourceProj 1) (targetProj 1)` for every
   `m ≥ 1` and `θ ∈ (0, π / 2)`, giving irreducible Level-2 witnesses at `N = 6, 8, 10, ...`.
 -/
 
@@ -599,7 +599,7 @@ theorem star_branchingOp_pow_succ_apply_mixVec (m : ℕ) (hm : 1 ≤ m) (θ : �
             dite_eq_right (by omega : ¬ r.val + (k + 1) + 1 = m)]
         · rw [dite_eq_right h2, map_zero, dite_eq_right (by omega : ¬ r.val + (k + 1) + 1 = m)]
 
-/-- Level-2 scaled partial-isometry identity for every power `k + 1` (`k ≤ m`):
+/-- Level-2 scaled partial-isometry identity for every power `k + 1` (`k ≤ m`)
 `W^(k+1) * (W*)^(k+1) * W^(k+1) = (sin θ)^(2k) • W^(k+1)`. -/
 theorem branchingOp_pow_succ_scaled_pi (m : ℕ) (hm : 1 ≤ m) (θ : ℝ) (k : ℕ) :
     branchingOp m hm θ ^ (k + 1) * star (branchingOp m hm θ ^ (k + 1)) *
@@ -1365,7 +1365,7 @@ noncomputable def branchingMixingModel (m : ℕ) (hm : 1 ≤ m) (θ : ℝ)
       rwa [hnil, sub_zero] at h
     exact ⟨⟨1 - z • branchingOp m hm θ, inv, h1, h2⟩, rfl⟩
 
-/-- Exact causal depth: `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`. -/
+/-- `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`. -/
 theorem branchingMixingModel_causalDepth (m : ℕ) (hm : 1 ≤ m) (θ : ℝ)
     (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     (branchingMixingModel m hm θ hθ).causalDepth = m + 2 := by

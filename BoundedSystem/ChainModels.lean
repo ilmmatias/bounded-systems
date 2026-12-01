@@ -7,11 +7,11 @@ public import Mathlib.Algebra.Ring.GeomSum
 This module constructs the uniform `n`-node causal chain `chainModel n : BoundedSystem.{0}` for
 every `n ≥ 1` on `FinOp n`, proving non-vacuity of Axioms 1–5 at arbitrary causal depth:
 
-- `chainOp n`: the uniform forward shift `∑_{i+1 < n} E_{i, i+1}` on `ℂⁿ`.
-- `chainModel n`: satisfies all `BoundedSystem` axioms (`flipAut` via index reversal, `signAut`
-  via alternating signs, `uniform_scale`, `power_scaled_partial_isometry`, `trivial_center`,
+- The uniform forward shift `chainOp n = ∑_{i+1 < n} E_{i, i+1}` on `ℂⁿ`.
+- `chainModel n` satisfying all `BoundedSystem` axioms (`flipAut` via index reversal, `signAut` via
+  alternating signs, `uniform_scale`, `power_scaled_partial_isometry`, `trivial_center`,
   `generated`, and `acyclic`).
-- `chainModel_causalDepth`: `(chainModel n).causalDepth = n` for every `n ≥ 1`, yielding explicit
+- Exact causal depth `(chainModel n).causalDepth = n` for every `n ≥ 1`, yielding explicit
   nontrivial witnesses at `n = 2` (`qubitModel`), `n = 5` (`chain5Model`), and `n = 6`
   (`chain6Model`).
 -/
@@ -376,7 +376,7 @@ noncomputable def chainModel (n : ℕ) [NeZero n] : BoundedSystem.{0} where
       rwa [hnil, sub_zero] at h
     exact ⟨⟨1 - z • chainOp n, inv, h1, h2⟩, rfl⟩
 
-/-- Exact causal depth of `chainModel n`: `(chainModel n).causalDepth = n`. -/
+/-- `(chainModel n).causalDepth = n`. -/
 theorem chainModel_causalDepth (n : ℕ) [NeZero n] : (chainModel n).causalDepth = n := by
   apply le_antisymm
   · have h0 : (chainModel n).fwd ^ n = 0 := chainOp_pow_eq_zero n

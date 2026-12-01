@@ -4,11 +4,11 @@ public import BoundedSystem.PauliClifford
 public import BoundedSystem.CausalFiltration
 
 /-!
-This module derives unconditional spectral reflection symmetry across all causal depths from
-the Klein four-group (`flipAut`, `signAut`) and exact 2-point spectra at causal depth 2:
+This module derives unconditional spectral reflection symmetry across all causal depths from the
+Klein four-group (`flipAut`, `signAut`) and exact 2-point spectra at causal depth 2:
 
-- `spectrum_neg_mem_iff_of_map_neg`: if an automorphism `Φ : A ≃⋆ₐ[ℂ] A` satisfies `Φ x = -x`,
-  then `-μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x` for every `μ : ℂ`.
+- If an automorphism `Φ : A ≃⋆ₐ[ℂ] A` satisfies `Φ x = -x`, then
+  `-μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x` for every `μ : ℂ`.
 - Unconditional all-depth spectral symmetry of `B.symGen`, `B.fluxGen`, and `B.causalTimeOp`.
 - Vanishing of all odd moments `τ (B.causalTimeOp ^ (2 * n + 1)) = 0` in every
   `B.FaithfulTracialState`.
@@ -24,8 +24,8 @@ section GeneralSpectralSymmetry
 
 variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
 
-/-- Any `*-algebra` automorphism reversing the sign of `x` (`Φ x = -x`) forces the spectrum
-of `x` to be symmetric about `0`. -/
+/-- Any `*-algebra` automorphism reversing the sign of `x` (`Φ x = -x`) forces the spectrum of `x`
+to be symmetric about `0`. -/
 theorem spectrum_neg_mem_iff_of_map_neg (Φ : A ≃⋆ₐ[ℂ] A) {x : A} (hneg : Φ x = -x) (μ : ℂ) :
     -μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x := by
   have hunit : IsUnit (algebraMap ℂ A (-μ) - x) ↔ IsUnit (algebraMap ℂ A μ - x) := by
@@ -82,6 +82,56 @@ theorem spectrum_subset_pair_of_mul_self_eq_smul_one {x : A} {c : ℂ}
   rw [spectrum.mem_iff] at hμ
   exact hμ ⟨⟨algebraMap ℂ A μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
 
+/-- Any element `x` in a nontrivial algebra satisfying `x * x = (c * c) • 1` (`c ≠ 0`) with a
+sign-reversing automorphism `Φ x = -x` has exact 2-point spectrum `spectrum ℂ x = {c, -c}`. -/
+theorem spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg [Nontrivial A] (Φ : A ≃⋆ₐ[ℂ] A)
+    {x : A} {c : ℂ} (hc : c ≠ 0) (hsq : x * x = (c * c) • (1 : A)) (hneg : Φ x = -x) :
+    spectrum ℂ x = ({c, -c} : Set ℂ) := by
+  refine Set.Subset.antisymm (spectrum_subset_pair_of_mul_self_eq_smul_one hsq) ?_
+  have hc_mem : c ∈ spectrum ℂ x := by
+    rw [spectrum.mem_iff]
+    intro hu
+    rcases hu with ⟨u, hu⟩
+    have hprod : (algebraMap ℂ A c - x) * (algebraMap ℂ A c + x) = 0 := by
+      rw [Algebra.algebraMap_eq_smul_one, sub_mul, mul_add, mul_add,
+        smul_mul_smul_comm, mul_one, smul_mul_assoc, one_mul, mul_smul_comm, mul_one, hsq]
+      abel
+    have hadd0 : algebraMap ℂ A c + x = 0 := by
+      calc
+        algebraMap ℂ A c + x = (u⁻¹ : Aˣ) * ((u : A) * (algebraMap ℂ A c + x)) := by
+            rw [← mul_assoc, Units.inv_mul, one_mul]
+        _ = (u⁻¹ : Aˣ) * ((algebraMap ℂ A c - x) * (algebraMap ℂ A c + x)) := by rw [hu]
+        _ = 0 := by rw [hprod, mul_zero]
+    have hx_eq : x = -(c • (1 : A)) := by
+      rw [Algebra.algebraMap_eq_smul_one] at hadd0
+      exact eq_neg_of_add_eq_zero_right hadd0
+    have hmap : Φ x = -(c • (1 : A)) := by
+      rw [hx_eq, map_neg, map_smul, map_one]
+    have hx_neg : -x = x := by rw [← hneg, hmap, ← hx_eq]
+    have hx0 : x = 0 := by
+      have h2 : (2 : ℂ) • x = 0 := by
+        rw [two_smul]
+        calc
+          x + x = -x + x := by rw [hx_neg]
+          _ = 0 := neg_add_cancel x
+      have hinv := congrArg (fun a : A ↦ ((2 : ℂ)⁻¹) • a) h2
+      simp only [smul_smul, smul_zero] at hinv
+      have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+      rw [inv_mul_cancel₀ h2ne, one_smul] at hinv
+      exact hinv
+    rw [hx0, zero_mul] at hsq
+    have h1 : (1 : A) = 0 := by
+      have hinv := congrArg (fun a : A ↦ (c * c)⁻¹ • a) hsq.symm
+      simp only [smul_smul, smul_zero, inv_mul_cancel₀ (mul_ne_zero hc hc), one_smul] at hinv
+      exact hinv
+    exact one_ne_zero h1
+  have hnc_mem : -c ∈ spectrum ℂ x := (spectrum_neg_mem_iff_of_map_neg Φ hneg c).mpr hc_mem
+  intro μ hμ
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hμ
+  rcases hμ with rfl | rfl
+  · exact hc_mem
+  · exact hnc_mem
+
 end GeneralSpectralSymmetry
 
 namespace BoundedSystem
@@ -120,16 +170,30 @@ theorem tracial_odd_pow_causalTimeOp (τ : B.FaithfulTracialState) (n : ℕ) :
       _ = 0 := neg_add_cancel _
   exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
 
-/-- Depth-2 spectral rigidity for `B.symGen`: `spectrum ℂ B.symGen ⊆ {‖B.fwd‖, -‖B.fwd‖}`. -/
+/-- At depth 2, `spectrum ℂ B.symGen ⊆ {‖B.fwd‖, -‖B.fwd‖}`. -/
 theorem spectrum_symGen_subset_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
     spectrum ℂ B.symGen ⊆ ({((‖B.fwd‖ : ℂ)), -((‖B.fwd‖ : ℂ))} : Set ℂ) := by
   refine spectrum_subset_pair_of_mul_self_eq_smul_one ?_
   rw [← sq, B.symGen_sq_of_fwd_sq_eq_zero h2, sq, Complex.ofReal_mul]
 
-/-- Depth-2 spectral rigidity for `B.fluxGen`: `spectrum ℂ B.fluxGen ⊆ {‖B.fwd‖, -‖B.fwd‖}`. -/
+/-- At depth 2, `spectrum ℂ B.fluxGen ⊆ {‖B.fwd‖, -‖B.fwd‖}`. -/
 theorem spectrum_fluxGen_subset_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
     spectrum ℂ B.fluxGen ⊆ ({((‖B.fwd‖ : ℂ)), -((‖B.fwd‖ : ℂ))} : Set ℂ) := by
   refine spectrum_subset_pair_of_mul_self_eq_smul_one ?_
+  rw [← sq, B.fluxGen_sq_of_fwd_sq_eq_zero h2, sq, Complex.ofReal_mul]
+
+/-- At depth 2, `spectrum ℂ B.symGen = {‖B.fwd‖, -‖B.fwd‖}`. -/
+theorem spectrum_symGen_eq_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
+    spectrum ℂ B.symGen = ({((‖B.fwd‖ : ℂ)), -((‖B.fwd‖ : ℂ))} : Set ℂ) := by
+  refine spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg B.signAut
+    (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr hf)) ?_ B.signAut_symGen
+  rw [← sq, B.symGen_sq_of_fwd_sq_eq_zero h2, sq, Complex.ofReal_mul]
+
+/-- At depth 2, `spectrum ℂ B.fluxGen = {‖B.fwd‖, -‖B.fwd‖}`. -/
+theorem spectrum_fluxGen_eq_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
+    spectrum ℂ B.fluxGen = ({((‖B.fwd‖ : ℂ)), -((‖B.fwd‖ : ℂ))} : Set ℂ) := by
+  refine spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg B.signAut
+    (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr hf)) ?_ B.signAut_fluxGen
   rw [← sq, B.fluxGen_sq_of_fwd_sq_eq_zero h2, sq, Complex.ofReal_mul]
 
 end BoundedSystem

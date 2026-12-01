@@ -1,12 +1,11 @@
 module
 
-public import BoundedSystem.Subsystems
+public import BoundedSystem.Projections
 public import BoundedSystem.CausalFiltration
 
 /-!
-This module develops algebraic causal complements (commutants), causal completions
-(bicommutants), causal-filtration region projections, and projection-localized
-`StarSubalgebra`s on `B.Alg`:
+This module develops algebraic causal complements (commutants), causal completions (bicommutants),
+causal-filtration region projections, and projection-localized `StarSubalgebra`s on `B.Alg`:
 
 - `algComplement S = Set.centralizer S` and `algCompletion S = (S')'`, with Galois closure
   properties and `B.flipAut` covariance.
@@ -125,9 +124,8 @@ theorem futureLayerProj_mem_algComplement_futureLayerProj (j k : ℕ) :
   · subst h; rfl
   · rw [B.futureLayerProj_mul_of_ne h, B.futureLayerProj_mul_of_ne (Ne.symm h)]
 
-/-- In any Level-2 quantum-mixing system where `sourceProj k` and `targetProj k` fail to
-commute, the past projection lies outside the algebraic causal complement of the future
-projection. -/
+/-- In any Level-2 quantum-mixing system where `sourceProj k` and `targetProj k` fail to commute,
+the past projection lies outside the algebraic causal complement of the future projection. -/
 theorem sourceProj_not_mem_algComplement_targetProj {k : ℕ}
     (hnc : ¬ Commute (B.sourceProj k) (B.targetProj k)) :
     B.sourceProj k ∉ algComplement ({B.targetProj k} : Set B.Alg) := by
@@ -331,8 +329,8 @@ theorem localizedSubalgebra_mono {P Q : B.Alg} (hP : IsProjection P) (hQ : IsPro
       _ = c • ((1 - P) * (1 - Q)) := smul_mul_assoc _ _ _
       _ = c • (1 - Q) := by rw [hR]
 
-/-- Einstein locality for orthogonal projections: if `P * Q = 0`, every observable localized
-on `P` lies in the algebraic causal complement of the subalgebra localized on `Q`. -/
+/-- If `P * Q = 0`, every observable localized on `P` lies in the algebraic causal complement of the
+subalgebra localized on `Q`. -/
 theorem localizedSubalgebra_subset_algComplement {P Q : B.Alg}
     (hP : IsProjection P) (hQ : IsProjection Q) (hPQ : P * Q = 0) :
     (B.localizedSubalgebra P hP : Set B.Alg) ⊆

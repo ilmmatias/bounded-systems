@@ -5,20 +5,19 @@ public import BoundedSystem.CausalGrowth
 public import BoundedSystem.TracialUniqueness
 
 /-!
-This module constructs an infinite two-parameter family of delayed-mixing symmetric diamond
-bounded systems `delayedDiamondModel m θ hθ : BoundedSystem.{0}` on `FinOp (2 * m + 4)` for
-every `m : ℕ` (dimension `N = 2m + 4 = 4, 6, 8, ...`, causal depth `d = m + 3`) and mixing
-angle `θ ∈ (0, π / 2)`:
+This module constructs an infinite two-parameter family of delayed-mixing symmetric diamond bounded
+systems `delayedDiamondModel m θ hθ : BoundedSystem.{0}` on `FinOp (2 * m + 4)` for every `m : ℕ`
+(dimension `N = 2m + 4 = 4, 6, 8, ...`, causal depth `d = m + 3`) and mixing angle `θ ∈ (0, π / 2)`:
 
-- Layer `0` has a single sink `e₀`; interior layers `r + 1` (`0 ≤ r ≤ m`) carry a rank-2
-  parallel bridge `(e_{2r+1}, e_{2r+2})`; layer `m + 2` has a single source `e_{2m+3}`.
+- Layer `0` has a single sink `e₀`; interior layers `r + 1` (`0 ≤ r ≤ m`) carry a rank-2 parallel
+  bridge `(e_{2r+1}, e_{2r+2})`; layer `m + 2` has a single source `e_{2m+3}`.
 - Every power `W ^ k` for `1 ≤ k ≤ m + 1` is an exact partial isometry (`‖W ^ k‖ = 1`,
   `survivalRatio k = 1`, `branchingRate k = 0`), while `W ^ (m + 2) = cos θ • E_{0, 2m+3}`
-  (`survivalRatio (m + 2) = cos θ ^ 2 < 1`, `branchingRate (m + 2) = -2 * log (cos θ) > 0`)
-  and `W ^ (m + 3) = 0`.
-- For every `m ≥ 1`, `delayedDiamondModel m θ hθ` witnesses delayed higher-order quantum mixing
-  at tunable step `m + 2`: `branchingRate 1 + branchingRate (m + 1) < branchingRate (m + 2)`
-  and `¬ Commute (sourceProj 1) (targetProj (m + 1))`.
+  (`survivalRatio (m + 2) = cos θ ^ 2 < 1`, `branchingRate (m + 2) = -2 * log (cos θ) > 0`) and
+  `W ^ (m + 3) = 0`.
+- For every `m ≥ 1`, `delayedDiamondModel m θ hθ` witnesses delayed higher-order quantum mixing at
+  step `m + 2`, with `branchingRate 1 + branchingRate (m + 1) < branchingRate (m + 2)` and
+  `¬ Commute (sourceProj 1) (targetProj (m + 1))`.
 -/
 
 @[expose] public section
@@ -37,7 +36,7 @@ private theorem finOpD_mul_apply {n : ℕ} (A B : FinOp n) (v : EuclideanSpace �
 private theorem finOpD_one_apply {n : ℕ} (v : EuclideanSpace ℂ (Fin n)) :
     (1 : FinOp n) v = v := rfl
 
-/-- Case-split principle for `Fin (2 * m + 4)`: sink `0`, rail A `2r+1`, rail B `2r+2`,
+/-- Case-split principle for `Fin (2 * m + 4)` into sink `0`, rail A `2r+1`, rail B `2r+2`,
 and source `2m+3`. -/
 theorem fin_diamond_cases {m : ℕ} (P : Fin (2 * m + 4) → Prop)
     (h0 : P ⟨0, by omega⟩)
@@ -641,8 +640,8 @@ theorem norm_delayedDiamondOp_pow_top (m : ℕ) {θ : ℝ} (hc : 0 < Real.cos θ
   rw [delayedDiamondOp_pow_top_eq, norm_smul, Complex.norm_real, Real.norm_of_nonneg hc.le,
     hnm, mul_one]
 
-/-- Symmetric involution unitary `U_m(θ)` reversing layers and reflecting each interior pair
-by `O(θ) = [[cos θ, sin θ], [sin θ, -cos θ]]`. -/
+/-- Symmetric involution unitary `U_m(θ)` reversing layers and reflecting each interior pair by
+`O(θ) = [[cos θ, sin θ], [sin θ, -cos θ]]`. -/
 noncomputable def delayedDiamondFlipUnitary (m : ℕ) (θ : ℝ) : FinOp (2 * m + 4) :=
   matUnit (2 * m + 4) ⟨0, by omega⟩ ⟨2 * m + 3, by omega⟩ +
   matUnit (2 * m + 4) ⟨2 * m + 3, by omega⟩ ⟨0, by omega⟩ +
@@ -1088,7 +1087,7 @@ theorem delayedDiamondSignUnitary_conj_op (m : ℕ) (θ : ℝ) :
       mul_assoc ((-1 : ℂ) ^ (m + 2)) (Real.sin θ : ℂ),
       hcomm1, hcomm2, neg_smul, neg_smul, neg_add]
 
-/-- Irreducibility: `delayedDiamondOp m θ` generates all of `FinOp (2 * m + 4)`. -/
+/-- `delayedDiamondOp m θ` generates all of `FinOp (2 * m + 4)`. -/
 theorem elemental_delayedDiamondOp_eq_top (m : ℕ) {θ : ℝ}
     (hc : Real.cos θ ≠ 0) (hs : Real.sin θ ≠ 0) :
     StarAlgebra.elemental ℂ (delayedDiamondOp m θ) = ⊤ := by
@@ -1169,8 +1168,8 @@ theorem elemental_delayedDiamondOp_eq_top (m : ℕ) {θ : ℝ}
   rw [heq]
   exact mul_mem (hcol i) (star_mem (hcol j))
 
-/-- Infinite family of delayed-mixing symmetric diamond bounded systems on `FinOp (2 * m + 4)`
-with causal depth `m + 3` and mixing delayed until step `m + 2`. -/
+/-- Infinite family of delayed-mixing symmetric diamond bounded systems on `FinOp (2 * m + 4)` with
+causal depth `m + 3` and mixing delayed until step `m + 2`. -/
 noncomputable def delayedDiamondModel (m : ℕ) (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     BoundedSystem.{0} where
   Alg := FinOp (2 * m + 4)
@@ -1311,9 +1310,8 @@ theorem delayedDiamondModel_survivalRatio_top (m : ℕ) (θ : ℝ) (hθ : 0 < θ
     (norm_delayedDiamondOp_pow_top m hc : ‖delayedDiamondOp m θ ^ (m + 2)‖ = Real.cos θ)
   rw [h1, ht, one_pow, div_one]
 
-/-- Delayed higher-order quantum mixing at tunable order `m + 2`: for every `m ≥ 1`,
-`sourceProj 1` and `targetProj (m + 1)` fail to commute (via strict superadditivity of
-`branchingRate` and `not_commute_proj_of_branchingRate_lt`). -/
+/-- For every `m : ℕ`, `sourceProj 1` and `targetProj (m + 1)` fail to commute (via strict
+superadditivity of `branchingRate` and `not_commute_proj_of_branchingRate_lt`). -/
 theorem delayedDiamondModel_not_commute_proj (m : ℕ) (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     ¬ Commute ((delayedDiamondModel m θ hθ).sourceProj 1)
       ((delayedDiamondModel m θ hθ).targetProj (m + 1)) := by

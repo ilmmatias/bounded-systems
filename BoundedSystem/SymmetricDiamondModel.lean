@@ -7,14 +7,15 @@ public import BoundedSystem.CausalGrowth
 This module constructs the 6-node depth-4 symmetric diamond Level-2 quantum-mixing model
 `diamond6Model θ hθ : BoundedSystem.{0}` on `FinOp 6` for `θ ∈ (0, π / 2)`:
 
-- Layer profile `1 → 2 → 2 → 1`: sink `e₀`, interior pairs `(e₁, e₂)` and `(e₃, e₄)`, source `e₅`.
-- Generator `diamondOp θ = E₀₁ + E₁₃ + E₂₄ + cos θ • E₃₅ + sin θ • E₄₅`, with rank-2 middle
-  bridge, `‖W‖ = 1`, `‖W ^ 2‖ = 1`, `‖W ^ 3‖ = cos θ`, and `W ^ 4 = 0`.
-- `diamond6Model_causalDepth`: `(diamond6Model θ hθ).causalDepth = 4`.
-- Delayed higher-order quantum mixing: `Commute (sourceProj 1) (targetProj 1)` holds and
+- Layer profile `1 → 2 → 2 → 1` with sink `e₀`, interior pairs `(e₁, e₂)` and `(e₃, e₄)`, and source
+  `e₅`.
+- Generator `diamondOp θ = E₀₁ + E₁₃ + E₂₄ + cos θ • E₃₅ + sin θ • E₄₅`, with rank-2 middle bridge,
+  `‖W‖ = 1`, `‖W ^ 2‖ = 1`, `‖W ^ 3‖ = cos θ`, and `W ^ 4 = 0`.
+- Exact causal depth `(diamond6Model θ hθ).causalDepth = 4`.
+- Delayed higher-order quantum mixing where `Commute (sourceProj 1) (targetProj 1)` holds and
   `branchingFraction = 0` (`survivalRatio 2 = 1`, `branchingRate 2 = 0`), yet
-  `¬ Commute (sourceProj 1) (targetProj 2)` and `survivalRatio 3 = Real.cos θ ^ 2 < 1`,
-  witnessing strict superadditivity `branchingRate 1 + branchingRate 2 < branchingRate 3`.
+  `¬ Commute (sourceProj 1) (targetProj 2)` and `survivalRatio 3 = Real.cos θ ^ 2 < 1`, witnessing
+  strict superadditivity `branchingRate 1 + branchingRate 2 < branchingRate 3`.
 -/
 
 @[expose] public section
@@ -368,8 +369,8 @@ theorem diamondFlipUnitary_conj_diamondOp (θ : ℝ) :
       smul_zero, add_zero, map_smul, diamondFlipUnitary_basis θ 0]
   · rw [diamondOp_basis θ 0, map_zero]
 
-/-- Layer-parity unitary `C₆ = diag(1, -1, -1, 1, 1, -1)` implementing `signAut`
-on `diamondOp θ`. -/
+/-- Layer-parity unitary `C₆ = diag(1, -1, -1, 1, 1, -1)` implementing `signAut` on
+`diamondOp θ`. -/
 noncomputable def diamondSignUnitary : FinOp 6 :=
   matUnit 6 0 0 - matUnit 6 1 1 - matUnit 6 2 2 +
   matUnit 6 3 3 + matUnit 6 4 4 - matUnit 6 5 5
@@ -424,8 +425,7 @@ theorem diamondSignUnitary_conj_diamondOp (θ : ℝ) :
   · rw [map_neg, diamondOp_basis θ 5, map_neg, map_add, map_smul, map_smul,
       diamondSignUnitary_basis 3, diamondSignUnitary_basis 4]
 
-/-- Irreducibility: `diamondOp θ` generates all of `FinOp 6` whenever
-`cos θ ≠ 0` and `sin θ ≠ 0`. -/
+/-- `diamondOp θ` generates all of `FinOp 6` whenever `cos θ ≠ 0` and `sin θ ≠ 0`. -/
 theorem elemental_diamondOp_eq_top {θ : ℝ} (hc : Real.cos θ ≠ 0) (hs : Real.sin θ ≠ 0) :
     StarAlgebra.elemental ℂ (diamondOp θ) = ⊤ := by
   let S := StarAlgebra.elemental ℂ (diamondOp θ)
@@ -603,8 +603,8 @@ theorem diamond6Model_causalDepth (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2)
       exact h
     exact diamondOp_cube_ne_zero hc h3
 
-/-- Delayed mixing: `diamond6Model θ hθ` has zero 2-step branching (`branchingFraction = 0`),
-yet strictly sub-unit 3-step survival (`survivalRatio 3 = Real.cos θ ^ 2 < 1`). -/
+/-- `diamond6Model θ hθ` has zero 2-step branching (`branchingFraction = 0`), yet strictly sub-unit
+3-step survival (`survivalRatio 3 = Real.cos θ ^ 2 < 1`). -/
 theorem diamond6Model_branchingFraction (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     (diamond6Model θ hθ).branchingFraction = 0 := by
   unfold branchingFraction
@@ -622,7 +622,7 @@ theorem diamond6Model_survivalRatio_three (θ : ℝ) (hθ : 0 < θ ∧ θ < Real
     (norm_diamondOp_cube hc : ‖diamondOp θ ^ 3‖ = Real.cos θ)
   rw [h1, h3, one_pow, div_one]
 
-/-- Strict superadditivity witness for the intrinsic branching rate:
+/-- Strict superadditivity witness for the intrinsic branching rate
 `branchingRate 1 + branchingRate 2 = 0 < branchingRate 3 = -2 * log (cos θ)`. -/
 theorem diamond6Model_branchingRate_strict_superadditive (θ : ℝ)
     (hθ : 0 < θ ∧ θ < Real.pi / 2) :
@@ -645,8 +645,8 @@ theorem diamond6Model_branchingRate_strict_superadditive (θ : ℝ)
   have hlog : Real.log (Real.cos θ ^ 2) < 0 := Real.log_neg (sq_pos_of_pos hc) hlt1
   linarith
 
-/-- Higher-order non-commutativity: in `diamond6Model θ hθ`, `sourceProj 1` and `targetProj 2`
-fail to commute even though `branchingFraction = 0`. -/
+/-- In `diamond6Model θ hθ`, `sourceProj 1` and `targetProj 2` fail to commute even though
+`branchingFraction = 0`. -/
 theorem diamond6Model_not_commute_sourceProj_one_targetProj_two (θ : ℝ)
     (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     ¬ Commute ((diamond6Model θ hθ).sourceProj 1) ((diamond6Model θ hθ).targetProj 2) := by

@@ -4,16 +4,14 @@ public import BoundedSystem.System
 public import Mathlib.Algebra.Ring.GeomSum
 
 /-!
-This module develops the propagator theory of a `BoundedSystem` `B`:
+This module develops the intrinsic forward, backward, symmetric, and causal propagators of a
+`BoundedSystem` `B`, together with general finite Neumann Green kernels for nilpotent operators:
 
-- Forward and backward propagators `B.fwdPropagator z = (1 - z • B.fwd)⁻¹` and
-  `B.bwdPropagator z = B.flipAut (B.fwdPropagator z)` for every `z : ℂ`, satisfying left and right
-  Dyson equations and the resolvent identity.
-- Symmetric propagator `B.symPropagator z = G_fwd(z) + G_bwd(z)` (fixed by `B.flipAut`) and causal
-  propagator `B.causalPropagator z = G_fwd(z) - G_bwd(z)` with `B.hermitianCausalOp z = i • Δ(z)`
-  (negated by `B.flipAut`).
-- Finite Neumann series `B.fwdPropagator z = ∑ k ∈ Finset.range B.causalDepth,
-  z ^ k • B.fwd ^ k` and `B.bwdPropagator z = ∑ k ∈ Finset.range B.causalDepth, z ^ k • B.bwd ^ k`.
+- Entire-resolvent propagators `fwdPropagator z = (1 - z • fwd)⁻¹`, `bwdPropagator z`,
+  `symPropagator z`, and `hermitianCausalOp z`, along with their Dyson and resolvent identities.
+- Finite Neumann expansion `nilpotentPropagator x n = ∑ k ∈ Finset.range n, x ^ k` when `x ^ n = 0`,
+  its two-sided inverse and Dyson equations, and identification of `B.fwdPropagator z` and
+  `B.bwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`.
 -/
 
 @[expose] public section
@@ -44,7 +42,7 @@ noncomputable def causalPropagator (z : ℂ) : B.Alg :=
 noncomputable def hermitianCausalOp (z : ℂ) : B.Alg :=
   Complex.I • B.causalPropagator z
 
-/-- Right inverse identity: `G_fwd(z) * (1 - z • B.fwd) = 1`. -/
+/-- `G_fwd(z) * (1 - z • B.fwd) = 1`. -/
 theorem fwdPropagator_mul_one_sub (z : ℂ) :
     B.fwdPropagator z * (1 - z • B.fwd) = 1 := by
   have hu := (B.acyclic z).unit_spec
@@ -53,7 +51,7 @@ theorem fwdPropagator_mul_one_sub (z : ℂ) :
       = ↑((B.acyclic z).unit⁻¹) * ↑((B.acyclic z).unit) := by rw [fwdPropagator, hu]
     _ = 1 := Units.inv_mul _
 
-/-- Left inverse identity: `(1 - z • B.fwd) * G_fwd(z) = 1`. -/
+/-- `(1 - z • B.fwd) * G_fwd(z) = 1`. -/
 theorem one_sub_mul_fwdPropagator (z : ℂ) :
     (1 - z • B.fwd) * B.fwdPropagator z = 1 := by
   have hu := (B.acyclic z).unit_spec
@@ -62,14 +60,14 @@ theorem one_sub_mul_fwdPropagator (z : ℂ) :
       = ↑((B.acyclic z).unit) * ↑((B.acyclic z).unit⁻¹) := by rw [fwdPropagator, hu]
     _ = 1 := Units.mul_inv _
 
-/-- Right inverse identity: `G_bwd(z) * (1 - z • B.bwd) = 1`. -/
+/-- `G_bwd(z) * (1 - z • B.bwd) = 1`. -/
 theorem bwdPropagator_mul_one_sub (z : ℂ) :
     B.bwdPropagator z * (1 - z • B.bwd) = 1 := by
   have h := congrArg B.flipAut (B.fwdPropagator_mul_one_sub z)
   rw [map_mul, map_sub, map_one, map_smul, B.flipAut_fwd] at h
   exact h
 
-/-- Left inverse identity: `(1 - z • B.bwd) * G_bwd(z) = 1`. -/
+/-- `(1 - z • B.bwd) * G_bwd(z) = 1`. -/
 theorem one_sub_mul_bwdPropagator (z : ℂ) :
     (1 - z • B.bwd) * B.bwdPropagator z = 1 := by
   have h := congrArg B.flipAut (B.one_sub_mul_fwdPropagator z)
@@ -97,21 +95,21 @@ theorem causalPropagator_zero : B.causalPropagator 0 = 0 := by
 theorem hermitianCausalOp_zero : B.hermitianCausalOp 0 = 0 := by
   rw [hermitianCausalOp, B.causalPropagator_zero, smul_zero]
 
-/-- Left Dyson equation: `G_fwd(z) = 1 + z • (B.fwd * G_fwd(z))`. -/
+/-- `G_fwd(z) = 1 + z • (B.fwd * G_fwd(z))`. -/
 theorem fwdPropagator_dyson_left (z : ℂ) :
     B.fwdPropagator z = 1 + z • (B.fwd * B.fwdPropagator z) := by
   have h := B.one_sub_mul_fwdPropagator z
   rw [sub_mul, one_mul, smul_mul_assoc] at h
   exact eq_add_of_sub_eq h
 
-/-- Right Dyson equation: `G_fwd(z) = 1 + z • (G_fwd(z) * B.fwd)`. -/
+/-- `G_fwd(z) = 1 + z • (G_fwd(z) * B.fwd)`. -/
 theorem fwdPropagator_dyson_right (z : ℂ) :
     B.fwdPropagator z = 1 + z • (B.fwdPropagator z * B.fwd) := by
   have h := B.fwdPropagator_mul_one_sub z
   rw [mul_sub, mul_one, mul_smul_comm] at h
   exact eq_add_of_sub_eq h
 
-/-- Resolvent identity: `G_fwd(z₁) - G_fwd(z₂) = (z₁ - z₂) • (G_fwd(z₁) * B.fwd * G_fwd(z₂))`. -/
+/-- `G_fwd(z₁) - G_fwd(z₂) = (z₁ - z₂) • (G_fwd(z₁) * B.fwd * G_fwd(z₂))`. -/
 theorem fwdPropagator_sub_fwdPropagator (z₁ z₂ : ℂ) :
     B.fwdPropagator z₁ - B.fwdPropagator z₂ =
       (z₁ - z₂) • (B.fwdPropagator z₁ * B.fwd * B.fwdPropagator z₂) := by
@@ -132,7 +130,7 @@ theorem fwdPropagator_sub_fwdPropagator (z₁ z₂ : ℂ) :
     _ = (z₁ - z₂) • (B.fwdPropagator z₁ * B.fwd * B.fwdPropagator z₂) := by
         rw [mul_smul_comm, smul_mul_assoc]
 
-/-- Adjoint duality: `star (G_fwd(z)) = G_bwd(star z)`. -/
+/-- `star (G_fwd(z)) = G_bwd(star z)`. -/
 @[simp]
 theorem star_fwdPropagator (z : ℂ) :
     star (B.fwdPropagator z) = B.bwdPropagator (star z) := by
@@ -238,5 +236,86 @@ theorem bwdPropagator_eq_sum (z : ℂ) :
   rw [bwdPropagator, B.fwdPropagator_eq_sum z, map_sum]
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   rw [map_smul, map_pow, B.flipAut_fwd, star_fwd]
+
+end BoundedSystem
+
+section UniversalNilpotentPropagator
+
+variable {A : Type*} [Ring A]
+
+def nilpotentPropagator (x : A) (n : ℕ) : A :=
+  ∑ k ∈ Finset.range n, x ^ k
+
+theorem nilpotentPropagator_mul_one_sub {x : A} {n : ℕ} (hnil : x ^ n = 0) :
+    nilpotentPropagator x n * (1 - x) = 1 := by
+  unfold nilpotentPropagator
+  have h := geom_sum_mul_neg x n
+  rw [hnil, sub_zero] at h
+  exact h
+
+theorem one_sub_mul_nilpotentPropagator {x : A} {n : ℕ} (hnil : x ^ n = 0) :
+    (1 - x) * nilpotentPropagator x n = 1 := by
+  unfold nilpotentPropagator
+  have h := mul_neg_geom_sum x n
+  rw [hnil, sub_zero] at h
+  exact h
+
+theorem nilpotentPropagator_dyson_left {x : A} {n : ℕ} (hnil : x ^ n = 0) :
+    nilpotentPropagator x n = 1 + x * nilpotentPropagator x n := by
+  have h := one_sub_mul_nilpotentPropagator hnil
+  rw [sub_mul, one_mul] at h
+  exact eq_add_of_sub_eq h
+
+theorem nilpotentPropagator_dyson_right {x : A} {n : ℕ} (hnil : x ^ n = 0) :
+    nilpotentPropagator x n = 1 + nilpotentPropagator x n * x := by
+  have h := nilpotentPropagator_mul_one_sub hnil
+  rw [mul_sub, mul_one] at h
+  exact eq_add_of_sub_eq h
+
+theorem nilpotentPropagator_sub {x y : A} {n m : ℕ} (hx : x ^ n = 0) (hy : y ^ m = 0) :
+    nilpotentPropagator x n - nilpotentPropagator y m =
+      nilpotentPropagator x n * (x - y) * nilpotentPropagator y m := by
+  have h1 := nilpotentPropagator_mul_one_sub hx
+  have h2 := one_sub_mul_nilpotentPropagator hy
+  calc
+    nilpotentPropagator x n - nilpotentPropagator y m
+      = nilpotentPropagator x n * ((1 - y) * nilpotentPropagator y m) -
+          (nilpotentPropagator x n * (1 - x)) * nilpotentPropagator y m := by
+        rw [h2, mul_one, h1, one_mul]
+    _ = nilpotentPropagator x n * ((1 - y) - (1 - x)) * nilpotentPropagator y m := by
+        simp only [mul_assoc, mul_sub, sub_mul]
+    _ = nilpotentPropagator x n * (x - y) * nilpotentPropagator y m := by
+        have hsub : (1 - y) - (1 - x) = x - y := by abel
+        rw [hsub]
+
+end UniversalNilpotentPropagator
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+theorem fwdPropagator_eq_nilpotentPropagator {d : ℕ} (hd : B.fwd ^ d = 0) (z : ℂ) :
+    B.fwdPropagator z = nilpotentPropagator (z • B.fwd) d := by
+  rw [B.fwdPropagator_eq_sum_of_pow_eq_zero hd z, nilpotentPropagator]
+  simp only [smul_pow]
+
+/-- Identification of `B.fwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`. -/
+theorem fwdPropagator_eq_nilpotentPropagator_causalDepth (z : ℂ) :
+    B.fwdPropagator z = nilpotentPropagator (z • B.fwd) B.causalDepth :=
+  B.fwdPropagator_eq_nilpotentPropagator B.fwd_pow_causalDepth z
+
+/-- Identification of `B.bwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`. -/
+theorem bwdPropagator_eq_nilpotentPropagator_causalDepth (z : ℂ) :
+    B.bwdPropagator z = nilpotentPropagator (z • B.bwd) B.causalDepth := by
+  rw [B.bwdPropagator_eq_sum z, nilpotentPropagator]
+  simp only [smul_pow]
+
+/-- Norm upper bound for the forward propagator via the finite Neumann series at `B.causalDepth`. -/
+theorem norm_fwdPropagator_le (z : ℂ) :
+    ‖B.fwdPropagator z‖ ≤ ∑ k ∈ Finset.range B.causalDepth, ‖z‖ ^ k * ‖B.fwd ^ k‖ := by
+  rw [B.fwdPropagator_eq_sum z]
+  refine (norm_sum_le _ _).trans ?_
+  refine Finset.sum_le_sum fun k _ ↦ ?_
+  rw [norm_smul, norm_pow]
 
 end BoundedSystem

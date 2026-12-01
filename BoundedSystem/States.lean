@@ -6,8 +6,7 @@ public import BoundedSystem.GNS
 This module constructs propagator-dressed states from a faithful tracial state on a
 `BoundedSystem` `B`:
 
-- `B.FaithfulTracialState`: a normalized, faithful, tracial, `flipAut`-invariant positive linear
-  functional `τ : B.Alg →ₚ[ℂ] ℂ`.
+- Normalized, faithful, tracial, Klein-4-invariant states `B.FaithfulTracialState`.
 - Propagator Gram element `B.propagatorGram = K * Kᴴ` and its inverse
   `B.propagatorGramInv = (1 - B.fwd)ᴴ * (1 - B.fwd)`.
 - Normalized, faithful propagator-dressed state `B.propagatorState τ` and its `flipAut`-invariant
@@ -211,8 +210,8 @@ theorem isFaithful_propagatorState (τ : B.FaithfulTracialState) :
     _ = (x * B.fwdPropagator 1) * (1 - B.fwd) := by rw [mul_assoc]
     _ = 0 := by rw [hxK, zero_mul]
 
-/-- Exact non-traciality obstruction: for any bounded system with nilpotent communication,
-`B.propagatorState τ` is tracial on `B.Alg` if and only if `B.fwd = 0`. -/
+/-- For any bounded system with nilpotent communication, `B.propagatorState τ` is tracial on `B.Alg`
+if and only if `B.fwd = 0`. -/
 theorem propagatorState_tracial_iff_fwd_eq_zero (τ : B.FaithfulTracialState) :
     (∀ x y : B.Alg, B.propagatorState τ (x * y) = B.propagatorState τ (y * x)) ↔ B.fwd = 0 := by
   constructor

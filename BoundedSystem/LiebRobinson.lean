@@ -1,21 +1,18 @@
 module
 
 public import BoundedSystem.LocalNet
+public import BoundedSystem.CausalGrowth
 
 /-!
-This module develops commutator derivations `adOp H`, iterated norm bounds, and causal-horizon
-Heisenberg isolation on a normed algebra and on `B.Alg`:
+This module develops discrete algebraic commutator bounds, causal-horizon locality, and intrinsic
+causal step-distance inside a single closed `BoundedSystem` `B`:
 
-- `adOp H X = H * X - X * H` with `‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖` and
-  `‖(adOp H ^ k) X‖ ≤ (2 * ‖H‖) ^ k * ‖X‖`.
-- Vanishing of `(adOp H ^ (k + 1)) X` whenever `Commute H X`, and in particular whenever
-  `H ∈ B.pastLayerNet.region I` and `X ∈ B.pastLayerNet.region J` for `Disjoint I J`.
-- Exact Heisenberg isolation (`heisenbergEvol_eq_of_disjoint_pastLayerNet`,
-  `heisenbergEvol_eq_of_disjoint_futureLayerNet`), unitary norm preservation
-  (`norm_heisenbergEvol`, `norm_unitaryEvol`), and commutator-displacement equality
-  `‖B.heisenbergEvol H hH t X - X‖ = ‖B.unitaryEvol H t * X - X * B.unitaryEvol H t‖`.
-- Nilpotency of `adOp B.fwd` and `adOp B.bwd` at order `2 * B.causalDepth - 1`, Klein-4
-  covariance, and non-vanishing `adOp B.symGen B.fluxGen ≠ 0` whenever `B.fwd ≠ 0`.
+- Adjoint commutator operator `adOp H X = H * X - X * H`, iterated bounds `‖adOp H^[n] X‖`,
+  norm-preserving Heisenberg evolution, and Klein-4 symmetry of `adOp`.
+- Disjointly localized observables on `B.pastLayerNet` and `B.futureLayerNet` observables commute
+  and remain invariant under localized Heisenberg dynamics.
+- Intrinsic causal coupling `B.causallyCoupled k I J`, causal step-distance
+  `B.causalDist I J ≤ B.causalDepth`, and signal-cone vanishing for corner observables.
 -/
 
 @[expose] public section
@@ -140,15 +137,15 @@ theorem signAut_adOp_fluxGen (X : B.Alg) :
   rw [B.signAut_adOp, B.signAut_fluxGen, adOp_apply, adOp_apply, neg_mul, mul_neg]
   abel
 
-/-- Any observable `H` and `X` localized on disjoint causal-layer sets in `B.pastLayerNet`
-have vanishing `adOp H X` and vanishing higher commutators `(adOp H ^ (k + 1)) X`. -/
+/-- Any observable `H` and `X` localized on disjoint causal-layer sets in `B.pastLayerNet` have
+vanishing `adOp H X` and vanishing higher commutators `(adOp H ^ (k + 1)) X`. -/
 theorem adOp_pow_eq_zero_of_disjoint_pastLayerNet {I J : Finset ℕ} (hdisj : Disjoint I J)
     {H X : B.Alg} (hH : H ∈ B.pastLayerNet.region I) (hX : X ∈ B.pastLayerNet.region J)
     (k : ℕ) : (adOp H ^ (k + 1)) X = 0 :=
   adOp_pow_eq_zero_of_commute (B.pastLayerNet_isEinsteinLocal hdisj hH X hX).symm k
 
-/-- Causal-horizon isolation: any self-adjoint Hamiltonian localized in `B.pastLayerNet.region I`
-leaves every observable in a disjoint region `J` strictly invariant for all `t : ℝ`. -/
+/-- Any self-adjoint Hamiltonian localized in `B.pastLayerNet.region I` leaves every observable in a
+disjoint region `J` strictly invariant for all `t : ℝ`. -/
 theorem heisenbergEvol_eq_of_disjoint_pastLayerNet {I J : Finset ℕ} (hdisj : Disjoint I J)
     {H X : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ B.pastLayerNet.region I)
     (hXmem : X ∈ B.pastLayerNet.region J) (t : ℝ) :
@@ -205,21 +202,136 @@ theorem norm_heisenbergEvol_sub_le (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) 
     _ = ‖X‖ + ‖X‖ := by rw [B.norm_heisenbergEvol]
     _ = 2 * ‖X‖ := by ring
 
-/-- Non-trivial communication (`B.fwd ≠ 0`) forces non-vanishing commutator derivation between
-the internal generators `B.symGen` and `B.fluxGen`. -/
+/-- Non-trivial communication (`B.fwd ≠ 0`) forces non-vanishing commutator derivation between the
+internal generators `B.symGen` and `B.fluxGen`. -/
 theorem adOp_symGen_fluxGen_ne_zero (hf : B.fwd ≠ 0) : adOp B.symGen B.fluxGen ≠ 0 := by
   intro h0
   rw [adOp_apply, sub_eq_zero] at h0
   exact B.not_commute_symGen_fluxGen_of_fwd_ne_zero hf h0
 
-/-- Nilpotency of the forward commutator derivation `adOp B.fwd`: `(adOp B.fwd)^(2d - 1) = 0`. -/
+/-- `(adOp B.fwd)^(2 * B.causalDepth - 1) = 0`. -/
 theorem adOp_fwd_pow_causalDepth (X : B.Alg) :
     (adOp B.fwd ^ (2 * B.causalDepth - 1)) X = 0 :=
   adOp_pow_eq_zero_of_pow_eq_zero B.fwd_pow_causalDepth X
 
-/-- Nilpotency of the backward commutator derivation `adOp B.bwd`: `(adOp B.bwd)^(2d - 1) = 0`. -/
+/-- `(adOp B.bwd)^(2 * B.causalDepth - 1) = 0`. -/
 theorem adOp_bwd_pow_causalDepth (X : B.Alg) :
     (adOp B.bwd ^ (2 * B.causalDepth - 1)) X = 0 :=
   adOp_pow_eq_zero_of_pow_eq_zero B.bwd_pow_causalDepth X
+
+end BoundedSystem
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+/-- Layer region `J` is causally coupled to layer region `I` in `k` forward steps if
+`B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J ≠ 0`. -/
+def causallyCoupled (k : ℕ) (I J : Finset ℕ) : Prop :=
+  B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J ≠ 0
+
+theorem not_causallyCoupled_of_causalDepth_le {k : ℕ} (hk : B.causalDepth ≤ k)
+    (I J : Finset ℕ) : ¬ B.causallyCoupled k I J := by
+  intro h
+  apply h
+  rw [B.fwd_pow_eq_zero_of_causalDepth_le hk, mul_zero, zero_mul]
+
+theorem causallyCoupled_zero_iff (I J : Finset ℕ) :
+    B.causallyCoupled 0 I J ↔ B.pastRegionProj (I ∩ J) ≠ 0 := by
+  rw [causallyCoupled, pow_zero, mul_one, B.pastRegionProj_mul_pastRegionProj]
+
+theorem not_causallyCoupled_zero_of_disjoint {I J : Finset ℕ} (hdisj : Disjoint I J) :
+    ¬ B.causallyCoupled 0 I J := by
+  rw [B.causallyCoupled_zero_iff, Finset.disjoint_iff_inter_eq_empty.mp hdisj,
+    B.pastRegionProj_empty]
+  exact not_not.mpr rfl
+
+theorem causallyCoupled_mono_left {k : ℕ} {I₁ I₂ J : Finset ℕ} (h : I₁ ⊆ I₂)
+    (hc : B.causallyCoupled k I₁ J) : B.causallyCoupled k I₂ J := by
+  intro h0
+  apply hc
+  have hsub : B.pastRegionProj I₁ * B.pastRegionProj I₂ = B.pastRegionProj I₁ :=
+    B.pastRegionProj_mul_of_subset h
+  calc
+    B.pastRegionProj I₁ * B.fwd ^ k * B.pastRegionProj J
+      = B.pastRegionProj I₁ * (B.pastRegionProj I₂ * B.fwd ^ k * B.pastRegionProj J) := by
+          simp only [mul_assoc, ← mul_assoc (B.pastRegionProj I₁) (B.pastRegionProj I₂), hsub]
+    _ = 0 := by rw [h0, mul_zero]
+
+theorem causallyCoupled_mono_right {k : ℕ} {I J₁ J₂ : Finset ℕ} (h : J₁ ⊆ J₂)
+    (hc : B.causallyCoupled k I J₁) : B.causallyCoupled k I J₂ := by
+  intro h0
+  apply hc
+  have hsub : B.pastRegionProj J₂ * B.pastRegionProj J₁ = B.pastRegionProj J₁ := by
+    rw [B.pastRegionProj_mul_pastRegionProj, Finset.inter_eq_right.mpr h]
+  calc
+    B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J₁
+      = (B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J₂) * B.pastRegionProj J₁ := by
+          simp only [mul_assoc, hsub]
+    _ = 0 := by rw [h0, zero_mul]
+
+/-- Intrinsic causal step-distance from layer region `J` to layer region `I`, the minimal `k : ℕ`
+with `B.causallyCoupled k I J`, or `B.causalDepth` if uncoupled at all steps. -/
+noncomputable def causalDist (I J : Finset ℕ) : ℕ := by
+  classical
+  exact if h : ∃ k : ℕ, B.causallyCoupled k I J then Nat.find h else B.causalDepth
+
+/-- `B.causalDist I J ≤ B.causalDepth`. -/
+theorem causalDist_le_causalDepth (I J : Finset ℕ) : B.causalDist I J ≤ B.causalDepth := by
+  classical
+  unfold causalDist
+  split_ifs with h
+  · by_contra hgt
+    have hle : B.causalDepth ≤ Nat.find h := by omega
+    exact B.not_causallyCoupled_of_causalDepth_le hle I J (Nat.find_spec h)
+  · exact le_rfl
+
+theorem not_causallyCoupled_of_lt_causalDist {I J : Finset ℕ} {k : ℕ}
+    (hk : k < B.causalDist I J) : ¬ B.causallyCoupled k I J := by
+  classical
+  unfold causalDist at hk
+  split_ifs at hk with h
+  · exact Nat.find_min h hk
+  · intro hc
+    exact h ⟨k, hc⟩
+
+theorem causalDist_eq_zero_of_inter_ne_zero {I J : Finset ℕ}
+    (h : B.pastRegionProj (I ∩ J) ≠ 0) : B.causalDist I J = 0 := by
+  classical
+  have h0 : B.causallyCoupled 0 I J := (B.causallyCoupled_zero_iff I J).mpr h
+  have hex : ∃ k : ℕ, B.causallyCoupled k I J := ⟨0, h0⟩
+  unfold causalDist
+  rw [dite_eq_left hex]
+  exact Nat.eq_zero_of_le_zero (Nat.find_min' hex h0)
+
+/-- Disjoint regions in `B.pastLayerNet` have strictly positive causal step-distance
+(`1 ≤ B.causalDist I J`). -/
+theorem one_le_causalDist_of_disjoint {I J : Finset ℕ} (hdisj : Disjoint I J) :
+    1 ≤ B.causalDist I J := by
+  classical
+  unfold causalDist
+  split_ifs with h
+  · by_contra hlt
+    have h0 : Nat.find h = 0 := by omega
+    have hc : B.causallyCoupled 0 I J := h0 ▸ Nat.find_spec h
+    exact B.not_causallyCoupled_zero_of_disjoint hdisj hc
+  · exact B.one_le_causalDepth
+
+/-- Whenever `¬ B.causallyCoupled k I J` (in particular for any `k < B.causalDist I J` or
+`B.causalDepth ≤ k`), every corner observable on `I` has zero `k`-step causal coupling to every
+corner observable on `J`. -/
+theorem corner_mul_fwd_pow_mul_eq_zero_of_not_coupled {k : ℕ} {I J : Finset ℕ}
+    (hnc : ¬ B.causallyCoupled k I J) (x y : B.Alg) :
+    (B.pastRegionProj I * x * B.pastRegionProj I) * B.fwd ^ k *
+      (B.pastRegionProj J * y * B.pastRegionProj J) = 0 := by
+  have h0 : B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J = 0 :=
+    not_not.mp hnc
+  calc
+    (B.pastRegionProj I * x * B.pastRegionProj I) * B.fwd ^ k *
+        (B.pastRegionProj J * y * B.pastRegionProj J)
+      = (B.pastRegionProj I * x) *
+          (B.pastRegionProj I * B.fwd ^ k * B.pastRegionProj J) *
+          (y * B.pastRegionProj J) := by simp only [mul_assoc]
+    _ = 0 := by rw [h0, mul_zero, zero_mul]
 
 end BoundedSystem

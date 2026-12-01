@@ -8,9 +8,9 @@ operator of a `BoundedSystem` `B`:
 
 - Normalized `k`-step source and target projections `B.sourceProj k` and `B.targetProj k`,
   self-adjoint and idempotent for every `k : ℕ`, swapped by `B.flipAut`, and fixed by `B.signAut`.
-- Level-2 vs. Level-3 quantum-mixing dichotomy: if `B.sourceProj 1` and `B.targetProj 1` commute,
-  then either `B.fwd ^ 2 = 0` or `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`; contrapositively, any system with
-  `0 < ‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has non-commuting source and target projections.
+- If `B.sourceProj 1` and `B.targetProj 1` commute, then either `B.fwd ^ 2 = 0` or
+  `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`; contrapositively, any system with `0 < ‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has
+  non-commuting source and target projections.
 - Nested past and future filtrations `1 = P₀ ≥ P₁ ≥ ⋯ ≥ P_d = 0` and `1 = Q₀ ≥ Q₁ ≥ ⋯ ≥ Q_d = 0`
   (commuting within each family unconditionally), yielding two orthogonal resolutions of the
   identity `B.pastLayerProj k = P_k - P_{k+1}` and `B.futureLayerProj k = Q_k - Q_{k+1}`.
@@ -28,13 +28,13 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Normalized `k`-step source projection `P_k = ‖B.fwd ^ k‖⁻² • (B.bwd ^ k * B.fwd ^ k)`.
-Vanishes when `B.fwd ^ k = 0`. -/
+/-- Normalized `k`-step source projection `P_k = ‖B.fwd ^ k‖⁻² • (B.bwd ^ k * B.fwd ^ k)`; vanishes
+when `B.fwd ^ k = 0`. -/
 noncomputable def sourceProj (k : ℕ) : B.Alg :=
   (((‖B.fwd ^ k‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.bwd ^ k * B.fwd ^ k)
 
-/-- Normalized `k`-step target projection `Q_k = ‖B.fwd ^ k‖⁻² • (B.fwd ^ k * B.bwd ^ k)`.
-Vanishes when `B.fwd ^ k = 0`. -/
+/-- Normalized `k`-step target projection `Q_k = ‖B.fwd ^ k‖⁻² • (B.fwd ^ k * B.bwd ^ k)`; vanishes
+when `B.fwd ^ k = 0`. -/
 noncomputable def targetProj (k : ℕ) : B.Alg :=
   (((‖B.fwd ^ k‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.fwd ^ k * B.bwd ^ k)
 
@@ -96,7 +96,7 @@ theorem targetProj_mul_self (k : ℕ) : B.targetProj k * B.targetProj k = B.targ
     congr 1
     rw [Complex.ofReal_inv, mul_assoc, inv_mul_cancel₀ hnormC, mul_one]
 
-/-- Right support identity: `B.fwd ^ k * B.sourceProj k = B.fwd ^ k`. -/
+/-- `B.fwd ^ k * B.sourceProj k = B.fwd ^ k`. -/
 theorem fwd_pow_mul_sourceProj (k : ℕ) : B.fwd ^ k * B.sourceProj k = B.fwd ^ k := by
   by_cases hk : B.fwd ^ k = 0
   · simp [sourceProj, hk]
@@ -110,7 +110,7 @@ theorem fwd_pow_mul_sourceProj (k : ℕ) : B.fwd ^ k * B.sourceProj k = B.fwd ^ 
     rw [sourceProj, mul_smul_comm, ← mul_assoc, hpi, smul_smul,
       Complex.ofReal_inv, inv_mul_cancel₀ hnormC, one_smul]
 
-/-- Left support identity: `B.targetProj k * B.fwd ^ k = B.fwd ^ k`. -/
+/-- `B.targetProj k * B.fwd ^ k = B.fwd ^ k`. -/
 theorem targetProj_mul_fwd_pow (k : ℕ) : B.targetProj k * B.fwd ^ k = B.fwd ^ k := by
   by_cases hk : B.fwd ^ k = 0
   · simp [targetProj, hk]
@@ -124,12 +124,12 @@ theorem targetProj_mul_fwd_pow (k : ℕ) : B.targetProj k * B.fwd ^ k = B.fwd ^ 
     rw [targetProj, smul_mul_assoc, hpi, smul_smul,
       Complex.ofReal_inv, inv_mul_cancel₀ hnormC, one_smul]
 
-/-- Adjoint left support identity: `B.sourceProj k * B.bwd ^ k = B.bwd ^ k`. -/
+/-- `B.sourceProj k * B.bwd ^ k = B.bwd ^ k`. -/
 theorem sourceProj_mul_bwd_pow (k : ℕ) : B.sourceProj k * B.bwd ^ k = B.bwd ^ k := by
   have h := congrArg star (B.fwd_pow_mul_sourceProj k)
   simpa [star_mul, star_pow] using h
 
-/-- Adjoint right support identity: `B.bwd ^ k * B.targetProj k = B.bwd ^ k`. -/
+/-- `B.bwd ^ k * B.targetProj k = B.bwd ^ k`. -/
 theorem bwd_pow_mul_targetProj (k : ℕ) : B.bwd ^ k * B.targetProj k = B.bwd ^ k := by
   have h := congrArg star (B.targetProj_mul_fwd_pow k)
   simpa [star_mul, star_pow] using h
@@ -175,9 +175,8 @@ theorem signAut_targetProj (k : ℕ) : B.signAut (B.targetProj k) = B.targetProj
           rw [pow_mul]
           simp
 
-/-- Classicality dichotomy (Level 2 vs. Level 3): if the 1-step source and target projections
-`B.sourceProj 1` and `B.targetProj 1` commute, then either `B.fwd ^ 2 = 0` or
-`‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`. -/
+/-- If the 1-step source and target projections `B.sourceProj 1` and `B.targetProj 1` commute, then
+either `B.fwd ^ 2 = 0` or `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`. -/
 theorem fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj
     (hcomm : Commute (B.sourceProj 1) (B.targetProj 1)) :
     B.fwd ^ 2 = 0 ∨ ‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2 := by
@@ -261,8 +260,8 @@ theorem fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj
         rw [← mul_assoc, mul_inv_cancel₀ hr2_ne, one_mul]
       _ = ‖B.fwd‖ ^ 2 := by rw [hinv, mul_one]
 
-/-- All-order `(j, k)` quantum-mixing dichotomy: if `B.sourceProj j` and `B.targetProj k`
-commute, then either `B.fwd ^ (j + k) = 0` or `‖B.fwd ^ (j + k)‖ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖`. -/
+/-- If `B.sourceProj j` and `B.targetProj k` commute, then either `B.fwd ^ (j + k) = 0` or
+`‖B.fwd ^ (j + k)‖ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖`. -/
 theorem fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj {j k : ℕ}
     (hcomm : Commute (B.sourceProj j) (B.targetProj k)) :
     B.fwd ^ (j + k) = 0 ∨ ‖B.fwd ^ (j + k)‖ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ := by
@@ -354,8 +353,8 @@ theorem fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj {j k : ℕ}
         rw [← mul_assoc, mul_inv_cancel₀ hprod_ne, one_mul]
       _ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ := by rw [hinv, mul_one]
 
-/-- Quantum mixing theorem: any system with `B.fwd ^ 2 ≠ 0` and strict sub-multiplicativity
-`‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has non-commuting source and target projections. -/
+/-- Any system with `B.fwd ^ 2 ≠ 0` and strict sub-multiplicativity `‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has
+non-commuting source and target projections. -/
 theorem not_commute_proj_of_norm_fwd_sq_lt (h2 : B.fwd ^ 2 ≠ 0)
     (hlt : ‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2) :
     ¬ Commute (B.sourceProj 1) (B.targetProj 1) := by
@@ -364,7 +363,7 @@ theorem not_commute_proj_of_norm_fwd_sq_lt (h2 : B.fwd ^ 2 ≠ 0)
   · exact h2 h0
   · exact hlt.ne heq
 
-/-- One-step past filtration nesting: `P_k * P_{k+1} = P_{k+1}`. -/
+/-- One-step past filtration nesting `P_k * P_{k+1} = P_{k+1}`. -/
 theorem sourceProj_mul_succ (k : ℕ) :
     B.sourceProj k * B.sourceProj (k + 1) = B.sourceProj (k + 1) := by
   have hdef : B.sourceProj (k + 1) =
@@ -372,7 +371,7 @@ theorem sourceProj_mul_succ (k : ℕ) :
   rw [hdef, mul_smul_comm, pow_succ B.bwd k, ← mul_assoc (B.sourceProj k),
     ← mul_assoc (B.sourceProj k), B.sourceProj_mul_bwd_pow k, ← pow_succ B.bwd k]
 
-/-- Past filtration nesting: `P_j * P_k = P_k` whenever `j ≤ k`. -/
+/-- Past filtration nesting `P_j * P_k = P_k` whenever `j ≤ k`. -/
 theorem sourceProj_mul_of_le {j k : ℕ} (h : j ≤ k) :
     B.sourceProj j * B.sourceProj k = B.sourceProj k := by
   induction h with
@@ -386,7 +385,7 @@ theorem sourceProj_mul_of_le {j k : ℕ} (h : j ≤ k) :
         _ = B.sourceProj m * B.sourceProj (m + 1) := by rw [ih]
         _ = B.sourceProj (m + 1) := B.sourceProj_mul_succ m
 
-/-- Past filtration nesting (reversed order): `P_j * P_k = P_j` whenever `k ≤ j`. -/
+/-- Reversed past filtration nesting `P_j * P_k = P_j` whenever `k ≤ j`. -/
 theorem sourceProj_mul_of_ge {j k : ℕ} (h : k ≤ j) :
     B.sourceProj j * B.sourceProj k = B.sourceProj j := by
   have hs := congrArg star (B.sourceProj_mul_of_le h)
@@ -400,13 +399,13 @@ theorem commute_sourceProj (j k : ℕ) : Commute (B.sourceProj j) (B.sourceProj 
   · change B.sourceProj j * B.sourceProj k = B.sourceProj k * B.sourceProj j
     rw [B.sourceProj_mul_of_ge h, B.sourceProj_mul_of_le h]
 
-/-- Future filtration nesting: `Q_j * Q_k = Q_k` whenever `j ≤ k`. -/
+/-- Future filtration nesting `Q_j * Q_k = Q_k` whenever `j ≤ k`. -/
 theorem targetProj_mul_of_le {j k : ℕ} (h : j ≤ k) :
     B.targetProj j * B.targetProj k = B.targetProj k := by
   have hf := congrArg B.flipAut (B.sourceProj_mul_of_le h)
   simpa [map_mul] using hf
 
-/-- Future filtration nesting (reversed order): `Q_j * Q_k = Q_j` whenever `k ≤ j`. -/
+/-- Reversed future filtration nesting `Q_j * Q_k = Q_j` whenever `k ≤ j`. -/
 theorem targetProj_mul_of_ge {j k : ℕ} (h : k ≤ j) :
     B.targetProj j * B.targetProj k = B.targetProj j := by
   have hf := congrArg B.flipAut (B.sourceProj_mul_of_ge h)
@@ -538,7 +537,7 @@ theorem signAut_causalTimeOp : B.signAut B.causalTimeOp = B.causalTimeOp := by
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   rw [map_sub, signAut_targetProj, signAut_sourceProj]
 
-/-- Exact time-reversal balance: every `B.FaithfulTracialState` assigns mean causal time `0`. -/
+/-- Every `B.FaithfulTracialState` assigns mean causal time `0`. -/
 theorem tracial_causalTimeOp (τ : B.FaithfulTracialState) :
     τ.toPosMap B.causalTimeOp = 0 := by
   have h1 : τ.toPosMap (B.flipAut B.causalTimeOp) = τ.toPosMap B.causalTimeOp :=
@@ -552,5 +551,18 @@ theorem tracial_causalTimeOp (τ : B.FaithfulTracialState) :
   have h3 : (2 : ℂ) * τ.toPosMap B.causalTimeOp = 0 := by
     rwa [two_mul]
   exact (mul_eq_zero.mp h3).resolve_left (by norm_num)
+
+/-- Whenever `B.fwd ≠ 0`, `B.causalTimeOp` alone generates a strictly proper subalgebra. -/
+theorem elemental_causalTimeOp_ne_top (hf : B.fwd ≠ 0) :
+    StarAlgebra.elemental ℂ B.causalTimeOp ≠ ⊤ := by
+  have hmem : B.causalTimeOp ∈ B.signFixedSubalgebra := B.signAut_causalTimeOp
+  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.causalTimeOp} : Set B.Alg) ≤
+      B.signFixedSubalgebra := by
+    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
+    exact hmem
+  have hle := StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_signFixedSubalgebra
+  intro htop
+  have hfwd : B.fwd ∈ StarAlgebra.elemental ℂ B.causalTimeOp := by rw [htop]; trivial
+  exact B.fwd_not_mem_signFixedSubalgebra hf (hle hfwd)
 
 end BoundedSystem

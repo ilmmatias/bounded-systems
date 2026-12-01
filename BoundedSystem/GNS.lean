@@ -6,16 +6,15 @@ public import Mathlib.Analysis.Normed.Operator.Extend
 public import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
 
 /-!
-This module develops the Gelfand–Naimark–Segal (GNS) representation theory for a
-`BoundedSystem` `B`:
+This module builds the GNS Hilbert-space representation of any positive linear functional on a
+unital C⋆-algebra and defines Hilbert-space `*-representations` of a `BoundedSystem` `B`:
 
-- Generic GNS cyclic vector, expectation recovery, unit norm, cyclicity, pullback `pullbackPosMap`,
-  unitary intertwiner `gnsIntertwiner`, and faithfulness (`IsFaithful`).
-- When `B.fwd = 0`, any two normalized states on `B.Alg` coincide.
-- Every unital `*-character` `χ : B.Alg →⋆ₐ[ℂ] ℂ` annihilates `B.fwd`, `B.bwd`, `B.symGen`,
-  `B.fluxGen`, and `B.causalPropagator z`, and maps `B.fwdPropagator z ↦ 1`.
-- Whenever `B.fwd ≠ 0`, any faithful positive linear functional `ω` satisfies
-  `2 ≤ Module.rank ℂ ω.GNS`.
+- GNS pre-Hilbert quotient, completion, cyclic vector `gnsCyclicVector ω`, expectation recovery, and
+  unitary equivalence for pullbacks along `*-algebra` isomorphisms.
+- `B.HilbertRep ℋ` as unital `*-algebra` homomorphisms `B.Alg →⋆ₐ[ℂ] (ℋ →L[ℂ] ℋ)`, transporting
+  acyclicity, nilpotency at `B.causalDepth`, and scaled partial-isometry laws.
+- The `flipAut`-twisted and `signAut`-twisted representations `hilbertRepTwist` and
+  `hilbertRepSignTwist`, plus the canonical GNS representation `B.gnsHilbertRep ω`.
 -/
 
 @[expose] public section
@@ -37,7 +36,7 @@ equipped with a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
 noncomputable def gnsCyclicVector (ω : A →ₚ[ℂ] ℂ) : ω.GNS :=
   (ω.toPreGNS (1 : A) : ω.GNS)
 
-/-- GNS Expectation Recovery: `⟪Ω_ω, π_ω(a) Ω_ω⟫_ℂ = ω a` for every `a : A`. -/
+/-- `⟪Ω_ω, π_ω(a) Ω_ω⟫_ℂ = ω a` for every `a : A`. -/
 @[simp]
 theorem gns_expectation (ω : A →ₚ[ℂ] ℂ) (a : A) :
     ⟪gnsCyclicVector ω, ω.gnsStarAlgHom a (gnsCyclicVector ω)⟫_ℂ = ω a := by
@@ -193,7 +192,7 @@ theorem gnsIntertwiner_cyclicVector (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A�
   congr 1
   simp [preGNSLinearIsometry]
 
-/-- Representation Intertwining: `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable
+/-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable
 `x : A₁` and every state vector `ψ : (ω₂ ∘ Φ).GNS`. -/
 theorem gnsIntertwiner_intertwines (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ)
     (x : A₁) (ψ : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) :
@@ -357,8 +356,8 @@ theorem causal_depth_le_rank_gns (ω : B.Alg →ₚ[ℂ] ℂ) (L : ℕ)
   have hcard := hli.cardinal_lift_le_rank
   simpa [Cardinal.mk_fin] using hcard
 
-/-- Whenever `B.fwd ≠ 0`, any faithful positive linear functional `ω` on `B.Alg` has a GNS
-Hilbert space of dimension at least 2 (`2 ≤ Module.rank ℂ ω.GNS`). -/
+/-- Whenever `B.fwd ≠ 0`, any faithful positive linear functional `ω` on `B.Alg` has a GNS Hilbert
+space of dimension at least 2 (`2 ≤ Module.rank ℂ ω.GNS`). -/
 theorem two_le_rank_gns_of_faithful (hne : B.fwd ≠ 0)
     {ω : B.Alg →ₚ[ℂ] ℂ} (hfaith : IsFaithful ω) :
     (2 : Cardinal) ≤ Module.rank ℂ ω.GNS := by
@@ -404,5 +403,82 @@ theorem two_le_rank_gns_of_faithful (hne : B.fwd ≠ 0)
     rw [map_mul, map_mul]
     exact hcomm_op.eq
   exact hne (B.commute_bwd_fwd_iff_fwd_eq_zero.mp hcomm)
+
+end BoundedSystem
+
+namespace BoundedSystem
+
+abbrev HilbertRep (B : BoundedSystem.{u})
+    (ℋ : Type*) [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ] :=
+  B.Alg →⋆ₐ[ℂ] (ℋ →L[ℂ] ℋ)
+
+variable (B : BoundedSystem.{u})
+
+section RepProperties
+
+variable {ℋ : Type*} [NormedAddCommGroup ℋ] [InnerProductSpace ℂ ℋ] [CompleteSpace ℋ]
+
+theorem hilbertRep_isUnit_one_sub (π : B.HilbertRep ℋ) (z : ℂ) :
+    IsUnit (1 - z • π B.fwd) := by
+  have hu : IsUnit (π (1 - z • B.fwd)) := (B.acyclic z).map π.toRingHom
+  simpa [map_sub, map_one, map_smul] using hu
+
+theorem hilbertRep_fwd_pow_causalDepth (π : B.HilbertRep ℋ) :
+    (π B.fwd) ^ B.causalDepth = 0 := by
+  rw [← map_pow, B.fwd_pow_causalDepth, map_zero]
+
+theorem hilbertRep_bwd_pow_causalDepth (π : B.HilbertRep ℋ) :
+    (π B.bwd) ^ B.causalDepth = 0 := by
+  rw [← map_pow, B.bwd_pow_causalDepth, map_zero]
+
+theorem hilbertRep_power_scaled_partial_isometry (π : B.HilbertRep ℋ) (k : ℕ) :
+    (π B.fwd) ^ k * star ((π B.fwd) ^ k) * (π B.fwd) ^ k =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (π B.fwd) ^ k := by
+  have h := congrArg π (B.power_scaled_partial_isometry k)
+  rw [map_mul, map_mul, map_star, map_smul, map_pow] at h
+  exact h
+
+noncomputable def hilbertRepTwist (π : B.HilbertRep ℋ) : B.HilbertRep ℋ :=
+  π.comp B.flipAut.toStarAlgHom
+
+noncomputable def hilbertRepSignTwist (π : B.HilbertRep ℋ) : B.HilbertRep ℋ :=
+  π.comp B.signAut.toStarAlgHom
+
+@[simp]
+theorem hilbertRepTwist_fwd (π : B.HilbertRep ℋ) :
+    B.hilbertRepTwist π B.fwd = π B.bwd := by
+  change π (B.flipAut B.fwd) = π B.bwd
+  rw [B.flipAut_fwd]
+  rfl
+
+@[simp]
+theorem hilbertRepTwist_bwd (π : B.HilbertRep ℋ) :
+    B.hilbertRepTwist π B.bwd = π B.fwd := by
+  simp [hilbertRepTwist, flipAut_bwd]
+
+@[simp]
+theorem hilbertRepTwist_symGen (π : B.HilbertRep ℋ) :
+    B.hilbertRepTwist π B.symGen = π B.symGen := by
+  simp [hilbertRepTwist]
+
+@[simp]
+theorem hilbertRepTwist_fluxGen (π : B.HilbertRep ℋ) :
+    B.hilbertRepTwist π B.fluxGen = -(π B.fluxGen) := by
+  simp [hilbertRepTwist]
+
+@[simp]
+theorem hilbertRepSignTwist_symGen (π : B.HilbertRep ℋ) :
+    B.hilbertRepSignTwist π B.symGen = -(π B.symGen) := by
+  simp [hilbertRepSignTwist]
+
+@[simp]
+theorem hilbertRepSignTwist_fluxGen (π : B.HilbertRep ℋ) :
+    B.hilbertRepSignTwist π B.fluxGen = -(π B.fluxGen) := by
+  simp [hilbertRepSignTwist]
+
+end RepProperties
+
+noncomputable def gnsHilbertRep (ω : B.Alg →ₚ[ℂ] ℂ) : B.HilbertRep ω.GNS :=
+  ω.gnsStarAlgHom
 
 end BoundedSystem

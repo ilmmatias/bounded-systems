@@ -1,25 +1,24 @@
 module
 
 public import BoundedSystem.FiniteOperators
-public import BoundedSystem.CausalThermodynamics
+public import BoundedSystem.Entropy
 public import BoundedSystem.ChainModels
 public import BoundedSystem.QuantumMixingModel
 public import BoundedSystem.BranchMixingModels
 public import BoundedSystem.SymmetricDiamondModel
 
 /-!
-This module proves uniqueness of the normalized tracial state on `FinOp n`, derives
-unconditional existence and uniqueness of `B.FaithfulTracialState` for every causal-depth-2
-`BoundedSystem`, and instantiates the unique `FaithfulTracialState` on all concrete finite
-models (`chainModel`, `mixingModel`, `branchingMixingModel`, `diamond6Model`):
+This module proves uniqueness of the normalized tracial state on `FinOp n`, derives unconditional
+existence and uniqueness of `B.FaithfulTracialState` for every causal-depth-2 `BoundedSystem`, and
+instantiates the unique `FaithfulTracialState` on all concrete finite models (`chainModel`,
+`mixingModel`, `branchingMixingModel`, `diamond6Model`):
 
-- `finOp_tracial_unique`: every normalized tracial linear functional `f : FinOp n →ₗ[ℂ] ℂ`
-  equals `finOpTracePosMap n`.
-- `finOpTracePosMap_aut_inv`: `finOpTracePosMap n` is automatically invariant under every
-  `*-algebra` automorphism `Φ : FinOp n ≃⋆ₐ[ℂ] FinOp n`.
-- `depthTwoTracialState` and `depthTwo_tracialState_unique`: every depth-2 `BoundedSystem`
-  (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`) admits a unique `B.FaithfulTracialState`, with strictly
-  positive `causalAsymmetry` and non-trivial `modularAutomorphism`.
+- Every normalized tracial linear functional `f : FinOp n →ₗ[ℂ] ℂ` equals `finOpTracePosMap n`.
+- `finOpTracePosMap n` is automatically invariant under every `*-algebra` automorphism
+  `Φ : FinOp n ≃⋆ₐ[ℂ] FinOp n`.
+- Every depth-2 `BoundedSystem` (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`) admits a unique
+  `B.FaithfulTracialState` (`depthTwoTracialState`), with strictly positive `causalAsymmetry` and
+  non-trivial `modularAutomorphism`.
 - Canonical `FaithfulTracialState` instances on `chainModel n`, `mixingModel`,
   `branchingMixingModel`, and `diamond6Model`.
 -/
@@ -150,8 +149,8 @@ theorem depthTwo_tracialState_unique (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 = 0
   rw [e.symm_apply_apply] at h1 h2'
   exact h1.trans h2'.symm
 
-/-- Every causal-depth-2 `BoundedSystem` unconditionally exhibits strictly positive causal
-asymmetry and non-trivial modular flow in its unique `FaithfulTracialState`. -/
+/-- Every causal-depth-2 `BoundedSystem` unconditionally exhibits strictly positive causal asymmetry
+and non-trivial modular flow in its unique `FaithfulTracialState`. -/
 theorem depthTwo_causalAsymmetry_pos (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 = 0)
     (hf : B.fwd ≠ 0) :
     0 < B.causalAsymmetry (depthTwoTracialState B h2 hf) ∧

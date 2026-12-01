@@ -5,22 +5,22 @@ public import Mathlib.LinearAlgebra.Matrix.Trace
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 
 /-!
-This module proves causal foliation invariance and slice-transfer obstructions both
-C⋆-algebraically on any `BoundedSystem` `B` and in the finite-dimensional matrix specialization:
+This module proves causal foliation invariance and slice-transfer obstructions both C⋆-algebraically
+on any `BoundedSystem` `B` and in the finite-dimensional matrix specialization:
 
 - Tracial slice-transfer obstruction (`tracial_eq_of_partial_isometry`,
-  `not_exists_partial_isometry_of_tracial_ne`): if `V ∈ B.Alg` is a partial isometry
+  `not_exists_partial_isometry_of_tracial_ne`), where if `V ∈ B.Alg` is a partial isometry
   transferring slice `P` to slice `Q` (`star V * V = P` and `V * star V = Q`), then every
   `B.FaithfulTracialState` assigns `P` and `Q` equal weight.
 - Exact time-reversal balance of foliation weights (`tracial_pastLayerProj_eq_futureLayerProj`,
-  `tracial_pastRegionProj_eq_futureRegionProj`) and unit normalization
-  (`sum_tracial_pastLayerProj`, `sum_tracial_futureLayerProj`).
+  `tracial_pastRegionProj_eq_futureRegionProj`) and unit normalization (`sum_tracial_pastLayerProj`,
+  `sum_tracial_futureLayerProj`).
 - Unitary slice-compression obstruction (`pastRegion_compression_isometric_iff`,
-  `pastLayer_compression_isometric_iff`): compressing an isometry `U ∈ B.Alg` to a causal
+  `pastLayer_compression_isometric_iff`), where compressing an isometry `U ∈ B.Alg` to a causal
   foliation region `P_I` is isometric on `P_I` if and only if there is zero leakage
   `(1 - P_I) * U * P_I = 0`.
 - Finite-dimensional matrix specialization (`eq_of_unitary_transfer`,
-  `not_exists_unitary_transfer_of_ne`): any unitary transfer matrix `Fin m → Fin n` forces
+  `not_exists_unitary_transfer_of_ne`), where any unitary transfer matrix `Fin m → Fin n` forces
   `m = n`.
 -/
 
@@ -32,16 +32,16 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Any partial isometry `V ∈ B.Alg` transferring slice `P = star V * V` to `Q = V * star V`
-forces every `B.FaithfulTracialState` to assign `P` and `Q` equal weight. -/
+/-- Any partial isometry `V ∈ B.Alg` transferring slice `P = star V * V` to `Q = V * star V` forces
+every `B.FaithfulTracialState` to assign `P` and `Q` equal weight. -/
 theorem tracial_eq_of_partial_isometry (τ : B.FaithfulTracialState) {V P Q : B.Alg}
     (hsrc : star V * V = P) (htgt : V * star V = Q) :
     τ.toPosMap P = τ.toPosMap Q := by
   rw [← hsrc, ← htgt]
   exact τ.tracial (star V) V
 
-/-- C⋆-algebraic slice-transfer obstruction: two slices with distinct tracial weights cannot
-be connected by any partial-isometric transfer operator inside `B.Alg`. -/
+/-- Two slices with distinct tracial weights cannot be connected by any partial-isometric transfer
+operator inside `B.Alg`. -/
 theorem not_exists_partial_isometry_of_tracial_ne (τ : B.FaithfulTracialState) {P Q : B.Alg}
     (hne : τ.toPosMap P ≠ τ.toPosMap Q) :
     ¬ ∃ V : B.Alg, star V * V = P ∧ V * star V = Q := by
@@ -73,8 +73,8 @@ theorem sum_tracial_futureLayerProj (τ : B.FaithfulTracialState) :
     ∑ k ∈ Finset.range B.causalDepth, τ.toPosMap (B.futureLayerProj k) = 1 := by
   rw [← map_sum, B.sum_futureLayerProj, τ.map_one]
 
-/-- Compression of an isometry `U ∈ B.Alg` to a past causal-foliation region `P_I` is
-isometric on `P_I` if and only if there is zero leakage across the region boundary. -/
+/-- Compression of an isometry `U ∈ B.Alg` to a past causal-foliation region `P_I` is isometric on
+`P_I` if and only if there is zero leakage across the region boundary. -/
 theorem pastRegion_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (I : Finset ℕ) :
     star (B.pastRegionProj I * U * B.pastRegionProj I) *
         (B.pastRegionProj I * U * B.pastRegionProj I) =

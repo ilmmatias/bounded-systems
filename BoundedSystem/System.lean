@@ -7,21 +7,19 @@ public import Mathlib.Topology.Algebra.StarSubalgebra
 public import Mathlib.Topology.Algebra.Module.FiniteDimension
 
 /-!
-This module defines `BoundedSystem` from Axioms 1–5:
+This module defines the `BoundedSystem` structure directly from Axioms 1 to 5 and proves its
+foundational algebraic consequences:
 
-- `Alg`: the unital C⋆-algebra of internal observables (Axiom 1), nontrivial so that `1 ≠ 0`
-  distinguishes a bounded system from the null system (Axiom 2).
-- `flipAut` (`T`), `signAut` (`C`), `uniform_scale`, `power_scaled_partial_isometry`, and
-  `trivial_center`: two involutive `*-automorphisms` generating `ℤ₂ × ℤ₂` (`flipAut fwd = bwd`,
-  `signAut fwd = -fwd`, proved to commute on all of `Alg` from `generated`), a uniform lower scale
-  on non-vanishing powers of `fwd`, uniform `k`-step bond strength
-  `fwd ^ k * bwd ^ k * fwd ^ k = ‖fwd ^ k‖² • fwd ^ k` (forcing
-  `spectrum ℂ (bwd ^ k * fwd ^ k) ⊆ {0, ‖fwd ^ k‖²}`), and trivial center `Z(Alg) = ℂ · 1`
-  (Axioms 1 and 3).
-- `fwd`: the internal directed communication generator, with `StarAlgebra.elemental ℂ fwd = ⊤`
-  (Axiom 4) and `1 - z • fwd` invertible for every `z : ℂ` (Axiom 5).
-- Nilpotency and non-commutativity: `B.isNilpotent_fwd`, minimal `B.causalDepth`, and
-  `Commute B.symGen B.fluxGen ↔ B.fwd = 0`.
+- The unital C⋆-algebra of internal observables `Alg`, nontrivial so `1 ≠ 0` (Axioms 1 and 2).
+- The directed communication generator `fwd` generating `Alg` (`StarAlgebra.elemental ℂ fwd = ⊤`),
+  its adjoint `bwd = star fwd`, and the internal self-adjoint generators `symGen` and `fluxGen`
+  (Axioms 3 and 4).
+- Causal-reversal symmetry `flipAut`, sign-flip symmetry `signAut`, uniform bond strength
+  (`uniform_scale` and `power_scaled_partial_isometry`), trivial center, and acyclicity via an
+  entire resolvent `∀ z : ℂ, IsUnit (1 - z • fwd)` (Axioms 3 and 5).
+- Nilpotency of `fwd` with intrinsic `causalDepth`, depth-2 CAR rigidity, impossibility of
+  direct-product decomposition (`IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂)`), and properness of the
+  `signAut`-fixed and `flipAut`-fixed subalgebras whenever `B.fwd ≠ 0`.
 -/
 
 @[expose] public section
@@ -30,12 +28,11 @@ open scoped ComplexOrder
 
 universe u
 
-/-- A bounded system formalized from Axioms 1–5 without external node labels or source/target
-maps. -/
+/-- A bounded system formalized from Axioms 1–5. -/
 structure BoundedSystem : Type (u + 1) where
   /-- The closed unital C⋆-algebra of all internal observables (Axiom 1). -/
   Alg : Type u
-  /-- C⋆-algebra structure on `Alg` (Axiom 1). -/
+  /-- C⋆-algebra structure on `Alg`. -/
   [cstar : CStarAlgebra Alg]
   /-- Spectral partial order on `Alg`. -/
   [partialOrder : PartialOrder Alg]
@@ -45,36 +42,36 @@ structure BoundedSystem : Type (u + 1) where
   [nontrivial : Nontrivial Alg]
   /-- Internal directed communication generator (Axiom 4). -/
   fwd : Alg
-  /-- Internal `ℤ₂` edge-reversal automorphism `T : fwd ↦ star fwd` (Axiom 3): rules out intrinsic
+  /-- Internal `ℤ₂` edge-reversal automorphism `T : fwd ↦ star fwd` (Axiom 3, rules out intrinsic
   handedness between forward and backward directions so edge orientation alone cannot leak source vs
-  target roles. -/
+  target roles). -/
   flipAut : Alg ≃⋆ₐ[ℂ] Alg
   /-- Involution law for `flipAut` (`T² = id`). -/
   flipAut_involutive : ∀ x, flipAut (flipAut x) = x
   /-- Action of `flipAut` swapping forward and backward directed communication. -/
   flipAut_fwd : flipAut fwd = star fwd
-  /-- Internal `ℤ₂` signed-flux / parity automorphism `C : fwd ↦ -fwd` (Axiom 3): rules out sign and
+  /-- Internal `ℤ₂` signed-flux / parity automorphism `C : fwd ↦ -fwd` (Axiom 3, rules out sign and
   parity asymmetry in edge contributions so the sign of added flux cannot leak source vs target
-  roles. -/
+  roles). -/
   signAut : Alg ≃⋆ₐ[ℂ] Alg
   /-- Involution law for `signAut` (`C² = id`). -/
   signAut_involutive : ∀ x, signAut (signAut x) = x
   /-- Action of `signAut` negating directed communication. -/
   signAut_fwd : signAut fwd = -fwd
-  /-- Uniform interaction scale (Axiom 3): non-vanishing powers of `fwd` admit a positive
-  exponential lower bound, ruling out decaying edge weights that would distinguish nodes. -/
+  /-- Uniform interaction scale (Axiom 3, non-vanishing powers of `fwd` admit a positive exponential
+  lower bound, ruling out decaying edge weights that would distinguish nodes). -/
   uniform_scale : ∃ c : ℝ, 0 < c ∧ ∀ k : ℕ, fwd ^ k ≠ 0 → c ^ k ≤ ‖fwd ^ k‖
-  /-- Uniform `k`-step bond strength (Axiom 3): every power `fwd ^ k` is a scaled partial isometry,
+  /-- Uniform `k`-step bond strength (Axiom 3, every power `fwd ^ k` is a scaled partial isometry,
   so all active `k`-step causal paths share the single singular value `‖fwd ^ k‖` while still
-  allowing non-commuting mixing angles (`‖fwd ^ k‖ < ‖fwd‖ ^ k`). -/
+  allowing non-commuting mixing angles `‖fwd ^ k‖ < ‖fwd‖ ^ k`). -/
   power_scaled_partial_isometry :
     ∀ k : ℕ, fwd ^ k * star (fwd ^ k) * fwd ^ k = ((‖fwd ^ k‖ ^ 2 : ℝ) : ℂ) • fwd ^ k
-  /-- Trivial center (Axioms 1 and 3): every central element of `Alg` is a scalar multiple of `1`,
-  ruling out distinguishable superselection sectors and `c₀`-direct sums. -/
+  /-- Trivial center (Axioms 1 and 3, every central element of `Alg` is a scalar multiple of `1`,
+  ruling out distinguishable superselection sectors and `c₀`-direct sums). -/
   trivial_center : ∀ z : Alg, (∀ x : Alg, Commute z x) → ∃ c : ℂ, z = c • (1 : Alg)
   /-- `Alg` is internally generated as a unital C⋆-algebra by `fwd` (Axioms 1 and 4). -/
   generated : StarAlgebra.elemental ℂ fwd = ⊤
-  /-- Acyclicity: `1 - z • fwd` is invertible for every complex coupling `z` (Axiom 5). -/
+  /-- `1 - z • fwd` is invertible for every complex coupling `z` (Axiom 5). -/
   acyclic : ∀ z : ℂ, IsUnit (1 - z • fwd)
 
 attribute [instance] BoundedSystem.cstar BoundedSystem.partialOrder
@@ -171,8 +168,8 @@ theorem signAut_norm (x : B.Alg) : ‖B.signAut x‖ = ‖x‖ :=
 theorem signAut_continuous : Continuous B.signAut :=
   B.signAut_isometry.continuous
 
-/-- Klein four-group commutativity `T ∘ C = C ∘ T` on all of `B.Alg`, derived from `B.generated`
-and continuity of `flipAut` and `signAut`. -/
+/-- Klein four-group commutativity `T ∘ C = C ∘ T` on all of `B.Alg`, derived from `B.generated` and
+continuity of `flipAut` and `signAut`. -/
 theorem flipAut_signAut_comm (x : B.Alg) :
     B.flipAut (B.signAut x) = B.signAut (B.flipAut x) := by
   let S : StarSubalgebra ℂ B.Alg :=
@@ -318,7 +315,7 @@ theorem isNilpotent_fwd : IsNilpotent B.fwd := by
     rwa [hcn] at hpow
   exact not_lt_of_ge (ENNReal.ofReal_le_ofReal hle) (hN n (le_max_left N 1))
 
-/-- Full nilpotency of `B.bwd`: `B.bwd` is nilpotent with the same index as `B.fwd`. -/
+/-- `B.bwd` is nilpotent with the same index as `B.fwd`. -/
 theorem isNilpotent_bwd : IsNilpotent B.bwd := by
   rcases B.isNilpotent_fwd with ⟨d, hd⟩
   refine ⟨d, ?_⟩
@@ -328,11 +325,11 @@ theorem isNilpotent_bwd : IsNilpotent B.bwd := by
 noncomputable def causalDepth : ℕ :=
   @Nat.find (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd
 
-/-- Nilpotency at `B.causalDepth`: `B.fwd ^ B.causalDepth = 0`. -/
+/-- `B.fwd ^ B.causalDepth = 0`. -/
 theorem fwd_pow_causalDepth : B.fwd ^ B.causalDepth = 0 :=
   @Nat.find_spec (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd
 
-/-- Minimality of `B.causalDepth`: `B.fwd ^ k ≠ 0` for every `k < B.causalDepth`. -/
+/-- `B.fwd ^ k ≠ 0` for every `k < B.causalDepth`. -/
 theorem fwd_pow_ne_zero_of_lt_causalDepth {k : ℕ} (hk : k < B.causalDepth) :
     B.fwd ^ k ≠ 0 :=
   @Nat.find_min (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd k hk
@@ -417,8 +414,8 @@ theorem not_commute_symGen_fluxGen_of_fwd_ne_zero (hne : B.fwd ≠ 0) :
   intro h
   exact hne (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp h)
 
-/-- Any observable commuting with both `B.fwd` and `B.bwd` is central, hence a scalar multiple
-of `1`. -/
+/-- Any observable commuting with both `B.fwd` and `B.bwd` is central, hence a scalar multiple of
+`1`. -/
 theorem exists_smul_one_of_commute_fwd_bwd {z : B.Alg}
     (hf : Commute z B.fwd) (hb : Commute z B.bwd) :
     ∃ c : ℂ, z = c • (1 : B.Alg) := by
@@ -472,15 +469,15 @@ theorem exists_smul_one_of_commute_fwd_bwd {z : B.Alg}
     exact hle_elem hmem
   exact hx.1
 
-/-- Level-1 specialization (`k = 1`): `B.fwd * B.bwd * B.fwd = ‖B.fwd‖² • B.fwd`. -/
+/-- `B.fwd * B.bwd * B.fwd = ‖B.fwd‖² • B.fwd`. -/
 theorem scaled_partial_isometry :
     B.fwd * B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd := by
   have h := B.power_scaled_partial_isometry 1
   rw [pow_one, star_fwd] at h
   exact h
 
-/-- Depth-2 CAR rigidity: whenever `B.fwd ^ 2 = 0`, the anticommutator equals `‖B.fwd‖² • 1`,
-ruling out multi-block or `c₀`-direct-sum constructions with distinct block weights. -/
+/-- Whenever `B.fwd ^ 2 = 0`, the anticommutator equals `‖B.fwd‖² • 1`, ruling out multi-block or
+`c₀`-direct-sum constructions with distinct block weights. -/
 theorem bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
     B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
   have hsq : B.fwd * B.fwd = 0 := by rwa [sq] at h2
@@ -519,7 +516,7 @@ theorem bwd_pow_mul_fwd_pow_mul_bwd_pow (k : ℕ) :
     Complex.star_def, Complex.conj_ofReal] at h
   simpa [mul_assoc] using h
 
-/-- Adjoint scaled partial-isometry law (`k = 1`): `B.bwd * B.fwd * B.bwd = ‖B.fwd‖² • B.bwd`. -/
+/-- `B.bwd * B.fwd * B.bwd = ‖B.fwd‖² • B.bwd`. -/
 theorem bwd_mul_fwd_mul_bwd :
     B.bwd * B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.bwd := by
   have h := B.bwd_pow_mul_fwd_pow_mul_bwd_pow 1
@@ -556,22 +553,21 @@ theorem fwd_pow_mul_bwd_pow_sq (k : ℕ) :
     _ = (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k) * B.bwd ^ k := by rw [hpi]
     _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • (B.fwd ^ k * B.bwd ^ k) := by rw [smul_mul_assoc]
 
-/-- `B.bwd * B.fwd` is a scaled orthogonal projection: `(bwd * fwd)² = ‖fwd‖² • (bwd * fwd)`. -/
+/-- `B.bwd * B.fwd` is a scaled orthogonal projection `(bwd * fwd)² = ‖fwd‖² • (bwd * fwd)`. -/
 theorem bwd_mul_fwd_sq :
     (B.bwd * B.fwd) * (B.bwd * B.fwd) = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd * B.fwd) := by
   have h := B.bwd_pow_mul_fwd_pow_sq 1
   rw [pow_one, pow_one] at h
   exact h
 
-/-- `B.fwd * B.bwd` is a scaled orthogonal projection: `(fwd * bwd)² = ‖fwd‖² • (fwd * bwd)`. -/
+/-- `B.fwd * B.bwd` is a scaled orthogonal projection `(fwd * bwd)² = ‖fwd‖² • (fwd * bwd)`. -/
 theorem fwd_mul_bwd_sq :
     (B.fwd * B.bwd) * (B.fwd * B.bwd) = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.fwd * B.bwd) := by
   have h := B.fwd_pow_mul_bwd_pow_sq 1
   rw [pow_one, pow_one] at h
   exact h
 
-/-- Spectral rigidity of every `k`-step Gram operator:
-`spectrum ℂ (B.bwd ^ k * B.fwd ^ k) ⊆ {0, ‖B.fwd ^ k‖²}`. -/
+/-- `spectrum ℂ (B.bwd ^ k * B.fwd ^ k) ⊆ {0, ‖B.fwd ^ k‖²}`. -/
 theorem spectrum_bwd_pow_mul_fwd_pow_subset (k : ℕ) :
     spectrum ℂ (B.bwd ^ k * B.fwd ^ k) ⊆ ({0, ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ)} : Set ℂ) := by
   intro μ hμ
@@ -633,11 +629,183 @@ theorem spectrum_bwd_pow_mul_fwd_pow_subset (k : ℕ) :
   rw [spectrum.mem_iff] at hμ
   exact hμ ⟨⟨algebraMap ℂ B.Alg μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
 
-/-- Spectral rigidity of the 1-step Gram operator: `spectrum ℂ (B.bwd * B.fwd) ⊆ {0, ‖B.fwd‖²}`. -/
+/-- `spectrum ℂ (B.bwd * B.fwd) ⊆ {0, ‖B.fwd‖²}`. -/
 theorem spectrum_bwd_mul_fwd_subset :
     spectrum ℂ (B.bwd * B.fwd) ⊆ ({0, ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)} : Set ℂ) := by
   have h := B.spectrum_bwd_pow_mul_fwd_pow_subset 1
   rw [pow_one, pow_one] at h
   exact h
+
+end BoundedSystem
+
+section ProductObstruction
+
+/-- Any direct product `A₁ × A₂` of two nontrivial `ℂ`-algebras has a non-scalar central idempotent
+`(1, 0)`, violating `trivial_center`. -/
+theorem prod_not_trivial_center (A₁ A₂ : Type*) [Ring A₁] [Ring A₂] [Algebra ℂ A₁] [Algebra ℂ A₂]
+    [Nontrivial A₁] [Nontrivial A₂] :
+    (∀ y : A₁ × A₂, ((1 : A₁), (0 : A₂)) * y = y * ((1 : A₁), (0 : A₂))) ∧
+    ∀ c : ℂ, ((1 : A₁), (0 : A₂)) ≠ c • (1 : A₁ × A₂) := by
+  refine ⟨fun y ↦ ?_, fun c hc ↦ ?_⟩
+  · ext
+    · simp
+    · simp
+  · have h1 : (1 : A₁) = c • (1 : A₁) := congrArg Prod.fst hc
+    have h2 : (0 : A₂) = c • (1 : A₂) := congrArg Prod.snd hc
+    by_cases hc0 : c = 0
+    · rw [hc0, zero_smul] at h1
+      exact one_ne_zero h1
+    · have hinv := congrArg (fun a : A₂ ↦ c⁻¹ • a) h2.symm
+      rw [smul_smul, inv_mul_cancel₀ hc0, one_smul, smul_zero] at hinv
+      exact one_ne_zero hinv
+
+end ProductObstruction
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+/-- No `BoundedSystem` can be `*-isomorphic` to a direct product of two nontrivial `ℂ`-algebras. -/
+theorem not_nonempty_starAlgEquiv_prod (A₁ A₂ : Type*) [Ring A₁] [Ring A₂]
+    [StarRing A₁] [StarRing A₂] [Algebra ℂ A₁] [Algebra ℂ A₂]
+    [Nontrivial A₁] [Nontrivial A₂] :
+    IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂) := by
+  refine ⟨fun e ↦ ?_⟩
+  rcases prod_not_trivial_center A₁ A₂ with ⟨hcent, hnot_scalar⟩
+  let z : B.Alg := e.symm ((1 : A₁), (0 : A₂))
+  have hz_cent : ∀ x : B.Alg, z * x = x * z := by
+    intro x
+    apply e.injective
+    change e (z * x) = e (x * z)
+    rw [map_mul e, map_mul e]
+    simp only [z, e.apply_symm_apply]
+    exact hcent (e x)
+  rcases B.trivial_center z hz_cent with ⟨c, hc⟩
+  have hprod : ((1 : A₁), (0 : A₂)) = c • (1 : A₁ × A₂) := by
+    have h := congrArg e hc
+    simpa [z, map_smul, map_one] using h
+  exact hnot_scalar c hprod
+
+/-- Closed `*-subalgebra` of `signAut`-even observables `{ x | B.signAut x = x }`. -/
+def signFixedSubalgebra : StarSubalgebra ℂ B.Alg where
+  carrier := { x : B.Alg | B.signAut x = x }
+  mul_mem' {a b} ha hb := by
+    change B.signAut (a * b) = a * b
+    rw [map_mul, ha, hb]
+  one_mem' := map_one B.signAut
+  add_mem' {a b} ha hb := by
+    change B.signAut (a + b) = a + b
+    rw [map_add, ha, hb]
+  zero_mem' := map_zero B.signAut
+  algebraMap_mem' c := by
+    change B.signAut (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
+    rw [Algebra.algebraMap_eq_smul_one, map_smul, map_one]
+  star_mem' {a} ha := by
+    change B.signAut (star a) = star a
+    rw [map_star, ha]
+
+theorem isClosed_signFixedSubalgebra : IsClosed (B.signFixedSubalgebra : Set B.Alg) :=
+  isClosed_eq B.signAut_continuous continuous_id
+
+theorem fwd_not_mem_signFixedSubalgebra (hf : B.fwd ≠ 0) :
+    B.fwd ∉ B.signFixedSubalgebra := by
+  intro hmem
+  change B.signAut B.fwd = B.fwd at hmem
+  rw [B.signAut_fwd] at hmem
+  have h2 : (2 : ℂ) • B.fwd = 0 := by
+    rw [two_smul]
+    calc
+      B.fwd + B.fwd = -B.fwd + B.fwd := by rw [hmem]
+      _ = 0 := neg_add_cancel B.fwd
+  have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
+  rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
+  exact hf hinv
+
+theorem signFixedSubalgebra_ne_top (hf : B.fwd ≠ 0) : B.signFixedSubalgebra ≠ ⊤ := by
+  intro htop
+  have hmem : B.fwd ∈ B.signFixedSubalgebra := by rw [htop]; trivial
+  exact B.fwd_not_mem_signFixedSubalgebra hf hmem
+
+/-- Every even forward power `B.fwd ^ (2 * k)` generates a subalgebra trapped inside
+`B.signFixedSubalgebra`. -/
+theorem elemental_fwd_even_pow_le_signFixed (k : ℕ) :
+    StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) ≤ B.signFixedSubalgebra := by
+  have hmem : B.fwd ^ (2 * k) ∈ B.signFixedSubalgebra := by
+    change B.signAut (B.fwd ^ (2 * k)) = B.fwd ^ (2 * k)
+    rw [map_pow, B.signAut_fwd, Even.neg_pow ⟨k, two_mul k⟩]
+  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.fwd ^ (2 * k)} : Set B.Alg) ≤
+      B.signFixedSubalgebra := by
+    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
+    exact hmem
+  exact StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_signFixedSubalgebra
+
+/-- Whenever `B.fwd ≠ 0`, no even power `B.fwd ^ (2 * k)` can generate `B.fwd` (or `⊤`). -/
+theorem fwd_not_mem_elemental_fwd_even_pow (hf : B.fwd ≠ 0) (k : ℕ) :
+    B.fwd ∉ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) := fun hmem ↦
+  B.fwd_not_mem_signFixedSubalgebra hf (B.elemental_fwd_even_pow_le_signFixed k hmem)
+
+theorem elemental_fwd_even_pow_ne_top (hf : B.fwd ≠ 0) (k : ℕ) :
+    StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) ≠ ⊤ := by
+  intro htop
+  have hmem : B.fwd ∈ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) := by rw [htop]; trivial
+  exact B.fwd_not_mem_elemental_fwd_even_pow hf k hmem
+
+/-- Closed `*-subalgebra` of `flipAut`-invariant observables `{ x | B.flipAut x = x }`. -/
+def flipFixedSubalgebra : StarSubalgebra ℂ B.Alg where
+  carrier := { x : B.Alg | B.flipAut x = x }
+  mul_mem' {a b} ha hb := by
+    change B.flipAut (a * b) = a * b
+    rw [map_mul, ha, hb]
+  one_mem' := map_one B.flipAut
+  add_mem' {a b} ha hb := by
+    change B.flipAut (a + b) = a + b
+    rw [map_add, ha, hb]
+  zero_mem' := map_zero B.flipAut
+  algebraMap_mem' c := by
+    change B.flipAut (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
+    rw [Algebra.algebraMap_eq_smul_one, map_smul, map_one]
+  star_mem' {a} ha := by
+    change B.flipAut (star a) = star a
+    rw [map_star, ha]
+
+theorem isClosed_flipFixedSubalgebra : IsClosed (B.flipFixedSubalgebra : Set B.Alg) :=
+  isClosed_eq B.flipAut_continuous continuous_id
+
+theorem fluxGen_not_mem_flipFixedSubalgebra (hf : B.fwd ≠ 0) :
+    B.fluxGen ∉ B.flipFixedSubalgebra := by
+  intro hmem
+  change B.flipAut B.fluxGen = B.fluxGen at hmem
+  rw [B.flipAut_fluxGen] at hmem
+  have h2 : (2 : ℂ) • B.fluxGen = 0 := by
+    rw [two_smul]
+    calc
+      B.fluxGen + B.fluxGen = -B.fluxGen + B.fluxGen := by rw [hmem]
+      _ = 0 := neg_add_cancel B.fluxGen
+  have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
+  rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
+  have hcomm : Commute B.symGen B.fluxGen := by
+    rw [hinv]
+    exact Commute.zero_right _
+  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
+
+theorem elemental_symGen_le_flipFixed :
+    StarAlgebra.elemental ℂ B.symGen ≤ B.flipFixedSubalgebra := by
+  have hmem : B.symGen ∈ B.flipFixedSubalgebra := B.flipAut_symGen
+  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.symGen} : Set B.Alg) ≤ B.flipFixedSubalgebra := by
+    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
+    exact hmem
+  exact StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_flipFixedSubalgebra
+
+/-- Whenever `B.fwd ≠ 0`, the time-symmetric generator `B.symGen` alone cannot generate `B.fluxGen`
+(or `⊤`). -/
+theorem fluxGen_not_mem_elemental_symGen (hf : B.fwd ≠ 0) :
+    B.fluxGen ∉ StarAlgebra.elemental ℂ B.symGen := fun hmem ↦
+  B.fluxGen_not_mem_flipFixedSubalgebra hf (B.elemental_symGen_le_flipFixed hmem)
+
+theorem elemental_symGen_ne_top (hf : B.fwd ≠ 0) :
+    StarAlgebra.elemental ℂ B.symGen ≠ ⊤ := by
+  intro htop
+  have hmem : B.fluxGen ∈ StarAlgebra.elemental ℂ B.symGen := by rw [htop]; trivial
+  exact B.fluxGen_not_mem_elemental_symGen hf hmem
 
 end BoundedSystem

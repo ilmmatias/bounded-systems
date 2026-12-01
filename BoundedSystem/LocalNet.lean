@@ -6,13 +6,12 @@ public import BoundedSystem.CausalDiamonds
 This module defines algebraic nets of local `StarSubalgebra`s inside `B.Alg` and canonically
 instantiates them on every `BoundedSystem` `B` via the past and future causal-rank foliations:
 
-- `B.LocalNet ι`: an isotone family `region : ι → StarSubalgebra ℂ B.Alg`.
-- Einstein locality (`IsEinsteinLocal`) via `algComplement`, `flipAut` transport `mapFlipAut`,
-  and commutativity of every local subalgebra when `B.fwd = 0`.
-- Canonical causal-layer nets `B.pastLayerNet` and `B.futureLayerNet` indexed by finite layer
-  sets `I : Finset ℕ`: both satisfy strict Einstein locality for `Disjoint` regions, are
-  swapped by `mapFlipAut`, reduce to scalars on `∅`, and exhaust `B.Alg` on
-  `Finset.range B.causalDepth`.
+- Isotone families `B.LocalNet ι` of `*-subalgebras` `region : ι → StarSubalgebra ℂ B.Alg`.
+- Einstein locality (`IsEinsteinLocal`) via `algComplement`, `flipAut` transport `mapFlipAut`, and
+  commutativity of every local subalgebra when `B.fwd = 0`.
+- Canonical causal-layer nets `B.pastLayerNet` and `B.futureLayerNet` indexed by finite layer sets
+  `I : Finset ℕ`, satisfying strict Einstein locality for `Disjoint` regions, being swapped by
+  `mapFlipAut`, reduce to scalars on `∅`, and exhaust `B.Alg` on `Finset.range B.causalDepth`.
 -/
 
 @[expose] public section
@@ -24,7 +23,7 @@ namespace BoundedSystem
 structure LocalNet (B : BoundedSystem.{u}) (ι : Type*) [Preorder ι] where
   /-- Assignment of a local `StarSubalgebra` to each region index. -/
   region : ι → StarSubalgebra ℂ B.Alg
-  /-- Isotony: larger regions carry larger local subalgebras. -/
+  /-- Larger regions carry larger local subalgebras. -/
   isotone : Monotone region
 
 variable {B : BoundedSystem.{u}} {ι : Type*} [Preorder ι]

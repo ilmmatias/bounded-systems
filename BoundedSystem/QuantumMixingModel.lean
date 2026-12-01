@@ -8,14 +8,14 @@ public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 This module constructs the depth-3 irreducible quantum-mixing model
 `mixingModel θ hθ : BoundedSystem.{0}` on `FinOp 4` for every angle `θ ∈ (0, π / 2)`:
 
-- `mixingOp θ = E₀₂ + cos θ • E₁₃ + sin θ • E₂₃`: a partial isometry (`‖V‖ = 1`) with
+- The partial isometry `mixingOp θ = E₀₂ + cos θ • E₁₃ + sin θ • E₂₃` (`‖V‖ = 1`) with
   `V ^ 2 = sin θ • E₀₃` (`‖V ^ 2‖ = sin θ < 1`) and `V ^ 3 = 0`.
 - Satisfies every `BoundedSystem` axiom (`flipAut`, `signAut`, `uniform_scale`, Level-2
   `power_scaled_partial_isometry`, `trivial_center`, `generated`, and `acyclic`).
-- `mixingModel_causalDepth`: `(mixingModel θ hθ).causalDepth = 3`.
-- `mixingModel_not_commute_proj`: `¬ Commute ((mixingModel θ hθ).sourceProj 1)
-  ((mixingModel θ hθ).targetProj 1)`, witnessing genuine Level-2 non-commutativity of source and
-  target projections strictly outside the Level-3 chain family.
+- Exact causal depth `(mixingModel θ hθ).causalDepth = 3`.
+- Non-commutativity `¬ Commute ((mixingModel θ hθ).sourceProj 1) ((mixingModel θ hθ).targetProj 1)`,
+  witnessing genuine Level-2 non-commutativity of source and target projections strictly outside the
+  Level-3 chain family.
 -/
 
 @[expose] public section
@@ -392,7 +392,7 @@ noncomputable def mixingModel (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) : B
       rwa [hnil, sub_zero] at h
     exact ⟨⟨1 - z • mixingOp θ, inv, h1, h2⟩, rfl⟩
 
-/-- Exact causal depth of `mixingModel θ hθ`: `(mixingModel θ hθ).causalDepth = 3`. -/
+/-- `(mixingModel θ hθ).causalDepth = 3`. -/
 theorem mixingModel_causalDepth (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     (mixingModel θ hθ).causalDepth = 3 := by
   have hs : 0 < Real.sin θ := Real.sin_pos_of_pos_of_lt_pi hθ.1 (by linarith [Real.pi_pos])
@@ -415,7 +415,7 @@ theorem mixingModel_causalDepth (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
       rw [norm_mixingOp_sq hs] at hn
       exact hs.ne' hn
 
-/-- Non-vacuity of Level-2 quantum mixing: for every `θ ∈ (0, π / 2)`, the 1-step source and
+/-- For every `θ ∈ (0, π / 2)`, the 1-step source and
 target projections of `mixingModel θ hθ` do not commute. -/
 theorem mixingModel_not_commute_proj (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     ¬ Commute ((mixingModel θ hθ).sourceProj 1) ((mixingModel θ hθ).targetProj 1) := by
