@@ -2,7 +2,7 @@ module
 
 public import BoundedSystem.GNS
 public import BoundedSystem.PauliClifford
-public import BoundedSystem.LiebRobinson
+public import BoundedSystem.CausalCutoff
 public import BoundedSystem.Entropy
 
 /-!

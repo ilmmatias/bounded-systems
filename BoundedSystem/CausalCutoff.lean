@@ -4,13 +4,14 @@ public import BoundedSystem.LocalNet
 public import BoundedSystem.CausalGrowth
 
 /-!
-This module develops discrete algebraic commutator bounds, causal-horizon locality, and intrinsic
-causal step-distance inside a single closed `BoundedSystem` `B`:
+This module proves strict algebraic causal cutoffs, causal-horizon locality, and intrinsic causal
+step-distance inside a single closed `BoundedSystem` `B`:
 
-- Adjoint commutator operator `adOp H X = H * X - X * H`, iterated bounds `‖adOp H^[n] X‖`,
-  norm-preserving Heisenberg evolution, and Klein-4 symmetry of `adOp`.
-- Disjointly localized observables on `B.pastLayerNet` and `B.futureLayerNet` observables commute
-  and remain invariant under localized Heisenberg dynamics.
+- Adjoint commutator operator `adOp H X = H * X - X * H`, iterated norm bounds, Klein-4 symmetry
+  of `adOp`, and exact commutator cutoff `(adOp B.fwd ^ (2 * B.causalDepth - 1)) X = 0` (strict
+  causality, stronger than exponential-tail Lieb-Robinson bounds).
+- Disjointly localized observables on `B.pastLayerNet` and `B.futureLayerNet` commute and remain
+  invariant under localized Heisenberg dynamics.
 - Intrinsic causal coupling `B.causallyCoupled k I J`, causal step-distance
   `B.causalDist I J ≤ B.causalDepth`, and signal-cone vanishing for corner observables.
 -/

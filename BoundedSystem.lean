@@ -12,7 +12,7 @@ public import BoundedSystem.Projections
 public import BoundedSystem.SimpleStructure
 public import BoundedSystem.Information
 public import BoundedSystem.CausalDiamonds
-public import BoundedSystem.LiebRobinson
+public import BoundedSystem.CausalCutoff
 public import BoundedSystem.LocalNet
 public import BoundedSystem.Foliation
 public import BoundedSystem.FiniteOperators

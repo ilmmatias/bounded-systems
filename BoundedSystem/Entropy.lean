@@ -2,7 +2,7 @@ module
 
 public import BoundedSystem.Dynamics
 public import BoundedSystem.Information
-public import BoundedSystem.LiebRobinson
+public import BoundedSystem.CausalCutoff
 public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
