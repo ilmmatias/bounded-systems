@@ -2,7 +2,6 @@ module
 
 public import BoundedSystem.FiniteOperators
 public import BoundedSystem.CausalGrowth
-public import BoundedSystem.TracialUniqueness
 
 /-!
 This module constructs an infinite two-parameter family of delayed-mixing symmetric diamond bounded
@@ -1332,16 +1331,5 @@ theorem delayedDiamondModel_not_commute_proj (m : ℕ) (θ : ℝ) (hθ : 0 < θ 
   have hsq1 : Real.cos θ ^ 2 < 1 := by nlinarith
   have hlog : Real.log (Real.cos θ ^ 2) < 0 := Real.log_neg (sq_pos_of_pos hc) hsq1
   linarith
-
-/-- Canonical faithful tracial state on `delayedDiamondModel m θ hθ`. -/
-noncomputable def delayedDiamondModelTracialState (m : ℕ) (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) :
-    (delayedDiamondModel m θ hθ).FaithfulTracialState where
-  toPosMap := finOpTracePosMap (2 * m + 4)
-  map_one := finOpTracePosMap_one (2 * m + 4)
-  tracial := finOpTracePosMap_tracial (2 * m + 4)
-  faithful := finOpTracePosMap_faithful (2 * m + 4)
-  flipAut_inv := fun T ↦ finOpTracePosMap_aut_inv (delayedDiamondModel m θ hθ).flipAut T
-  signAut_inv := fun T ↦ finOpTracePosMap_aut_inv (delayedDiamondModel m θ hθ).signAut T
 
 end BoundedSystem

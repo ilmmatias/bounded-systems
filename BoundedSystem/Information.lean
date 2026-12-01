@@ -97,6 +97,30 @@ theorem compressedHeisenberg_decoherence_zero_of_commute {P U X : A}
       _ = 0 := by rw [hP.complement_mul, mul_zero]
   rw [hD, star_zero, zero_mul]
 
+
+theorem monotone_of_nonneg_star_mul_self_end {A : Type*} [Ring A] [StarRing A] [PartialOrder A]
+    [StarOrderedRing A] [Module ℂ A] (f : A →ₗ[ℂ] A)
+    (hpos : ∀ s : A, (0 : A) ≤ f (star s * s)) : Monotone f := by
+  intro x y hxy
+  rw [StarOrderedRing.le_iff] at hxy
+  rcases hxy with ⟨p, hp, rfl⟩
+  rw [map_add]
+  have hfp : (0 : A) ≤ f p := by
+    have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : A ↦ star s * s),
+        (0 : A) ≤ f z := by
+      intro z hz
+      induction hz using AddSubmonoid.closure_induction with
+      | mem _ hs =>
+        rcases hs with ⟨s, rfl⟩
+        exact hpos s
+      | zero =>
+        rw [map_zero]
+      | add _ _ _ _ ha hb =>
+        rw [map_add]
+        exact add_nonneg ha hb
+    exact hmem p hp
+  exact le_add_of_nonneg_right hfp
+
 end KrausAndDecoherence
 
 namespace BoundedSystem
@@ -130,9 +154,9 @@ theorem futureRegion_two_kraus (I : Finset ℕ) (U : B.Alg) {X : B.Alg}
   compressedHeisenberg_two_kraus (B.isProjection_futureRegionProj I)
     (B.commute_of_mem_localizedSubalgebra (B.isProjection_futureRegionProj I) hX)
 
-theorem state_heisenbergEvol_eq_of_commute (ω : B.Alg →ₚ[ℂ] ℂ)
+theorem tracial_heisenbergEvol_eq_of_commute
     {H P : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
-    ω (B.heisenbergEvol H hH t P) = ω P := by
+    B.tracial (B.heisenbergEvol H hH t P) = B.tracial P := by
   rw [B.heisenbergEvol_eq_of_commute hH hcomm t]
 
 end BoundedSystem
@@ -229,27 +253,7 @@ theorem signAut_futurePinch (x : B.Alg) :
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   rw [map_mul, map_mul, B.signAut_futureLayerProj]
 
-theorem monotone_of_nonneg_star_mul_self_alg (f : B.Alg →ₗ[ℂ] B.Alg)
-    (hpos : ∀ s : B.Alg, (0 : B.Alg) ≤ f (star s * s)) : Monotone f := by
-  intro x y hxy
-  rw [StarOrderedRing.le_iff] at hxy
-  rcases hxy with ⟨p, hp, rfl⟩
-  rw [map_add]
-  have hfp : (0 : B.Alg) ≤ f p := by
-    have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : B.Alg ↦ star s * s),
-        (0 : B.Alg) ≤ f z := by
-      intro z hz
-      induction hz using AddSubmonoid.closure_induction with
-      | mem _ hs =>
-        rcases hs with ⟨s, rfl⟩
-        exact hpos s
-      | zero =>
-        rw [map_zero]
-      | add _ _ _ _ ha hb =>
-        rw [map_add]
-        exact add_nonneg ha hb
-    exact hmem p hp
-  exact le_add_of_nonneg_right hfp
+
 
 /-- `B.pastPinch` bundled as a positive linear map `B.Alg →ₚ[ℂ] B.Alg`. -/
 noncomputable def pastPinchPosMap : B.Alg →ₚ[ℂ] B.Alg where
@@ -257,7 +261,7 @@ noncomputable def pastPinchPosMap : B.Alg →ₚ[ℂ] B.Alg where
     { toFun := B.pastPinch
       map_add' := B.pastPinch_add
       map_smul' := fun c x ↦ by exact B.pastPinch_smul c x }
-  monotone' := B.monotone_of_nonneg_star_mul_self_alg
+  monotone' := monotone_of_nonneg_star_mul_self_end
     { toFun := B.pastPinch
       map_add' := B.pastPinch_add
       map_smul' := fun c x ↦ by exact B.pastPinch_smul c x }
@@ -378,23 +382,23 @@ theorem pastPinch_pastRegionProj (I : Finset ℕ) :
     rw [Finset.sum_insert hks, B.pastPinch_add, B.pastPinch_pastLayerProj, ih]
 
 /-- `B.pastPinch` preserves every `B.FaithfulTracialState`. -/
-theorem tracial_pastPinch (τ : B.FaithfulTracialState) (x : B.Alg) :
-    τ.toPosMap (B.pastPinch x) = τ.toPosMap x := by
+theorem tracial_pastPinch (x : B.Alg) :
+    B.tracial (B.pastPinch x) = B.tracial x := by
   unfold pastPinch
   rw [map_sum]
   have hterm : ∀ k ∈ Finset.range B.causalDepth,
-      τ.toPosMap (B.pastLayerProj k * x * B.pastLayerProj k) =
-        τ.toPosMap (B.pastLayerProj k * x) := by
+      B.tracial (B.pastLayerProj k * x * B.pastLayerProj k) =
+        B.tracial (B.pastLayerProj k * x) := by
     intro k _
-    rw [τ.tracial, ← mul_assoc, B.pastLayerProj_mul_self]
+    rw [B.tracial_mul_comm, ← mul_assoc, B.pastLayerProj_mul_self]
   rw [Finset.sum_congr rfl hterm, ← map_sum, ← Finset.sum_mul, B.sum_pastLayerProj, one_mul]
 
 /-- Hilbert–Schmidt self-adjointness of `B.pastPinch` in any `B.FaithfulTracialState`. -/
-theorem tracial_star_mul_pastPinch (τ : B.FaithfulTracialState) (x y : B.Alg) :
-    τ.toPosMap (star x * B.pastPinch y) = τ.toPosMap (star (B.pastPinch x) * y) := by
-  rw [← B.tracial_pastPinch τ (star x * B.pastPinch y),
+theorem tracial_star_mul_pastPinch (x y : B.Alg) :
+    B.tracial (star x * B.pastPinch y) = B.tracial (star (B.pastPinch x) * y) := by
+  rw [← B.tracial_pastPinch (star x * B.pastPinch y),
     B.mul_pastPinch_of_commute (fun k ↦ B.commute_pastLayerProj_pastPinch k y),
-    B.pastPinch_star, ← B.tracial_pastPinch τ (star (B.pastPinch x) * y),
+    B.pastPinch_star, ← B.tracial_pastPinch (star (B.pastPinch x) * y),
     B.pastPinch_mul_of_commute]
   intro k
   have h := B.commute_pastLayerProj_pastPinch k x

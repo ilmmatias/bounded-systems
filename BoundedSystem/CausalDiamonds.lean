@@ -63,26 +63,28 @@ theorem commute_of_mem_algCompletion_of_mem_algComplement {S : Set A} {x y : A}
 
 end AlgebraicCausalComplement
 
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
-
-theorem algComplement_image_flipAut (S : Set B.Alg) :
-    algComplement (B.flipAut '' S) = B.flipAut '' (algComplement S) := by
+theorem algComplement_image_equiv {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+    (Φ : A ≃⋆ₐ[ℂ] A) (S : Set A) :
+    algComplement (Φ '' S) = Φ '' (algComplement S) := by
   ext x
   constructor
   · intro hx
-    refine ⟨B.flipAut x, fun y hy ↦ ?_, B.flipAut_flipAut x⟩
-    have h := hx (B.flipAut y) ⟨y, hy, rfl⟩
-    have h2 := congrArg B.flipAut h
-    simpa [map_mul, B.flipAut_flipAut] using h2
+    refine ⟨Φ.symm x, fun y hy ↦ ?_, Φ.apply_symm_apply x⟩
+    have h := hx (Φ y) ⟨y, hy, rfl⟩
+    have h2 := congrArg Φ.symm h
+    simpa [map_mul, Φ.symm_apply_apply] using h2
   · rintro ⟨y, hy, rfl⟩ z ⟨w, hw, rfl⟩
     rw [← map_mul, ← map_mul, hy w hw]
 
-theorem algCompletion_image_flipAut (S : Set B.Alg) :
-    algCompletion (B.flipAut '' S) = B.flipAut '' (algCompletion S) := by
-  rw [algCompletion, algComplement_image_flipAut, algComplement_image_flipAut]
+theorem algCompletion_image_equiv {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+    (Φ : A ≃⋆ₐ[ℂ] A) (S : Set A) :
+    algCompletion (Φ '' S) = Φ '' (algCompletion S) := by
+  rw [algCompletion, algComplement_image_equiv, algComplement_image_equiv]
   rfl
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
 
 theorem isProjection_sourceProj (k : ℕ) : IsProjection (B.sourceProj k) :=
   ⟨B.sourceProj_mul_self k, B.isSelfAdjoint_sourceProj k⟩

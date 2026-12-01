@@ -221,18 +221,17 @@ theorem branchingFraction_lt_one_iff (hf : B.fwd ≠ 0) :
 (`¬ Commute (B.sourceProj 1) (B.targetProj 1)`). -/
 theorem branchingFraction_dichotomy :
     B.fwd ^ 2 = 0 ∨ B.branchingFraction = 0 ∨ ¬ Commute (B.sourceProj 1) (B.targetProj 1) := by
-  by_cases hcomm : Commute (B.sourceProj 1) (B.targetProj 1)
-  · rcases B.fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj hcomm with h2 | hnorm
-    · exact Or.inl h2
-    · by_cases hf : B.fwd = 0
-      · exact Or.inl (by rw [hf, zero_pow (by norm_num)])
-      · refine Or.inr (Or.inl ?_)
-        unfold branchingFraction
-        rw [hnorm]
-        have hpos : ‖B.fwd‖ ^ 4 ≠ 0 := pow_ne_zero 4 (norm_ne_zero_iff.mpr hf)
-        have h4 : (‖B.fwd‖ ^ 2) ^ 2 = ‖B.fwd‖ ^ 4 := by ring
-        rw [h4, div_self hpos, sub_self]
-  · exact Or.inr (Or.inr hcomm)
+  rcases B.quantum_mixing_dichotomy with h2 | hnorm | hnc
+  · exact Or.inl h2
+  · by_cases hf : B.fwd = 0
+    · exact Or.inl (by rw [hf, zero_pow (by norm_num)])
+    · refine Or.inr (Or.inl ?_)
+      unfold branchingFraction
+      rw [hnorm]
+      have hpos : ‖B.fwd‖ ^ 4 ≠ 0 := pow_ne_zero 4 (norm_ne_zero_iff.mpr hf)
+      have h4 : (‖B.fwd‖ ^ 2) ^ 2 = ‖B.fwd‖ ^ 4 := by ring
+      rw [h4, div_self hpos, sub_self]
+  · exact Or.inr (Or.inr hnc)
 
 /-- `k`-step survival ratio `σ_k(B) = ‖B.fwd ^ k‖ ^ 2 / ‖B.fwd‖ ^ (2 * k) ∈ [0, 1]`. -/
 noncomputable def survivalRatio (k : ℕ) : ℝ :=
@@ -372,46 +371,6 @@ theorem not_commute_proj_of_branchingRate_lt {j k : ℕ} (hjk : j + k < B.causal
     ¬ Commute (B.sourceProj j) (B.targetProj k) := by
   intro hcomm
   exact hlt.ne (B.branchingRate_add_eq_of_commute_proj hjk hcomm).symm
-
-theorem causalDepth_eq_of_starAlgEquiv {B₁ B₂ : BoundedSystem.{u}}
-    (e : B₁.Alg ≃⋆ₐ[ℂ] B₂.Alg) (he : e B₁.fwd = B₂.fwd) :
-    B₁.causalDepth = B₂.causalDepth := by
-  have hpow : ∀ k : ℕ, B₁.fwd ^ k = 0 ↔ B₂.fwd ^ k = 0 := by
-    intro k
-    have hmap : e (B₁.fwd ^ k) = B₂.fwd ^ k := by rw [map_pow, he]
-    constructor
-    · intro h1; rw [← hmap, h1, map_zero]
-    · intro h2; rw [← hmap] at h2; exact e.injective (h2.trans (map_zero e).symm)
-  apply le_antisymm
-  · by_contra hgt
-    have hlt : B₂.causalDepth < B₁.causalDepth := not_le.mp hgt
-    exact B₁.fwd_pow_ne_zero_of_lt_causalDepth hlt
-      ((hpow B₂.causalDepth).mpr B₂.fwd_pow_causalDepth)
-  · by_contra hgt
-    have hlt : B₁.causalDepth < B₂.causalDepth := not_le.mp hgt
-    exact B₂.fwd_pow_ne_zero_of_lt_causalDepth hlt
-      ((hpow B₁.causalDepth).mp B₁.fwd_pow_causalDepth)
-
-theorem branchingFraction_eq_of_starAlgEquiv {B₁ B₂ : BoundedSystem.{u}}
-    (e : B₁.Alg ≃⋆ₐ[ℂ] B₂.Alg) (he : e B₁.fwd = B₂.fwd) :
-    B₁.branchingFraction = B₂.branchingFraction := by
-  have hn1 : ‖B₂.fwd‖ = ‖B₁.fwd‖ := by
-    rw [← he, StarAlgEquiv.norm_map]
-  have hn2 : ‖B₂.fwd ^ 2‖ = ‖B₁.fwd ^ 2‖ := by
-    have h2 : e (B₁.fwd ^ 2) = B₂.fwd ^ 2 := by rw [map_pow, he]
-    rw [← h2, StarAlgEquiv.norm_map]
-  unfold branchingFraction
-  rw [hn1, hn2]
-
-theorem survivalRatio_eq_of_starAlgEquiv {B₁ B₂ : BoundedSystem.{u}}
-    (e : B₁.Alg ≃⋆ₐ[ℂ] B₂.Alg) (he : e B₁.fwd = B₂.fwd) (k : ℕ) :
-    B₁.survivalRatio k = B₂.survivalRatio k := by
-  have hn1 : ‖B₂.fwd‖ = ‖B₁.fwd‖ := by rw [← he, StarAlgEquiv.norm_map]
-  have hnk : ‖B₂.fwd ^ k‖ = ‖B₁.fwd ^ k‖ := by
-    have hk : e (B₁.fwd ^ k) = B₂.fwd ^ k := by rw [map_pow, he]
-    rw [← hk, StarAlgEquiv.norm_map]
-  unfold survivalRatio
-  rw [hn1, hnk]
 
 theorem chainModel_branchingFraction (n : ℕ) (hn : 3 ≤ n) [NeZero n] :
     (chainModel n).branchingFraction = 0 := by

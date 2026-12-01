@@ -15,8 +15,8 @@ inner-product structure (`GNS.lean`) and specializes it to `BoundedSystem`:
 - The Robertson–Heisenberg bound for any positive functional `ω` and self-adjoint `x, y`,
   `‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y`.
 - Specialization to `B.symGen` and `B.fluxGen` (`symGen_fluxGen_uncertainty`), plus exact depth-2
-  tracial variances `stateVariance τ.toPosMap B.symGen = ‖B.fwd‖ ^ 2` and
-  `stateVariance τ.toPosMap B.fluxGen = ‖B.fwd‖ ^ 2`.
+  tracial variances `stateVariance B.tracial B.symGen = ‖B.fwd‖ ^ 2` and
+  `stateVariance B.tracial B.fluxGen = ‖B.fwd‖ ^ 2`.
 -/
 
 @[expose] public section
@@ -124,45 +124,45 @@ variable (B : BoundedSystem.{u})
 
 /-- Robertson–Heisenberg uncertainty relation for the internal generators `B.symGen` and `B.fluxGen`
 in any positive linear functional `ω : B.Alg →ₚ[ℂ] ℂ`. -/
-theorem symGen_fluxGen_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) :
-    ‖ω (adOp B.symGen B.fluxGen)‖ ^ 2 ≤
-      4 * stateVariance ω B.symGen * stateVariance ω B.fluxGen :=
-  robertson_heisenberg_uncertainty ω B.isSelfAdjoint_symGen B.isSelfAdjoint_fluxGen
+theorem symGen_fluxGen_uncertainty :
+    ‖B.tracial (adOp B.symGen B.fluxGen)‖ ^ 2 ≤
+      4 * stateVariance B.tracial B.symGen * stateVariance B.tracial B.fluxGen :=
+  robertson_heisenberg_uncertainty B.tracial B.isSelfAdjoint_symGen B.isSelfAdjoint_fluxGen
 
-/-- At depth 2, `stateVariance τ.toPosMap B.symGen = ‖B.fwd‖ ^ 2`. -/
-theorem tracial_variance_symGen_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState)
+/-- At depth 2, `stateVariance B.tracial B.symGen = ‖B.fwd‖ ^ 2`. -/
+theorem tracial_variance_symGen_of_fwd_sq_eq_zero
     (h2 : B.fwd ^ 2 = 0) :
-    stateVariance τ.toPosMap B.symGen = ‖B.fwd‖ ^ 2 := by
-  have h0 : τ.toPosMap B.symGen = 0 := by
-    simpa [pow_one] using FaithfulTracialState.odd_pow_symGen_eq_zero B τ 0
+    stateVariance B.tracial B.symGen = ‖B.fwd‖ ^ 2 := by
+  have h0 : B.tracial B.symGen = 0 := by
+    simpa [pow_one] using B.odd_pow_symGen_eq_zero 0
   unfold stateVariance
   rw [h0, zero_smul, sub_zero, B.isSelfAdjoint_symGen.star_eq, ← sq,
-    B.symGen_sq_of_fwd_sq_eq_zero h2, map_smul, τ.map_one, smul_eq_mul, mul_one,
+    B.symGen_sq_of_fwd_sq_eq_zero h2, map_smul, B.tracial_one, smul_eq_mul, mul_one,
     Complex.ofReal_re]
 
-/-- At depth 2, `stateVariance τ.toPosMap B.fluxGen = ‖B.fwd‖ ^ 2`. -/
-theorem tracial_variance_fluxGen_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState)
+/-- At depth 2, `stateVariance B.tracial B.fluxGen = ‖B.fwd‖ ^ 2`. -/
+theorem tracial_variance_fluxGen_of_fwd_sq_eq_zero
     (h2 : B.fwd ^ 2 = 0) :
-    stateVariance τ.toPosMap B.fluxGen = ‖B.fwd‖ ^ 2 := by
-  have h0 : τ.toPosMap B.fluxGen = 0 := by
-    simpa [pow_one] using FaithfulTracialState.odd_pow_fluxGen_eq_zero B τ 0
+    stateVariance B.tracial B.fluxGen = ‖B.fwd‖ ^ 2 := by
+  have h0 : B.tracial B.fluxGen = 0 := by
+    simpa [pow_one] using B.odd_pow_fluxGen_eq_zero 0
   unfold stateVariance
   rw [h0, zero_smul, sub_zero, B.isSelfAdjoint_fluxGen.star_eq, ← sq,
-    B.fluxGen_sq_of_fwd_sq_eq_zero h2, map_smul, τ.map_one, smul_eq_mul, mul_one,
+    B.fluxGen_sq_of_fwd_sq_eq_zero h2, map_smul, B.tracial_one, smul_eq_mul, mul_one,
     Complex.ofReal_re]
 
 /-- Past-layer compressed positive linear functional `ω₀(x) = 2 * τ(Π^past_0 * x * Π^past_0)`. At
 causal depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), `ω₀` is a normalized state saturating the
 Robertson–Heisenberg uncertainty relation for `B.symGen` and `B.fluxGen`. -/
-noncomputable def depthTwoPastLayerState (τ : B.FaithfulTracialState) : B.Alg →ₚ[ℂ] ℂ where
+noncomputable def depthTwoPastLayerState : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
-    { toFun := fun x ↦ (2 : ℂ) * τ.toPosMap (B.pastLayerProj 0 * x * B.pastLayerProj 0)
+    { toFun := fun x ↦ (2 : ℂ) * B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0)
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
         ring }
   monotone' := monotone_of_nonneg_star_mul_self
-    { toFun := fun x ↦ (2 : ℂ) * τ.toPosMap (B.pastLayerProj 0 * x * B.pastLayerProj 0)
+    { toFun := fun x ↦ (2 : ℂ) * B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0)
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
@@ -174,49 +174,49 @@ noncomputable def depthTwoPastLayerState (τ : B.FaithfulTracialState) : B.Alg �
         rw [star_mul, B.star_pastLayerProj]
         simp only [mul_assoc]
       rw [heq]
-      have hpos : (0 : ℂ) ≤ τ.toPosMap (star (s * B.pastLayerProj 0) * (s * B.pastLayerProj 0)) :=
-        by simpa using τ.toPosMap.monotone' (star_mul_self_nonneg (s * B.pastLayerProj 0))
+      have hpos : (0 : ℂ) ≤ B.tracial (star (s * B.pastLayerProj 0) * (s * B.pastLayerProj 0)) :=
+        by simpa using B.tracial.monotone' (star_mul_self_nonneg (s * B.pastLayerProj 0))
       have h2 : (0 : ℂ) ≤ (2 : ℂ) := by norm_num
       exact mul_nonneg h2 hpos
 
 @[simp]
-theorem depthTwoPastLayerState_apply (τ : B.FaithfulTracialState) (x : B.Alg) :
-    B.depthTwoPastLayerState τ x =
-      (2 : ℂ) * τ.toPosMap (B.pastLayerProj 0 * x * B.pastLayerProj 0) :=
+theorem depthTwoPastLayerState_apply (x : B.Alg) :
+    B.depthTwoPastLayerState x =
+      (2 : ℂ) * B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0) :=
   rfl
 
-theorem depthTwoPastLayerState_one (τ : B.FaithfulTracialState) (h2 : B.fwd ^ 2 = 0)
-    (hf : B.fwd ≠ 0) : B.depthTwoPastLayerState τ 1 = 1 := by
+theorem depthTwoPastLayerState_one (h2 : B.fwd ^ 2 = 0)
+    (hf : B.fwd ≠ 0) : B.depthTwoPastLayerState 1 = 1 := by
   rw [depthTwoPastLayerState_apply, mul_one, B.pastLayerProj_mul_self,
-    B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero τ h2 hf]
+    B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero h2 hf]
   norm_num
 
 /-- Exact depth-2 saturation of the Robertson–Heisenberg uncertainty relation for `B.symGen` and
-`B.fluxGen` in the past-layer state `B.depthTwoPastLayerState τ`. -/
-theorem symGen_fluxGen_uncertainty_eq_of_fwd_sq_eq_zero (τ : B.FaithfulTracialState)
+`B.fluxGen` in the past-layer state `B.depthTwoPastLayerState`. -/
+theorem symGen_fluxGen_uncertainty_eq_of_fwd_sq_eq_zero
     (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
-    ‖B.depthTwoPastLayerState τ (adOp B.symGen B.fluxGen)‖ ^ 2 =
-      4 * stateVariance (B.depthTwoPastLayerState τ) B.symGen *
-        stateVariance (B.depthTwoPastLayerState τ) B.fluxGen := by
+    ‖B.depthTwoPastLayerState (adOp B.symGen B.fluxGen)‖ ^ 2 =
+      4 * stateVariance (B.depthTwoPastLayerState) B.symGen *
+        stateVariance (B.depthTwoPastLayerState) B.fluxGen := by
   have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-  have h1 := B.depthTwoPastLayerState_one τ h2 hf
+  have h1 := B.depthTwoPastLayerState_one h2 hf
   have hP0_fwd : B.pastLayerProj 0 * B.fwd * B.pastLayerProj 0 = 0 := by
     simpa [pow_one] using B.pastLayerProj_mul_fwd_pow_succ_mul_pastLayerProj 0 0
   have hP0_bwd : B.pastLayerProj 0 * B.bwd * B.pastLayerProj 0 = 0 := by
     have hs := congrArg star hP0_fwd
     rw [star_mul, star_mul, B.star_pastLayerProj, star_fwd, star_zero B.Alg, ← mul_assoc] at hs
     exact hs
-  have hsym0 : B.depthTwoPastLayerState τ B.symGen = 0 := by
+  have hsym0 : B.depthTwoPastLayerState B.symGen = 0 := by
     rw [depthTwoPastLayerState_apply, symGen, mul_add, add_mul, hP0_fwd, hP0_bwd, add_zero,
       map_zero, mul_zero]
-  have hflux0 : B.depthTwoPastLayerState τ B.fluxGen = 0 := by
+  have hflux0 : B.depthTwoPastLayerState B.fluxGen = 0 := by
     rw [depthTwoPastLayerState_apply, fluxGen, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul,
       hP0_fwd, hP0_bwd, sub_zero, smul_zero, map_zero, mul_zero]
-  have hvar_sym : stateVariance (B.depthTwoPastLayerState τ) B.symGen = ‖B.fwd‖ ^ 2 := by
+  have hvar_sym : stateVariance (B.depthTwoPastLayerState) B.symGen = ‖B.fwd‖ ^ 2 := by
     unfold stateVariance
     rw [hsym0, zero_smul, sub_zero, B.isSelfAdjoint_symGen.star_eq, ← sq,
       B.symGen_sq_of_fwd_sq_eq_zero h2, map_smul, h1, smul_eq_mul, mul_one, Complex.ofReal_re]
-  have hvar_flux : stateVariance (B.depthTwoPastLayerState τ) B.fluxGen = ‖B.fwd‖ ^ 2 := by
+  have hvar_flux : stateVariance (B.depthTwoPastLayerState) B.fluxGen = ‖B.fwd‖ ^ 2 := by
     unfold stateVariance
     rw [hflux0, zero_smul, sub_zero, B.isSelfAdjoint_fluxGen.star_eq, ← sq,
       B.fluxGen_sq_of_fwd_sq_eq_zero h2, map_smul, h1, smul_eq_mul, mul_one, Complex.ofReal_re]
@@ -234,11 +234,11 @@ theorem symGen_fluxGen_uncertainty_eq_of_fwd_sq_eq_zero (τ : B.FaithfulTracialS
         pow_one, pow_one, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (pow_ne_zero 2 hr_ne),
         Complex.ofReal_one, one_smul]
     rw [hfb, mul_smul_comm, smul_mul_assoc, B.pastLayerProj_mul_self, B.pastLayerProj_mul_self]
-  have hcomm_val : B.depthTwoPastLayerState τ (adOp B.symGen B.fluxGen) =
+  have hcomm_val : B.depthTwoPastLayerState (adOp B.symGen B.fluxGen) =
       -((2 : ℂ) * Complex.I * ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)) := by
     rw [adOp_apply, B.symGen_comm_fluxGen_of_fwd_sq_eq_zero h2, map_smul, smul_eq_mul,
       depthTwoPastLayerState_apply, mul_sub, sub_mul, hP0_bf, hP0_fb, zero_sub, map_neg,
-      map_smul, smul_eq_mul, B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero τ h2 hf]
+      map_smul, smul_eq_mul, B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero h2 hf]
     ring
   rw [hcomm_val, hvar_sym, hvar_flux, norm_neg, norm_mul, norm_mul,
     show ‖(2 : ℂ)‖ = 2 by norm_num, Complex.norm_I, mul_one, Complex.norm_real,

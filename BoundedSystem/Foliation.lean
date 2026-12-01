@@ -10,8 +10,8 @@ on any `BoundedSystem` `B` and in the finite-dimensional matrix specialization:
 
 - Tracial slice-transfer obstruction (`tracial_eq_of_partial_isometry`,
   `not_exists_partial_isometry_of_tracial_ne`), where if `V ∈ B.Alg` is a partial isometry
-  transferring slice `P` to slice `Q` (`star V * V = P` and `V * star V = Q`), then every
-  `B.FaithfulTracialState` assigns `P` and `Q` equal weight.
+  transferring slice `P` to slice `Q` (`star V * V = P` and `V * star V = Q`), then `B.tracial`
+  assigns `P` and `Q` equal weight.
 - Exact time-reversal balance of foliation weights (`tracial_pastLayerProj_eq_futureLayerProj`,
   `tracial_pastRegionProj_eq_futureRegionProj`) and unit normalization (`sum_tracial_pastLayerProj`,
   `sum_tracial_futureLayerProj`).
@@ -34,44 +34,44 @@ variable (B : BoundedSystem.{u})
 
 /-- Any partial isometry `V ∈ B.Alg` transferring slice `P = star V * V` to `Q = V * star V` forces
 every `B.FaithfulTracialState` to assign `P` and `Q` equal weight. -/
-theorem tracial_eq_of_partial_isometry (τ : B.FaithfulTracialState) {V P Q : B.Alg}
+theorem tracial_eq_of_partial_isometry {V P Q : B.Alg}
     (hsrc : star V * V = P) (htgt : V * star V = Q) :
-    τ.toPosMap P = τ.toPosMap Q := by
+    B.tracial P = B.tracial Q := by
   rw [← hsrc, ← htgt]
-  exact τ.tracial (star V) V
+  exact B.tracial_mul_comm (star V) V
 
 /-- Two slices with distinct tracial weights cannot be connected by any partial-isometric transfer
 operator inside `B.Alg`. -/
-theorem not_exists_partial_isometry_of_tracial_ne (τ : B.FaithfulTracialState) {P Q : B.Alg}
-    (hne : τ.toPosMap P ≠ τ.toPosMap Q) :
+theorem not_exists_partial_isometry_of_tracial_ne {P Q : B.Alg}
+    (hne : B.tracial P ≠ B.tracial Q) :
     ¬ ∃ V : B.Alg, star V * V = P ∧ V * star V = Q := by
   rintro ⟨V, hsrc, htgt⟩
-  exact hne (B.tracial_eq_of_partial_isometry τ hsrc htgt)
+  exact hne (B.tracial_eq_of_partial_isometry hsrc htgt)
 
-theorem tracial_sourceProj_eq_targetProj (τ : B.FaithfulTracialState) (k : ℕ) :
-    τ.toPosMap (B.sourceProj k) = τ.toPosMap (B.targetProj k) := by
+theorem tracial_sourceProj_eq_targetProj (k : ℕ) :
+    B.tracial (B.sourceProj k) = B.tracial (B.targetProj k) := by
   rw [← B.flipAut_sourceProj k]
-  exact (τ.flipAut_inv (B.sourceProj k)).symm
+  exact (B.tracial_flipAut (B.sourceProj k)).symm
 
-theorem tracial_pastLayerProj_eq_futureLayerProj (τ : B.FaithfulTracialState) (k : ℕ) :
-    τ.toPosMap (B.pastLayerProj k) = τ.toPosMap (B.futureLayerProj k) := by
+theorem tracial_pastLayerProj_eq_futureLayerProj (k : ℕ) :
+    B.tracial (B.pastLayerProj k) = B.tracial (B.futureLayerProj k) := by
   rw [← B.flipAut_pastLayerProj k]
-  exact (τ.flipAut_inv (B.pastLayerProj k)).symm
+  exact (B.tracial_flipAut (B.pastLayerProj k)).symm
 
-theorem tracial_pastRegionProj_eq_futureRegionProj (τ : B.FaithfulTracialState) (I : Finset ℕ) :
-    τ.toPosMap (B.pastRegionProj I) = τ.toPosMap (B.futureRegionProj I) := by
+theorem tracial_pastRegionProj_eq_futureRegionProj (I : Finset ℕ) :
+    B.tracial (B.pastRegionProj I) = B.tracial (B.futureRegionProj I) := by
   rw [← B.flipAut_pastRegionProj I]
-  exact (τ.flipAut_inv (B.pastRegionProj I)).symm
+  exact (B.tracial_flipAut (B.pastRegionProj I)).symm
 
 /-- The tracial weights of the past causal-foliation slices sum to `1`. -/
-theorem sum_tracial_pastLayerProj (τ : B.FaithfulTracialState) :
-    ∑ k ∈ Finset.range B.causalDepth, τ.toPosMap (B.pastLayerProj k) = 1 := by
-  rw [← map_sum, B.sum_pastLayerProj, τ.map_one]
+theorem sum_tracial_pastLayerProj :
+    ∑ k ∈ Finset.range B.causalDepth, B.tracial (B.pastLayerProj k) = 1 := by
+  rw [← map_sum, B.sum_pastLayerProj, B.tracial_one]
 
 /-- The tracial weights of the future causal-foliation slices sum to `1`. -/
-theorem sum_tracial_futureLayerProj (τ : B.FaithfulTracialState) :
-    ∑ k ∈ Finset.range B.causalDepth, τ.toPosMap (B.futureLayerProj k) = 1 := by
-  rw [← map_sum, B.sum_futureLayerProj, τ.map_one]
+theorem sum_tracial_futureLayerProj :
+    ∑ k ∈ Finset.range B.causalDepth, B.tracial (B.futureLayerProj k) = 1 := by
+  rw [← map_sum, B.sum_futureLayerProj, B.tracial_one]
 
 /-- Compression of an isometry `U ∈ B.Alg` to a past causal-foliation region `P_I` is isometric on
 `P_I` if and only if there is zero leakage across the region boundary. -/

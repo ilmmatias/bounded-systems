@@ -415,8 +415,8 @@ theorem mixingModel_causalDepth (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
       rw [norm_mixingOp_sq hs] at hn
       exact hs.ne' hn
 
-/-- For every `θ ∈ (0, π / 2)`, the 1-step source and
-target projections of `mixingModel θ hθ` do not commute. -/
+/-- For every `θ ∈ (0, π / 2)`, the 1-step source and target projections of `mixingModel θ hθ` do
+not commute. -/
 theorem mixingModel_not_commute_proj (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
     ¬ Commute ((mixingModel θ hθ).sourceProj 1) ((mixingModel θ hθ).targetProj 1) := by
   have hs : 0 < Real.sin θ := Real.sin_pos_of_pos_of_lt_pi hθ.1 (by linarith [Real.pi_pos])
@@ -434,6 +434,9 @@ theorem mixingModel_not_commute_proj (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi /
   have hlt : ‖mixingOp θ ^ 2‖ < ‖mixingOp θ‖ ^ 2 := by
     rw [norm_mixingOp_sq hs, norm_mixingOp, one_pow]
     exact hs1
-  exact (mixingModel θ hθ).not_commute_proj_of_norm_fwd_sq_lt h2ne hlt
+  rcases (mixingModel θ hθ).quantum_mixing_dichotomy with h0 | heq | hnc
+  · exact absurd h0 h2ne
+  · exact absurd heq hlt.ne
+  · exact hnc
 
 end BoundedSystem

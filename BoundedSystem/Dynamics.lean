@@ -9,11 +9,11 @@ This module develops reversible unitary, Heisenberg, and algebraic modular dynam
 
 - Inner `*-derivations` `innerDeriv H : x ↦ i • (H * x - x * H)`.
 - One-parameter unitary evolution `B.unitaryEvol H t = exp ((t * i) • H)` and Heisenberg
-  `*-automorphisms` `B.heisenbergEvol H hH t`, preserving every `B.FaithfulTracialState`.
+  `*-automorphisms` `B.heisenbergEvol H hH t`, preserving `B.tracial`.
 - Under `B.flipAut`, `symGen` generates `flipAut`-invariant evolution while `fluxGen` and
   `hermitianCausalOp z` reverse time (`B.flipAut (U(t)) = U(-t)`).
-- Algebraic modular automorphism `B.modularAutomorphism τ` satisfying the KMS identity
-  `ω_K(x * y) = ω_K(y * Δ_{ω_K}(x))`; both `modularAutomorphism τ = refl` and vanishing of all
+- Algebraic modular automorphism `B.modularAutomorphism` satisfying the KMS identity
+  `ω_K(x * y) = ω_K(y * Δ_{ω_K}(x))`; both `modularAutomorphism = refl` and vanishing of all
   self-adjoint inner derivations hold if and only if `B.fwd = 0`.
 -/
 
@@ -174,10 +174,9 @@ theorem heisenbergEvol_eq_of_commute {H x : B.Alg} (hH : IsSelfAdjoint H) (hcomm
   rw [heisenbergEvol_apply, (B.commute_unitaryEvol_of_commute hcomm t).eq, mul_assoc,
     B.unitaryEvol_mul_neg, mul_one]
 
-theorem tracial_heisenbergEvol (τ : B.FaithfulTracialState) (H : B.Alg) (hH : IsSelfAdjoint H)
-    (t : ℝ) (x : B.Alg) :
-    τ.toPosMap (B.heisenbergEvol H hH t x) = τ.toPosMap x := by
-  rw [heisenbergEvol_apply, τ.tracial, ← mul_assoc, B.unitaryEvol_neg_mul, one_mul]
+theorem tracial_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (x : B.Alg) :
+    B.tracial (B.heisenbergEvol H hH t x) = B.tracial x := by
+  rw [heisenbergEvol_apply, B.tracial_mul_comm, ← mul_assoc, B.unitaryEvol_neg_mul, one_mul]
 
 /-- Exact `ℤ₂` gauge covariance of `unitaryEvol` under `B.flipAut`. -/
 theorem flipAut_unitaryEvol (H : B.Alg) (t : ℝ) :
@@ -213,85 +212,85 @@ theorem flipAut_unitaryEvol_hermitianCausalOp (z : ℂ) (t : ℝ) :
   rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
 
 /-- Algebraic modular automorphism `Δ_{ω_K}(x) = ρ_K * x * ρ_K⁻¹` on `B.Alg`. -/
-noncomputable def modularAutomorphism (τ : B.FaithfulTracialState) : B.Alg ≃ₐ[ℂ] B.Alg where
-  toFun x := B.propagatorDensity τ * x * B.propagatorDensityInv τ
-  invFun x := B.propagatorDensityInv τ * x * B.propagatorDensity τ
+noncomputable def modularAutomorphism : B.Alg ≃ₐ[ℂ] B.Alg where
+  toFun x := B.propagatorDensity * x * B.propagatorDensityInv
+  invFun x := B.propagatorDensityInv * x * B.propagatorDensity
   left_inv x := by
     calc
-      B.propagatorDensityInv τ * (B.propagatorDensity τ * x * B.propagatorDensityInv τ) *
-          B.propagatorDensity τ
-        = (B.propagatorDensityInv τ * B.propagatorDensity τ) * x *
-            (B.propagatorDensityInv τ * B.propagatorDensity τ) := by
+      B.propagatorDensityInv * (B.propagatorDensity * x * B.propagatorDensityInv) *
+          B.propagatorDensity
+        = (B.propagatorDensityInv * B.propagatorDensity) * x *
+            (B.propagatorDensityInv * B.propagatorDensity) := by
           simp only [mul_assoc]
-      _ = x := by rw [B.propagatorDensityInv_mul τ, one_mul, mul_one]
+      _ = x := by rw [B.propagatorDensityInv_mul, one_mul, mul_one]
   right_inv x := by
     calc
-      B.propagatorDensity τ * (B.propagatorDensityInv τ * x * B.propagatorDensity τ) *
-          B.propagatorDensityInv τ
-        = (B.propagatorDensity τ * B.propagatorDensityInv τ) * x *
-            (B.propagatorDensity τ * B.propagatorDensityInv τ) := by
+      B.propagatorDensity * (B.propagatorDensityInv * x * B.propagatorDensity) *
+          B.propagatorDensityInv
+        = (B.propagatorDensity * B.propagatorDensityInv) * x *
+            (B.propagatorDensity * B.propagatorDensityInv) := by
           simp only [mul_assoc]
-      _ = x := by rw [B.propagatorDensity_mul_inv τ, one_mul, mul_one]
+      _ = x := by rw [B.propagatorDensity_mul_inv, one_mul, mul_one]
   map_mul' x y := by
     calc
-      B.propagatorDensity τ * (x * y) * B.propagatorDensityInv τ
-        = B.propagatorDensity τ * x * (B.propagatorDensityInv τ * B.propagatorDensity τ) * y *
-            B.propagatorDensityInv τ := by
-          rw [B.propagatorDensityInv_mul τ, mul_one]
+      B.propagatorDensity * (x * y) * B.propagatorDensityInv
+        = B.propagatorDensity * x * (B.propagatorDensityInv * B.propagatorDensity) * y *
+            B.propagatorDensityInv := by
+          rw [B.propagatorDensityInv_mul, mul_one]
           simp only [mul_assoc]
-      _ = (B.propagatorDensity τ * x * B.propagatorDensityInv τ) *
-            (B.propagatorDensity τ * y * B.propagatorDensityInv τ) := by
+      _ = (B.propagatorDensity * x * B.propagatorDensityInv) *
+            (B.propagatorDensity * y * B.propagatorDensityInv) := by
           simp only [mul_assoc]
   map_add' x y := by rw [mul_add, add_mul]
   commutes' r := by
     rw [Algebra.algebraMap_eq_smul_one, mul_smul_comm, smul_mul_assoc, mul_one,
-      B.propagatorDensity_mul_inv τ]
+      B.propagatorDensity_mul_inv]
 
 @[simp]
-theorem modularAutomorphism_apply (τ : B.FaithfulTracialState) (x : B.Alg) :
-    B.modularAutomorphism τ x = B.propagatorDensity τ * x * B.propagatorDensityInv τ :=
+theorem modularAutomorphism_apply (x : B.Alg) :
+    B.modularAutomorphism x = B.propagatorDensity * x * B.propagatorDensityInv :=
   rfl
 
 /-- Algebraic KMS identity `ω_K (x * y) = ω_K (y * Δ_{ω_K}(x))`. -/
-theorem propagatorState_kms (τ : B.FaithfulTracialState) (x y : B.Alg) :
-    B.propagatorState τ (x * y) = B.propagatorState τ (y * B.modularAutomorphism τ x) := by
+theorem propagatorState_kms (x y : B.Alg) :
+    B.propagatorState (x * y) = B.propagatorState (y * B.modularAutomorphism x) := by
   rw [propagatorState_apply, propagatorState_apply, modularAutomorphism_apply]
   calc
-    τ.toPosMap (B.propagatorDensity τ * (x * y))
-      = τ.toPosMap (B.propagatorDensity τ * x *
-          (B.propagatorDensityInv τ * B.propagatorDensity τ) * y) := by
-        rw [B.propagatorDensityInv_mul τ, mul_one, mul_assoc]
-    _ = τ.toPosMap ((B.propagatorDensity τ * x * B.propagatorDensityInv τ) *
-          (B.propagatorDensity τ * y)) := by
+    B.tracial (B.propagatorDensity * (x * y))
+      = B.tracial (B.propagatorDensity * x *
+          (B.propagatorDensityInv * B.propagatorDensity) * y) := by
+        rw [B.propagatorDensityInv_mul, mul_one, mul_assoc]
+    _ = B.tracial ((B.propagatorDensity * x * B.propagatorDensityInv) *
+          (B.propagatorDensity * y)) := by
         simp only [mul_assoc]
-    _ = τ.toPosMap ((B.propagatorDensity τ * y) *
-          (B.propagatorDensity τ * x * B.propagatorDensityInv τ)) := by
-        rw [τ.tracial]
-    _ = τ.toPosMap (B.propagatorDensity τ *
-          (y * (B.propagatorDensity τ * x * B.propagatorDensityInv τ))) := by
+    _ = B.tracial ((B.propagatorDensity * y) *
+          (B.propagatorDensity * x * B.propagatorDensityInv)) := by
+        rw [B.tracial_mul_comm]
+    _ = B.tracial (B.propagatorDensity *
+          (y * (B.propagatorDensity * x * B.propagatorDensityInv))) := by
         simp only [mul_assoc]
 
 /-- The algebraic modular automorphism is trivial if and only if `B.fwd = 0`. -/
-theorem modularAutomorphism_eq_refl_iff_fwd_eq_zero (τ : B.FaithfulTracialState) :
-    B.modularAutomorphism τ = AlgEquiv.refl ↔ B.fwd = 0 := by
-  rw [← B.propagatorState_tracial_iff_fwd_eq_zero τ]
+theorem modularAutomorphism_eq_refl_iff_fwd_eq_zero :
+    B.modularAutomorphism = AlgEquiv.refl ↔ B.fwd = 0 := by
+  rw [← B.propagatorState_tracial_iff_fwd_eq_zero]
   constructor
   · intro hid x y
-    rw [B.propagatorState_kms τ x y, hid]
+    rw [B.propagatorState_kms x y, hid]
     rfl
   · intro htr
     ext x
-    change B.propagatorDensity τ * x * B.propagatorDensityInv τ = x
-    have hcomm : B.propagatorDensity τ * x = x * B.propagatorDensity τ := by
+    change B.propagatorDensity * x * B.propagatorDensityInv = x
+    have hcomm : B.propagatorDensity * x = x * B.propagatorDensity := by
       rw [← sub_eq_zero]
-      apply τ.eq_zero_of_mul_eq_zero
+      apply B.tracial_eq_zero_of_mul_eq_zero
       intro y
       rw [sub_mul, map_sub, sub_eq_zero]
       have hxy := htr x y
       rw [propagatorState_apply, propagatorState_apply, ← mul_assoc] at hxy
-      rw [hxy, τ.tracial (B.propagatorDensity τ) (y * x), mul_assoc,
-        τ.tracial y (x * B.propagatorDensity τ)]
-    rw [hcomm, mul_assoc, B.propagatorDensity_mul_inv τ, mul_one]
+      rw [hxy, B.tracial_mul_comm (B.propagatorDensity) (y * x), mul_assoc,
+        B.tracial_mul_comm y (x * B.propagatorDensity)]
+    rw [hcomm, mul_assoc, B.propagatorDensity_mul_inv, mul_one]
 
 /-- All self-adjoint inner derivations on `B.Alg` vanish if and
 only if `B.fwd = 0` (for nilpotent communication). -/

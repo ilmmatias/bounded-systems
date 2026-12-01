@@ -1407,7 +1407,10 @@ theorem branchingMixingModel_not_commute_proj (m : ℕ) (hm : 1 ≤ m) (θ : ℝ
       simpa [pow_one] using norm_branchingOp_pow_succ hm hs hm
     rw [h1, h2, one_pow]
     exact hs1
-  exact (branchingMixingModel m hm θ hθ).not_commute_proj_of_norm_fwd_sq_lt h2ne hlt
+  rcases (branchingMixingModel m hm θ hθ).quantum_mixing_dichotomy with h0 | heq | hnc
+  · exact absurd h0 h2ne
+  · exact absurd heq hlt.ne
+  · exact hnc
 
 /-- Explicit 6-node depth-4 irreducible Level-2 quantum-mixing model (`N = 6`, `d = 4`). -/
 noncomputable abbrev branching6Model (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) : BoundedSystem.{0} :=

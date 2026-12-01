@@ -10,10 +10,9 @@ Klein four-group (`flipAut`, `signAut`) and exact 2-point spectra at causal dept
 - If an automorphism `Φ : A ≃⋆ₐ[ℂ] A` satisfies `Φ x = -x`, then
   `-μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x` for every `μ : ℂ`.
 - Unconditional all-depth spectral symmetry of `B.symGen`, `B.fluxGen`, and `B.causalTimeOp`.
-- Vanishing of all odd moments `τ (B.causalTimeOp ^ (2 * n + 1)) = 0` in every
-  `B.FaithfulTracialState`.
-- Exact depth-2 spectral inclusions `spectrum ℂ B.symGen ⊆ {‖B.fwd‖, -‖B.fwd‖}` and
-  `spectrum ℂ B.fluxGen ⊆ {‖B.fwd‖, -‖B.fwd‖}` whenever `B.fwd ^ 2 = 0`.
+- Vanishing of all odd moments `B.tracial (B.causalTimeOp ^ (2 * n + 1)) = 0`.
+- Exact depth-2 spectra `spectrum ℂ B.symGen = {‖B.fwd‖, -‖B.fwd‖}` and
+  `spectrum ℂ B.fluxGen = {‖B.fwd‖, -‖B.fwd‖}` whenever `B.fwd ^ 2 = 0` and `B.fwd ≠ 0`.
 -/
 
 @[expose] public section
@@ -154,18 +153,18 @@ theorem spectrum_causalTimeOp_neg_iff (μ : ℂ) :
   spectrum_neg_mem_iff_of_map_neg B.flipAut B.flipAut_causalTimeOp μ
 
 /-- All odd moments of `B.causalTimeOp` vanish in every `B.FaithfulTracialState`. -/
-theorem tracial_odd_pow_causalTimeOp (τ : B.FaithfulTracialState) (n : ℕ) :
-    τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) = 0 := by
-  have h1 : τ.toPosMap (B.flipAut (B.causalTimeOp ^ (2 * n + 1))) =
-      τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) := τ.flipAut_inv _
+theorem tracial_odd_pow_causalTimeOp (n : ℕ) :
+    B.tracial (B.causalTimeOp ^ (2 * n + 1)) = 0 := by
+  have h1 : B.tracial (B.flipAut (B.causalTimeOp ^ (2 * n + 1))) =
+      B.tracial (B.causalTimeOp ^ (2 * n + 1)) := B.tracial_flipAut _
   have hodd : B.flipAut (B.causalTimeOp ^ (2 * n + 1)) = -(B.causalTimeOp ^ (2 * n + 1)) := by
     rw [map_pow, B.flipAut_causalTimeOp, Odd.neg_pow ⟨n, rfl⟩]
   rw [hodd, map_neg] at h1
-  have h2 : (2 : ℂ) * τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) = 0 := by
+  have h2 : (2 : ℂ) * B.tracial (B.causalTimeOp ^ (2 * n + 1)) = 0 := by
     rw [two_mul]
     calc
-      τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) + τ.toPosMap (B.causalTimeOp ^ (2 * n + 1))
-        = -τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) + τ.toPosMap (B.causalTimeOp ^ (2 * n + 1)) :=
+      B.tracial (B.causalTimeOp ^ (2 * n + 1)) + B.tracial (B.causalTimeOp ^ (2 * n + 1))
+        = -B.tracial (B.causalTimeOp ^ (2 * n + 1)) + B.tracial (B.causalTimeOp ^ (2 * n + 1)) :=
             by rw [h1]
       _ = 0 := neg_add_cancel _
   exact (mul_eq_zero.mp h2).resolve_left (by norm_num)

@@ -28,7 +28,8 @@ structure LocalNet (B : BoundedSystem.{u}) (ι : Type*) [Preorder ι] where
 
 variable {B : BoundedSystem.{u}} {ι : Type*} [Preorder ι]
 
-theorem LocalNet.ext {N₁ N₂ : B.LocalNet ι} (h : ∀ i, N₁.region i = N₂.region i) : N₁ = N₂ := by
+private theorem LocalNet.ext {N₁ N₂ : B.LocalNet ι}
+    (h : ∀ i, N₁.region i = N₂.region i) : N₁ = N₂ := by
   cases N₁
   cases N₂
   congr
@@ -41,11 +42,6 @@ def LocalNet.IsEinsteinLocal (N : B.LocalNet ι) (sep : ι → ι → Prop) : Pr
 noncomputable def LocalNet.mapFlipAut (N : B.LocalNet ι) : B.LocalNet ι where
   region i := (N.region i).map B.flipAut.toStarAlgHom
   isotone _ _ hle := StarSubalgebra.map_mono (N.isotone hle)
-
-theorem LocalNet.commute_of_fwd_eq_zero (N : B.LocalNet ι)
-    (hf : B.fwd = 0) (i : ι) (x y : N.region i) : Commute x y := by
-  apply Subtype.ext
-  exact B.commute_of_fwd_eq_zero hf x.1 y.1
 
 variable (B : BoundedSystem.{u})
 
@@ -138,5 +134,15 @@ theorem corner_pastLayerProj_mem_pastLayerNet (k : ℕ) (x : B.Alg) :
     B.pastLayerProj k * x * B.pastLayerProj k ∈ B.pastLayerNet.region {k} := by
   rw [← B.pastRegionProj_singleton k]
   exact B.corner_mem_localizedSubalgebra (B.isProjection_pastRegionProj {k}) x
+
+theorem pastLayerNet_commute_of_fwd_eq_zero (hf : B.fwd = 0) (I : Finset ℕ)
+    {x y : B.Alg} (_hx : x ∈ B.pastLayerNet.region I) (_hy : y ∈ B.pastLayerNet.region I) :
+    Commute x y :=
+  B.commute_of_fwd_eq_zero hf x y
+
+theorem futureLayerNet_commute_of_fwd_eq_zero (hf : B.fwd = 0) (I : Finset ℕ)
+    {x y : B.Alg} (_hx : x ∈ B.futureLayerNet.region I) (_hy : y ∈ B.futureLayerNet.region I) :
+    Commute x y :=
+  B.commute_of_fwd_eq_zero hf x y
 
 end BoundedSystem

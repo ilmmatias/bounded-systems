@@ -8,14 +8,13 @@ operator of a `BoundedSystem` `B`:
 
 - Normalized `k`-step source and target projections `B.sourceProj k` and `B.targetProj k`,
   self-adjoint and idempotent for every `k : ℕ`, swapped by `B.flipAut`, and fixed by `B.signAut`.
-- If `B.sourceProj 1` and `B.targetProj 1` commute, then either `B.fwd ^ 2 = 0` or
-  `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`; contrapositively, any system with `0 < ‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has
-  non-commuting source and target projections.
+- 1-step quantum-mixing dichotomy `B.quantum_mixing_dichotomy` and all-order `(j, k)` dichotomy
+  `B.fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj`.
 - Nested past and future filtrations `1 = P₀ ≥ P₁ ≥ ⋯ ≥ P_d = 0` and `1 = Q₀ ≥ Q₁ ≥ ⋯ ≥ Q_d = 0`
   (commuting within each family unconditionally), yielding two orthogonal resolutions of the
   identity `B.pastLayerProj k = P_k - P_{k+1}` and `B.futureLayerProj k = Q_k - Q_{k+1}`.
 - Intrinsic causal time operator `B.causalTimeOp = ∑ k ∈ Finset.range B.causalDepth, (Q_k - P_k)`,
-  self-adjoint, `flipAut`-odd, `signAut`-even, and traceless in every `B.FaithfulTracialState`.
+  self-adjoint, `flipAut`-odd, `signAut`-even, and traceless in `B.tracial`.
 -/
 
 @[expose] public section
@@ -175,14 +174,17 @@ theorem signAut_targetProj (k : ℕ) : B.signAut (B.targetProj k) = B.targetProj
           rw [pow_mul]
           simp
 
-/-- If the 1-step source and target projections `B.sourceProj 1` and `B.targetProj 1` commute, then
-either `B.fwd ^ 2 = 0` or `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`. -/
-theorem fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj
-    (hcomm : Commute (B.sourceProj 1) (B.targetProj 1)) :
-    B.fwd ^ 2 = 0 ∨ ‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2 := by
+/-- On every `BoundedSystem`, either `B.fwd ^ 2 = 0`, or `‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2`, or
+`B.sourceProj 1` and `B.targetProj 1` fail to commute. -/
+theorem quantum_mixing_dichotomy :
+    B.fwd ^ 2 = 0 ∨ ‖B.fwd ^ 2‖ = ‖B.fwd‖ ^ 2 ∨ ¬ Commute (B.sourceProj 1) (B.targetProj 1) := by
+  by_cases hcomm : Commute (B.sourceProj 1) (B.targetProj 1)
+  swap
+  · exact Or.inr (Or.inr hcomm)
   by_cases h2 : B.fwd ^ 2 = 0
   · exact Or.inl h2
   · right
+    left
     have hf : B.fwd ≠ 0 := by
       intro h0
       exact h2 (by simp [h0])
@@ -352,16 +354,6 @@ theorem fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj {j k : ℕ}
           ((‖B.fwd ^ j‖ * ‖B.fwd ^ k‖)⁻¹ * ‖B.fwd ^ (j + k)‖) := by
         rw [← mul_assoc, mul_inv_cancel₀ hprod_ne, one_mul]
       _ = ‖B.fwd ^ j‖ * ‖B.fwd ^ k‖ := by rw [hinv, mul_one]
-
-/-- Any system with `B.fwd ^ 2 ≠ 0` and strict sub-multiplicativity `‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2` has
-non-commuting source and target projections. -/
-theorem not_commute_proj_of_norm_fwd_sq_lt (h2 : B.fwd ^ 2 ≠ 0)
-    (hlt : ‖B.fwd ^ 2‖ < ‖B.fwd‖ ^ 2) :
-    ¬ Commute (B.sourceProj 1) (B.targetProj 1) := by
-  intro hcomm
-  rcases B.fwd_sq_eq_zero_or_norm_fwd_sq_eq_of_commute_proj hcomm with h0 | heq
-  · exact h2 h0
-  · exact hlt.ne heq
 
 /-- One-step past filtration nesting `P_k * P_{k+1} = P_{k+1}`. -/
 theorem sourceProj_mul_succ (k : ℕ) :
@@ -537,19 +529,19 @@ theorem signAut_causalTimeOp : B.signAut B.causalTimeOp = B.causalTimeOp := by
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   rw [map_sub, signAut_targetProj, signAut_sourceProj]
 
-/-- Every `B.FaithfulTracialState` assigns mean causal time `0`. -/
-theorem tracial_causalTimeOp (τ : B.FaithfulTracialState) :
-    τ.toPosMap B.causalTimeOp = 0 := by
-  have h1 : τ.toPosMap (B.flipAut B.causalTimeOp) = τ.toPosMap B.causalTimeOp :=
-    τ.flipAut_inv B.causalTimeOp
+/-- The canonical tracial state assigns mean causal time `0`. -/
+theorem tracial_causalTimeOp : B.tracial B.causalTimeOp = 0 := by
+  have h1 : B.tracial (B.flipAut B.causalTimeOp) = B.tracial B.causalTimeOp :=
+    B.tracial_flipAut B.causalTimeOp
   rw [B.flipAut_causalTimeOp, map_neg] at h1
-  have h2 : τ.toPosMap B.causalTimeOp + τ.toPosMap B.causalTimeOp = 0 := by
+  have h2 : B.tracial B.causalTimeOp + B.tracial B.causalTimeOp = 0 := by
     calc
-      τ.toPosMap B.causalTimeOp + τ.toPosMap B.causalTimeOp
-        = -τ.toPosMap B.causalTimeOp + τ.toPosMap B.causalTimeOp := by rw [h1]
+      B.tracial B.causalTimeOp + B.tracial B.causalTimeOp
+        = -B.tracial B.causalTimeOp + B.tracial B.causalTimeOp := by rw [h1]
       _ = 0 := neg_add_cancel _
-  have h3 : (2 : ℂ) * τ.toPosMap B.causalTimeOp = 0 := by
-    rwa [two_mul]
+  have h3 : (2 : ℂ) * B.tracial B.causalTimeOp = 0 := by
+    rw [two_mul]
+    exact h2
   exact (mul_eq_zero.mp h3).resolve_left (by norm_num)
 
 /-- Whenever `B.fwd ≠ 0`, `B.causalTimeOp` alone generates a strictly proper subalgebra. -/

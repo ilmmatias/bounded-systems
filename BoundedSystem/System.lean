@@ -17,9 +17,10 @@ foundational algebraic consequences:
 - Causal-reversal symmetry `flipAut`, sign-flip symmetry `signAut`, uniform bond strength
   (`uniform_scale` and `power_scaled_partial_isometry`), trivial center, and acyclicity via an
   entire resolvent `∀ z : ℂ, IsUnit (1 - z • fwd)` (Axioms 3 and 5).
-- Nilpotency of `fwd` with intrinsic `causalDepth`, depth-2 CAR rigidity, impossibility of
-  direct-product decomposition (`IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂)`), and properness of the
-  `signAut`-fixed and `flipAut`-fixed subalgebras whenever `B.fwd ≠ 0`.
+- Nilpotency of `fwd` with intrinsic `causalDepth`, unconditional finite-dimensionality
+  (`FiniteDimensional ℂ B.Alg`), depth-2 CAR rigidity, impossibility of direct-product
+  decomposition (`IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂)`), and properness of the `signAut`-fixed and
+  `flipAut`-fixed subalgebras whenever `B.fwd ≠ 0`.
 -/
 
 @[expose] public section
@@ -807,5 +808,379 @@ theorem elemental_symGen_ne_top (hf : B.fwd ≠ 0) :
   intro htop
   have hmem : B.fluxGen ∈ StarAlgebra.elemental ℂ B.symGen := by rw [htop]; trivial
   exact B.fluxGen_not_mem_elemental_symGen hf hmem
+
+private def noValley : List ℕ → Prop
+  | [] => True
+  | [_] => True
+  | [_, _] => True
+  | a :: b :: c :: rest => (a < b ∨ c < b) ∧ noValley (b :: c :: rest)
+
+private def isStrictDec : List ℕ → Prop
+  | [] => True
+  | [_] => True
+  | a :: b :: rest => b < a ∧ isStrictDec (b :: rest)
+
+private theorem length_le_head_of_isStrictDec :
+    ∀ (b : ℕ) (rest : List ℕ), (∀ x ∈ b :: rest, 1 ≤ x) → isStrictDec (b :: rest) →
+      (b :: rest).length ≤ b
+  | b, [], hpos, _ => hpos b List.mem_cons_self
+  | b, c :: rest, hpos, ⟨hcb, hdec⟩ => by
+    have ih := length_le_head_of_isStrictDec c rest
+      (fun x hx ↦ hpos x (List.mem_cons_of_mem b hx)) hdec
+    change (c :: rest).length + 1 ≤ b
+    omega
+
+private theorem isStrictDec_of_noValley_of_ge :
+    ∀ (a b : ℕ) (rest : List ℕ), b ≤ a → noValley (a :: b :: rest) → isStrictDec (b :: rest)
+  | _, _, [], _, _ => trivial
+  | a, b, c :: rest, hba, ⟨hstep, hnv'⟩ => by
+    have hcb : c < b := hstep.resolve_left (not_lt.mpr hba)
+    exact ⟨hcb, isStrictDec_of_noValley_of_ge b c rest (le_of_lt hcb) hnv'⟩
+
+private theorem length_le_two_mul_of_noValley (d : ℕ) :
+    ∀ (rs : List ℕ), (∀ x ∈ rs, 1 ≤ x ∧ x < d) → noValley rs →
+      match rs with
+      | [] => rs.length ≤ 2 * d
+      | a :: _ => rs.length ≤ (d - a) + d
+  | [], _, _ => Nat.zero_le _
+  | [a], hb, _ => by
+    have ha := hb a List.mem_cons_self
+    change 1 ≤ (d - a) + d
+    omega
+  | a :: b :: rest, hb, hnv => by
+    have ha := hb a List.mem_cons_self
+    have hb_mem := hb b (List.mem_cons_of_mem a List.mem_cons_self)
+    have hrest : ∀ x ∈ b :: rest, 1 ≤ x ∧ x < d := fun x hx ↦ hb x (List.mem_cons_of_mem a hx)
+    by_cases hab : a < b
+    · have hnv' : noValley (b :: rest) := by
+        cases rest with
+        | nil => trivial
+        | cons c rest' => exact hnv.2
+      have ih := length_le_two_mul_of_noValley d (b :: rest) hrest hnv'
+      change (b :: rest).length + 1 ≤ (d - a) + d
+      omega
+    · have hba : b ≤ a := not_lt.mp hab
+      have hdec := isStrictDec_of_noValley_of_ge a b rest hba hnv
+      have hlen := length_le_head_of_isStrictDec b rest (fun x hx ↦ (hrest x hx).1) hdec
+      change (b :: rest).length + 1 ≤ (d - a) + d
+      omega
+
+private def isAlt : List (Bool × ℕ) → Prop
+  | [] => True
+  | [_] => True
+  | p :: q :: rest => p.1 ≠ q.1 ∧ isAlt (q :: rest)
+
+private theorem isAlt_append_right :
+    ∀ (pre suf : List (Bool × ℕ)), isAlt (pre ++ suf) → isAlt suf
+  | [], _, h => h
+  | [_], [], _ => trivial
+  | [_], _ :: _, h => h.2
+  | _ :: q :: rest, suf, h => isAlt_append_right (q :: rest) suf h.2
+
+private def isReducedWord (d : ℕ) (w : List (Bool × ℕ)) : Prop :=
+  (∀ p ∈ w, 1 ≤ p.2 ∧ p.2 < d) ∧
+  isAlt w ∧
+  noValley (w.map Prod.snd)
+
+private def boundedWords (d : ℕ) : ℕ → Finset (List (Bool × ℕ))
+  | 0 => {[]}
+  | L + 1 =>
+    boundedWords d L ∪
+      ((Finset.univ : Finset Bool) ×ˢ Finset.range d).biUnion fun p ↦
+        (boundedWords d L).image (fun w ↦ p :: w)
+
+private theorem mem_boundedWords (d : ℕ) :
+    ∀ (w : List (Bool × ℕ)) (L : ℕ), w.length ≤ L → (∀ p ∈ w, p.2 < d) →
+      w ∈ boundedWords d L
+  | [], 0, _, _ => Finset.mem_singleton_self []
+  | [], L + 1, _, _ =>
+    Finset.mem_union_left _ (mem_boundedWords d [] L (Nat.zero_le L) (fun _ h ↦ nomatch h))
+  | p :: w, 0, hlen, _ => by simp at hlen
+  | p :: w, L + 1, hlen, hlt => by
+    refine Finset.mem_union_right _ ?_
+    rw [Finset.mem_biUnion]
+    refine ⟨p, Finset.mem_product.mpr ⟨Finset.mem_univ p.1,
+      Finset.mem_range.mpr (hlt p List.mem_cons_self)⟩, ?_⟩
+    rw [Finset.mem_image]
+    refine ⟨w, mem_boundedWords d w L (Nat.le_of_succ_le_succ hlen)
+      (fun q hq ↦ hlt q (List.mem_cons_of_mem p hq)), rfl⟩
+
+private theorem finite_isReducedWord (d : ℕ) :
+    Set.Finite { w : List (Bool × ℕ) | isReducedWord d w } := by
+  refine (boundedWords d (2 * d)).finite_toSet.subset fun w hw ↦ ?_
+  have hlen : w.length ≤ 2 * d := by
+    have hmap := length_le_two_mul_of_noValley d (w.map Prod.snd)
+      (fun x hx ↦ by
+        rcases List.mem_map.mp hx with ⟨p, hp, rfl⟩
+        exact hw.1 p hp)
+      hw.2.2
+    cases hw_eq : w with
+    | nil => simp
+    | cons p rest =>
+      rw [hw_eq, List.map_cons] at hmap
+      have hp := hw.1 p (hw_eq ▸ List.mem_cons_self)
+      simp only [List.length_cons, List.length_map] at hmap ⊢
+      omega
+  exact mem_boundedWords d w (2 * d) hlen (fun p hp ↦ (hw.1 p hp).2)
+
+private def wordWeight (w : List (Bool × ℕ)) : ℕ :=
+  (w.map Prod.snd).sum
+
+private def evalRun (b : Bool) (n : ℕ) : B.Alg :=
+  if b then B.fwd ^ n else B.bwd ^ n
+
+private def evalWord (B : BoundedSystem.{u}) : List (Bool × ℕ) → B.Alg
+  | [] => 1
+  | (b, n) :: rest => B.evalRun b n * evalWord B rest
+
+private theorem evalWord_nil : evalWord B [] = 1 := rfl
+
+private theorem evalWord_cons (b : Bool) (n : ℕ) (rest : List (Bool × ℕ)) :
+    evalWord B ((b, n) :: rest) = B.evalRun b n * evalWord B rest := rfl
+
+private theorem evalWord_append (w₁ w₂ : List (Bool × ℕ)) :
+    evalWord B (w₁ ++ w₂) = evalWord B w₁ * evalWord B w₂ := by
+  induction w₁ with
+  | nil => rw [List.nil_append, evalWord_nil, one_mul]
+  | cons p rest ih =>
+    rcases p with ⟨b, n⟩
+    rw [List.cons_append, evalWord_cons, evalWord_cons, ih, mul_assoc]
+
+private theorem evalRun_zero (b : Bool) : B.evalRun b 0 = 1 := by
+  cases b <;> simp [evalRun]
+
+private theorem evalRun_add (b : Bool) (m n : ℕ) :
+    B.evalRun b (m + n) = B.evalRun b m * B.evalRun b n := by
+  cases b <;> simp [evalRun, pow_add]
+
+private theorem evalRun_eq_zero_of_causalDepth_le (b : Bool) {n : ℕ} (hn : B.causalDepth ≤ n) :
+    B.evalRun b n = 0 := by
+  cases b
+  · change B.bwd ^ n = 0
+    have h := congrArg star B.fwd_pow_causalDepth
+    rw [star_pow, star_fwd, star_zero B.Alg] at h
+    rw [← Nat.add_sub_of_le hn, pow_add, h, zero_mul]
+  · change B.fwd ^ n = 0
+    rw [← Nat.add_sub_of_le hn, pow_add, B.fwd_pow_causalDepth, zero_mul]
+
+private theorem evalRun_valley (b : Bool) {a k c : ℕ} (ha : k ≤ a) (hc : k ≤ c) :
+    B.evalRun b a * B.evalRun (!b) k * B.evalRun b c =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.evalRun b (a + c - k) := by
+  have hlen : (a - k) + k + (c - k) = a + c - k := by omega
+  cases b
+  · change B.bwd ^ a * B.fwd ^ k * B.bwd ^ c =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.bwd ^ (a + c - k)
+    calc
+      B.bwd ^ a * B.fwd ^ k * B.bwd ^ c
+        = (B.bwd ^ (a - k) * B.bwd ^ k) * B.fwd ^ k * (B.bwd ^ k * B.bwd ^ (c - k)) := by
+            rw [← pow_add, ← pow_add, Nat.sub_add_cancel ha, Nat.add_sub_of_le hc]
+      _ = B.bwd ^ (a - k) * (B.bwd ^ k * B.fwd ^ k * B.bwd ^ k) * B.bwd ^ (c - k) := by
+            simp only [mul_assoc]
+      _ = B.bwd ^ (a - k) * (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.bwd ^ k) * B.bwd ^ (c - k) := by
+            rw [B.bwd_pow_mul_fwd_pow_mul_bwd_pow k]
+      _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) •
+            (B.bwd ^ (a - k) * B.bwd ^ k * B.bwd ^ (c - k)) := by
+            rw [mul_smul_comm, smul_mul_assoc]
+      _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.bwd ^ (a + c - k) := by
+            rw [← pow_add, ← pow_add, hlen]
+  · change B.fwd ^ a * B.bwd ^ k * B.fwd ^ c =
+      ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ (a + c - k)
+    have hpi : B.fwd ^ k * B.bwd ^ k * B.fwd ^ k =
+        ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k := by
+      have h := B.power_scaled_partial_isometry k
+      rw [star_pow, star_fwd] at h
+      exact h
+    calc
+      B.fwd ^ a * B.bwd ^ k * B.fwd ^ c
+        = (B.fwd ^ (a - k) * B.fwd ^ k) * B.bwd ^ k * (B.fwd ^ k * B.fwd ^ (c - k)) := by
+            rw [← pow_add, ← pow_add, Nat.sub_add_cancel ha, Nat.add_sub_of_le hc]
+      _ = B.fwd ^ (a - k) * (B.fwd ^ k * B.bwd ^ k * B.fwd ^ k) * B.fwd ^ (c - k) := by
+            simp only [mul_assoc]
+      _ = B.fwd ^ (a - k) * (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ k) * B.fwd ^ (c - k) := by
+            rw [hpi]
+      _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) •
+            (B.fwd ^ (a - k) * B.fwd ^ k * B.fwd ^ (c - k)) := by
+            rw [mul_smul_comm, smul_mul_assoc]
+      _ = ((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • B.fwd ^ (a + c - k) := by
+            rw [← pow_add, ← pow_add, hlen]
+
+private theorem exists_split_of_not_isAlt :
+    ∀ (w : List (Bool × ℕ)), ¬ isAlt w →
+      ∃ pre b n₁ n₂ suf, w = pre ++ (b, n₁) :: (b, n₂) :: suf
+  | [], h => absurd trivial h
+  | [_], h => absurd trivial h
+  | (b₁, n₁) :: (b₂, n₂) :: rest, h => by
+    by_cases heq : b₁ = b₂
+    · subst heq
+      exact ⟨[], b₁, n₁, n₂, rest, rfl⟩
+    · have h' : ¬ isAlt ((b₂, n₂) :: rest) := fun hc ↦ h ⟨heq, hc⟩
+      rcases exists_split_of_not_isAlt ((b₂, n₂) :: rest) h' with ⟨pre, b, m₁, m₂, suf, hsplit⟩
+      exact ⟨(b₁, n₁) :: pre, b, m₁, m₂, suf, by rw [List.cons_append, ← hsplit]⟩
+
+private theorem exists_split_of_not_noValley :
+    ∀ (w : List (Bool × ℕ)), ¬ noValley (w.map Prod.snd) →
+      ∃ pre p₁ p₂ p₃ suf, w = pre ++ p₁ :: p₂ :: p₃ :: suf ∧ p₂.2 ≤ p₁.2 ∧ p₂.2 ≤ p₃.2
+  | [], h => absurd trivial h
+  | [_], h => absurd trivial h
+  | [_, _], h => absurd trivial h
+  | p₁ :: p₂ :: p₃ :: rest, h => by
+    by_cases hval : p₂.2 ≤ p₁.2 ∧ p₂.2 ≤ p₃.2
+    · exact ⟨[], p₁, p₂, p₃, rest, rfl, hval.1, hval.2⟩
+    · have hstep : p₁.2 < p₂.2 ∨ p₃.2 < p₂.2 := by omega
+      have h' : ¬ noValley ((p₂ :: p₃ :: rest).map Prod.snd) := fun hnv ↦ h ⟨hstep, hnv⟩
+      rcases exists_split_of_not_noValley (p₂ :: p₃ :: rest) h' with
+        ⟨pre, q₁, q₂, q₃, suf, hsplit, hle1, hle2⟩
+      exact ⟨p₁ :: pre, q₁, q₂, q₃, suf, by rw [List.cons_append, ← hsplit], hle1, hle2⟩
+
+private theorem evalWord_reduces :
+    ∀ (M : ℕ) (w : List (Bool × ℕ)), 2 * wordWeight w + w.length ≤ M →
+      ∃ (c : ℂ) (w' : List (Bool × ℕ)), isReducedWord B.causalDepth w' ∧
+        evalWord B w = c • evalWord B w' := by
+  intro M
+  induction M with
+  | zero =>
+    intro w hM
+    have hlen : w.length = 0 := by omega
+    have hw : w = [] := List.eq_nil_of_length_eq_zero hlen
+    subst hw
+    exact ⟨1, [], ⟨(fun _ h ↦ nomatch h), trivial, trivial⟩, (one_smul ℂ _).symm⟩
+  | succ M ih =>
+    intro w hM
+    by_cases hzero : ∃ p ∈ w, p.2 = 0
+    · rcases hzero with ⟨⟨b, n⟩, hmem, hn0⟩
+      dsimp only at hn0; subst hn0
+      rcases List.append_of_mem hmem with ⟨pre, suf, rfl⟩
+      have hmeasure : 2 * wordWeight (pre ++ suf) + (pre ++ suf).length ≤ M := by
+        simp only [wordWeight, List.map_append, List.map_cons, List.sum_append, List.sum_cons,
+          List.length_append, List.length_cons] at hM ⊢
+        omega
+      rcases ih (pre ++ suf) hmeasure with ⟨c, w', hred, heq⟩
+      refine ⟨c, w', hred, ?_⟩
+      rw [B.evalWord_append, evalWord_cons, B.evalRun_zero, one_mul, ← B.evalWord_append, heq]
+    · by_cases hbig : ∃ p ∈ w, B.causalDepth ≤ p.2
+      · rcases hbig with ⟨⟨b, n⟩, hmem, hge⟩
+        dsimp only at hge
+        rcases List.append_of_mem hmem with ⟨pre, suf, rfl⟩
+        refine ⟨0, [], ⟨(fun _ h ↦ nomatch h), trivial, trivial⟩, ?_⟩
+        rw [B.evalWord_append, evalWord_cons, B.evalRun_eq_zero_of_causalDepth_le b hge,
+          zero_mul, mul_zero, zero_smul]
+      · by_cases hch : isAlt w
+        · by_cases hnv : noValley (w.map Prod.snd)
+          · refine ⟨1, w, ⟨fun p hp ↦ ?_, hch, hnv⟩, (one_smul ℂ _).symm⟩
+            have h1 : p.2 ≠ 0 := fun h0 ↦ hzero ⟨p, hp, h0⟩
+            have h2 : ¬ B.causalDepth ≤ p.2 := fun hge ↦ hbig ⟨p, hp, hge⟩
+            omega
+          · rcases exists_split_of_not_noValley w hnv with
+              ⟨pre, ⟨b₁, a⟩, ⟨b₂, k⟩, ⟨b₃, c⟩, suf, rfl, hka, hkc⟩
+            dsimp only at hka hkc
+            have hsub : isAlt ((b₁, a) :: (b₂, k) :: (b₃, c) :: suf) :=
+              isAlt_append_right pre _ hch
+            have hne12 : b₁ ≠ b₂ := hsub.1
+            have hne23 : b₂ ≠ b₃ := hsub.2.1
+            have hb2 : b₂ = !b₁ := by revert hne12; cases b₁ <;> cases b₂ <;> decide
+            have hb3 : b₃ = b₁ := by
+              revert hne12 hne23; cases b₁ <;> cases b₂ <;> cases b₃ <;> decide
+            subst b₂; subst b₃
+            have hk_pos : 1 ≤ k := by
+              have hk0 : k ≠ 0 := fun h0 ↦
+                hzero ⟨(!b₁, k),
+                  List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), h0⟩
+              omega
+            let w1 : List (Bool × ℕ) := pre ++ (b₁, a + c - k) :: suf
+            have hmeasure : 2 * wordWeight w1 + w1.length ≤ M := by
+              simp only [w1, wordWeight, List.map_append, List.map_cons, List.sum_append,
+                List.sum_cons, List.length_append, List.length_cons] at hM ⊢
+              omega
+            rcases ih w1 hmeasure with ⟨s, w', hred, heq⟩
+            refine ⟨((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) * s, w', hred, ?_⟩
+            rw [B.evalWord_append, evalWord_cons, evalWord_cons, evalWord_cons,
+              ← mul_assoc (B.evalRun b₁ a), ← mul_assoc (B.evalRun b₁ a * B.evalRun (!b₁) k),
+              B.evalRun_valley b₁ hka hkc, smul_mul_assoc, mul_smul_comm, mul_smul,
+              ← evalWord_cons, ← B.evalWord_append]
+            exact congrArg (((‖B.fwd ^ k‖ ^ 2 : ℝ) : ℂ) • ·) heq
+        · rcases exists_split_of_not_isAlt w hch with ⟨pre, b, n₁, n₂, suf, rfl⟩
+          let w1 : List (Bool × ℕ) := pre ++ (b, n₁ + n₂) :: suf
+          have hmeasure : 2 * wordWeight w1 + w1.length ≤ M := by
+            simp only [w1, wordWeight, List.map_append, List.map_cons, List.sum_append,
+              List.sum_cons, List.length_append, List.length_cons] at hM ⊢
+            omega
+          rcases ih w1 hmeasure with ⟨c, w', hred, heq⟩
+          refine ⟨c, w', hred, ?_⟩
+          rw [B.evalWord_append, evalWord_cons, evalWord_cons, ← mul_assoc (B.evalRun b n₁),
+            ← B.evalRun_add, ← evalWord_cons, ← B.evalWord_append, heq]
+
+private theorem star_evalWord (w : List (Bool × ℕ)) :
+    star (evalWord B w) = evalWord B (w.reverse.map fun p ↦ (!p.1, p.2)) := by
+  induction w with
+  | nil => simp [evalWord_nil]
+  | cons p rest ih =>
+    rcases p with ⟨b, n⟩
+    rw [evalWord_cons, star_mul, ih, List.reverse_cons, List.map_append, List.map_cons,
+      List.map_nil, B.evalWord_append, evalWord_cons, evalWord_nil, mul_one]
+    congr 1
+    cases b <;> simp [evalRun, star_pow, star_fwd, star_bwd]
+
+/-- Every `BoundedSystem` is unconditionally finite-dimensional over `ℂ`, forced by nilpotency at
+`B.causalDepth`, `power_scaled_partial_isometry`, and `generated`. -/
+theorem finiteDimensional_alg : FiniteDimensional ℂ B.Alg := by
+  let Sset : Set B.Alg := (evalWord B) '' { w : List (Bool × ℕ) | isReducedWord B.causalDepth w }
+  let M : Submodule ℂ B.Alg := Submodule.span ℂ Sset
+  have hmem_word : ∀ w : List (Bool × ℕ), evalWord B w ∈ M := by
+    intro w
+    rcases B.evalWord_reduces (2 * wordWeight w + w.length) w le_rfl with ⟨c, w', hred, heq⟩
+    rw [heq]
+    exact M.smul_mem c (Submodule.subset_span ⟨w', hred, rfl⟩)
+  have hSset_fin : Sset.Finite := (finite_isReducedWord B.causalDepth).image (evalWord B)
+  have hM_fin : FiniteDimensional ℂ M := FiniteDimensional.span_of_finite ℂ hSset_fin
+  have hM_mul : ∀ a ∈ M, ∀ b ∈ M, a * b ∈ M := by
+    intro a ha
+    refine Submodule.span_induction ?_ ?_ ?_ ?_ ha
+    · rintro _ ⟨w₁, _, rfl⟩ b hb
+      refine Submodule.span_induction ?_ ?_ ?_ ?_ hb
+      · rintro _ ⟨w₂, _, rfl⟩
+        rw [← B.evalWord_append]
+        exact hmem_word (w₁ ++ w₂)
+      · rw [mul_zero]; exact M.zero_mem
+      · intro x y _ _ hx hy; rw [mul_add]; exact M.add_mem hx hy
+      · intro c x _ hx; rw [mul_smul_comm]; exact M.smul_mem c hx
+    · intro b _; rw [zero_mul]; exact M.zero_mem
+    · intro x y _ _ hx hy b hb; rw [add_mul]; exact M.add_mem (hx b hb) (hy b hb)
+    · intro c x _ hx b hb; rw [smul_mul_assoc]; exact M.smul_mem c (hx b hb)
+  have hM_star : ∀ a ∈ M, star a ∈ M := by
+    intro a ha
+    refine Submodule.span_induction ?_ ?_ ?_ ?_ ha
+    · rintro _ ⟨w, _, rfl⟩
+      rw [B.star_evalWord]
+      exact hmem_word _
+    · rw [star_zero B.Alg]; exact M.zero_mem
+    · intro x y _ _ hx hy; rw [star_add]; exact M.add_mem hx hy
+    · intro c x _ hx; rw [star_smul]; exact M.smul_mem (star c) hx
+  let A : StarSubalgebra ℂ B.Alg :=
+    { carrier := M
+      mul_mem' := fun ha hb ↦ hM_mul _ ha _ hb
+      one_mem' := by simpa [evalWord_nil] using hmem_word []
+      add_mem' := fun ha hb ↦ M.add_mem ha hb
+      zero_mem' := M.zero_mem
+      algebraMap_mem' := fun c ↦ by
+        rw [Algebra.algebraMap_eq_smul_one]
+        exact M.smul_mem c (by simpa [evalWord_nil] using hmem_word [])
+      star_mem' := fun ha ↦ hM_star _ ha }
+  have hfwd_mem : B.fwd ∈ A := by
+    have h1 : evalWord B [(true, 1)] = B.fwd := by
+      rw [evalWord_cons, evalWord_nil, mul_one]
+      simp [evalRun]
+    rw [← h1]
+    exact hmem_word [(true, 1)]
+  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.fwd} : Set B.Alg) ≤ A :=
+    StarAlgebra.adjoin_le (Set.singleton_subset_iff.mpr hfwd_mem)
+  have hclosed : IsClosed (A : Set B.Alg) :=
+    Submodule.isClosed_of_finiteDimensional M
+  have htop : M = ⊤ := top_unique fun x _ ↦ by
+    have hmem : x ∈ StarAlgebra.elemental ℂ B.fwd := by rw [B.generated]; trivial
+    exact StarSubalgebra.topologicalClosure_minimal hle_adjoin hclosed hmem
+  exact Module.Finite.equiv ((LinearEquiv.ofEq M ⊤ htop).trans Submodule.topEquiv)
+
+instance instFiniteDimensionalAlg : FiniteDimensional ℂ B.Alg :=
+  B.finiteDimensional_alg
 
 end BoundedSystem

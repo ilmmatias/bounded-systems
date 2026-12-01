@@ -1,17 +1,25 @@
 module
 
 public import BoundedSystem.GNS
+public import Mathlib.LinearAlgebra.Trace
+public import Mathlib.LinearAlgebra.Charpoly.Basic
+public import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
+public import Mathlib.Analysis.Complex.Polynomial.Basic
+public import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Order
 
 /-!
-This module constructs propagator-dressed states from a faithful tracial state on a
+This module constructs the canonical tracial state and propagator-dressed states for any
 `BoundedSystem` `B`:
 
-- Normalized, faithful, tracial, Klein-4-invariant states `B.FaithfulTracialState`.
+- Normalized, faithful, tracial, Klein-4-invariant canonical state `B.canonicalTracialState` and
+  its underlying positive linear functional `B.tracial`, derived directly from the left-regular
+  trace via `finiteDimensional_alg`.
 - Propagator Gram element `B.propagatorGram = K * Kᴴ` and its inverse
   `B.propagatorGramInv = (1 - B.fwd)ᴴ * (1 - B.fwd)`.
-- Normalized, faithful propagator-dressed state `B.propagatorState τ` and its `flipAut`-invariant
-  symmetrization `B.symPropagatorState τ`.
-- `B.propagatorState τ` is tracial if and only if `B.fwd = 0`.
+- Normalized, faithful propagator-dressed state `B.propagatorState` and its `flipAut`-invariant
+  symmetrization `B.symPropagatorState`; `B.propagatorState` is tracial iff `B.fwd = 0`.
+- Unconditional vanishing of odd powers of `B.fwd`, `B.symGen`, and `B.fluxGen` in `B.tracial`,
+  and GNS rank lower bounds `B.causalDepth ≤ Module.rank ℂ B.tracial.GNS`.
 -/
 
 @[expose] public section
@@ -71,10 +79,280 @@ structure FaithfulTracialState (B : BoundedSystem.{u}) where
 
 variable (B : BoundedSystem.{u})
 
-theorem FaithfulTracialState.eq_zero_of_mul_eq_zero (τ : B.FaithfulTracialState) {a : B.Alg}
-    (h : ∀ x : B.Alg, τ.toPosMap (a * x) = 0) : a = 0 := by
-  apply τ.faithful a
-  rw [τ.tracial]
+/-- Canonical normalized left-regular trace on any `BoundedSystem` `B`. -/
+noncomputable def canonicalTracialState : B.FaithfulTracialState := by
+  have hdim_pos : 0 < Module.finrank ℂ B.Alg := Module.finrank_pos
+  have hdim_ne : (Module.finrank ℂ B.Alg : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr hdim_pos.ne'
+  have hdim_nn : (0 : ℂ) ≤ (Module.finrank ℂ B.Alg : ℂ) := by
+    rw [Complex.le_def]
+    exact ⟨Nat.cast_nonneg _, by simp⟩
+  let b := Module.Free.chooseBasis ℂ B.Alg
+  have hcard : Fintype.card (Module.Free.ChooseBasisIndex ℂ B.Alg) = Module.finrank ℂ B.Alg :=
+    (Module.finrank_eq_card_chooseBasisIndex ℂ B.Alg).symm
+  have hmem_spec : ∀ (a : B.Alg) (μ : ℂ),
+      μ ∈ (Algebra.lmul ℂ B.Alg a).charpoly.roots → μ ∈ spectrum ℂ a := by
+    intro a μ hμ
+    rw [spectrum.mem_iff]
+    rintro ⟨u, hu⟩
+    let f : Module.End ℂ B.Alg := Algebra.lmul ℂ B.Alg a
+    have hroot : f.charpoly.IsRoot μ := (Polynomial.mem_roots f.charpoly_monic.ne_zero).mp hμ
+    let M := LinearMap.toMatrix b b f
+    have hchar_eq : f.charpoly = M.charpoly := rfl
+    have hdet0 : (Matrix.scalar (Module.Free.ChooseBasisIndex ℂ B.Alg) μ - M).det = 0 := by
+      have hev := hroot
+      rw [Polynomial.IsRoot, hchar_eq, Matrix.eval_charpoly] at hev
+      exact hev
+    have hmat_u : Matrix.scalar (Module.Free.ChooseBasisIndex ℂ B.Alg) μ - M =
+        LinearMap.toMatrix b b (Algebra.lmul ℂ B.Alg (u : B.Alg)) := by
+      have hlm : Algebra.lmul ℂ B.Alg (u : B.Alg) = μ • (1 : Module.End ℂ B.Alg) - f := by
+        rw [hu, Algebra.algebraMap_eq_smul_one, map_sub, map_smul, map_one]
+      rw [hlm, map_sub, map_smul, LinearMap.toMatrix_one]
+      congr 1
+      ext i j
+      simp [Matrix.scalar_apply, Matrix.diagonal_apply, Matrix.one_apply]
+    have hunit_f : IsUnit (Algebra.lmul ℂ B.Alg (u : B.Alg)) :=
+      (Units.isUnit u).map (Algebra.lmul ℂ B.Alg).toRingHom
+    have hunit_M : IsUnit (LinearMap.toMatrix b b (Algebra.lmul ℂ B.Alg (u : B.Alg))) :=
+      hunit_f.map (LinearMap.toMatrixAlgEquiv b).toRingHom
+    have hdet_u : IsUnit (LinearMap.toMatrix b b (Algebra.lmul ℂ B.Alg (u : B.Alg))).det :=
+      (Matrix.isUnit_iff_isUnit_det _).mp hunit_M
+    rw [← hmat_u, hdet0] at hdet_u
+    exact not_isUnit_zero hdet_u
+  have htrace_eq_roots : ∀ f : Module.End ℂ B.Alg,
+      LinearMap.trace ℂ B.Alg f = f.charpoly.roots.sum := by
+    intro f
+    let M := LinearMap.toMatrix b b f
+    have hsplit : f.charpoly.Splits := IsAlgClosed.splits f.charpoly
+    have htr : LinearMap.trace ℂ B.Alg f =
+        -f.charpoly.coeff (Fintype.card (Module.Free.ChooseBasisIndex ℂ B.Alg) - 1) := by
+      rw [LinearMap.trace_eq_matrix_trace ℂ b f]
+      exact Matrix.trace_eq_neg_charpoly_coeff M
+    have hdeg : f.charpoly.natDegree = Fintype.card (Module.Free.ChooseBasisIndex ℂ B.Alg) := by
+      change M.charpoly.natDegree = _
+      exact Matrix.charpoly_natDegree_eq_dim M
+    have hcard_roots : f.charpoly.roots.card =
+        Fintype.card (Module.Free.ChooseBasisIndex ℂ B.Alg) := by
+      rw [← hdeg, Polynomial.Splits.natDegree_eq_card_roots hsplit]
+    have hcoeff_prod : ∀ s : Multiset ℂ,
+        let P := (s.map fun r : ℂ ↦ Polynomial.X - Polynomial.C r).prod
+        P.Monic ∧ P.natDegree = s.card ∧ (0 < s.card → P.coeff (s.card - 1) = -s.sum) := by
+      intro s
+      induction s using Multiset.induction_on with
+      | empty =>
+        refine ⟨by simp, by simp, fun h ↦ by simp at h⟩
+      | cons r s ih =>
+        rcases ih with ⟨hmon, hdeg_s, hcoeff_s⟩
+        set P := (s.map fun z : ℂ ↦ Polynomial.X - Polynomial.C z).prod
+        have hP' : ((r ::ₘ s).map fun z : ℂ ↦ Polynomial.X - Polynomial.C z).prod =
+            (Polynomial.X - Polynomial.C r) * P := by
+          rw [Multiset.map_cons, Multiset.prod_cons]
+        have hmon' : ((Polynomial.X - Polynomial.C r) * P).Monic :=
+          (Polynomial.monic_X_sub_C r).mul hmon
+        have hdeg' : ((Polynomial.X - Polynomial.C r) * P).natDegree = s.card + 1 := by
+          rw [Polynomial.Monic.natDegree_mul (Polynomial.monic_X_sub_C r) hmon,
+            Polynomial.natDegree_X_sub_C, hdeg_s, add_comm]
+        refine ⟨hP' ▸ hmon', by rw [hP', hdeg', Multiset.card_cons], fun _ ↦ ?_⟩
+        rw [hP', Multiset.card_cons, Nat.add_sub_cancel, Multiset.sum_cons, sub_mul,
+          Polynomial.coeff_sub, Polynomial.coeff_C_mul]
+        by_cases hs0 : s.card = 0
+        · have hs_empty : s = 0 := Multiset.card_eq_zero.mp hs0
+          subst hs_empty
+          simp [P]
+        · have hs_pos : 0 < s.card := Nat.pos_of_ne_zero hs0
+          have hlead : P.coeff s.card = 1 := by
+            rw [← hdeg_s]
+            exact hmon.leadingCoeff
+          have hX : (Polynomial.X * P).coeff s.card = P.coeff (s.card - 1) := by
+            cases hsc : s.card with
+            | zero => exact absurd hsc hs0
+            | succ k => simp [Polynomial.coeff_X_mul]
+          rw [hX, hlead, mul_one, hcoeff_s hs_pos]
+          ring
+    have hprod : f.charpoly =
+        (f.charpoly.roots.map fun r : ℂ ↦ Polynomial.X - Polynomial.C r).prod :=
+      Polynomial.Splits.eq_prod_roots_of_monic hsplit f.charpoly_monic
+    have hpos_roots : 0 < f.charpoly.roots.card := by rw [hcard_roots, hcard]; exact hdim_pos
+    have hcoeff := (hcoeff_prod f.charpoly.roots).2.2 hpos_roots
+    rw [← hprod] at hcoeff
+    rw [htr, ← hcard_roots, hcoeff, neg_neg]
+  have htr_nn : ∀ a : B.Alg,
+      (0 : ℂ) ≤ LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (star a * a)) := by
+    intro a
+    rw [htrace_eq_roots]
+    refine Multiset.sum_nonneg fun μ hμ ↦ ?_
+    exact spectrum_nonneg_of_nonneg (star_mul_self_nonneg a) (hmem_spec (star a * a) μ hμ)
+  have htr_faith : ∀ a : B.Alg,
+      LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (star a * a)) = 0 → a = 0 := by
+    intro a h0
+    let x : B.Alg := star a * a
+    let f : Module.End ℂ B.Alg := Algebra.lmul ℂ B.Alg x
+    have hsplit : f.charpoly.Splits := IsAlgClosed.splits f.charpoly
+    have hroots_nn : ∀ μ ∈ f.charpoly.roots, (0 : ℂ) ≤ μ := fun μ hμ ↦
+      spectrum_nonneg_of_nonneg (star_mul_self_nonneg a) (hmem_spec x μ hμ)
+    have hsum0 : f.charpoly.roots.sum = 0 := by rw [← htrace_eq_roots f]; exact h0
+    have hre_sum_eq : ∀ s : Multiset ℂ, s.sum.re = (s.map Complex.re).sum := by
+      intro s
+      induction s using Multiset.induction_on with
+      | empty => simp
+      | cons z s ih => simp [ih]
+    have hms_zero : ∀ s : Multiset ℝ, (∀ r ∈ s, (0 : ℝ) ≤ r) → s.sum = 0 →
+        ∀ r ∈ s, r = 0 := by
+      intro s
+      induction s using Multiset.induction_on with
+      | empty => intro _ _ _ h; exact nomatch h
+      | cons r s ih =>
+        intro hnn hs
+        rw [Multiset.sum_cons] at hs
+        have hr0 : 0 ≤ r := hnn r (Multiset.mem_cons_self r s)
+        have hs0 : 0 ≤ s.sum := Multiset.sum_nonneg fun y hy ↦
+          hnn y (Multiset.mem_cons_of_mem hy)
+        have hreq : r = 0 := by linarith
+        have hseq : s.sum = 0 := by linarith
+        intro y hy
+        rcases Multiset.mem_cons.mp hy with rfl | hys
+        · exact hreq
+        · exact ih (fun z hz ↦ hnn z (Multiset.mem_cons_of_mem hz)) hseq y hys
+    have hall0 : ∀ μ ∈ f.charpoly.roots, μ = 0 := by
+      intro μ hμ
+      have hre_sum : (f.charpoly.roots.map Complex.re).sum = 0 := by
+        rw [← hre_sum_eq, hsum0, Complex.zero_re]
+      have hre_nn : ∀ r ∈ f.charpoly.roots.map Complex.re, (0 : ℝ) ≤ r := by
+        intro r hr
+        rcases Multiset.mem_map.mp hr with ⟨z, hz, rfl⟩
+        exact (Complex.le_def.mp (hroots_nn z hz)).1
+      have hμre : μ.re = 0 :=
+        hms_zero _ hre_nn hre_sum μ.re (Multiset.mem_map_of_mem _ hμ)
+      have hμim : μ.im = 0 := (Complex.le_def.mp (hroots_nn μ hμ)).2.symm
+      exact Complex.ext hμre hμim
+    have hchar : f.charpoly = Polynomial.X ^ f.charpoly.natDegree := by
+      conv_lhs => rw [Polynomial.Splits.eq_prod_roots_of_monic hsplit f.charpoly_monic]
+      have hmap : f.charpoly.roots.map (fun r : ℂ ↦ Polynomial.X - Polynomial.C r) =
+          Multiset.replicate f.charpoly.roots.card Polynomial.X := by
+        refine Multiset.eq_replicate.mpr ⟨by simp, fun p hp ↦ ?_⟩
+        rcases Multiset.mem_map.mp hp with ⟨r, hr, rfl⟩
+        rw [hall0 r hr, map_zero, sub_zero]
+      rw [hmap, Multiset.prod_replicate, Polynomial.Splits.natDegree_eq_card_roots hsplit]
+    have hnil_f : f ^ f.charpoly.natDegree = 0 := by
+      have hch := LinearMap.aeval_self_charpoly f
+      rw [hchar, map_pow, Polynomial.aeval_X] at hch
+      exact hch
+    have hnil_x : x ^ f.charpoly.natDegree = 0 := by
+      have hpow : ∀ n : ℕ, (f ^ n) (1 : B.Alg) = x ^ n := by
+        intro n
+        induction n with
+        | zero => simp
+        | succ n ih =>
+          rw [pow_succ', mul_apply_eq_comp, ih, pow_succ']
+          rfl
+      have h1 := congrArg (fun g : Module.End ℂ B.Alg ↦ g 1) hnil_f
+      rw [hpow, LinearMap.zero_apply] at h1
+      exact h1
+    have hx_sa : IsSelfAdjoint x := by
+      change star (star a * a) = star a * a
+      rw [star_mul, star_star]
+    have hx0 : x = 0 := by
+      have hnorm_pow : ∀ k : ℕ, ‖x ^ (2 ^ k)‖ = ‖x‖ ^ (2 ^ k) := by
+        intro k
+        induction k with
+        | zero => simp
+        | succ k ih =>
+          have hsq : x ^ (2 ^ (k + 1)) = star (x ^ (2 ^ k)) * x ^ (2 ^ k) := by
+            rw [pow_succ, pow_mul, sq, (hx_sa.pow (2 ^ k)).star_eq]
+          rw [hsq, CStarRing.norm_star_mul_self, ih, pow_succ, pow_mul, sq]
+      obtain ⟨k, hk⟩ : ∃ k : ℕ, f.charpoly.natDegree ≤ 2 ^ k :=
+        ⟨f.charpoly.natDegree, le_of_lt Nat.lt_two_pow_self⟩
+      have hx_pow0 : x ^ (2 ^ k) = 0 := by
+        rw [← Nat.add_sub_of_le hk, pow_add, hnil_x, zero_mul]
+      have hnk : ‖x‖ ^ (2 ^ k) = 0 := by rw [← hnorm_pow k, hx_pow0, norm_zero]
+      exact norm_eq_zero.mp (eq_zero_of_pow_eq_zero hnk)
+    have ha2 : ‖a‖ * ‖a‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self]
+      change ‖x‖ = 0
+      rw [hx0, norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp ha2)
+  have htr_aut : ∀ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (a : B.Alg),
+      LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (Φ a)) =
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg a) := by
+    intro Φ a
+    let e : B.Alg →ₗ[ℂ] B.Alg := Φ.toAlgEquiv.toLinearEquiv.toLinearMap
+    let eInv : B.Alg →ₗ[ℂ] B.Alg := Φ.symm.toAlgEquiv.toLinearEquiv.toLinearMap
+    have hconj : Algebra.lmul ℂ B.Alg (Φ a) = e * (Algebra.lmul ℂ B.Alg a * eInv) := by
+      ext x
+      change Φ a * x = Φ (a * Φ.symm x)
+      rw [map_mul, Φ.apply_symm_apply]
+    have hcomp : eInv * e = 1 := by
+      ext x
+      exact Φ.symm_apply_apply x
+    rw [hconj, LinearMap.trace_mul_comm, mul_assoc, hcomp, mul_one]
+  let trLin : B.Alg →ₗ[ℂ] ℂ :=
+    ((Module.finrank ℂ B.Alg : ℂ)⁻¹) •
+      ((LinearMap.trace ℂ B.Alg).comp (Algebra.lmul ℂ B.Alg).toLinearMap)
+  let trPos : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap := trLin
+      monotone' := monotone_of_nonneg_star_mul_self trLin fun s ↦ by
+        change (0 : ℂ) ≤ (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+          LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (star s * s))
+        exact inv_pos_complex_mul_nonneg hdim_nn (htr_nn s) }
+  refine
+    { toPosMap := trPos
+      map_one := ?_
+      tracial := ?_
+      faithful := ?_
+      flipAut_inv := ?_
+      signAut_inv := ?_ }
+  · change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+      LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (1 : B.Alg)) = 1
+    rw [map_one, LinearMap.trace_one, inv_mul_cancel₀ hdim_ne]
+  · intro x y
+    change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (x * y)) =
+      (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (y * x))
+    rw [map_mul (Algebra.lmul ℂ B.Alg), map_mul (Algebra.lmul ℂ B.Alg), LinearMap.trace_mul_comm]
+  · intro a ha
+    change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+      LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (star a * a)) = 0 at ha
+    exact htr_faith a ((mul_eq_zero.mp ha).resolve_left (inv_ne_zero hdim_ne))
+  · intro x
+    change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (B.flipAut x)) =
+      (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg x)
+    rw [htr_aut B.flipAut x]
+  · intro x
+    change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg (B.signAut x)) =
+      (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+        LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg x)
+    rw [htr_aut B.signAut x]
+
+/-- Canonical normalized faithful tracial state `B.tracial : B.Alg →ₚ[ℂ] ℂ`. -/
+noncomputable def tracial : B.Alg →ₚ[ℂ] ℂ :=
+  B.canonicalTracialState.toPosMap
+
+@[simp]
+theorem tracial_one : B.tracial 1 = 1 :=
+  B.canonicalTracialState.map_one
+
+theorem tracial_mul_comm (x y : B.Alg) : B.tracial (x * y) = B.tracial (y * x) :=
+  B.canonicalTracialState.tracial x y
+
+theorem tracial_faithful : IsFaithful B.tracial :=
+  B.canonicalTracialState.faithful
+
+@[simp]
+theorem tracial_flipAut (x : B.Alg) : B.tracial (B.flipAut x) = B.tracial x :=
+  B.canonicalTracialState.flipAut_inv x
+
+@[simp]
+theorem tracial_signAut (x : B.Alg) : B.tracial (B.signAut x) = B.tracial x :=
+  B.canonicalTracialState.signAut_inv x
+
+theorem tracial_eq_zero_of_mul_eq_zero {a : B.Alg}
+    (h : ∀ x : B.Alg, B.tracial (a * x) = 0) : a = 0 := by
+  apply B.tracial_faithful a
+  rw [B.tracial_mul_comm]
   exact h (star a)
 
 /-- Propagator Gram element `K * Kᴴ`, where `K = B.fwdPropagator 1`. -/
@@ -92,284 +370,352 @@ theorem isSelfAdjoint_propagatorGram : IsSelfAdjoint B.propagatorGram := by
 
 theorem propagatorGram_mul_inv : B.propagatorGram * B.propagatorGramInv = 1 := by
   have h1 : B.fwdPropagator 1 * (1 - B.fwd) = 1 := by
-    simpa using B.fwdPropagator_mul_one_sub 1
+    simpa [one_smul] using B.fwdPropagator_mul_one_sub 1
   have h2 : star (B.fwdPropagator 1) * star (1 - B.fwd) = 1 := by
-    rw [← star_mul]
-    have h3 : (1 - B.fwd) * B.fwdPropagator 1 = 1 := by
-      simpa using B.one_sub_mul_fwdPropagator 1
-    rw [h3, star_one]
+    have h := congrArg star (B.one_sub_mul_fwdPropagator 1)
+    simpa [one_smul, star_mul] using h
   calc
     B.propagatorGram * B.propagatorGramInv
       = B.fwdPropagator 1 * (star (B.fwdPropagator 1) * star (1 - B.fwd)) * (1 - B.fwd) := by
-        simp only [propagatorGram, propagatorGramInv, mul_assoc]
-    _ = B.fwdPropagator 1 * (1 - B.fwd) := by rw [h2, mul_one]
+          simp only [propagatorGram, propagatorGramInv, mul_assoc]
+    _ = B.fwdPropagator 1 * (1 - B.fwd) := by
+          rw [h2, mul_one]
     _ = 1 := h1
 
 theorem propagatorGramInv_mul : B.propagatorGramInv * B.propagatorGram = 1 := by
   have h1 : (1 - B.fwd) * B.fwdPropagator 1 = 1 := by
-    simpa using B.one_sub_mul_fwdPropagator 1
+    simpa [one_smul] using B.one_sub_mul_fwdPropagator 1
   have h2 : star (1 - B.fwd) * star (B.fwdPropagator 1) = 1 := by
-    rw [← star_mul]
-    have h3 : B.fwdPropagator 1 * (1 - B.fwd) = 1 := by
-      simpa using B.fwdPropagator_mul_one_sub 1
-    rw [h3, star_one]
+    have h := congrArg star (B.fwdPropagator_mul_one_sub 1)
+    simpa [one_smul, star_mul] using h
   calc
     B.propagatorGramInv * B.propagatorGram
       = star (1 - B.fwd) * ((1 - B.fwd) * B.fwdPropagator 1) * star (B.fwdPropagator 1) := by
-        simp only [propagatorGram, propagatorGramInv, mul_assoc]
-    _ = star (1 - B.fwd) * star (B.fwdPropagator 1) := by rw [h1, mul_one]
+          simp only [propagatorGram, propagatorGramInv, mul_assoc]
+    _ = star (1 - B.fwd) * star (B.fwdPropagator 1) := by
+          rw [h1, mul_one]
     _ = 1 := h2
 
-theorem tracial_propagatorGram_ne_zero (τ : B.FaithfulTracialState) :
-    τ.toPosMap B.propagatorGram ≠ 0 := by
+theorem tracial_propagatorGram_ne_zero : B.tracial B.propagatorGram ≠ 0 := by
   intro h0
-  have hK : star (B.fwdPropagator 1) = 0 := by
-    apply τ.faithful
-    rw [star_star]
-    exact h0
+  have hcy : B.tracial (star (star (B.fwdPropagator 1)) * star (B.fwdPropagator 1)) = 0 := by
+    simpa [propagatorGram, star_star] using h0
+  have hK : star (B.fwdPropagator 1) = 0 := B.tracial_faithful (star (B.fwdPropagator 1)) hcy
+  have hK' : B.fwdPropagator 1 = 0 := by
+    simpa [star_star] using congrArg star hK
   have h1 : (1 : B.Alg) = 0 := by
-    have hm := B.propagatorGram_mul_inv
-    rw [propagatorGram, hK, mul_zero, zero_mul] at hm
-    exact hm.symm
+    have h := B.fwdPropagator_mul_one_sub 1
+    rw [hK', zero_mul] at h
+    exact h.symm
   exact one_ne_zero h1
 
-theorem tracial_propagatorGram_nonneg (τ : B.FaithfulTracialState) :
-    (0 : ℂ) ≤ τ.toPosMap B.propagatorGram := by
-  rw [propagatorGram, τ.tracial]
-  have h := τ.toPosMap.monotone' (star_mul_self_nonneg (B.fwdPropagator 1))
-  simpa using h
+theorem tracial_propagatorGram_nonneg : (0 : ℂ) ≤ B.tracial B.propagatorGram := by
+  have hpos := B.tracial.monotone' (star_mul_self_nonneg (star (B.fwdPropagator 1)))
+  simpa [propagatorGram, star_star] using hpos
 
 /-- Normalized propagator density `ρ_K = (τ (K * Kᴴ))⁻¹ • (K * Kᴴ)`. -/
-noncomputable def propagatorDensity (τ : B.FaithfulTracialState) : B.Alg :=
-  (τ.toPosMap B.propagatorGram)⁻¹ • B.propagatorGram
+noncomputable def propagatorDensity : B.Alg :=
+  (B.tracial B.propagatorGram)⁻¹ • B.propagatorGram
 
-/-- Exact two-sided inverse `ρ_K⁻¹` of `B.propagatorDensity τ`. -/
-noncomputable def propagatorDensityInv (τ : B.FaithfulTracialState) : B.Alg :=
-  (τ.toPosMap B.propagatorGram) • B.propagatorGramInv
+/-- Exact inverse `ρ_K⁻¹ = (τ (K * Kᴴ)) • ((1 - B.fwd)ᴴ * (1 - B.fwd))`. -/
+noncomputable def propagatorDensityInv : B.Alg :=
+  (B.tracial B.propagatorGram) • B.propagatorGramInv
 
-theorem propagatorDensity_mul_inv (τ : B.FaithfulTracialState) :
-    B.propagatorDensity τ * B.propagatorDensityInv τ = 1 := by
+theorem propagatorDensity_mul_inv : B.propagatorDensity * B.propagatorDensityInv = 1 := by
   rw [propagatorDensity, propagatorDensityInv, smul_mul_smul_comm,
-    inv_mul_cancel₀ (B.tracial_propagatorGram_ne_zero τ), one_smul, B.propagatorGram_mul_inv]
+    inv_mul_cancel₀ B.tracial_propagatorGram_ne_zero, one_smul, B.propagatorGram_mul_inv]
 
-theorem propagatorDensityInv_mul (τ : B.FaithfulTracialState) :
-    B.propagatorDensityInv τ * B.propagatorDensity τ = 1 := by
+theorem propagatorDensityInv_mul : B.propagatorDensityInv * B.propagatorDensity = 1 := by
   rw [propagatorDensity, propagatorDensityInv, smul_mul_smul_comm,
-    mul_inv_cancel₀ (B.tracial_propagatorGram_ne_zero τ), one_smul, B.propagatorGramInv_mul]
+    mul_inv_cancel₀ B.tracial_propagatorGram_ne_zero, one_smul, B.propagatorGramInv_mul]
 
 /-- Canonical propagator-dressed state `ω_K(x) = τ (ρ_K * x)` on `B.Alg`. -/
-noncomputable def propagatorState (τ : B.FaithfulTracialState) : B.Alg →ₚ[ℂ] ℂ where
+noncomputable def propagatorState : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
-    { toFun := fun x ↦ τ.toPosMap (B.propagatorDensity τ * x)
+    { toFun := fun x ↦ B.tracial (B.propagatorDensity * x)
       map_add' := fun x y ↦ by rw [mul_add, map_add]
       map_smul' := fun r x ↦ by rw [mul_smul_comm, map_smul]; rfl }
   monotone' := monotone_of_nonneg_star_mul_self
-    { toFun := fun x ↦ τ.toPosMap (B.propagatorDensity τ * x)
+    { toFun := fun x ↦ B.tracial (B.propagatorDensity * x)
       map_add' := fun x y ↦ by rw [mul_add, map_add]
       map_smul' := fun r x ↦ by rw [mul_smul_comm, map_smul]; rfl }
     fun x ↦ by
       dsimp only [LinearMap.coe_mk, AddHom.coe_mk]
       rw [propagatorDensity, smul_mul_assoc, map_smul, smul_eq_mul]
-      refine inv_pos_complex_mul_nonneg (B.tracial_propagatorGram_nonneg τ) ?_
-      have hcy : τ.toPosMap (B.propagatorGram * (star x * x)) =
-          τ.toPosMap (star (x * B.fwdPropagator 1) * (x * B.fwdPropagator 1)) := by
+      refine inv_pos_complex_mul_nonneg B.tracial_propagatorGram_nonneg ?_
+      have hcy : B.tracial (B.propagatorGram * (star x * x)) =
+          B.tracial (star (x * B.fwdPropagator 1) * (x * B.fwdPropagator 1)) := by
         rw [propagatorGram, star_mul, mul_assoc (B.fwdPropagator 1),
-          τ.tracial (B.fwdPropagator 1)]
+          B.tracial_mul_comm (B.fwdPropagator 1)]
         simp only [mul_assoc]
       rw [hcy]
-      have hpos := τ.toPosMap.monotone' (star_mul_self_nonneg (x * B.fwdPropagator 1))
+      have hpos := B.tracial.monotone' (star_mul_self_nonneg (x * B.fwdPropagator 1))
       simpa using hpos
 
 @[simp]
-theorem propagatorState_apply (τ : B.FaithfulTracialState) (x : B.Alg) :
-    B.propagatorState τ x = τ.toPosMap (B.propagatorDensity τ * x) :=
+theorem propagatorState_apply (x : B.Alg) :
+    B.propagatorState x = B.tracial (B.propagatorDensity * x) :=
   rfl
 
 @[simp]
-theorem propagatorState_one (τ : B.FaithfulTracialState) : B.propagatorState τ 1 = 1 := by
+theorem propagatorState_one : B.propagatorState 1 = 1 := by
   rw [propagatorState_apply, mul_one, propagatorDensity, map_smul, smul_eq_mul,
-    inv_mul_cancel₀ (B.tracial_propagatorGram_ne_zero τ)]
+    inv_mul_cancel₀ B.tracial_propagatorGram_ne_zero]
 
-theorem isFaithful_propagatorState (τ : B.FaithfulTracialState) :
-    IsFaithful (B.propagatorState τ) := by
+theorem isFaithful_propagatorState : IsFaithful B.propagatorState := by
   intro x hx
   rw [propagatorState_apply, propagatorDensity, smul_mul_assoc, map_smul, smul_eq_mul] at hx
-  have hne : (τ.toPosMap B.propagatorGram)⁻¹ ≠ 0 :=
-    inv_ne_zero (B.tracial_propagatorGram_ne_zero τ)
-  have htr0 : τ.toPosMap (B.propagatorGram * (star x * x)) = 0 :=
+  have hne : (B.tracial B.propagatorGram)⁻¹ ≠ 0 :=
+    inv_ne_zero B.tracial_propagatorGram_ne_zero
+  have htr0 : B.tracial (B.propagatorGram * (star x * x)) = 0 :=
     (mul_eq_zero.mp hx).resolve_left hne
-  have hcy : τ.toPosMap (star (x * B.fwdPropagator 1) * (x * B.fwdPropagator 1)) = 0 := by
+  have hcy : B.tracial (star (x * B.fwdPropagator 1) * (x * B.fwdPropagator 1)) = 0 := by
     rw [← htr0, propagatorGram, star_mul, mul_assoc (B.fwdPropagator 1),
-      τ.tracial (B.fwdPropagator 1)]
+      B.tracial_mul_comm (B.fwdPropagator 1)]
     simp only [mul_assoc]
-  have hxK : x * B.fwdPropagator 1 = 0 := τ.faithful (x * B.fwdPropagator 1) hcy
+  have hxK : x * B.fwdPropagator 1 = 0 := B.tracial_faithful (x * B.fwdPropagator 1) hcy
   have h1 : B.fwdPropagator 1 * (1 - B.fwd) = 1 := by
-    simpa using B.fwdPropagator_mul_one_sub 1
+    simpa [one_smul] using B.fwdPropagator_mul_one_sub 1
   calc
     x = x * (B.fwdPropagator 1 * (1 - B.fwd)) := by rw [h1, mul_one]
     _ = (x * B.fwdPropagator 1) * (1 - B.fwd) := by rw [mul_assoc]
     _ = 0 := by rw [hxK, zero_mul]
 
-/-- For any bounded system with nilpotent communication, `B.propagatorState τ` is tracial on `B.Alg`
-if and only if `B.fwd = 0`. -/
-theorem propagatorState_tracial_iff_fwd_eq_zero (τ : B.FaithfulTracialState) :
-    (∀ x y : B.Alg, B.propagatorState τ (x * y) = B.propagatorState τ (y * x)) ↔ B.fwd = 0 := by
+/-- `B.propagatorState` is tracial if and only if `B.fwd = 0`. -/
+theorem propagatorState_tracial_iff_fwd_eq_zero :
+    (∀ x y : B.Alg, B.propagatorState (x * y) = B.propagatorState (y * x)) ↔ B.fwd = 0 := by
   constructor
   · intro htr
-    have hcomm_rho : ∀ x : B.Alg, Commute (B.propagatorDensity τ) x := by
-      intro x
-      change B.propagatorDensity τ * x = x * B.propagatorDensity τ
-      rw [← sub_eq_zero]
-      apply τ.eq_zero_of_mul_eq_zero
+    have hcomm_density : ∀ y : B.Alg, B.propagatorDensity * y = y * B.propagatorDensity := by
       intro y
-      rw [sub_mul, map_sub, sub_eq_zero]
-      have hxy := htr x y
-      rw [propagatorState_apply, propagatorState_apply, ← mul_assoc] at hxy
-      rw [hxy, τ.tracial (B.propagatorDensity τ) (y * x), mul_assoc,
-        τ.tracial y (x * B.propagatorDensity τ)]
-    have hcomm_inv : Commute (B.propagatorDensityInv τ) (1 - B.fwd) := by
-      have h := hcomm_rho (1 - B.fwd)
+      apply sub_eq_zero.mp
+      apply B.tracial_eq_zero_of_mul_eq_zero
+      intro x
+      have hxy := htr y x
+      rw [propagatorState_apply, propagatorState_apply] at hxy
+      have h1 : B.tracial ((B.propagatorDensity * y) * x) =
+          B.tracial (B.propagatorDensity * (y * x)) := by
+        rw [mul_assoc]
+      have h2 : B.tracial ((y * B.propagatorDensity) * x) =
+          B.tracial (B.propagatorDensity * (x * y)) := by
+        rw [mul_assoc, B.tracial_mul_comm y, ← mul_assoc]
+      rw [sub_mul, map_sub, h1, h2, hxy, sub_self]
+    have hcomm_gram : ∀ y : B.Alg, B.propagatorGram * y = y * B.propagatorGram := by
+      intro y
+      have hd := hcomm_density y
+      have hc := B.tracial_propagatorGram_ne_zero
+      have hscaled := congrArg ((B.tracial B.propagatorGram) • ·) hd
+      simp only [propagatorDensity, smul_mul_assoc, mul_smul_comm, smul_smul,
+        mul_inv_cancel₀ hc, one_smul] at hscaled
+      exact hscaled
+    have hcomm_inv : ∀ y : B.Alg, B.propagatorGramInv * y = y * B.propagatorGramInv := by
+      intro y
       calc
-        B.propagatorDensityInv τ * (1 - B.fwd)
-          = B.propagatorDensityInv τ * (1 - B.fwd) *
-              (B.propagatorDensity τ * B.propagatorDensityInv τ) := by
-            rw [B.propagatorDensity_mul_inv τ, mul_one]
-        _ = B.propagatorDensityInv τ * ((1 - B.fwd) * B.propagatorDensity τ) *
-              B.propagatorDensityInv τ := by
-            simp only [mul_assoc]
-        _ = B.propagatorDensityInv τ * (B.propagatorDensity τ * (1 - B.fwd)) *
-              B.propagatorDensityInv τ := by
-            rw [h.symm.eq]
-        _ = (B.propagatorDensityInv τ * B.propagatorDensity τ) * (1 - B.fwd) *
-              B.propagatorDensityInv τ := by
-            simp only [mul_assoc]
-        _ = (1 - B.fwd) * B.propagatorDensityInv τ := by
-            rw [B.propagatorDensityInv_mul τ, one_mul]
-    have hcomm_ginv : Commute B.propagatorGramInv (1 - B.fwd) := by
-      have h := hcomm_inv.eq
-      rw [propagatorDensityInv, smul_mul_assoc, mul_smul_comm] at h
-      have hsmul := congrArg ((τ.toPosMap B.propagatorGram)⁻¹ • ·) h
-      simp only [smul_smul, inv_mul_cancel₀ (B.tracial_propagatorGram_ne_zero τ),
-        one_smul] at hsmul
-      exact hsmul
-    have hnormal : star (1 - B.fwd) * (1 - B.fwd) = (1 - B.fwd) * star (1 - B.fwd) := by
-      have h := congrArg (· * B.fwdPropagator 1) hcomm_ginv.eq
-      have hK : (1 - B.fwd) * B.fwdPropagator 1 = 1 := by
-        simpa using B.one_sub_mul_fwdPropagator 1
-      simp only [propagatorGramInv, mul_assoc, hK, mul_one] at h
-      exact h
-    have hbf : Commute B.bwd B.fwd := by
-      rw [bwd]
-      change star B.fwd * B.fwd = B.fwd * star B.fwd
-      rw [star_sub, star_one] at hnormal
-      have hexp1 : (1 - star B.fwd) * (1 - B.fwd) =
-          1 - B.fwd - star B.fwd + star B.fwd * B.fwd := by noncomm_ring
-      have hexp2 : (1 - B.fwd) * (1 - star B.fwd) =
-          1 - B.fwd - star B.fwd + B.fwd * star B.fwd := by noncomm_ring
-      rw [hexp1, hexp2] at hnormal
-      exact add_left_cancel hnormal
-    exact B.commute_bwd_fwd_iff_fwd_eq_zero.mp hbf
+        B.propagatorGramInv * y
+          = B.propagatorGramInv * y * (B.propagatorGram * B.propagatorGramInv) := by
+              rw [B.propagatorGram_mul_inv, mul_one]
+        _ = B.propagatorGramInv * (y * B.propagatorGram) * B.propagatorGramInv := by
+              simp only [mul_assoc]
+        _ = B.propagatorGramInv * (B.propagatorGram * y) * B.propagatorGramInv := by
+              rw [hcomm_gram y]
+        _ = (B.propagatorGramInv * B.propagatorGram) * y * B.propagatorGramInv := by
+              simp only [mul_assoc]
+        _ = y * B.propagatorGramInv := by
+              rw [B.propagatorGramInv_mul, one_mul]
+    have hinv_cent : ∃ c : ℂ, B.propagatorGramInv = c • (1 : B.Alg) :=
+      B.trivial_center B.propagatorGramInv hcomm_inv
+    rcases hinv_cent with ⟨c, hc⟩
+    have hinv_expand : B.propagatorGramInv = 1 - B.symGen + B.bwd * B.fwd := by
+      rw [propagatorGramInv, star_sub, star_one, star_fwd, sub_mul, mul_sub, mul_sub,
+        one_mul, one_mul, mul_one, symGen]
+      abel
+    have hflip_inv : B.flipAut B.propagatorGramInv = 1 - B.symGen + B.fwd * B.bwd := by
+      rw [hinv_expand, map_add, map_sub, map_one, B.flipAut_symGen, map_mul, B.flipAut_bwd,
+        B.flipAut_fwd, star_fwd]
+    have hflip_eq : B.flipAut B.propagatorGramInv = B.propagatorGramInv := by
+      rw [hc, map_smul, map_one]
+    have hnormal : B.fwd * B.bwd = B.bwd * B.fwd := by
+      have h := hflip_inv.symm.trans (hflip_eq.trans hinv_expand)
+      exact add_left_cancel h
+    exact B.commute_bwd_fwd_iff_fwd_eq_zero.mp hnormal.symm
   · intro hf x y
     rcases B.exists_smul_one_of_fwd_eq_zero hf x with ⟨cx, rfl⟩
     rcases B.exists_smul_one_of_fwd_eq_zero hf y with ⟨cy, rfl⟩
-    rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cx cy]
+    have hcomm : (cx • (1 : B.Alg)) * (cy • (1 : B.Alg)) =
+        (cy • (1 : B.Alg)) * (cx • (1 : B.Alg)) := by
+      rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cx cy]
+    rw [hcomm]
 
-/-- Symmetrized `ℤ₂`-invariant propagator state `ω_sym = (1/2)(ω_K + ω_K ∘ flipAut)`. -/
-noncomputable def symPropagatorState (τ : B.FaithfulTracialState) : B.Alg →ₚ[ℂ] ℂ where
+/-- `flipAut`-invariant symmetrization `(ω_K + ω_K ∘ flipAut) / 2` of `B.propagatorState`. -/
+noncomputable def symPropagatorState : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
-    ((2 : ℂ)⁻¹) • ((B.propagatorState τ).toLinearMap +
-      (pullbackPosMap B.flipAut.toStarAlgHom (B.propagatorState τ)).toLinearMap)
+    ((2 : ℂ)⁻¹) • (B.propagatorState.toLinearMap +
+      (pullbackPosMap B.flipAut.toStarAlgHom B.propagatorState).toLinearMap)
   monotone' := monotone_of_nonneg_star_mul_self _ fun x ↦ by
     dsimp only [LinearMap.smul_apply, LinearMap.add_apply, smul_eq_mul]
     refine inv_pos_complex_mul_nonneg (by norm_num : (0 : ℂ) ≤ 2) (add_nonneg ?_ ?_)
-    · have h := (B.propagatorState τ).monotone' (star_mul_self_nonneg x)
+    · have h := B.propagatorState.monotone' (star_mul_self_nonneg x)
       simpa using h
     · have h := (pullbackPosMap B.flipAut.toStarAlgHom
-        (B.propagatorState τ)).monotone' (star_mul_self_nonneg x)
+        B.propagatorState).monotone' (star_mul_self_nonneg x)
       simpa using h
 
 @[simp]
-theorem symPropagatorState_apply (τ : B.FaithfulTracialState) (x : B.Alg) :
-    B.symPropagatorState τ x =
-      ((2 : ℂ)⁻¹) * (B.propagatorState τ x + B.propagatorState τ (B.flipAut x)) :=
+theorem symPropagatorState_apply (x : B.Alg) :
+    B.symPropagatorState x =
+      (2 : ℂ)⁻¹ * (B.propagatorState x + B.propagatorState (B.flipAut x)) :=
   rfl
 
 @[simp]
-theorem symPropagatorState_one (τ : B.FaithfulTracialState) : B.symPropagatorState τ 1 = 1 := by
-  rw [symPropagatorState_apply, map_one B.flipAut, B.propagatorState_one τ]
+theorem symPropagatorState_one : B.symPropagatorState 1 = 1 := by
+  rw [symPropagatorState_apply, map_one B.flipAut, B.propagatorState_one]
   norm_num
 
-@[simp]
-theorem symPropagatorState_flipAut (τ : B.FaithfulTracialState) (x : B.Alg) :
-    B.symPropagatorState τ (B.flipAut x) = B.symPropagatorState τ x := by
+theorem symPropagatorState_flipAut (x : B.Alg) :
+    B.symPropagatorState (B.flipAut x) = B.symPropagatorState x := by
   rw [symPropagatorState_apply, symPropagatorState_apply, B.flipAut_flipAut, add_comm]
 
-theorem isFaithful_symPropagatorState (τ : B.FaithfulTracialState) :
-    IsFaithful (B.symPropagatorState τ) := by
+theorem isFaithful_symPropagatorState : IsFaithful B.symPropagatorState := by
   intro x hx
   rw [symPropagatorState_apply] at hx
-  have hsum : B.propagatorState τ (star x * x) +
-      B.propagatorState τ (B.flipAut (star x * x)) = 0 :=
-    (mul_eq_zero.mp hx).resolve_left (by norm_num)
-  have h1 : (0 : ℂ) ≤ B.propagatorState τ (star x * x) := by
-    have h := (B.propagatorState τ).monotone' (star_mul_self_nonneg x)
-    simpa using h
-  have h2 : (0 : ℂ) ≤ B.propagatorState τ (B.flipAut (star x * x)) := by
-    rw [map_mul, map_star]
-    have h := (B.propagatorState τ).monotone' (star_mul_self_nonneg (B.flipAut x))
-    simpa using h
-  have h1re : 0 ≤ (B.propagatorState τ (star x * x)).re := by
-    simpa using (Complex.le_def.mp h1).1
-  have h2re : 0 ≤ (B.propagatorState τ (B.flipAut (star x * x))).re := by
-    simpa using (Complex.le_def.mp h2).1
-  have hre : (B.propagatorState τ (star x * x)).re = 0 := by
-    have h := congrArg Complex.re hsum
-    simp only [Complex.add_re, Complex.zero_re] at h
-    linarith
-  have him : (B.propagatorState τ (star x * x)).im = 0 :=
-    (Complex.le_def.mp h1).2.symm
-  exact B.isFaithful_propagatorState τ x (Complex.ext hre him)
+  have h2 : (2 : ℂ)⁻¹ ≠ 0 := by norm_num
+  have hsum : B.propagatorState (star x * x) + B.propagatorState (B.flipAut (star x * x)) = 0 :=
+    (mul_eq_zero.mp hx).resolve_left h2
+  have hpos1 : (0 : ℂ) ≤ B.propagatorState (star x * x) := by
+    simpa using B.propagatorState.monotone' (star_mul_self_nonneg x)
+  have hpos2 : (0 : ℂ) ≤ B.propagatorState (B.flipAut (star x * x)) := by
+    have h := (pullbackPosMap B.flipAut.toStarAlgHom B.propagatorState).monotone'
+      (star_mul_self_nonneg x)
+    simpa [pullbackPosMap_apply] using h
+  have hre1 : 0 ≤ (B.propagatorState (star x * x)).re := (Complex.le_def.mp hpos1).1
+  have him1 : (B.propagatorState (star x * x)).im = 0 := (Complex.le_def.mp hpos1).2.symm
+  have hre2 : 0 ≤ (B.propagatorState (B.flipAut (star x * x))).re := (Complex.le_def.mp hpos2).1
+  have hre_sum : (B.propagatorState (star x * x)).re +
+      (B.propagatorState (B.flipAut (star x * x))).re = 0 := by
+    have := congrArg Complex.re hsum
+    simpa using this
+  have hre0 : (B.propagatorState (star x * x)).re = 0 := by linarith
+  have hzero : B.propagatorState (star x * x) = 0 := Complex.ext hre0 him1
+  exact B.isFaithful_propagatorState x hzero
 
-/-- Any `signAut`-invariant tracial state annihilates every odd power of `B.fwd`. -/
-theorem FaithfulTracialState.odd_pow_fwd_eq_zero (τ : B.FaithfulTracialState) (k : ℕ) :
-    τ.toPosMap (B.fwd ^ (2 * k + 1)) = 0 := by
-  have h : τ.toPosMap (B.fwd ^ (2 * k + 1)) = -τ.toPosMap (B.fwd ^ (2 * k + 1)) := by
+/-- All odd powers of `B.fwd` vanish in `B.tracial` by `signAut`-invariance. -/
+theorem odd_pow_fwd_eq_zero (k : ℕ) : B.tracial (B.fwd ^ (2 * k + 1)) = 0 := by
+  have hinv := B.tracial_signAut (B.fwd ^ (2 * k + 1))
+  have hneg : B.signAut (B.fwd ^ (2 * k + 1)) = -(B.fwd ^ (2 * k + 1)) := by
+    rw [map_pow, B.signAut_fwd, Odd.neg_pow ⟨k, rfl⟩]
+  rw [hneg, map_neg] at hinv
+  have h2 : (2 : ℂ) * B.tracial (B.fwd ^ (2 * k + 1)) = 0 := by
+    rw [two_mul]
     calc
-      τ.toPosMap (B.fwd ^ (2 * k + 1))
-        = τ.toPosMap (B.signAut (B.fwd ^ (2 * k + 1))) := (τ.signAut_inv _).symm
-      _ = τ.toPosMap ((-B.fwd) ^ (2 * k + 1)) := by rw [map_pow, B.signAut_fwd]
-      _ = τ.toPosMap (-(B.fwd ^ (2 * k + 1))) := by rw [Odd.neg_pow ⟨k, rfl⟩]
-      _ = -τ.toPosMap (B.fwd ^ (2 * k + 1)) := map_neg _ _
-  have h2 : (2 : ℂ) * τ.toPosMap (B.fwd ^ (2 * k + 1)) = 0 := by
-    linear_combination h
+      B.tracial (B.fwd ^ (2 * k + 1)) + B.tracial (B.fwd ^ (2 * k + 1))
+        = -B.tracial (B.fwd ^ (2 * k + 1)) + B.tracial (B.fwd ^ (2 * k + 1)) := by rw [hinv]
+      _ = 0 := neg_add_cancel _
   exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
 
-/-- Any `signAut`-invariant tracial state annihilates every odd power of `B.symGen`. -/
-theorem FaithfulTracialState.odd_pow_symGen_eq_zero (τ : B.FaithfulTracialState) (k : ℕ) :
-    τ.toPosMap (B.symGen ^ (2 * k + 1)) = 0 := by
-  have h : τ.toPosMap (B.symGen ^ (2 * k + 1)) = -τ.toPosMap (B.symGen ^ (2 * k + 1)) := by
+/-- All odd powers of `B.symGen` vanish in `B.tracial` by `signAut`-invariance. -/
+theorem odd_pow_symGen_eq_zero (k : ℕ) : B.tracial (B.symGen ^ (2 * k + 1)) = 0 := by
+  have hinv := B.tracial_signAut (B.symGen ^ (2 * k + 1))
+  have hneg : B.signAut (B.symGen ^ (2 * k + 1)) = -(B.symGen ^ (2 * k + 1)) := by
+    rw [map_pow, B.signAut_symGen, Odd.neg_pow ⟨k, rfl⟩]
+  rw [hneg, map_neg] at hinv
+  have h2 : (2 : ℂ) * B.tracial (B.symGen ^ (2 * k + 1)) = 0 := by
+    rw [two_mul]
     calc
-      τ.toPosMap (B.symGen ^ (2 * k + 1))
-        = τ.toPosMap (B.signAut (B.symGen ^ (2 * k + 1))) := (τ.signAut_inv _).symm
-      _ = τ.toPosMap ((-B.symGen) ^ (2 * k + 1)) := by rw [map_pow, B.signAut_symGen]
-      _ = τ.toPosMap (-(B.symGen ^ (2 * k + 1))) := by rw [Odd.neg_pow ⟨k, rfl⟩]
-      _ = -τ.toPosMap (B.symGen ^ (2 * k + 1)) := map_neg _ _
-  have h2 : (2 : ℂ) * τ.toPosMap (B.symGen ^ (2 * k + 1)) = 0 := by
-    linear_combination h
+      B.tracial (B.symGen ^ (2 * k + 1)) + B.tracial (B.symGen ^ (2 * k + 1))
+        = -B.tracial (B.symGen ^ (2 * k + 1)) + B.tracial (B.symGen ^ (2 * k + 1)) := by rw [hinv]
+      _ = 0 := neg_add_cancel _
   exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
 
-/-- Any `signAut`-invariant tracial state annihilates every odd power of `B.fluxGen`. -/
-theorem FaithfulTracialState.odd_pow_fluxGen_eq_zero (τ : B.FaithfulTracialState) (k : ℕ) :
-    τ.toPosMap (B.fluxGen ^ (2 * k + 1)) = 0 := by
-  have h : τ.toPosMap (B.fluxGen ^ (2 * k + 1)) = -τ.toPosMap (B.fluxGen ^ (2 * k + 1)) := by
+/-- All odd powers of `B.fluxGen` vanish in `B.tracial` by `flipAut`-invariance. -/
+theorem odd_pow_fluxGen_eq_zero (k : ℕ) : B.tracial (B.fluxGen ^ (2 * k + 1)) = 0 := by
+  have hinv := B.tracial_flipAut (B.fluxGen ^ (2 * k + 1))
+  have hneg : B.flipAut (B.fluxGen ^ (2 * k + 1)) = -(B.fluxGen ^ (2 * k + 1)) := by
+    rw [map_pow, B.flipAut_fluxGen, Odd.neg_pow ⟨k, rfl⟩]
+  rw [hneg, map_neg] at hinv
+  have h2 : (2 : ℂ) * B.tracial (B.fluxGen ^ (2 * k + 1)) = 0 := by
+    rw [two_mul]
     calc
-      τ.toPosMap (B.fluxGen ^ (2 * k + 1))
-        = τ.toPosMap (B.signAut (B.fluxGen ^ (2 * k + 1))) := (τ.signAut_inv _).symm
-      _ = τ.toPosMap ((-B.fluxGen) ^ (2 * k + 1)) := by rw [map_pow, B.signAut_fluxGen]
-      _ = τ.toPosMap (-(B.fluxGen ^ (2 * k + 1))) := by rw [Odd.neg_pow ⟨k, rfl⟩]
-      _ = -τ.toPosMap (B.fluxGen ^ (2 * k + 1)) := map_neg _ _
-  have h2 : (2 : ℂ) * τ.toPosMap (B.fluxGen ^ (2 * k + 1)) = 0 := by
-    linear_combination h
+      B.tracial (B.fluxGen ^ (2 * k + 1)) + B.tracial (B.fluxGen ^ (2 * k + 1))
+        = -B.tracial (B.fluxGen ^ (2 * k + 1)) + B.tracial (B.fluxGen ^ (2 * k + 1)) := by
+          rw [hinv]
+      _ = 0 := neg_add_cancel _
   exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
+
+/-- GNS rank lower bound `B.causalDepth ≤ Module.rank ℂ B.tracial.GNS`. -/
+theorem causal_depth_le_rank_gns : (B.causalDepth : Cardinal) ≤ Module.rank ℂ B.tracial.GNS := by
+  let d := B.causalDepth
+  have hne : ∀ k < d, B.fwd ^ k ≠ 0 := fun k hk ↦ B.fwd_pow_ne_zero_of_lt_causalDepth hk
+  have hd_pos : 0 < d := B.one_le_causalDepth
+  have htop_ne : B.fwd ^ (d - 1) ≠ 0 := hne (d - 1) (Nat.sub_lt hd_pos Nat.one_pos)
+  have htop_op : B.tracial.gnsStarAlgHom (B.fwd ^ (d - 1)) ≠ 0 := fun h0 ↦
+    htop_ne (gnsStarAlgHom_injective_of_isFaithful B.tracial_faithful (h0.trans (map_zero _).symm))
+  have hv_exists : ∃ v : B.tracial.GNS, B.tracial.gnsStarAlgHom (B.fwd ^ (d - 1)) v ≠ 0 := by
+    by_contra hall
+    apply htop_op
+    ext v
+    by_contra hvn
+    exact hall ⟨v, hvn⟩
+  rcases hv_exists with ⟨v, hv⟩
+  let T : B.tracial.GNS →L[ℂ] B.tracial.GNS := B.tracial.gnsStarAlgHom B.fwd
+  have hT_pow : ∀ k : ℕ, (T ^ k) v = B.tracial.gnsStarAlgHom (B.fwd ^ k) v := fun k ↦ by
+    rw [← map_pow]
+  have hTd : T ^ d = 0 := by
+    rw [← map_pow, B.fwd_pow_causalDepth, map_zero]
+  have hli : LinearIndependent ℂ (fun i : Fin d ↦ (T ^ i.val) v) := by
+    rw [Fintype.linearIndependent_iff]
+    intro c hc
+    have hzero : ∀ m : ℕ, ∀ i : Fin d, i.val < m → c i = 0 := by
+      intro m
+      induction m with
+      | zero => intro i hi; exact absurd hi (Nat.not_lt_zero _)
+      | succ m ih =>
+        intro i hi
+        by_cases hlt : i.val < m
+        · exact ih i hlt
+        · have him : i.val = m := by omega
+          have happly : (T ^ (d - 1 - m)) (∑ j : Fin d, c j • (T ^ j.val) v) = 0 := by
+            rw [hc, map_zero]
+          rw [map_sum] at happly
+          have hterm : ∀ j : Fin d, j ≠ i →
+              (T ^ (d - 1 - m)) (c j • (T ^ j.val) v) = 0 := by
+            intro j hji
+            rw [map_smul]
+            by_cases hjm : j.val < m
+            · rw [ih j hjm, zero_smul]
+            · have hjgt : m < j.val := by
+                have hne_val : j.val ≠ m := fun heq ↦ hji (Fin.ext (heq.trans him.symm))
+                omega
+              have hge : d ≤ (d - 1 - m) + j.val := by omega
+              have hpow0 : T ^ ((d - 1 - m) + j.val) = 0 := by
+                rw [← Nat.add_sub_of_le hge, pow_add, hTd, zero_mul]
+              have hcomp : (T ^ (d - 1 - m)) ((T ^ j.val) v) = (T ^ ((d - 1 - m) + j.val)) v := by
+                rw [pow_add]
+                rfl
+              rw [hcomp, hpow0, zero_apply, smul_zero]
+          rw [Finset.sum_eq_single i (fun j _ hji ↦ hterm j hji)
+            (fun hi' ↦ absurd (Finset.mem_univ i) hi'), map_smul] at happly
+          have hsum_idx : (d - 1 - m) + i.val = d - 1 := by omega
+          have hcomp : (T ^ (d - 1 - m)) ((T ^ i.val) v) = (T ^ (d - 1)) v := by
+            conv_rhs => rw [← hsum_idx, pow_add]
+            rfl
+          rw [hcomp, hT_pow] at happly
+          exact (smul_eq_zero.mp happly).resolve_right hv
+    intro i
+    exact hzero d i i.isLt
+  have hcard := hli.cardinal_lift_le_rank
+  simpa [Cardinal.mk_fin] using hcard
+
+/-- Whenever `B.fwd ≠ 0`, the canonical GNS space `B.tracial.GNS` has rank at least `2`. -/
+theorem two_le_rank_gns_of_fwd_ne_zero (hf : B.fwd ≠ 0) :
+    (2 : Cardinal) ≤ Module.rank ℂ B.tracial.GNS := by
+  have hd : 2 ≤ B.causalDepth := by
+    by_contra hlt
+    have hle : B.causalDepth ≤ 1 := by omega
+    have h1 : B.fwd ^ 1 = 0 := by
+      rw [← Nat.add_sub_of_le hle, pow_add, B.fwd_pow_causalDepth, zero_mul]
+    rw [pow_one] at h1
+    exact hf h1
+  have hcast : (2 : Cardinal) ≤ (B.causalDepth : Cardinal) := by exact_mod_cast hd
+  exact le_trans hcast B.causal_depth_le_rank_gns
 
 end BoundedSystem
