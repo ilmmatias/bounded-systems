@@ -45,15 +45,19 @@ structure BoundedSystem : Type (u + 1) where
   [nontrivial : Nontrivial Alg]
   /-- Internal directed communication generator (Axiom 4). -/
   fwd : Alg
-  /-- Internal `ℤ₂` causal-reversal automorphism `T : fwd ↦ star fwd` (Axiom 3). -/
+  /-- Internal `ℤ₂` edge-reversal automorphism `T : fwd ↦ star fwd` (Axiom 3): rules out intrinsic
+  handedness between forward and backward directions so edge orientation alone cannot leak source vs
+  target roles. -/
   flipAut : Alg ≃⋆ₐ[ℂ] Alg
-  /-- Involution law for `flipAut`. -/
+  /-- Involution law for `flipAut` (`T² = id`). -/
   flipAut_involutive : ∀ x, flipAut (flipAut x) = x
   /-- Action of `flipAut` swapping forward and backward directed communication. -/
   flipAut_fwd : flipAut fwd = star fwd
-  /-- Internal `ℤ₂` charge/parity sign-flip automorphism `C : fwd ↦ -fwd` (Axiom 3). -/
+  /-- Internal `ℤ₂` signed-flux / parity automorphism `C : fwd ↦ -fwd` (Axiom 3): rules out sign and
+  parity asymmetry in edge contributions so the sign of added flux cannot leak source vs target
+  roles. -/
   signAut : Alg ≃⋆ₐ[ℂ] Alg
-  /-- Involution law for `signAut`. -/
+  /-- Involution law for `signAut` (`C² = id`). -/
   signAut_involutive : ∀ x, signAut (signAut x) = x
   /-- Action of `signAut` negating directed communication. -/
   signAut_fwd : signAut fwd = -fwd
