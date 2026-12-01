@@ -9,6 +9,7 @@ public import BoundedSystem.CausalFiltration
 public import BoundedSystem.PauliClifford
 public import BoundedSystem.Entropy
 public import BoundedSystem.Projections
+public import BoundedSystem.SimpleStructure
 public import BoundedSystem.Information
 public import BoundedSystem.CausalDiamonds
 public import BoundedSystem.LiebRobinson
@@ -26,3 +27,4 @@ public import BoundedSystem.SpectralSymmetry
 public import BoundedSystem.SymmetricDiamondModel
 public import BoundedSystem.TracialUniqueness
 public import BoundedSystem.DelayedDiamondModels
+public import BoundedSystem.ContinuumLimit

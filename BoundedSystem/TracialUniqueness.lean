@@ -1,6 +1,7 @@
 module
 
 public import BoundedSystem.FiniteOperators
+public import BoundedSystem.SimpleStructure
 public import BoundedSystem.Entropy
 public import BoundedSystem.ChainModels
 public import BoundedSystem.QuantumMixingModel
@@ -8,12 +9,15 @@ public import BoundedSystem.BranchMixingModels
 public import BoundedSystem.SymmetricDiamondModel
 
 /-!
-This module proves uniqueness of the normalized tracial state on `FinOp n`, identifies `B.tracial`
+This module proves uniqueness of the normalized tracial state on `FinOp n`, classifies every
+`BoundedSystem` algebra at arbitrary causal depth as `FinOp n` (`n ≥ 1`), identifies `B.tracial`
 with `finOpTracePosMap 2` at causal depth 2, and records concrete causal-asymmetry witnesses:
 
 - Every normalized tracial linear functional `f : FinOp n →ₗ[ℂ] ℂ` equals `finOpTracePosMap n`.
 - `finOpTracePosMap n` is automatically invariant under every `*-algebra` automorphism
   `Φ : FinOp n ≃⋆ₐ[ℂ] FinOp n`.
+- Every `BoundedSystem` at any causal depth satisfies `∃ n, 0 < n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n)`
+  (`exists_starAlgEquiv_finOp`).
 - At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), `B.tracial` coincides with the pullback of
   `finOpTracePosMap 2` along `depthTwoEquivFinOpTwo B h2 hf`.
 - Concrete witness of strictly positive causal asymmetry on `diamond6Model θ hθ`.
@@ -97,6 +101,157 @@ theorem finOpTracePosMap_aut_inv {n : ℕ} [NeZero n] (Φ : FinOp n ≃⋆ₐ[�
     change finOpTracePosMap n (Φ (A * B)) = finOpTracePosMap n (Φ (B * A))
     rw [map_mul Φ, map_mul Φ, finOpTracePosMap_tracial]
   exact finOp_tracial_unique f h1 htr T
+
+/-- Every `BoundedSystem` algebra `B.Alg` at any causal depth is `*-algebra`-isomorphic to `FinOp n`
+for some `n ≥ 1`. -/
+theorem exists_starAlgEquiv_finOp (B : BoundedSystem.{u}) :
+    ∃ n : ℕ, 0 < n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n) := by
+  rcases B.exists_matrixUnits with ⟨n, hn, E, hstar, hmul, hsum, hne, hspan⟩
+  let Φ : FinOp n →⋆ₐ[ℂ] B.Alg :=
+    { toFun := fun T ↦ ∑ i : Fin n, ∑ j : Fin n, ⟪stdBasis n i, T (stdBasis n j)⟫_ℂ • E i j
+      map_one' := by
+        have h1 : ∀ i j : Fin n, ⟪stdBasis n i, (1 : FinOp n) (stdBasis n j)⟫_ℂ =
+            if i = j then 1 else 0 := fun i j ↦ by
+          change ⟪stdBasis n i, stdBasis n j⟫_ℂ = _
+          exact inner_stdBasis n i j
+        simp only [h1]
+        have hrow : ∀ i : Fin n,
+            ∑ j : Fin n, (if i = j then (1 : ℂ) else 0) • E i j = E i i := by
+          intro i
+          rw [Finset.sum_eq_single i]
+          · simp
+          · intro j _ hji; rw [ite_eq_right (Ne.symm hji), zero_smul]
+          · intro hmem; exact absurd (Finset.mem_univ i) hmem
+        simp only [hrow, hsum]
+      map_mul' := fun S T ↦ by
+        have hcomp : ∀ i l : Fin n,
+            ⟪stdBasis n i, (S * T) (stdBasis n l)⟫_ℂ =
+              ∑ k : Fin n, ⟪stdBasis n i, S (stdBasis n k)⟫_ℂ *
+                ⟪stdBasis n k, T (stdBasis n l)⟫_ℂ := by
+          intro i l
+          have hTl : T (stdBasis n l) =
+              ∑ k : Fin n, ⟪stdBasis n k, T (stdBasis n l)⟫_ℂ • stdBasis n k := by
+            conv_lhs => rw [finOp_eq_sum_matUnit T]
+            rw [FunLike.coe_sum, Finset.sum_apply]
+            refine Finset.sum_congr rfl fun k _ ↦ ?_
+            rw [FunLike.coe_sum, Finset.sum_apply, Finset.sum_eq_single l]
+            · simp [matUnit_basis]
+            · intro j _ hjl; simp [matUnit_basis, hjl]
+            · intro hmem; exact absurd (Finset.mem_univ l) hmem
+          change ⟪stdBasis n i, S (T (stdBasis n l))⟫_ℂ = _
+          conv_lhs => rw [hTl]
+          rw [map_sum, inner_sum]
+          refine Finset.sum_congr rfl fun k _ ↦ ?_
+          rw [map_smul, inner_smul_right, mul_comm]
+        rw [Finset.sum_mul]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [Finset.sum_mul]
+        have hmid : ∀ j : Fin n,
+            (⟪stdBasis n i, S (stdBasis n j)⟫_ℂ • E i j) *
+              (∑ k : Fin n, ∑ l : Fin n, ⟪stdBasis n k, T (stdBasis n l)⟫_ℂ • E k l) =
+            ∑ l : Fin n, (⟪stdBasis n i, S (stdBasis n j)⟫_ℂ *
+              ⟪stdBasis n j, T (stdBasis n l)⟫_ℂ) • E i l := by
+          intro j
+          rw [Finset.mul_sum, Finset.sum_eq_single j]
+          · rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun l _ ↦ ?_
+            rw [smul_mul_assoc, mul_smul_comm, smul_smul, hmul, ite_eq_left rfl]
+          · intro k _ hkj
+            rw [Finset.mul_sum]
+            refine Finset.sum_eq_zero fun l _ ↦ ?_
+            rw [smul_mul_assoc, mul_smul_comm, hmul, ite_eq_right (Ne.symm hkj), smul_zero,
+              smul_zero]
+          · intro hmem; exact absurd (Finset.mem_univ j) hmem
+        simp only [hmid, hcomp]
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun l _ ↦ ?_
+        rw [Finset.sum_smul]
+      map_zero' := by simp
+      map_add' := fun S T ↦ by
+        simp only [add_apply, inner_add_right, add_smul, Finset.sum_add_distrib]
+      commutes' := fun c ↦ by
+        have h1 : ∀ i j : Fin n,
+            ⟪stdBasis n i, (algebraMap ℂ (FinOp n) c) (stdBasis n j)⟫_ℂ =
+              if i = j then c else 0 := by
+          intro i j
+          rw [Algebra.algebraMap_eq_smul_one]
+          change ⟪stdBasis n i, c • stdBasis n j⟫_ℂ = _
+          rw [inner_smul_right, inner_stdBasis]
+          split_ifs <;> simp
+        simp only [h1]
+        have hrow : ∀ i : Fin n,
+            ∑ j : Fin n, (if i = j then c else 0) • E i j = c • E i i := by
+          intro i
+          rw [Finset.sum_eq_single i]
+          · simp
+          · intro j _ hji; rw [ite_eq_right (Ne.symm hji), zero_smul]
+          · intro hmem; exact absurd (Finset.mem_univ i) hmem
+        simp only [hrow, ← Finset.smul_sum, hsum, Algebra.algebraMap_eq_smul_one]
+      map_star' := fun T ↦ by
+        simp only [star_sum]
+        conv_rhs => rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        refine Finset.sum_congr rfl fun j _ ↦ ?_
+        rw [star_smul, hstar j i]
+        congr 1
+        change ⟪stdBasis n i, (ContinuousLinearMap.adjoint T) (stdBasis n j)⟫_ℂ =
+          star ⟪stdBasis n j, T (stdBasis n i)⟫_ℂ
+        rw [ContinuousLinearMap.adjoint_inner_right, Complex.star_def, inner_conj_symm] }
+  have hΦ_mat : ∀ i j : Fin n, Φ (matUnit n i j) = E i j := by
+    intro i j
+    change ∑ a : Fin n, ∑ b : Fin n,
+      ⟪stdBasis n a, matUnit n i j (stdBasis n b)⟫_ℂ • E a b = E i j
+    rw [Finset.sum_eq_single i]
+    · rw [Finset.sum_eq_single j]
+      · rw [matUnit_basis, ite_eq_left rfl, inner_stdBasis, ite_eq_left rfl, one_smul]
+      · intro b _ hbj
+        rw [matUnit_basis, ite_eq_right (Ne.symm hbj), inner_zero_right, zero_smul]
+      · intro hmem; exact absurd (Finset.mem_univ j) hmem
+    · intro a _ hai
+      refine Finset.sum_eq_zero fun b _ ↦ ?_
+      rw [matUnit_basis]
+      split_ifs
+      · rw [inner_stdBasis, ite_eq_right hai, zero_smul]
+      · rw [inner_zero_right, zero_smul]
+    · intro hmem; exact absurd (Finset.mem_univ i) hmem
+  have hinj : Function.Injective Φ := by
+    intro S T hST
+    have hdiff : Φ (S - T) = 0 := by rw [map_sub, hST, sub_self]
+    have hcoeff : ∀ i0 j0 : Fin n, ⟪stdBasis n i0, (S - T) (stdBasis n j0)⟫_ℂ = 0 := by
+      intro i0 j0
+      have h0 : E i0 i0 * Φ (S - T) * E j0 j0 = 0 := by rw [hdiff, mul_zero, zero_mul]
+      change E i0 i0 *
+          (∑ i : Fin n, ∑ j : Fin n, ⟪stdBasis n i, (S - T) (stdBasis n j)⟫_ℂ • E i j) *
+          E j0 j0 = 0 at h0
+      rw [Finset.mul_sum, Finset.sum_mul, Finset.sum_eq_single i0] at h0
+      · rw [Finset.mul_sum, Finset.sum_mul, Finset.sum_eq_single j0] at h0
+        · rw [mul_smul_comm, smul_mul_assoc, hmul, ite_eq_left rfl, hmul, ite_eq_left rfl] at h0
+          exact (smul_eq_zero.mp h0).resolve_right (hne i0 j0)
+        · intro j _ hne_j
+          rw [mul_smul_comm, smul_mul_assoc, hmul, ite_eq_left rfl, hmul,
+            ite_eq_right hne_j, smul_zero]
+        · intro hmem; exact absurd (Finset.mem_univ j0) hmem
+      · intro i _ hne_i
+        rw [Finset.mul_sum, Finset.sum_mul]
+        refine Finset.sum_eq_zero fun j _ ↦ ?_
+        rw [mul_smul_comm, smul_mul_assoc, hmul, ite_eq_right (Ne.symm hne_i), zero_mul, smul_zero]
+      · intro hmem; exact absurd (Finset.mem_univ i0) hmem
+    have hST0 : S - T = 0 := by
+      rw [finOp_eq_sum_matUnit (S - T)]
+      refine Finset.sum_eq_zero fun i _ ↦ Finset.sum_eq_zero fun j _ ↦ ?_
+      rw [hcoeff i j, zero_smul]
+    exact sub_eq_zero.mp hST0
+  have hsurj : Function.Surjective Φ := by
+    intro x
+    rcases hspan x with ⟨c, hcx⟩
+    refine ⟨∑ i : Fin n, ∑ j : Fin n, c i j • matUnit n i j, ?_⟩
+    rw [map_sum]
+    rw [hcx]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
+    rw [map_smul, hΦ_mat i j]
+  exact ⟨n, hn, ⟨(StarAlgEquiv.ofBijective Φ ⟨hinj, hsurj⟩).symm⟩⟩
 
 /-- At depth 2, `B.tracial` coincides with the pullback of `finOpTracePosMap 2` along
 `depthTwoEquivFinOpTwo B h2 hf`. -/
