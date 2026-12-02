@@ -10,7 +10,7 @@ systems `delayedDiamondModel m θ hθ : BoundedSystem.{0}` on `FinOp (2 * m + 4)
 
 - Layer `0` has a single sink `e₀`; interior layers `r + 1` (`0 ≤ r ≤ m`) carry a rank-2 parallel
   bridge `(e_{2r+1}, e_{2r+2})`; layer `m + 2` has a single source `e_{2m+3}`.
-- Every power `W ^ k` for `1 ≤ k ≤ m + 1` is an exact partial isometry (`‖W ^ k‖ = 1`,
+- Every power `W ^ k` for `1 ≤ k ≤ m + 1` is a partial isometry (`‖W ^ k‖ = 1`,
   `survivalRatio k = 1`, `branchingRate k = 0`), while `W ^ (m + 2) = cos θ • E_{0, 2m+3}`
   (`survivalRatio (m + 2) = cos θ ^ 2 < 1`, `branchingRate (m + 2) = -2 * log (cos θ) > 0`) and
   `W ^ (m + 3) = 0`.
@@ -561,7 +561,7 @@ private theorem star_delayedDiamondOp_pow_succ_apply_zero (m : ℕ) (θ : ℝ) (
     · rw [dite_eq_left (by omega), dite_eq_left hkeq]
     · rw [dite_eq_right (by omega), dite_eq_right hkeq]
 
-/-- Every power `W ^ (k + 1)` with `k ≤ m` is an exact partial isometry (`‖W ^ (k + 1)‖ = 1`). -/
+/-- Every power `W ^ (k + 1)` with `k ≤ m` is a partial isometry (`‖W ^ (k + 1)‖ = 1`). -/
 theorem delayedDiamondOp_pow_succ_partial_isometry (m : ℕ) (θ : ℝ) {k : ℕ} (hk : k ≤ m) :
     delayedDiamondOp m θ ^ (k + 1) * star (delayedDiamondOp m θ ^ (k + 1)) *
       delayedDiamondOp m θ ^ (k + 1) = delayedDiamondOp m θ ^ (k + 1) := by

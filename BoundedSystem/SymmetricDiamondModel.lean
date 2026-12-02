@@ -11,7 +11,7 @@ This module constructs the 6-node depth-4 symmetric diamond Level-2 quantum-mixi
   `e₅`.
 - Generator `diamondOp θ = E₀₁ + E₁₃ + E₂₄ + cos θ • E₃₅ + sin θ • E₄₅`, with rank-2 middle bridge,
   `‖W‖ = 1`, `‖W ^ 2‖ = 1`, `‖W ^ 3‖ = cos θ`, and `W ^ 4 = 0`.
-- Exact causal depth `(diamond6Model θ hθ).causalDepth = 4`.
+- Causal depth `(diamond6Model θ hθ).causalDepth = 4`.
 - Delayed higher-order quantum mixing where `Commute (sourceProj 1) (targetProj 1)` holds and
   `branchingFraction = 0` (`survivalRatio 2 = 1`, `branchingRate 2 = 0`), yet
   `¬ Commute (sourceProj 1) (targetProj 2)` and `survivalRatio 3 = Real.cos θ ^ 2 < 1`, witnessing

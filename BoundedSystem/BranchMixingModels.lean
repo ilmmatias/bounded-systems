@@ -14,9 +14,9 @@ quantum-mixing bounded systems `branchingMixingModel m hm θ hθ : BoundedSystem
   pair `(e_{2r+1}, e_{2r+2})`; layer `m + 1` has a single source `e_{2m+1}`.
 - `branchingOp m hm θ` is a partial isometry (`‖W‖ = 1`) whose `k`-th power (`1 ≤ k ≤ m + 1`) is a
   scaled partial isometry of uniform norm `(sin θ) ^ (k - 1)`, with `W ^ (m + 2) = 0`.
-- Exact causal depth `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`.
-- Non-commutativity `¬ Commute (sourceProj 1) (targetProj 1)` for every
-  `m ≥ 1` and `θ ∈ (0, π / 2)`, giving irreducible Level-2 witnesses at `N = 6, 8, 10, ...`.
+- Causal depth `(branchingMixingModel m hm θ hθ).causalDepth = m + 2`.
+- Non-commutativity `¬ Commute (sourceProj 1) (targetProj 1)` for every `m ≥ 1` and
+  `θ ∈ (0, π / 2)`, giving irreducible Level-2 witnesses at `N = 6, 8, 10, ...`.
 -/
 
 @[expose] public section

@@ -11,9 +11,8 @@ every `n ≥ 1` on `FinOp n`, proving non-vacuity of Axioms 1–5 at arbitrary c
 - `chainModel n` satisfying all `BoundedSystem` axioms (`flipAut` via index reversal, `signAut` via
   alternating signs, `uniform_scale`, `power_scaled_partial_isometry`, `trivial_center`,
   `generated`, and `acyclic`).
-- Exact causal depth `(chainModel n).causalDepth = n` for every `n ≥ 1`, yielding explicit
-  nontrivial witnesses at `n = 2` (`qubitModel`), `n = 5` (`chain5Model`), and `n = 6`
-  (`chain6Model`).
+- Causal depth `(chainModel n).causalDepth = n` for every `n ≥ 1`, yielding explicit nontrivial
+  witnesses at `n = 2` (`qubitModel`), `n = 5` (`chain5Model`), and `n = 6` (`chain6Model`).
 -/
 
 @[expose] public section

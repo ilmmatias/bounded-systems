@@ -8,8 +8,8 @@ This module proves strict algebraic causal cutoffs, causal-horizon locality, and
 step-distance inside a single closed `BoundedSystem` `B`:
 
 - Adjoint commutator operator `adOp H X = H * X - X * H`, iterated norm bounds, Klein-4 symmetry
-  of `adOp`, and exact commutator cutoff `(adOp B.fwd ^ (2 * B.causalDepth - 1)) X = 0` (strict
-  causality, stronger than exponential-tail Lieb-Robinson bounds).
+  of `adOp`, and commutator cutoff `(adOp B.fwd ^ (2 * B.causalDepth - 1)) X = 0` (strict causality,
+  stronger than exponential-tail Lieb-Robinson bounds).
 - Disjointly localized observables on `B.pastLayerNet` and `B.futureLayerNet` commute and remain
   invariant under localized Heisenberg dynamics.
 - Intrinsic causal coupling `B.causallyCoupled k I J`, causal step-distance
@@ -203,12 +203,12 @@ theorem norm_heisenbergEvol_sub_le (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) 
     _ = ‖X‖ + ‖X‖ := by rw [B.norm_heisenbergEvol]
     _ = 2 * ‖X‖ := by ring
 
-/-- Non-trivial communication (`B.fwd ≠ 0`) forces non-vanishing commutator derivation between the
-internal generators `B.symGen` and `B.fluxGen`. -/
-theorem adOp_symGen_fluxGen_ne_zero (hf : B.fwd ≠ 0) : adOp B.symGen B.fluxGen ≠ 0 := by
-  intro h0
-  rw [adOp_apply, sub_eq_zero] at h0
-  exact B.not_commute_symGen_fluxGen_of_fwd_ne_zero hf h0
+/-- Non-vanishing commutator derivation between `B.symGen` and `B.fluxGen` is equivalent to
+non-commutativity of `B.Alg`. -/
+theorem adOp_symGen_fluxGen_ne_zero_iff :
+    adOp B.symGen B.fluxGen ≠ 0 ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [← B.not_commute_symGen_fluxGen_iff, ne_eq, adOp_apply, sub_eq_zero]
+  rfl
 
 /-- `(adOp B.fwd)^(2 * B.causalDepth - 1) = 0`. -/
 theorem adOp_fwd_pow_causalDepth (X : B.Alg) :

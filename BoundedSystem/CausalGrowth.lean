@@ -9,12 +9,12 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 /-!
 This module derives the causal growth and branching mechanism of a `BoundedSystem` `B`:
 
-- Every non-trivial `B : BoundedSystem` (`B.fwd ≠ 0`) has non-vanishing initial sink and source
-  layers (`B.pastLayerProj 0 ≠ 0`, `B.futureLayerProj 0 ≠ 0`), together with the two-sided
-  exponential amplitude envelope `c ^ k ≤ ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k` for `k < B.causalDepth`.
+- Every `B : BoundedSystem` has non-vanishing initial sink and source layers
+  (`B.pastLayerProj 0 ≠ 0`, `B.futureLayerProj 0 ≠ 0`), together with the two-sided exponential
+  amplitude envelope `c ^ k ≤ ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k` for `k < B.causalDepth`.
 - Intrinsic causal-horizon filtration `B.pastHorizon k := B.pastLayerNet.region (range k)` forms a
   monotone filtration from `B.pastHorizon 0 = ⊥` to `B.pastHorizon B.causalDepth = ⊤`, with strict
-  initial growth `B.pastHorizon 0 < B.pastHorizon 1` whenever `B.fwd ≠ 0`.
+  initial growth `B.pastHorizon 0 < B.pastHorizon 1` equivalent to non-commutativity of `B.Alg`.
 - Orthogonal step-splitting (`fwd_step_orthogonal_split`) and 2-step branching fraction
   `B.branchingFraction = 1 - ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 ∈ [0, 1]`.
 - Multi-step survival ratio `B.survivalRatio k = ‖B.fwd ^ k‖ ^ 2 / ‖B.fwd‖ ^ (2 * k) ∈ [0, 1]`
@@ -32,56 +32,59 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- No non-trivial bounded system can have `B.sourceProj 1 = 1` (otherwise `B.fwd` would be a scaled
-isometry, contradicting nilpotency at `B.causalDepth`). -/
-theorem sourceProj_one_ne_one_of_fwd_ne_zero (hf : B.fwd ≠ 0) : B.sourceProj 1 ≠ 1 := by
+/-- No bounded system can have `B.sourceProj 1 = 1` (otherwise `B.fwd` would be a scaled isometry,
+contradicting nilpotency at `B.causalDepth`). -/
+theorem sourceProj_one_ne_one : B.sourceProj 1 ≠ 1 := by
   intro h1
-  have hnorm : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-  have hsq : ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ≠ 0 :=
-    Complex.ofReal_ne_zero.mpr (pow_ne_zero 2 hnorm)
-  have hbf : B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
-    have hsp : (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.bwd * B.fwd) = 1 := by
-      simpa [sourceProj] using h1
-    have hmul := congrArg (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ·) hsp
-    rw [smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (pow_ne_zero 2 hnorm),
-      Complex.ofReal_one, one_smul] at hmul
-    exact hmul
-  have hpow : ∀ k : ℕ, B.bwd ^ k * B.fwd ^ k = (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ k) • (1 : B.Alg) := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      calc
-        B.bwd ^ (k + 1) * B.fwd ^ (k + 1)
-          = B.bwd ^ k * (B.bwd * B.fwd) * B.fwd ^ k := by
-              rw [pow_succ, pow_succ']; simp only [mul_assoc]
-        _ = B.bwd ^ k * (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg)) * B.fwd ^ k := by rw [hbf]
-        _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd ^ k * B.fwd ^ k) := by
-              rw [mul_smul_comm, mul_one, smul_mul_assoc]
-        _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ((((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ k) • (1 : B.Alg)) := by
-              rw [ih]
-        _ = (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ (k + 1)) • (1 : B.Alg) := by
-              rw [smul_smul, ← pow_succ']
-  have hd := hpow B.causalDepth
-  rw [B.fwd_pow_causalDepth, mul_zero] at hd
-  have hzero : (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ B.causalDepth) • (1 : B.Alg) = 0 := hd.symm
-  rcases smul_eq_zero.mp hzero with hc | h10
-  · exact pow_ne_zero B.causalDepth hsq hc
-  · exact one_ne_zero h10
+  by_cases hf : B.fwd = 0
+  · have hs0 : B.sourceProj 1 = 0 := by simp [sourceProj, hf]
+    rw [hs0] at h1
+    exact zero_ne_one h1
+  · have hnorm : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+    have hsq : ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (pow_ne_zero 2 hnorm)
+    have hbf : B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+      have hsp : (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.bwd * B.fwd) = 1 := by
+        simpa [sourceProj] using h1
+      have hmul := congrArg (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ·) hsp
+      rw [smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (pow_ne_zero 2 hnorm),
+        Complex.ofReal_one, one_smul] at hmul
+      exact hmul
+    have hpow : ∀ k : ℕ, B.bwd ^ k * B.fwd ^ k = (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ k) • (1 : B.Alg) := by
+      intro k
+      induction k with
+      | zero => simp
+      | succ k ih =>
+        calc
+          B.bwd ^ (k + 1) * B.fwd ^ (k + 1)
+            = B.bwd ^ k * (B.bwd * B.fwd) * B.fwd ^ k := by
+                rw [pow_succ, pow_succ']; simp only [mul_assoc]
+          _ = B.bwd ^ k * (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg)) * B.fwd ^ k := by rw [hbf]
+          _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd ^ k * B.fwd ^ k) := by
+                rw [mul_smul_comm, mul_one, smul_mul_assoc]
+          _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ((((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ k) • (1 : B.Alg)) := by
+                rw [ih]
+          _ = (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ (k + 1)) • (1 : B.Alg) := by
+                rw [smul_smul, ← pow_succ']
+    have hd := hpow B.causalDepth
+    rw [B.fwd_pow_causalDepth, mul_zero] at hd
+    have hzero : (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ^ B.causalDepth) • (1 : B.Alg) = 0 := hd.symm
+    rcases smul_eq_zero.mp hzero with hc | h10
+    · exact pow_ne_zero B.causalDepth hsq hc
+    · exact one_ne_zero h10
 
-/-- Every non-trivial bounded system has a non-empty past boundary slice `B.pastLayerProj 0 ≠ 0`. -/
-theorem pastLayerProj_zero_ne_zero (hf : B.fwd ≠ 0) : B.pastLayerProj 0 ≠ 0 := by
+/-- Every bounded system has a non-empty past boundary slice `B.pastLayerProj 0 ≠ 0`. -/
+theorem pastLayerProj_zero_ne_zero : B.pastLayerProj 0 ≠ 0 := by
   intro h0
   rw [pastLayerProj, B.sourceProj_zero, sub_eq_zero] at h0
-  exact B.sourceProj_one_ne_one_of_fwd_ne_zero hf h0.symm
+  exact B.sourceProj_one_ne_one h0.symm
 
-/-- Every non-trivial bounded system has a non-empty future boundary slice
-`B.futureLayerProj 0 ≠ 0`. -/
-theorem futureLayerProj_zero_ne_zero (hf : B.fwd ≠ 0) : B.futureLayerProj 0 ≠ 0 := by
+/-- Every bounded system has a non-empty future boundary slice `B.futureLayerProj 0 ≠ 0`. -/
+theorem futureLayerProj_zero_ne_zero : B.futureLayerProj 0 ≠ 0 := by
   intro h0
   have h1 := congrArg B.flipAut h0
   rw [B.flipAut_futureLayerProj 0, map_zero] at h1
-  exact B.pastLayerProj_zero_ne_zero hf h1
+  exact B.pastLayerProj_zero_ne_zero h1
 
 /-- Submultiplicative upper bound `‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k` for every `k : ℕ`. -/
 theorem norm_fwd_pow_le (k : ℕ) : ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k := by
@@ -89,8 +92,7 @@ theorem norm_fwd_pow_le (k : ℕ) : ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k := by
   | zero => simp
   | succ k => exact norm_pow_le' B.fwd (Nat.succ_pos k)
 
-/-- Exact two-sided exponential amplitude envelope on all active causal steps
-`k < B.causalDepth`. -/
+/-- Two-sided exponential amplitude envelope on all active causal steps `k < B.causalDepth`. -/
 theorem exists_exp_bounds_norm_fwd_pow :
     ∃ c : ℝ, 0 < c ∧ ∀ k : ℕ, k < B.causalDepth →
       c ^ k ≤ ‖B.fwd ^ k‖ ∧ ‖B.fwd ^ k‖ ≤ ‖B.fwd‖ ^ k := by
@@ -112,42 +114,54 @@ theorem pastHorizon_zero : B.pastHorizon 0 = ⊥ := by
 theorem pastHorizon_causalDepth : B.pastHorizon B.causalDepth = ⊤ :=
   B.pastLayerNet_range_causalDepth
 
-/-- In any non-trivial bounded system (`B.fwd ≠ 0`), the initial causal horizon grows strictly
-beyond the scalar algebra (`B.pastHorizon 0 < B.pastHorizon 1`). -/
-theorem pastHorizon_zero_lt_one (hf : B.fwd ≠ 0) : B.pastHorizon 0 < B.pastHorizon 1 := by
-  refine lt_of_le_of_ne (B.pastHorizon_mono (Nat.zero_le 1)) ?_
-  intro heq
-  have hmem1 : B.pastLayerProj 0 ∈ B.pastHorizon 1 := by
-    have hr : Finset.range 1 = {0} := by decide
-    rw [pastHorizon, hr]
-    exact B.pastLayerProj_mem_pastLayerNet 0
-  rw [← heq] at hmem1
-  have hloc : B.pastHorizon 0 = B.localizedSubalgebra 0 B.isProjection_zero := by
-    rw [pastHorizon, Finset.range_zero]
-    exact B.localizedSubalgebra_congr (B.isProjection_pastRegionProj ∅) B.isProjection_zero
-      B.pastRegionProj_empty
-  rw [hloc] at hmem1
-  rcases hmem1 with ⟨c, hc, _⟩
-  rw [sub_zero, one_mul] at hc
-  have hsq : B.pastLayerProj 0 * B.pastLayerProj 0 = B.pastLayerProj 0 :=
-    B.pastLayerProj_mul_self 0
-  rw [hc, smul_mul_smul_comm, mul_one] at hsq
-  have hzero : (c * c - c) • (1 : B.Alg) = 0 := by
-    rw [sub_smul, hsq, sub_self]
-  have hcc : c * c - c = 0 := (smul_eq_zero.mp hzero).resolve_right one_ne_zero
-  have h01 : c = 0 ∨ c = 1 := by
-    have hfac : c * (c - 1) = 0 := by linear_combination hcc
-    rcases mul_eq_zero.mp hfac with rfl | h1
-    · exact Or.inl rfl
-    · exact Or.inr (sub_eq_zero.mp h1)
-  rcases h01 with rfl | rfl
-  · rw [zero_smul] at hc
-    exact B.pastLayerProj_zero_ne_zero hf hc
-  · rw [one_smul, pastLayerProj, B.sourceProj_zero] at hc
-    have hs0 : B.sourceProj 1 = 0 := sub_eq_self.mp hc
-    have hmul := B.fwd_pow_mul_sourceProj 1
-    rw [pow_one, hs0, mul_zero] at hmul
-    exact hf hmul.symm
+/-- The initial causal horizon grows strictly beyond the scalar algebra
+(`B.pastHorizon 0 < B.pastHorizon 1`) if and only if `B.Alg` is non-commutative. -/
+theorem pastHorizon_zero_lt_one_iff :
+    B.pastHorizon 0 < B.pastHorizon 1 ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hlt
+    by_contra hall
+    push Not at hall
+    have htop0 : B.pastHorizon 0 = ⊤ := top_unique fun x _ ↦ by
+      rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+      exact (B.pastHorizon 0).smul_mem (B.pastHorizon 0).one_mem c
+    rw [htop0] at hlt
+    exact not_top_lt hlt
+  · intro hnc
+    have hf : B.fwd ≠ 0 := B.exists_not_commute_iff_fwd_ne_zero.mp hnc
+    refine lt_of_le_of_ne (B.pastHorizon_mono (Nat.zero_le 1)) ?_
+    intro heq
+    have hmem1 : B.pastLayerProj 0 ∈ B.pastHorizon 1 := by
+      have hr : Finset.range 1 = {0} := by decide
+      rw [pastHorizon, hr]
+      exact B.pastLayerProj_mem_pastLayerNet 0
+    rw [← heq] at hmem1
+    have hloc : B.pastHorizon 0 = B.localizedSubalgebra 0 B.isProjection_zero := by
+      rw [pastHorizon, Finset.range_zero]
+      exact B.localizedSubalgebra_congr (B.isProjection_pastRegionProj ∅) B.isProjection_zero
+        B.pastRegionProj_empty
+    rw [hloc] at hmem1
+    rcases hmem1 with ⟨c, hc, _⟩
+    rw [sub_zero, one_mul] at hc
+    have hsq : B.pastLayerProj 0 * B.pastLayerProj 0 = B.pastLayerProj 0 :=
+      B.pastLayerProj_mul_self 0
+    rw [hc, smul_mul_smul_comm, mul_one] at hsq
+    have hzero : (c * c - c) • (1 : B.Alg) = 0 := by
+      rw [sub_smul, hsq, sub_self]
+    have hcc : c * c - c = 0 := (smul_eq_zero.mp hzero).resolve_right one_ne_zero
+    have h01 : c = 0 ∨ c = 1 := by
+      have hfac : c * (c - 1) = 0 := by linear_combination hcc
+      rcases mul_eq_zero.mp hfac with rfl | h1
+      · exact Or.inl rfl
+      · exact Or.inr (sub_eq_zero.mp h1)
+    rcases h01 with rfl | rfl
+    · rw [zero_smul] at hc
+      exact B.pastLayerProj_zero_ne_zero hc
+    · rw [one_smul, pastLayerProj, B.sourceProj_zero] at hc
+      have hs0 : B.sourceProj 1 = 0 := sub_eq_self.mp hc
+      have hmul := B.fwd_pow_mul_sourceProj 1
+      rw [pow_one, hs0, mul_zero] at hmul
+      exact hf hmul.symm
 
 /-- `B.fwd` acting on the active subspace `P_{k+1}` splits orthogonally into its continuing piece
 inside `P_k` and its branching-off piece in `1 - P_k`. -/
@@ -198,23 +212,32 @@ theorem branchingFraction_le_one : B.branchingFraction ≤ 1 := by
   have hnn : 0 ≤ ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 := by positivity
   linarith
 
-theorem branchingFraction_eq_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
-    B.branchingFraction = 1 := by
+/-- `B.branchingFraction = 1` holds if and only if `B.Alg` satisfies Wagner's quadratic commutator
+identity. -/
+theorem branchingFraction_eq_one_iff :
+    B.branchingFraction = 1 ↔ ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z := by
+  rw [B.commute_sq_commutator_iff_fwd_sq_eq_zero]
   unfold branchingFraction
-  rw [h2, norm_zero, zero_pow (by norm_num), zero_div, sub_zero]
-
-theorem branchingFraction_lt_one_iff (hf : B.fwd ≠ 0) :
-    B.branchingFraction < 1 ↔ B.fwd ^ 2 ≠ 0 := by
-  unfold branchingFraction
-  have hpos : 0 < ‖B.fwd‖ ^ 4 := pow_pos (norm_pos_iff.mpr hf) 4
   constructor
-  · intro hlt h2
-    rw [h2, norm_zero, zero_pow (by norm_num), zero_div, sub_zero] at hlt
-    exact lt_irrefl 1 hlt
+  · intro h1
+    by_cases hf : B.fwd = 0
+    · simp [hf]
+    · have hpos : 0 < ‖B.fwd‖ ^ 4 := pow_pos (norm_pos_iff.mpr hf) 4
+      have hdiv0 : ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 = 0 := by linarith
+      have hnum0 : ‖B.fwd ^ 2‖ ^ 2 = 0 := (div_eq_zero_iff.mp hdiv0).resolve_right hpos.ne'
+      exact norm_eq_zero.mp (eq_zero_of_pow_eq_zero hnum0)
   · intro h2
-    have hnum : 0 < ‖B.fwd ^ 2‖ ^ 2 := sq_pos_of_pos (norm_pos_iff.mpr h2)
-    have hdiv : 0 < ‖B.fwd ^ 2‖ ^ 2 / ‖B.fwd‖ ^ 4 := div_pos hnum hpos
-    linarith
+    rw [h2, norm_zero, zero_pow (by norm_num), zero_div, sub_zero]
+
+/-- `B.branchingFraction < 1` holds if and only if `B.Alg` violates Wagner's quadratic commutator
+identity. -/
+theorem branchingFraction_lt_one_iff :
+    B.branchingFraction < 1 ↔ ∃ x y z : B.Alg, ¬ Commute ((x * y - y * x) ^ 2) z := by
+  have hlt : B.branchingFraction < 1 ↔ B.branchingFraction ≠ 1 :=
+    ⟨ne_of_lt, fun hne ↦ lt_of_le_of_ne B.branchingFraction_le_one hne⟩
+  rw [hlt, ne_eq, B.branchingFraction_eq_one_iff]
+  push Not
+  rfl
 
 /-- Every bounded system satisfies either `B.fwd ^ 2 = 0`, zero branching
 (`B.branchingFraction = 0`), or genuine quantum mixing
@@ -241,10 +264,17 @@ noncomputable def survivalRatio (k : ℕ) : ℝ :=
 theorem survivalRatio_zero : B.survivalRatio 0 = 1 := by
   simp [survivalRatio]
 
-theorem survivalRatio_one_of_fwd_ne_zero (hf : B.fwd ≠ 0) : B.survivalRatio 1 = 1 := by
+/-- `B.survivalRatio 1 = 1` holds if and only if `B.Alg` is non-commutative. -/
+theorem survivalRatio_one_eq_one_iff :
+    B.survivalRatio 1 = 1 ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
   unfold survivalRatio
-  have hpos : ‖B.fwd‖ ^ 2 ≠ 0 := pow_ne_zero 2 (norm_ne_zero_iff.mpr hf)
-  simpa [pow_one] using div_self hpos
+  constructor
+  · intro h1 hf
+    simp [hf] at h1
+  · intro hf
+    have hpos : ‖B.fwd‖ ^ 2 ≠ 0 := pow_ne_zero 2 (norm_ne_zero_iff.mpr hf)
+    simpa [pow_one] using div_self hpos
 
 theorem survivalRatio_two : B.survivalRatio 2 = 1 - B.branchingFraction := by
   unfold survivalRatio branchingFraction
@@ -288,8 +318,8 @@ theorem survivalRatio_eq_zero_of_causalDepth_le {k : ℕ} (hk : B.causalDepth �
   unfold survivalRatio
   rw [B.fwd_pow_eq_zero_of_causalDepth_le hk, norm_zero, zero_pow (by norm_num), zero_div]
 
-/-- Exact submultiplicativity of the multi-step survival ratio `σ_{j+k}(B) ≤ σ_j(B) * σ_k(B)` for
-all `j, k : ℕ`. -/
+/-- Submultiplicativity of the multi-step survival ratio `σ_{j+k}(B) ≤ σ_j(B) * σ_k(B)` for all
+`j, k : ℕ`. -/
 theorem survivalRatio_add_le (j k : ℕ) :
     B.survivalRatio (j + k) ≤ B.survivalRatio j * B.survivalRatio k := by
   rcases Nat.eq_zero_or_pos j with rfl | hj
@@ -364,8 +394,8 @@ theorem branchingRate_add_eq_of_commute_proj {j k : ℕ} (hjk : j + k < B.causal
   rw [B.survivalRatio_add_eq_of_commute_proj hjk hcomm, Real.log_mul hj.ne' hk.ne']
   ring
 
-/-- Strict superadditivity of `B.branchingRate` at `(j, k)` unconditionally forces
-non-commutativity of `B.sourceProj j` and `B.targetProj k`. -/
+/-- Strict superadditivity of `B.branchingRate` at `(j, k)` forces non-commutativity of
+`B.sourceProj j` and `B.targetProj k`. -/
 theorem not_commute_proj_of_branchingRate_lt {j k : ℕ} (hjk : j + k < B.causalDepth)
     (hlt : B.branchingRate j + B.branchingRate k < B.branchingRate (j + k)) :
     ¬ Commute (B.sourceProj j) (B.targetProj k) := by

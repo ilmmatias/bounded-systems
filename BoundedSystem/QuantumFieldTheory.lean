@@ -9,16 +9,16 @@ This module combines the previous theorems into a derivation of an algebraic and
 field theory inside any `BoundedSystem` `B`:
 
 - Using `B.exists_matrixUnits` and `B.trivial_center`, every non-zero orthogonal projection `P` has
-  trivial corner center, upgrading Einstein locality (`LocalNet`) to exact Haag duality
+  trivial corner center, upgrading Einstein locality (`LocalNet`) to Haag duality
   `algComplement (B.localizedSubalgebra P hP) = B.localizedSubalgebra (1 - P) hP.complement` and
-  unconditional bicommutant closure `algCompletion (B.localizedSubalgebra P hP) = ...` on every
-  causal region, while proving single-slice subalgebras alone cannot generate `⊤` when `B.fwd ≠ 0`.
+  bicommutant closure `algCompletion (B.localizedSubalgebra P hP) = ...` on every causal region,
+  while proving single-slice subalgebras alone cannot generate `⊤` when `B.fwd ≠ 0`.
 - Local unitary evolutions `B.unitaryEvol H t` remain inside `B.pastLayerNet.region I` whenever
   `H ∈ B.pastLayerNet.region I`, and spacelike (disjoint) local evolutions commute both at the
   unitary and Heisenberg automorphism levels.
 - Both the symmetric vacuum `B.tracial` and KMS state `B.propagatorState` have separating GNS cyclic
   vectors, closed directed vacuum loops vanish (`B.tracial (B.fwdPropagator z) = 1`), 2-point Green
-  functions satisfy exact Schwinger–Dyson equations, and the Pauli–Jordan causal propagator
+  functions satisfy Schwinger–Dyson equations, and the Pauli–Jordan causal propagator
   `B.causalPropagator z` vanishes between mutually causally uncoupled regions.
 - The combined `CT` automorphism `B.ctAut = B.flipAut.trans B.signAut` completes the Klein
   four-group, `B.signAut` acts strictly locally inside every region algebra
@@ -251,50 +251,61 @@ theorem algCompletion_futureLayerNet (I : Finset ℕ) :
       (B.futureLayerNet.region I : Set B.Alg) :=
   B.algCompletion_localizedSubalgebra (B.isProjection_futureRegionProj I)
 
-/-- Whenever `B.fwd ≠ 0`, the join of all single-layer algebras `B.pastLayerNet.region {k}` is
-strictly smaller than `⊤`. -/
-theorem iSup_singleton_pastLayerNet_ne_top (hf : B.fwd ≠ 0) :
-    (⨆ k : ℕ, B.pastLayerNet.region {k}) ≠ ⊤ := by
-  let D : StarSubalgebra ℂ B.Alg :=
-    { carrier := { x : B.Alg | B.pastPinch x = x }
-      mul_mem' := fun {a b} ha hb ↦ by
-        change B.pastPinch a = a at ha
-        change B.pastPinch b = b at hb
-        change B.pastPinch (a * b) = a * b
-        rw [B.pastPinch_eq_self_iff_commute] at ha hb ⊢
-        intro k
-        exact (ha k).mul_right (hb k)
-      one_mem' := B.pastPinch_one
-      add_mem' := fun {a b} ha hb ↦ by
-        change B.pastPinch (a + b) = a + b
-        rw [B.pastPinch_add, ha, hb]
-      zero_mem' := B.pastPinch_zero
-      algebraMap_mem' := fun c ↦ by
-        change B.pastPinch (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
-        rw [Algebra.algebraMap_eq_smul_one, B.pastPinch_smul, B.pastPinch_one]
-      star_mem' := fun {a} ha ↦ by
-        change B.pastPinch (star a) = star a
-        rw [B.pastPinch_star, ha] }
-  have hle : (⨆ k : ℕ, B.pastLayerNet.region {k}) ≤ D := by
-    refine iSup_le fun k x hx ↦ ?_
-    change B.pastPinch x = x
-    rw [B.pastPinch_eq_self_iff_commute]
-    intro j
-    by_cases hjk : j = k
-    · subst hjk
-      have hsingle : B.pastRegionProj {j} = B.pastLayerProj j := by
-        simp [pastRegionProj]
-      have hcomm := B.commute_of_mem_localizedSubalgebra (B.isProjection_pastRegionProj {j}) hx
-      rwa [hsingle] at hcomm
-    · have hdisj : Disjoint ({j} : Finset ℕ) ({k} : Finset ℕ) := by simp [hjk]
-      have hPj : B.pastLayerProj j ∈ B.pastLayerNet.region {j} :=
-        B.pastLayerProj_mem_pastLayerNet j
-      exact (B.pastLayerNet_isEinsteinLocal hdisj hPj x hx).symm
-  intro htop
-  have hfwd_mem : B.fwd ∈ D := hle (by rw [htop]; trivial)
-  change B.pastPinch B.fwd = B.fwd at hfwd_mem
-  rw [B.pastPinch_fwd] at hfwd_mem
-  exact hf hfwd_mem.symm
+/-- The join of all single-layer algebras `B.pastLayerNet.region {k}` is strictly smaller than `⊤`
+if and only if `B.Alg` is non-commutative. -/
+theorem iSup_singleton_pastLayerNet_ne_top_iff :
+    (⨆ k : ℕ, B.pastLayerNet.region {k}) ≠ ⊤ ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hne
+    by_contra hall
+    push Not at hall
+    apply hne
+    refine top_unique fun x _ ↦ ?_
+    rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+    exact (⨆ k : ℕ, B.pastLayerNet.region {k}).smul_mem
+      (⨆ k : ℕ, B.pastLayerNet.region {k}).one_mem c
+  · intro hnc
+    have hf : B.fwd ≠ 0 := B.exists_not_commute_iff_fwd_ne_zero.mp hnc
+    let D : StarSubalgebra ℂ B.Alg :=
+      { carrier := { x : B.Alg | B.pastPinch x = x }
+        mul_mem' := fun {a b} ha hb ↦ by
+          change B.pastPinch a = a at ha
+          change B.pastPinch b = b at hb
+          change B.pastPinch (a * b) = a * b
+          rw [B.pastPinch_eq_self_iff_commute] at ha hb ⊢
+          intro k
+          exact (ha k).mul_right (hb k)
+        one_mem' := B.pastPinch_one
+        add_mem' := fun {a b} ha hb ↦ by
+          change B.pastPinch (a + b) = a + b
+          rw [B.pastPinch_add, ha, hb]
+        zero_mem' := B.pastPinch_zero
+        algebraMap_mem' := fun c ↦ by
+          change B.pastPinch (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
+          rw [Algebra.algebraMap_eq_smul_one, B.pastPinch_smul, B.pastPinch_one]
+        star_mem' := fun {a} ha ↦ by
+          change B.pastPinch (star a) = star a
+          rw [B.pastPinch_star, ha] }
+    have hle : (⨆ k : ℕ, B.pastLayerNet.region {k}) ≤ D := by
+      refine iSup_le fun k x hx ↦ ?_
+      change B.pastPinch x = x
+      rw [B.pastPinch_eq_self_iff_commute]
+      intro j
+      by_cases hjk : j = k
+      · subst hjk
+        have hsingle : B.pastRegionProj {j} = B.pastLayerProj j := by
+          simp [pastRegionProj]
+        have hcomm := B.commute_of_mem_localizedSubalgebra (B.isProjection_pastRegionProj {j}) hx
+        rwa [hsingle] at hcomm
+      · have hdisj : Disjoint ({j} : Finset ℕ) ({k} : Finset ℕ) := by simp [hjk]
+        have hPj : B.pastLayerProj j ∈ B.pastLayerNet.region {j} :=
+          B.pastLayerProj_mem_pastLayerNet j
+        exact (B.pastLayerNet_isEinsteinLocal hdisj hPj x hx).symm
+    intro htop
+    have hfwd_mem : B.fwd ∈ D := hle (by rw [htop]; trivial)
+    change B.pastPinch B.fwd = B.fwd at hfwd_mem
+    rw [B.pastPinch_fwd] at hfwd_mem
+    exact hf hfwd_mem.symm
 
 /-- Any Hamiltonian localized in `B.pastLayerNet.region I` generates unitaries strictly inside
 `B.pastLayerNet.region I` at all times `t : ℝ` (via Haag bicommutant closure). -/
@@ -390,7 +401,7 @@ noncomputable def twoPointFwd (z : ℂ) (X Y : B.Alg) : ℂ :=
 noncomputable def kmsTwoPointFwd (z : ℂ) (X Y : B.Alg) : ℂ :=
   B.propagatorState (X * B.fwdPropagator z * Y)
 
-/-- Exact left Schwinger–Dyson equation for the symmetric-vacuum 2-point Green function. -/
+/-- Left Schwinger–Dyson equation for the symmetric-vacuum 2-point Green function. -/
 theorem twoPointFwd_schwinger_dyson (z : ℂ) (X Y : B.Alg) :
     B.twoPointFwd z X Y = B.tracial (X * Y) + z * B.twoPointFwd z (X * B.fwd) Y := by
   unfold twoPointFwd
@@ -398,7 +409,7 @@ theorem twoPointFwd_schwinger_dyson (z : ℂ) (X Y : B.Alg) :
   rw [mul_add, mul_one, add_mul, map_add, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul]
   simp only [mul_assoc]
 
-/-- Exact left Schwinger–Dyson equation for the KMS 2-point Green function. -/
+/-- Left Schwinger–Dyson equation for the KMS 2-point Green function. -/
 theorem kmsTwoPointFwd_schwinger_dyson (z : ℂ) (X Y : B.Alg) :
     B.kmsTwoPointFwd z X Y = B.propagatorState (X * Y) + z * B.kmsTwoPointFwd z (X * B.fwd) Y := by
   unfold kmsTwoPointFwd
@@ -647,7 +658,7 @@ private theorem card_fin_le_val (m k : ℕ) (hk : k ≤ m) :
           omega
       simpa using hinj
 
-/-- Exact finite-depth 2-point propagator susceptibility on `chainModel (n + 1)`. -/
+/-- Finite-depth 2-point propagator susceptibility on `chainModel (n + 1)`. -/
 theorem chainModel_tracial_propagator_susceptibility (n : ℕ) (z : ℂ) :
     ((chainModel (n + 1)).tracial
       (star ((chainModel (n + 1)).fwdPropagator z) *

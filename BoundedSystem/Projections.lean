@@ -79,12 +79,6 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-theorem commute_of_fwd_eq_zero (hf : B.fwd = 0) (P H : B.Alg) : Commute P H := by
-  rcases B.exists_smul_one_of_fwd_eq_zero hf P with ⟨cP, rfl⟩
-  rcases B.exists_smul_one_of_fwd_eq_zero hf H with ⟨cH, rfl⟩
-  change (cP • (1 : B.Alg)) * (cH • 1) = (cH • 1) * (cP • 1)
-  rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cP cH]
-
 /-- Any orthogonal projection `P : B.Alg` commuting with both `B.fwd` and `B.bwd` is trivial
 (`P = 0` or `P = 1`). -/
 theorem isProjection_eq_zero_or_one_of_commute_fwd_bwd {P : B.Alg} (hP : IsProjection P)

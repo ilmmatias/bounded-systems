@@ -329,9 +329,7 @@ theorem finOpTracePosMap_conj (n : ℕ) (U : FinOp n) (hU : U * U = 1) (T : FinO
     finOpTracePosMap n (U * T * U) = finOpTracePosMap n T := by
   rw [finOpTracePosMap_tracial, ← mul_assoc, hU, one_mul]
 
-/-- Every causal-depth-2 bounded system (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`) is `*-isomorphic` to
-`FinOp 2` (`M₂(ℂ)`). -/
-noncomputable def depthTwoEquivFinOpTwo (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 = 0)
+private noncomputable def depthTwoEquivFinOpTwoAux (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 = 0)
     (hf : B.fwd ≠ 0) : B.Alg ≃⋆ₐ[ℂ] FinOp 2 := by
   have hr_pos : 0 < ‖B.fwd‖ := norm_pos_iff.mpr hf
   have hr_ne : ‖B.fwd‖ ≠ 0 := hr_pos.ne'
@@ -342,7 +340,7 @@ noncomputable def depthTwoEquivFinOpTwo (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 
     have h := congrArg star hVV
     rwa [star_mul, star_zero] at h
   have hcar : star V * V + V * star V = 1 := by
-    have h := B.bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero h2
+    have h := B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.mpr h2
     have h1 : star V * V = (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.bwd * B.fwd) := by
       rw [star_smul, Complex.star_def, Complex.conj_ofReal, star_fwd, smul_mul_smul_comm,
         ← Complex.ofReal_mul, ← sq, inv_pow]
@@ -536,5 +534,71 @@ noncomputable def depthTwoEquivFinOpTwo (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 
     have hy : y ∈ S := by rw [htop]; trivial
     exact hy
   exact (StarAlgEquiv.ofBijective Φ ⟨hinj, hsurj⟩).symm
+
+/-- `B.Alg` is `*-isomorphic` to `FinOp 2` if and only if `B.Alg` is non-commutative and satisfies
+Wagner's quadratic commutator identity. -/
+theorem nonempty_starAlgEquiv_finOp_two_iff (B : BoundedSystem.{u}) :
+    Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp 2) ↔
+      (∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z) ∧ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · rintro ⟨e⟩
+    refine ⟨?_, ?_⟩
+    · intro x y z
+      have hfin : ∀ S T U : FinOp 2, Commute ((S * T - T * S) ^ 2) U := by
+        intro S T U
+        set a₁ := ⟪stdBasis 2 0, S (stdBasis 2 0)⟫_ℂ
+        set b₁ := ⟪stdBasis 2 0, S (stdBasis 2 1)⟫_ℂ
+        set c₁ := ⟪stdBasis 2 1, S (stdBasis 2 0)⟫_ℂ
+        set d₁ := ⟪stdBasis 2 1, S (stdBasis 2 1)⟫_ℂ
+        set a₂ := ⟪stdBasis 2 0, T (stdBasis 2 0)⟫_ℂ
+        set b₂ := ⟪stdBasis 2 0, T (stdBasis 2 1)⟫_ℂ
+        set c₂ := ⟪stdBasis 2 1, T (stdBasis 2 0)⟫_ℂ
+        set d₂ := ⟪stdBasis 2 1, T (stdBasis 2 1)⟫_ℂ
+        have hS : S = a₁ • matUnit 2 0 0 + b₁ • matUnit 2 0 1 +
+            c₁ • matUnit 2 1 0 + d₁ • matUnit 2 1 1 := by
+          conv_lhs => rw [finOp_eq_sum_matUnit S]
+          simp only [Fin.sum_univ_two, a₁, b₁, c₁, d₁]
+          abel
+        have hT : T = a₂ • matUnit 2 0 0 + b₂ • matUnit 2 0 1 +
+            c₂ • matUnit 2 1 0 + d₂ • matUnit 2 1 1 := by
+          conv_lhs => rw [finOp_eq_sum_matUnit T]
+          simp only [Fin.sum_univ_two, a₂, b₂, c₂, d₂]
+          abel
+        have hone : (1 : FinOp 2) = matUnit 2 0 0 + matUnit 2 1 1 := by
+          apply finOp_ext_basis
+          intro k
+          fin_cases k <;> simp [matUnit_basis]
+        let α : ℂ := b₁ * c₂ - c₁ * b₂
+        let β : ℂ := (a₁ - d₁) * b₂ - (a₂ - d₂) * b₁
+        let γ : ℂ := (d₁ - a₁) * c₂ - (d₂ - a₂) * c₁
+        have hcomm_eq : S * T - T * S =
+            α • matUnit 2 0 0 + β • matUnit 2 0 1 + γ • matUnit 2 1 0 + (-α) • matUnit 2 1 1 := by
+          rw [hS, hT]
+          simp only [add_mul, mul_add, smul_mul_smul_comm, matUnit_mul, Fin.reduceEq, ↓reduceIte,
+            smul_zero, add_zero, zero_add]
+          simp only [α, β, γ]
+          module
+        have hsq_eq : (S * T - T * S) ^ 2 = (α * α + β * γ) • (1 : FinOp 2) := by
+          rw [sq, hcomm_eq]
+          simp only [add_mul, mul_add, smul_mul_smul_comm, matUnit_mul, Fin.reduceEq, ↓reduceIte,
+            smul_zero, add_zero, zero_add, hone, smul_add]
+          module
+        rw [hsq_eq]
+        exact (Commute.one_left U).smul_left _
+      have hcomm := hfin (e x) (e y) (e z)
+      apply e.injective
+      change e ((x * y - y * x) ^ 2 * z) = e (z * (x * y - y * x) ^ 2)
+      simp only [map_mul, map_pow, map_sub]
+      exact hcomm.eq
+    · refine ⟨e.symm (matUnit 2 0 1), e.symm (matUnit 2 1 0), fun hcomm ↦ ?_⟩
+      have h := congrArg e hcomm.eq
+      simp only [map_mul, e.apply_symm_apply, matUnit_mul, ↓reduceIte] at h
+      have h0 := congrArg (fun f : FinOp 2 ↦ f (stdBasis 2 0)) h
+      simp only [matUnit_basis, ↓reduceIte, Fin.reduceEq] at h0
+      exact stdBasis_ne_zero 2 0 h0
+  · rintro ⟨hwag, hnc⟩
+    exact ⟨depthTwoEquivFinOpTwoAux B
+      (B.commute_sq_commutator_iff_fwd_sq_eq_zero.mp hwag)
+      (B.exists_not_commute_iff_fwd_ne_zero.mp hnc)⟩
 
 end BoundedSystem

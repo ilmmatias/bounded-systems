@@ -17,10 +17,11 @@ foundational algebraic consequences:
 - Causal-reversal symmetry `flipAut`, sign-flip symmetry `signAut`, uniform bond strength
   (`uniform_scale` and `power_scaled_partial_isometry`), trivial center, and acyclicity via an
   entire resolvent `∀ z : ℂ, IsUnit (1 - z • fwd)` (Axioms 3 and 5).
-- Nilpotency of `fwd` with intrinsic `causalDepth`, unconditional finite-dimensionality
-  (`FiniteDimensional ℂ B.Alg`), depth-2 CAR rigidity, impossibility of direct-product
-  decomposition (`IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂)`), and properness of the `signAut`-fixed and
-  `flipAut`-fixed subalgebras whenever `B.fwd ≠ 0`.
+- Nilpotency of `fwd` with intrinsic `causalDepth`, finite-dimensionality
+  (`FiniteDimensional ℂ B.Alg`), internal commutativity and quadratic-commutator characterizations
+  of depths 1&2, impossibility of direct-product decomposition (`IsEmpty (B.Alg ≃⋆ₐ[ℂ] A₁ × A₂)`),
+  and properness of the `signAut`-fixed and `flipAut`-fixed subalgebras equivalent to
+  non-commutativity of `B.Alg`.
 -/
 
 @[expose] public section
@@ -249,8 +250,7 @@ private def scalarStarSubalgebra : StarSubalgebra ℂ B.Alg where
     rintro _ ⟨c, rfl⟩
     exact ⟨star c, by rw [star_smul, star_one]⟩
 
-/-- When `B.fwd = 0`, every internal observable in `B.Alg` is a scalar multiple of `1`. -/
-theorem exists_smul_one_of_fwd_eq_zero (hf : B.fwd = 0) (x : B.Alg) :
+private theorem exists_smul_one_of_fwd_eq_zero_aux (hf : B.fwd = 0) (x : B.Alg) :
     ∃ c : ℂ, x = c • (1 : B.Alg) := by
   have hle_adjoin : StarAlgebra.adjoin ℂ ({B.fwd} : Set B.Alg) ≤ B.scalarStarSubalgebra := by
     rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff, hf]
@@ -274,6 +274,23 @@ theorem exists_smul_one_of_fwd_eq_zero (hf : B.fwd = 0) (x : B.Alg) :
     exact hle_elem hmem
   rcases hx with ⟨c, hc⟩
   exact ⟨c, hc.symm⟩
+
+/-- Every nilpotent self-adjoint observable in `B.Alg` vanishes. -/
+theorem eq_zero_of_isSelfAdjoint_of_pow_eq_zero {x : B.Alg} (hx : IsSelfAdjoint x)
+    {m : ℕ} (hm : x ^ m = 0) : x = 0 := by
+  have hnorm_pow : ∀ k : ℕ, ‖x ^ (2 ^ k)‖ = ‖x‖ ^ (2 ^ k) := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      have hsq : x ^ (2 ^ (k + 1)) = star (x ^ (2 ^ k)) * x ^ (2 ^ k) := by
+        rw [pow_succ, pow_mul, sq, (hx.pow (2 ^ k)).star_eq]
+      rw [hsq, CStarRing.norm_star_mul_self, ih, pow_succ, pow_mul, sq]
+  have hk : m ≤ 2 ^ m := le_of_lt Nat.lt_two_pow_self
+  have hpow0 : x ^ (2 ^ m) = 0 := by
+    rw [← Nat.add_sub_of_le hk, pow_add, hm, zero_mul]
+  have hnk : ‖x‖ ^ (2 ^ m) = 0 := by rw [← hnorm_pow m, hpow0, norm_zero]
+  exact norm_eq_zero.mp (eq_zero_of_pow_eq_zero hnk)
 
 /-- Axiom 5 implies `spectrum ℂ B.fwd ⊆ {0}` (quasinilpotency). -/
 theorem spectrum_fwd_subset_zero : spectrum ℂ B.fwd ⊆ ({0} : Set ℂ) := by
@@ -410,10 +427,45 @@ theorem commute_symGen_fluxGen_iff_fwd_eq_zero : Commute B.symGen B.fluxGen ↔ 
     rw [hs]
     exact Commute.zero_left _
 
-theorem not_commute_symGen_fluxGen_of_fwd_ne_zero (hne : B.fwd ≠ 0) :
-    ¬ Commute B.symGen B.fluxGen := by
-  intro h
-  exact hne (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp h)
+/-- `B.Alg` is commutative if and only if `B.fwd = 0`. -/
+theorem commute_all_iff_fwd_eq_zero : (∀ x y : B.Alg, Commute x y) ↔ B.fwd = 0 := by
+  constructor
+  · intro hcomm
+    exact B.commute_bwd_fwd_iff_fwd_eq_zero.mp (hcomm B.bwd B.fwd)
+  · intro hf x y
+    rcases B.exists_smul_one_of_fwd_eq_zero_aux hf x with ⟨cx, rfl⟩
+    rcases B.exists_smul_one_of_fwd_eq_zero_aux hf y with ⟨cy, rfl⟩
+    change (cx • (1 : B.Alg)) * (cy • 1) = (cy • 1) * (cx • 1)
+    rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cx cy]
+
+/-- `B.Alg` is non-commutative if and only if `B.fwd ≠ 0`. -/
+theorem exists_not_commute_iff_fwd_ne_zero : (∃ x y : B.Alg, ¬ Commute x y) ↔ B.fwd ≠ 0 := by
+  constructor
+  · rintro ⟨x, y, hnc⟩ hf
+    exact hnc (B.commute_all_iff_fwd_eq_zero.mpr hf x y)
+  · intro hf
+    by_contra hall
+    push Not at hall
+    exact hf (B.commute_all_iff_fwd_eq_zero.mp hall)
+
+/-- Every observable in `B.Alg` is a scalar multiple of `1` if and only if `B.Alg` is
+commutative. -/
+theorem exists_smul_one_iff_commute :
+    (∀ x : B.Alg, ∃ c : ℂ, x = c • (1 : B.Alg)) ↔ ∀ x y : B.Alg, Commute x y := by
+  constructor
+  · intro h x y
+    rcases h x with ⟨cx, rfl⟩
+    rcases h y with ⟨cy, rfl⟩
+    change (cx • (1 : B.Alg)) * (cy • 1) = (cy • 1) * (cx • 1)
+    rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cx cy]
+  · intro hcomm x
+    exact B.exists_smul_one_of_fwd_eq_zero_aux (B.commute_all_iff_fwd_eq_zero.mp hcomm) x
+
+/-- `B.symGen` and `B.fluxGen` fail to commute if and only if `B.Alg` is non-commutative. -/
+theorem not_commute_symGen_fluxGen_iff :
+    ¬ Commute B.symGen B.fluxGen ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  exact not_congr B.commute_symGen_fluxGen_iff_fwd_eq_zero
 
 /-- Any observable commuting with both `B.fwd` and `B.bwd` is central, hence a scalar multiple of
 `1`. -/
@@ -477,37 +529,310 @@ theorem scaled_partial_isometry :
   rw [pow_one, star_fwd] at h
   exact h
 
-/-- Whenever `B.fwd ^ 2 = 0`, the anticommutator equals `‖B.fwd‖² • 1`, ruling out multi-block or
-`c₀`-direct-sum constructions with distinct block weights. -/
-theorem bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
-    B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
-  have hsq : B.fwd * B.fwd = 0 := by rwa [sq] at h2
-  have hb2 : B.bwd * B.bwd = 0 := by
-    have h := congrArg star hsq
-    simpa [star_mul] using h
-  have hcf : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.fwd := by
-    change (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
-      B.fwd * (B.bwd * B.fwd + B.fwd * B.bwd)
-    rw [add_mul, mul_add, mul_assoc B.bwd, hsq, mul_zero, zero_add,
-      ← mul_assoc B.fwd B.fwd, hsq, zero_mul, add_zero, mul_assoc]
-  have hcb : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.bwd := by
-    change (B.bwd * B.fwd + B.fwd * B.bwd) * B.bwd =
-      B.bwd * (B.bwd * B.fwd + B.fwd * B.bwd)
-    rw [add_mul, mul_add, mul_assoc B.fwd, hb2, mul_zero, add_zero,
-      ← mul_assoc B.bwd B.bwd, hb2, zero_mul, zero_add, mul_assoc]
-  rcases B.exists_smul_one_of_commute_fwd_bwd hcf hcb with ⟨c, hc⟩
-  by_cases hf : B.fwd = 0
-  · simp [bwd, hf]
-  · have hmul : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd = c • B.fwd := by
-      rw [hc, smul_mul_assoc, one_mul]
-    have hlhs : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
-        ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd := by
-      rw [add_mul, mul_assoc B.bwd, hsq, mul_zero, zero_add, B.scaled_partial_isometry]
-    have heq : (c - ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)) • B.fwd = 0 := by
-      rw [sub_smul, ← hmul, hlhs, sub_self]
-    have hc_eq : c = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) :=
-      sub_eq_zero.mp ((smul_eq_zero.mp heq).resolve_right hf)
-    rwa [hc_eq] at hc
+/-- The CAR identity `B.bwd * B.fwd + B.fwd * B.bwd = ‖B.fwd‖² • 1` holds if and only if
+`B.fwd ^ 2 = 0`. -/
+theorem bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero :
+    B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) ↔ B.fwd ^ 2 = 0 := by
+  constructor
+  · intro hcar
+    by_cases hf : B.fwd = 0
+    · simp [hf]
+    · have hr : ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) ≠ 0 :=
+        Complex.ofReal_ne_zero.mpr (pow_ne_zero 2 (norm_ne_zero_iff.mpr hf))
+      have hmul := congrArg (· * B.fwd) hcar
+      rw [add_mul, B.scaled_partial_isometry, smul_mul_assoc, one_mul] at hmul
+      have hbf2 : B.bwd * B.fwd * B.fwd = 0 := add_eq_right.mp hmul
+      have hff : B.fwd * (B.bwd * B.fwd * B.fwd) = 0 := by rw [hbf2, mul_zero]
+      have hassoc : B.fwd * (B.bwd * B.fwd * B.fwd) = (B.fwd * B.bwd * B.fwd) * B.fwd := by
+        simp only [mul_assoc]
+      rw [hassoc, B.scaled_partial_isometry, smul_mul_assoc, ← sq] at hff
+      exact (smul_eq_zero.mp hff).resolve_left hr
+  · intro h2
+    have hsq : B.fwd * B.fwd = 0 := by rwa [sq] at h2
+    have hb2 : B.bwd * B.bwd = 0 := by
+      have h := congrArg star hsq
+      simpa [star_mul] using h
+    have hcf : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.fwd := by
+      change (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
+        B.fwd * (B.bwd * B.fwd + B.fwd * B.bwd)
+      rw [add_mul, mul_add, mul_assoc B.bwd, hsq, mul_zero, zero_add,
+        ← mul_assoc B.fwd B.fwd, hsq, zero_mul, add_zero, mul_assoc]
+    have hcb : Commute (B.bwd * B.fwd + B.fwd * B.bwd) B.bwd := by
+      change (B.bwd * B.fwd + B.fwd * B.bwd) * B.bwd =
+        B.bwd * (B.bwd * B.fwd + B.fwd * B.bwd)
+      rw [add_mul, mul_add, mul_assoc B.fwd, hb2, mul_zero, add_zero,
+        ← mul_assoc B.bwd B.bwd, hb2, zero_mul, zero_add, mul_assoc]
+    rcases B.exists_smul_one_of_commute_fwd_bwd hcf hcb with ⟨c, hc⟩
+    by_cases hf : B.fwd = 0
+    · simp [bwd, hf]
+    · have hmul : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd = c • B.fwd := by
+        rw [hc, smul_mul_assoc, one_mul]
+      have hlhs : (B.bwd * B.fwd + B.fwd * B.bwd) * B.fwd =
+          ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd := by
+        rw [add_mul, mul_assoc B.bwd, hsq, mul_zero, zero_add, B.scaled_partial_isometry]
+      have heq : (c - ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)) • B.fwd = 0 := by
+        rw [sub_smul, ← hmul, hlhs, sub_self]
+      have hc_eq : c = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) :=
+        sub_eq_zero.mp ((smul_eq_zero.mp heq).resolve_right hf)
+      rwa [hc_eq] at hc
+
+/-- Wagner's quadratic commutator identity holds internally on `B.Alg` if and only if
+`B.fwd ^ 2 = 0`. -/
+theorem commute_sq_commutator_iff_fwd_sq_eq_zero :
+    (∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z) ↔ B.fwd ^ 2 = 0 := by
+  constructor
+  · intro hwag
+    by_cases hf : B.fwd = 0
+    · simp [hf]
+    · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+      have hr2_ne : (‖B.fwd‖ ^ 2 : ℝ) ≠ 0 := pow_ne_zero 2 hr_ne
+      let invr : ℂ := (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ)
+      let P : B.Alg := invr • (B.bwd * B.fwd)
+      let Q : B.Alg := invr • (B.fwd * B.bwd)
+      have hinvr_mul : invr * ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) = 1 := by
+        simp only [invr, ← Complex.ofReal_mul, inv_mul_cancel₀ hr2_ne, Complex.ofReal_one]
+      have hP_sq : P * P = P := by
+        simp only [P, smul_mul_smul_comm]
+        have hbf : (B.bwd * B.fwd) * (B.bwd * B.fwd) =
+            ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd * B.fwd) := by
+          calc
+            (B.bwd * B.fwd) * (B.bwd * B.fwd) = B.bwd * (B.fwd * B.bwd * B.fwd) := by
+              simp only [mul_assoc]
+            _ = B.bwd * (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd) := by rw [B.scaled_partial_isometry]
+            _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.bwd * B.fwd) := by rw [mul_smul_comm]
+        rw [hbf, smul_smul, mul_assoc, hinvr_mul, mul_one]
+      have hQ_sq : Q * Q = Q := by
+        simp only [Q, smul_mul_smul_comm]
+        have hfb : (B.fwd * B.bwd) * (B.fwd * B.bwd) =
+            ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.fwd * B.bwd) := by
+          calc
+            (B.fwd * B.bwd) * (B.fwd * B.bwd) = (B.fwd * B.bwd * B.fwd) * B.bwd := by
+              simp only [mul_assoc]
+            _ = (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.fwd) * B.bwd := by rw [B.scaled_partial_isometry]
+            _ = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (B.fwd * B.bwd) := by rw [smul_mul_assoc]
+        rw [hfb, smul_smul, mul_assoc, hinvr_mul, mul_one]
+      have hP_star : star P = P := by
+        simp only [P, invr, star_smul, star_mul, star_fwd, star_bwd, Complex.star_def,
+          Complex.conj_ofReal]
+      have hQ_star : star Q = Q := by
+        simp only [Q, invr, star_smul, star_mul, star_fwd, star_bwd, Complex.star_def,
+          Complex.conj_ofReal]
+      have hQ_fwd : Q * B.fwd = B.fwd := by
+        simp only [Q, smul_mul_assoc, B.scaled_partial_isometry, smul_smul, hinvr_mul, one_smul]
+      have hcent : ∀ z : B.Alg, Commute ((Q - P) ^ 2) z := by
+        have hqp : (Q - P) ^ 2 = (invr * invr) • ((B.fwd * B.bwd - B.bwd * B.fwd) ^ 2) := by
+          simp only [Q, P, ← smul_sub, sq, smul_mul_smul_comm]
+        intro z
+        rw [hqp]
+        exact (hwag B.fwd B.bwd z).smul_left (invr * invr)
+      rcases B.trivial_center ((Q - P) ^ 2) hcent with ⟨c, hc⟩
+      have hd2 : 2 ≤ B.causalDepth := by
+        by_contra hlt
+        have hd1 : B.causalDepth = 1 := by have := B.one_le_causalDepth; omega
+        exact hf (B.causalDepth_eq_one_iff_fwd_eq_zero.mp hd1)
+      let A : B.Alg := B.fwd ^ (B.causalDepth - 1)
+      have hA_ne : A ≠ 0 := B.fwd_pow_ne_zero_of_lt_causalDepth (by omega)
+      have hQA : Q * A = A := by
+        have hdecomp : B.causalDepth - 1 = 1 + (B.causalDepth - 2) := by omega
+        change Q * B.fwd ^ (B.causalDepth - 1) = B.fwd ^ (B.causalDepth - 1)
+        rw [hdecomp, pow_add, pow_one, ← mul_assoc, hQ_fwd]
+      have hPA : P * A = 0 := by
+        have hfA : B.fwd * A = 0 := by
+          change B.fwd * B.fwd ^ (B.causalDepth - 1) = 0
+          rw [← pow_succ', show B.causalDepth - 1 + 1 = B.causalDepth by omega,
+            B.fwd_pow_causalDepth]
+        simp only [P, smul_mul_assoc, mul_assoc, hfA, mul_zero, smul_zero]
+      have hQPA : (Q - P) * A = A := by rw [sub_mul, hQA, hPA, sub_zero]
+      have hQP2A : (Q - P) ^ 2 * A = A := by rw [sq, mul_assoc, hQPA, hQPA]
+      have hcA : c • A = A := by
+        have h := congrArg (· * A) hc.symm
+        rw [hQP2A, smul_mul_assoc, one_mul] at h
+        exact h
+      have hc1 : c = 1 := by
+        have hsub : (c - 1) • A = 0 := by rw [sub_smul, one_smul, hcA, sub_self]
+        exact sub_eq_zero.mp ((smul_eq_zero.mp hsub).resolve_right hA_ne)
+      rw [hc1, one_smul] at hc
+      have hQP_exp : Q + P - Q * P - P * Q = 1 := by
+        calc
+          Q + P - Q * P - P * Q = (Q - P) ^ 2 := by
+            rw [sq, sub_mul, mul_sub, mul_sub, hQ_sq, hP_sq]
+            abel
+          _ = 1 := hc
+      have hPQP : P * Q * P = 0 := by
+        have h := congrArg (fun x ↦ P * x * P) hQP_exp
+        simp only [mul_sub, sub_mul, mul_add, add_mul, mul_one, mul_assoc] at h
+        rw [← mul_assoc P P (Q * P), hP_sq, hP_sq] at h
+        have h3 : P * (Q * P) = 0 := by
+          have h4 : P - P * (Q * P) = P := by
+            calc
+              P - P * (Q * P) = P * (Q * P) + P - P * (Q * P) - P * (Q * P) := by abel
+              _ = P := h
+          exact sub_eq_self.mp h4
+        simpa only [mul_assoc] using h3
+      have hQP0 : Q * P = 0 := by
+        have hst : star (Q * P) * (Q * P) = 0 := by
+          rw [star_mul, hP_star, hQ_star, mul_assoc, ← mul_assoc Q Q P, hQ_sq, ← mul_assoc, hPQP]
+        have hn : ‖Q * P‖ * ‖Q * P‖ = 0 := by
+          rw [← CStarRing.norm_star_mul_self, hst, norm_zero]
+        exact norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+      have hPQ0 : P * Q = 0 := by
+        have h := congrArg star hQP0
+        rwa [star_mul, hP_star, hQ_star, star_zero] at h
+      have hsum1 : P + Q = 1 := by
+        rw [hQP0, hPQ0, sub_zero, sub_zero, add_comm] at hQP_exp
+        exact hQP_exp
+      have hcar : B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+        have h := congrArg (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ·) hsum1
+        simp only [P, Q, ← smul_add, smul_smul] at h
+        rwa [mul_comm ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) invr, hinvr_mul, one_smul] at h
+      exact B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.mp hcar
+  · intro h2 x y z
+    by_cases hf : B.fwd = 0
+    · have hxy : x * y - y * x = 0 := sub_eq_zero.mpr (B.commute_all_iff_fwd_eq_zero.mpr hf x y)
+      rw [hxy, zero_pow (by norm_num)]
+      exact Commute.zero_left z
+    · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+      let V : B.Alg := ((‖B.fwd‖⁻¹ : ℝ) : ℂ) • B.fwd
+      have hVV : V * V = 0 := by rw [smul_mul_smul_comm, ← sq B.fwd, h2, smul_zero]
+      have hVsVs : star V * star V = 0 := by
+        have h := congrArg star hVV
+        rwa [star_mul, star_zero] at h
+      have hcar : star V * V + V * star V = 1 := by
+        have h := B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.mpr h2
+        have h1 : star V * V = (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.bwd * B.fwd) := by
+          rw [star_smul, Complex.star_def, Complex.conj_ofReal, star_fwd, smul_mul_smul_comm,
+            ← Complex.ofReal_mul, ← sq, inv_pow]
+        have h2' : V * star V = (((‖B.fwd‖ ^ 2 : ℝ)⁻¹ : ℝ) : ℂ) • (B.fwd * B.bwd) := by
+          rw [star_smul, Complex.star_def, Complex.conj_ofReal, star_fwd, smul_mul_smul_comm,
+            ← Complex.ofReal_mul, ← sq, inv_pow]
+        rw [h1, h2', ← smul_add, h, smul_smul, ← Complex.ofReal_mul,
+          inv_mul_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
+      let e00 : B.Alg := V * star V
+      let e11 : B.Alg := star V * V
+      have hV_e11 : V * e11 = V := by
+        have h := congrArg (V * ·) hcar
+        rw [mul_add, mul_one, ← mul_assoc V V (star V), hVV, zero_mul, add_zero] at h
+        exact h
+      have hVs_e00 : star V * e00 = star V := by
+        have h := congrArg (star V * ·) hcar
+        rw [mul_add, mul_one, ← mul_assoc (star V) (star V) V, hVsVs, zero_mul, zero_add] at h
+        exact h
+      have he00_V : e00 * V = V := by simpa only [e00, e11, mul_assoc] using hV_e11
+      have he11_Vs : e11 * star V = star V := by simpa only [e00, e11, mul_assoc] using hVs_e00
+      have he00_sq : e00 * e00 = e00 := by
+        change (V * star V) * (V * star V) = V * star V
+        rw [mul_assoc V (star V) (V * star V), ← mul_assoc (star V) V (star V)]
+        simpa only [e00, e11, mul_assoc] using congrArg (· * star V) hV_e11
+      have he11_sq : e11 * e11 = e11 := by
+        change (star V * V) * (star V * V) = star V * V
+        simpa only [e00, e11, mul_assoc] using congrArg (· * V) hVs_e00
+      have he00_e11 : e00 * e11 = 0 := by
+        change (V * star V) * (star V * V) = 0
+        rw [mul_assoc V (star V), ← mul_assoc (star V) (star V), hVsVs, zero_mul, mul_zero]
+      have he11_e00 : e11 * e00 = 0 := by
+        change (star V * V) * (V * star V) = 0
+        rw [mul_assoc (star V) V, ← mul_assoc V V, hVV, zero_mul, mul_zero]
+      have hV_e00 : V * e00 = 0 := by
+        change V * (V * star V) = 0
+        rw [← mul_assoc, hVV, zero_mul]
+      have he11_V : e11 * V = 0 := by
+        change (star V * V) * V = 0
+        rw [mul_assoc, hVV, mul_zero]
+      have hVs_e11 : star V * e11 = 0 := by
+        change star V * (star V * V) = 0
+        rw [← mul_assoc, hVsVs, zero_mul]
+      have he00_Vs : e00 * star V = 0 := by
+        change (V * star V) * star V = 0
+        rw [mul_assoc, hVsVs, mul_zero]
+      have hVVs : V * star V = e00 := rfl
+      have hVsV : star V * V = e11 := rfl
+      let S : StarSubalgebra ℂ B.Alg :=
+        { carrier := { w : B.Alg | ∃ a b c d : ℂ, w = a • e00 + b • V + c • star V + d • e11 }
+          mul_mem' := by
+            rintro _ _ ⟨a₁, b₁, c₁, d₁, rfl⟩ ⟨a₂, b₂, c₂, d₂, rfl⟩
+            refine ⟨a₁ * a₂ + b₁ * c₂, a₁ * b₂ + b₁ * d₂, c₁ * a₂ + d₁ * c₂, c₁ * b₂ + d₁ * d₂, ?_⟩
+            simp only [add_mul, mul_add, smul_mul_smul_comm, add_smul]
+            rw [he00_sq, he00_V, he00_Vs, he00_e11, hV_e00, hVV, hVVs, hV_e11,
+              hVs_e00, hVsV, hVsVs, hVs_e11, he11_e00, he11_V, he11_Vs, he11_sq]
+            simp only [smul_zero, add_zero, zero_add]
+            abel
+          one_mem' := ⟨1, 0, 0, 1, by simp [add_comm e00 e11, hcar, e00, e11]⟩
+          add_mem' := by
+            rintro _ _ ⟨a₁, b₁, c₁, d₁, rfl⟩ ⟨a₂, b₂, c₂, d₂, rfl⟩
+            refine ⟨a₁ + a₂, b₁ + b₂, c₁ + c₂, d₁ + d₂, ?_⟩
+            simp only [add_smul]
+            abel
+          zero_mem' := ⟨0, 0, 0, 0, by simp⟩
+          algebraMap_mem' := fun k ↦
+            ⟨k, 0, 0, k, by
+              rw [Algebra.algebraMap_eq_smul_one, zero_smul, zero_smul, add_zero, add_zero,
+                ← smul_add, add_comm e00 e11, hcar]⟩
+          star_mem' := by
+            rintro _ ⟨a, b, c, d, rfl⟩
+            refine ⟨star a, star c, star b, star d, ?_⟩
+            have hse00 : star e00 = e00 := by simp [e00]
+            have hse11 : star e11 = e11 := by simp [e11]
+            simp only [star_add, star_smul, hse00, hse11, star_star]
+            abel }
+      have hfwd_mem : B.fwd ∈ S := by
+        refine ⟨0, ((‖B.fwd‖ : ℝ) : ℂ), 0, 0, ?_⟩
+        simp only [V, zero_smul, zero_add, add_zero, smul_smul, ← Complex.ofReal_mul,
+          mul_inv_cancel₀ hr_ne, Complex.ofReal_one, one_smul]
+      have hspan : S.toSubalgebra.toSubmodule ≤
+          Submodule.span ℂ ({e00, V, star V, e11} : Set B.Alg) := by
+        rintro _ ⟨a, b, c, d, rfl⟩
+        refine Submodule.add_mem _ (Submodule.add_mem _ (Submodule.add_mem _ ?_ ?_) ?_) ?_
+        · exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+        · exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+        · exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+        · exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+      have hfd : FiniteDimensional ℂ (Submodule.span ℂ ({e00, V, star V, e11} : Set B.Alg)) :=
+        FiniteDimensional.span_of_finite ℂ (Set.toFinite _)
+      have hS_fin : FiniteDimensional ℂ S.toSubalgebra.toSubmodule :=
+        Submodule.finiteDimensional_of_le hspan
+      have hclosed : IsClosed (S : Set B.Alg) :=
+        Submodule.isClosed_of_finiteDimensional S.toSubalgebra.toSubmodule
+      have htop : S = ⊤ := top_unique (by
+        rw [← B.generated]
+        exact StarSubalgebra.topologicalClosure_minimal
+          (StarAlgebra.adjoin_le (Set.singleton_subset_iff.mpr hfwd_mem)) hclosed)
+      have hx : x ∈ S := by rw [htop]; trivial
+      have hy : y ∈ S := by rw [htop]; trivial
+      rcases hx with ⟨a₁, b₁, c₁, d₁, rfl⟩
+      rcases hy with ⟨a₂, b₂, c₂, d₂, rfl⟩
+      let α : ℂ := b₁ * c₂ - c₁ * b₂
+      let β : ℂ := (a₁ - d₁) * b₂ - (a₂ - d₂) * b₁
+      let γ : ℂ := (d₁ - a₁) * c₂ - (d₂ - a₂) * c₁
+      have hcomm_eq :
+          (a₁ • e00 + b₁ • V + c₁ • star V + d₁ • e11) *
+            (a₂ • e00 + b₂ • V + c₂ • star V + d₂ • e11) -
+          (a₂ • e00 + b₂ • V + c₂ • star V + d₂ • e11) *
+            (a₁ • e00 + b₁ • V + c₁ • star V + d₁ • e11) =
+          α • e00 + β • V + γ • star V + (-α) • e11 := by
+        simp only [add_mul, mul_add, smul_mul_smul_comm]
+        rw [he00_sq, he00_V, he00_Vs, he00_e11, hV_e00, hVV, hVVs, hV_e11,
+          hVs_e00, hVsV, hVsVs, hVs_e11, he11_e00, he11_V, he11_Vs, he11_sq]
+        simp only [smul_zero, add_zero, zero_add]
+        simp only [α, β, γ]
+        module
+      have hsq_eq : (α • e00 + β • V + γ • star V + (-α) • e11) ^ 2 =
+          (α * α + β * γ) • (1 : B.Alg) := by
+        rw [sq]
+        simp only [add_mul, mul_add, smul_mul_smul_comm]
+        rw [he00_sq, he00_V, he00_Vs, he00_e11, hV_e00, hVV, hVVs, hV_e11,
+          hVs_e00, hVsV, hVsVs, hVs_e11, he11_e00, he11_V, he11_Vs, he11_sq]
+        simp only [smul_zero, add_zero, zero_add, ← hcar, smul_add]
+        module
+      rw [hcomm_eq, hsq_eq]
+      exact (Commute.one_left z).smul_left (α * α + β * γ)
+
+/-- The CAR identity `B.bwd * B.fwd + B.fwd * B.bwd = ‖B.fwd‖² • 1` holds if and only if `B.Alg`
+satisfies Wagner's quadratic commutator identity. -/
+theorem bwd_mul_fwd_add_fwd_mul_bwd_iff :
+    B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) ↔
+      ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z :=
+  B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.trans
+    B.commute_sq_commutator_iff_fwd_sq_eq_zero.symm
 
 /-- Adjoint scaled partial-isometry law for every power `k`. -/
 theorem bwd_pow_mul_fwd_pow_mul_bwd_pow (k : ℕ) :
@@ -708,24 +1033,37 @@ def signFixedSubalgebra : StarSubalgebra ℂ B.Alg where
 theorem isClosed_signFixedSubalgebra : IsClosed (B.signFixedSubalgebra : Set B.Alg) :=
   isClosed_eq B.signAut_continuous continuous_id
 
-theorem fwd_not_mem_signFixedSubalgebra (hf : B.fwd ≠ 0) :
-    B.fwd ∉ B.signFixedSubalgebra := by
-  intro hmem
-  change B.signAut B.fwd = B.fwd at hmem
-  rw [B.signAut_fwd] at hmem
-  have h2 : (2 : ℂ) • B.fwd = 0 := by
-    rw [two_smul]
-    calc
-      B.fwd + B.fwd = -B.fwd + B.fwd := by rw [hmem]
-      _ = 0 := neg_add_cancel B.fwd
-  have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
-  rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
-  exact hf hinv
+theorem fwd_not_mem_signFixedSubalgebra_iff :
+    B.fwd ∉ B.signFixedSubalgebra ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hnot hf
+    exact hnot (by rw [hf]; exact B.signFixedSubalgebra.zero_mem)
+  · intro hf hmem
+    change B.signAut B.fwd = B.fwd at hmem
+    rw [B.signAut_fwd] at hmem
+    have h2 : (2 : ℂ) • B.fwd = 0 := by
+      rw [two_smul]
+      calc
+        B.fwd + B.fwd = -B.fwd + B.fwd := by rw [hmem]
+        _ = 0 := neg_add_cancel B.fwd
+    have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
+    rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
+    exact hf hinv
 
-theorem signFixedSubalgebra_ne_top (hf : B.fwd ≠ 0) : B.signFixedSubalgebra ≠ ⊤ := by
-  intro htop
-  have hmem : B.fwd ∈ B.signFixedSubalgebra := by rw [htop]; trivial
-  exact B.fwd_not_mem_signFixedSubalgebra hf hmem
+theorem signFixedSubalgebra_ne_top_iff :
+    B.signFixedSubalgebra ≠ ⊤ ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hne
+    by_contra hall
+    push Not at hall
+    apply hne
+    refine top_unique fun x _ ↦ ?_
+    rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+    exact B.signFixedSubalgebra.smul_mem B.signFixedSubalgebra.one_mem c
+  · intro hnc htop
+    have hmem : B.fwd ∈ B.signFixedSubalgebra := by rw [htop]; trivial
+    exact (B.fwd_not_mem_signFixedSubalgebra_iff.mpr hnc) hmem
 
 /-- Every even forward power `B.fwd ^ (2 * k)` generates a subalgebra trapped inside
 `B.signFixedSubalgebra`. -/
@@ -740,16 +1078,32 @@ theorem elemental_fwd_even_pow_le_signFixed (k : ℕ) :
     exact hmem
   exact StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_signFixedSubalgebra
 
-/-- Whenever `B.fwd ≠ 0`, no even power `B.fwd ^ (2 * k)` can generate `B.fwd` (or `⊤`). -/
-theorem fwd_not_mem_elemental_fwd_even_pow (hf : B.fwd ≠ 0) (k : ℕ) :
-    B.fwd ∉ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) := fun hmem ↦
-  B.fwd_not_mem_signFixedSubalgebra hf (B.elemental_fwd_even_pow_le_signFixed k hmem)
+/-- An even power `B.fwd ^ (2 * k)` fails to generate `B.fwd` if and only if `B.Alg` is
+non-commutative. -/
+theorem fwd_not_mem_elemental_fwd_even_pow_iff (k : ℕ) :
+    B.fwd ∉ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hnot
+    rw [B.exists_not_commute_iff_fwd_ne_zero]
+    intro hf
+    exact hnot (by rw [hf]; exact (StarAlgebra.elemental ℂ _).zero_mem)
+  · intro hnc hmem
+    exact (B.fwd_not_mem_signFixedSubalgebra_iff.mpr hnc)
+      (B.elemental_fwd_even_pow_le_signFixed k hmem)
 
-theorem elemental_fwd_even_pow_ne_top (hf : B.fwd ≠ 0) (k : ℕ) :
-    StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) ≠ ⊤ := by
-  intro htop
-  have hmem : B.fwd ∈ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) := by rw [htop]; trivial
-  exact B.fwd_not_mem_elemental_fwd_even_pow hf k hmem
+theorem elemental_fwd_even_pow_ne_top_iff (k : ℕ) :
+    StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) ≠ ⊤ ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hne
+    by_contra hall
+    push Not at hall
+    apply hne
+    refine top_unique fun x _ ↦ ?_
+    rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+    exact (StarAlgebra.elemental ℂ _).smul_mem (StarAlgebra.elemental ℂ _).one_mem c
+  · intro hnc htop
+    have hmem : B.fwd ∈ StarAlgebra.elemental ℂ (B.fwd ^ (2 * k)) := by rw [htop]; trivial
+    exact ((B.fwd_not_mem_elemental_fwd_even_pow_iff k).mpr hnc) hmem
 
 /-- Closed `*-subalgebra` of `flipAut`-invariant observables `{ x | B.flipAut x = x }`. -/
 def flipFixedSubalgebra : StarSubalgebra ℂ B.Alg where
@@ -772,22 +1126,27 @@ def flipFixedSubalgebra : StarSubalgebra ℂ B.Alg where
 theorem isClosed_flipFixedSubalgebra : IsClosed (B.flipFixedSubalgebra : Set B.Alg) :=
   isClosed_eq B.flipAut_continuous continuous_id
 
-theorem fluxGen_not_mem_flipFixedSubalgebra (hf : B.fwd ≠ 0) :
-    B.fluxGen ∉ B.flipFixedSubalgebra := by
-  intro hmem
-  change B.flipAut B.fluxGen = B.fluxGen at hmem
-  rw [B.flipAut_fluxGen] at hmem
-  have h2 : (2 : ℂ) • B.fluxGen = 0 := by
-    rw [two_smul]
-    calc
-      B.fluxGen + B.fluxGen = -B.fluxGen + B.fluxGen := by rw [hmem]
-      _ = 0 := neg_add_cancel B.fluxGen
-  have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
-  rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
-  have hcomm : Commute B.symGen B.fluxGen := by
-    rw [hinv]
-    exact Commute.zero_right _
-  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
+theorem fluxGen_not_mem_flipFixedSubalgebra_iff :
+    B.fluxGen ∉ B.flipFixedSubalgebra ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hnot hf
+    have hflux0 : B.fluxGen = 0 := by rw [fluxGen, bwd, hf, star_zero, sub_self, smul_zero]
+    exact hnot (by rw [hflux0]; exact B.flipFixedSubalgebra.zero_mem)
+  · intro hf hmem
+    change B.flipAut B.fluxGen = B.fluxGen at hmem
+    rw [B.flipAut_fluxGen] at hmem
+    have h2 : (2 : ℂ) • B.fluxGen = 0 := by
+      rw [two_smul]
+      calc
+        B.fluxGen + B.fluxGen = -B.fluxGen + B.fluxGen := by rw [hmem]
+        _ = 0 := neg_add_cancel B.fluxGen
+    have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
+    rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hinv
+    have hcomm : Commute B.symGen B.fluxGen := by
+      rw [hinv]
+      exact Commute.zero_right _
+    exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
 
 theorem elemental_symGen_le_flipFixed :
     StarAlgebra.elemental ℂ B.symGen ≤ B.flipFixedSubalgebra := by
@@ -797,17 +1156,32 @@ theorem elemental_symGen_le_flipFixed :
     exact hmem
   exact StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_flipFixedSubalgebra
 
-/-- Whenever `B.fwd ≠ 0`, the time-symmetric generator `B.symGen` alone cannot generate `B.fluxGen`
-(or `⊤`). -/
-theorem fluxGen_not_mem_elemental_symGen (hf : B.fwd ≠ 0) :
-    B.fluxGen ∉ StarAlgebra.elemental ℂ B.symGen := fun hmem ↦
-  B.fluxGen_not_mem_flipFixedSubalgebra hf (B.elemental_symGen_le_flipFixed hmem)
+/-- The time-symmetric generator `B.symGen` fails to generate `B.fluxGen` if and only if `B.Alg` is
+non-commutative. -/
+theorem fluxGen_not_mem_elemental_symGen_iff :
+    B.fluxGen ∉ StarAlgebra.elemental ℂ B.symGen ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hnot
+    rw [B.exists_not_commute_iff_fwd_ne_zero]
+    intro hf
+    have hflux0 : B.fluxGen = 0 := by rw [fluxGen, bwd, hf, star_zero, sub_self, smul_zero]
+    exact hnot (by rw [hflux0]; exact (StarAlgebra.elemental ℂ _).zero_mem)
+  · intro hnc hmem
+    exact (B.fluxGen_not_mem_flipFixedSubalgebra_iff.mpr hnc) (B.elemental_symGen_le_flipFixed hmem)
 
-theorem elemental_symGen_ne_top (hf : B.fwd ≠ 0) :
-    StarAlgebra.elemental ℂ B.symGen ≠ ⊤ := by
-  intro htop
-  have hmem : B.fluxGen ∈ StarAlgebra.elemental ℂ B.symGen := by rw [htop]; trivial
-  exact B.fluxGen_not_mem_elemental_symGen hf hmem
+theorem elemental_symGen_ne_top_iff :
+    StarAlgebra.elemental ℂ B.symGen ≠ ⊤ ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hne
+    by_contra hall
+    push Not at hall
+    apply hne
+    refine top_unique fun x _ ↦ ?_
+    rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+    exact (StarAlgebra.elemental ℂ _).smul_mem (StarAlgebra.elemental ℂ _).one_mem c
+  · intro hnc htop
+    have hmem : B.fluxGen ∈ StarAlgebra.elemental ℂ B.symGen := by rw [htop]; trivial
+    exact (B.fluxGen_not_mem_elemental_symGen_iff.mpr hnc) hmem
 
 private def noValley : List ℕ → Prop
   | [] => True
@@ -1120,8 +1494,8 @@ private theorem star_evalWord (w : List (Bool × ℕ)) :
     congr 1
     cases b <;> simp [evalRun, star_pow, star_fwd, star_bwd]
 
-/-- Every `BoundedSystem` is unconditionally finite-dimensional over `ℂ`, forced by nilpotency at
-`B.causalDepth`, `power_scaled_partial_isometry`, and `generated`. -/
+/-- Every `BoundedSystem` is finite-dimensional over `ℂ`, forced by nilpotency at `B.causalDepth`,
+`power_scaled_partial_isometry`, and `generated`. -/
 theorem finiteDimensional_alg : FiniteDimensional ℂ B.Alg := by
   let Sset : Set B.Alg := (evalWord B) '' { w : List (Bool × ℕ) | isReducedWord B.causalDepth w }
   let M : Submodule ℂ B.Alg := Submodule.span ℂ Sset

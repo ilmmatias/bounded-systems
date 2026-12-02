@@ -18,8 +18,8 @@ This module constructs the canonical tracial state and propagator-dressed states
   `B.propagatorGramInv = (1 - B.fwd)ᴴ * (1 - B.fwd)`.
 - Normalized, faithful propagator-dressed state `B.propagatorState` and its `flipAut`-invariant
   symmetrization `B.symPropagatorState`; `B.propagatorState` is tracial iff `B.fwd = 0`.
-- Unconditional vanishing of odd powers of `B.fwd`, `B.symGen`, and `B.fluxGen` in `B.tracial`,
-  and GNS rank lower bounds `B.causalDepth ≤ Module.rank ℂ B.tracial.GNS`.
+- Vanishing of odd powers of `B.fwd`, `B.symGen`, and `B.fluxGen` in `B.tracial`, and GNS rank lower
+  bounds `B.causalDepth ≤ Module.rank ℂ B.tracial.GNS`.
 -/
 
 @[expose] public section
@@ -355,11 +355,23 @@ theorem tracial_eq_zero_of_mul_eq_zero {a : B.Alg}
   rw [B.tracial_mul_comm]
   exact h (star a)
 
+/-- Every nilpotent observable in `B.Alg` has trace `0` in `B.tracial`. -/
+theorem tracial_eq_zero_of_pow_eq_zero {a : B.Alg} {m : ℕ} (hm : a ^ m = 0) :
+    B.tracial a = 0 := by
+  change (Module.finrank ℂ B.Alg : ℂ)⁻¹ *
+    LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg a) = 0
+  have hnil : IsNilpotent (Algebra.lmul ℂ B.Alg a) := by
+    refine ⟨m, ?_⟩
+    rw [← map_pow, hm, map_zero]
+  have htr : LinearMap.trace ℂ B.Alg (Algebra.lmul ℂ B.Alg a) = 0 :=
+    (LinearMap.isNilpotent_trace_of_isNilpotent hnil).eq_zero
+  rw [htr, mul_zero]
+
 /-- Propagator Gram element `K * Kᴴ`, where `K = B.fwdPropagator 1`. -/
 noncomputable def propagatorGram : B.Alg :=
   B.fwdPropagator 1 * star (B.fwdPropagator 1)
 
-/-- Exact two-sided inverse `(1 - B.fwd)ᴴ * (1 - B.fwd)` of `B.propagatorGram`. -/
+/-- Two-sided inverse `(1 - B.fwd)ᴴ * (1 - B.fwd)` of `B.propagatorGram`. -/
 noncomputable def propagatorGramInv : B.Alg :=
   star (1 - B.fwd) * (1 - B.fwd)
 
@@ -417,7 +429,7 @@ theorem tracial_propagatorGram_nonneg : (0 : ℂ) ≤ B.tracial B.propagatorGram
 noncomputable def propagatorDensity : B.Alg :=
   (B.tracial B.propagatorGram)⁻¹ • B.propagatorGram
 
-/-- Exact inverse `ρ_K⁻¹ = (τ (K * Kᴴ)) • ((1 - B.fwd)ᴴ * (1 - B.fwd))`. -/
+/-- Inverse `ρ_K⁻¹ = (τ (K * Kᴴ)) • ((1 - B.fwd)ᴴ * (1 - B.fwd))`. -/
 noncomputable def propagatorDensityInv : B.Alg :=
   (B.tracial B.propagatorGram) • B.propagatorGramInv
 
@@ -539,12 +551,7 @@ theorem propagatorState_tracial_iff_fwd_eq_zero :
       exact add_left_cancel h
     exact B.commute_bwd_fwd_iff_fwd_eq_zero.mp hnormal.symm
   · intro hf x y
-    rcases B.exists_smul_one_of_fwd_eq_zero hf x with ⟨cx, rfl⟩
-    rcases B.exists_smul_one_of_fwd_eq_zero hf y with ⟨cy, rfl⟩
-    have hcomm : (cx • (1 : B.Alg)) * (cy • (1 : B.Alg)) =
-        (cy • (1 : B.Alg)) * (cx • (1 : B.Alg)) := by
-      rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cx cy]
-    rw [hcomm]
+    rw [(B.commute_all_iff_fwd_eq_zero.mpr hf x y).eq]
 
 /-- `flipAut`-invariant symmetrization `(ω_K + ω_K ∘ flipAut) / 2` of `B.propagatorState`. -/
 noncomputable def symPropagatorState : B.Alg →ₚ[ℂ] ℂ where
@@ -705,17 +712,50 @@ theorem causal_depth_le_rank_gns : (B.causalDepth : Cardinal) ≤ Module.rank �
   have hcard := hli.cardinal_lift_le_rank
   simpa [Cardinal.mk_fin] using hcard
 
-/-- Whenever `B.fwd ≠ 0`, the canonical GNS space `B.tracial.GNS` has rank at least `2`. -/
-theorem two_le_rank_gns_of_fwd_ne_zero (hf : B.fwd ≠ 0) :
-    (2 : Cardinal) ≤ Module.rank ℂ B.tracial.GNS := by
-  have hd : 2 ≤ B.causalDepth := by
-    by_contra hlt
-    have hle : B.causalDepth ≤ 1 := by omega
-    have h1 : B.fwd ^ 1 = 0 := by
-      rw [← Nat.add_sub_of_le hle, pow_add, B.fwd_pow_causalDepth, zero_mul]
-    rw [pow_one] at h1
-    exact hf h1
-  have hcast : (2 : Cardinal) ≤ (B.causalDepth : Cardinal) := by exact_mod_cast hd
-  exact le_trans hcast B.causal_depth_le_rank_gns
+/-- The canonical GNS space `B.tracial.GNS` has rank at least `2` if and only if `B.Alg` is
+non-commutative. -/
+theorem two_le_rank_gns_iff :
+    (2 : Cardinal) ≤ Module.rank ℂ B.tracial.GNS ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hrank
+    by_contra hall
+    push Not at hall
+    let L : Submodule ℂ B.tracial.GNS := Submodule.span ℂ ({gnsCyclicVector B.tracial} : Set _)
+    have hL_fin : FiniteDimensional ℂ L :=
+      FiniteDimensional.span_of_finite ℂ (Set.finite_singleton _)
+    have hL_closed : IsClosed (L : Set B.tracial.GNS) := Submodule.isClosed_of_finiteDimensional L
+    have hrange_sub : Set.range (fun a : B.Alg ↦
+        B.tracial.gnsStarAlgHom a (gnsCyclicVector B.tracial)) ⊆ (L : Set B.tracial.GNS) := by
+      rintro _ ⟨a, rfl⟩
+      rcases B.exists_smul_one_iff_commute.mpr hall a with ⟨c, rfl⟩
+      dsimp only
+      rw [map_smul, map_one, smul_apply, one_apply_eq_self]
+      exact L.smul_mem c (Submodule.subset_span rfl)
+    have hL_top : L = ⊤ := top_unique fun v _ ↦ by
+      have hv : v ∈ closure (Set.range fun a : B.Alg ↦
+          B.tracial.gnsStarAlgHom a (gnsCyclicVector B.tracial)) := by
+        rw [(gns_cyclicVector_denseRange B.tracial).closure_eq]
+        trivial
+      exact closure_minimal hrange_sub hL_closed hv
+    have hle : Module.rank ℂ B.tracial.GNS ≤ 1 := by
+      calc
+        Module.rank ℂ B.tracial.GNS = Module.rank ℂ L := by
+          rw [hL_top]
+          exact (Submodule.topEquiv.rank_eq).symm
+        _ ≤ Cardinal.mk ({gnsCyclicVector B.tracial} : Set B.tracial.GNS) := rank_span_le _
+        _ = 1 := Cardinal.mk_singleton _
+    have h21 : (2 : Cardinal) ≤ 1 := le_trans hrank hle
+    norm_num at h21
+  · intro hnc
+    have hf : B.fwd ≠ 0 := B.exists_not_commute_iff_fwd_ne_zero.mp hnc
+    have hd : 2 ≤ B.causalDepth := by
+      by_contra hlt
+      have hle : B.causalDepth ≤ 1 := by omega
+      have h1 : B.fwd ^ 1 = 0 := by
+        rw [← Nat.add_sub_of_le hle, pow_add, B.fwd_pow_causalDepth, zero_mul]
+      rw [pow_one] at h1
+      exact hf h1
+    have hcast : (2 : Cardinal) ≤ (B.causalDepth : Cardinal) := by exact_mod_cast hd
+    exact le_trans hcast B.causal_depth_le_rank_gns
 
 end BoundedSystem

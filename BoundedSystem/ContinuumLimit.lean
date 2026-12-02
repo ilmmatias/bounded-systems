@@ -12,12 +12,12 @@ observables and spectral moments along the infinite `BoundedSystem` families:
 - Intensive branching-rate limits as causal depth grows (`0` on `chainModel`, bulk rate
   `-2 * Real.log (Real.sin θ) > 0` on `branchingMixingModel`, and boundary-only rate `0` on
   `delayedDiamondModel`).
-- Exact tracial identification `(chainModel n).tracial = finOpTracePosMap n`, exact linear
-  horizon-volume profile `(chainModel n).horizonVolume k = k / n`, and convergence of fractional
-  horizon volume `⌊x * n⌋₊` to `x ∈ [0, 1]` as `n → ∞`.
-- Exact continuum spectral-moment convergence on `chainModel n`, where for every `k : ℕ`,
-  `(chainModel (n + 1)).tracial ((chainModel (n + 1)).symGen ^ (2 * k))` converges to the
-  1D arcsine/Chebyshev moment `Nat.centralBinom k` (`(2k)! / (k!)²`) as `n → ∞`.
+- Tracial identification `(chainModel n).tracial = finOpTracePosMap n`, linear horizon-volume
+  profile `(chainModel n).horizonVolume k = k / n`, and convergence of fractional horizon volume
+  `⌊x * n⌋₊` to `x ∈ [0, 1]` as `n → ∞`.
+- Continuum spectral-moment convergence on `chainModel n`, where for every `k : ℕ`,
+  `(chainModel (n + 1)).tracial ((chainModel (n + 1)).symGen ^ (2 * k))` converges to the 1D
+  arcsine/Chebyshev moment `Nat.centralBinom k` (`(2k)! / (k!)²`) as `n → ∞`.
 -/
 
 @[expose] public section

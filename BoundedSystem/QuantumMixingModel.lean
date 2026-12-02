@@ -12,7 +12,7 @@ This module constructs the depth-3 irreducible quantum-mixing model
   `V ^ 2 = sin θ • E₀₃` (`‖V ^ 2‖ = sin θ < 1`) and `V ^ 3 = 0`.
 - Satisfies every `BoundedSystem` axiom (`flipAut`, `signAut`, `uniform_scale`, Level-2
   `power_scaled_partial_isometry`, `trivial_center`, `generated`, and `acyclic`).
-- Exact causal depth `(mixingModel θ hθ).causalDepth = 3`.
+- Causal depth `(mixingModel θ hθ).causalDepth = 3`.
 - Non-commutativity `¬ Commute ((mixingModel θ hθ).sourceProj 1) ((mixingModel θ hθ).targetProj 1)`,
   witnessing genuine Level-2 non-commutativity of source and target projections strictly outside the
   Level-3 chain family.

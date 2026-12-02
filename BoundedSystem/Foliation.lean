@@ -12,7 +12,7 @@ on any `BoundedSystem` `B` and in the finite-dimensional matrix specialization:
   `not_exists_partial_isometry_of_tracial_ne`), where if `V ∈ B.Alg` is a partial isometry
   transferring slice `P` to slice `Q` (`star V * V = P` and `V * star V = Q`), then `B.tracial`
   assigns `P` and `Q` equal weight.
-- Exact time-reversal balance of foliation weights (`tracial_pastLayerProj_eq_futureLayerProj`,
+- Time-reversal balance of foliation weights (`tracial_pastLayerProj_eq_futureLayerProj`,
   `tracial_pastRegionProj_eq_futureRegionProj`) and unit normalization (`sum_tracial_pastLayerProj`,
   `sum_tracial_futureLayerProj`).
 - Unitary slice-compression obstruction (`pastRegion_compression_isometric_iff`,

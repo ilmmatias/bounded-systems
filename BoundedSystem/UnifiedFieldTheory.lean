@@ -11,7 +11,7 @@ into coupled cross-domain equations and global consistency constraints inside an
   `B.unifiedAction g ρ X Y = B.ymAction X Y + g * (B.expectation ρ Y).re`, simultaneously invariant
   under active unitary gauge / diffeomorphism transformations and conserved along coupled
   Schrödinger–Heisenberg evolutions.
-- Exact variational sourced Yang–Mills–matter field equation (`hasDerivAt_unifiedAction_field` and
+- Variational sourced Yang–Mills–matter field equation (`hasDerivAt_unifiedAction_field` and
   `sourced_ym_eq_iff_stationary`), yielding `B.ymCurrent X Y + (g : ℂ) • ρ = 0` as the stationarity
   condition under self-adjoint field variations.
 - Closed-universe Gauss's law (`gauss_law_closed_universe` and `no_monopole_density_source`),
@@ -28,19 +28,19 @@ into coupled cross-domain equations and global consistency constraints inside an
 - Covariant Ward / integration-by-parts identities (`tracial_adOp_skew`,
   `tracial_fieldStrength_mul_ymCurrent`), on-shell orthogonality of matter and field strength
   (`expectation_fieldStrength_eq_zero_of_sourced_ym`), Chamseddine–Connes spectral action
-  `B.spectralAction c₂ c₄ D` with exact quartic Euler–Lagrange equation
+  `B.spectralAction c₂ c₄ D` with quartic Euler–Lagrange equation
   `(2 * c₂ : ℂ) • D + (4 * c₄ : ℂ) • D ^ 3 = 0`, and coupled spectral–matter backreaction
   `B.spectralMatterAction c₂ c₄ g ρ D`.
-- Unique unbroken vacuum `D = 0` for `c₂ > 0, c₄ ≥ 0`, exact Mexican-hat identity and global vacua
-  `D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1` (realized at depth 2 by `B.symGen` and `B.fluxGen`), exact
-  Goldstone vs Higgs mass splitting around any vacuum, Klein-4 selection rules on coupled matter
-  sources, and the on-shell virial theorem eliminating matter energy in favor of spectral
-  invariants.
-- Unbroken gauge modes remain massless while broken modes acquire exact mass `2 * v ^ 2` and Proca
-  current `((4 * v ^ 2 : ℝ) : ℂ) • Y` (realized at depth 2 by
-  `B.ymAction B.symGen B.fluxGen = 2 * ‖B.fwd‖ ^ 4`), the unbroken sector coincides with
-  `B.binaryPinch (B.higgsPosProj v Φ)`, and `B.ymHiggsAction` satisfies an exact BPS lower bound and
-  massive Yang–Mills Euler–Lagrange equation.
+- Unique unbroken vacuum `D = 0` for `c₂ > 0, c₄ ≥ 0`, Mexican-hat identity and global vacua
+  `D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1` (characterized internally on `B.symGen` and `B.fluxGen` by
+  Wagner's quadratic commutator identity), Goldstone vs Higgs mass splitting around any vacuum,
+  Klein-4 selection rules on coupled matter sources, and the on-shell virial theorem eliminating
+  matter energy in favor of spectral invariants.
+- Unbroken gauge modes remain massless while broken modes acquire mass `2 * v ^ 2` and Proca current
+  `((4 * v ^ 2 : ℝ) : ℂ) • Y` (with bound `B.ymAction B.symGen B.fluxGen ≤ 2 * ‖B.fwd‖ ^ 4` and
+  equality characterized internally by Wagner's quadratic commutator identity), the unbroken sector
+  coincides with `B.binaryPinch (B.higgsPosProj v Φ)`, and `B.ymHiggsAction` satisfies an BPS lower
+  bound and massive Yang–Mills Euler–Lagrange equation.
 -/
 
 @[expose] public section
@@ -95,7 +95,7 @@ theorem unifiedAction_heisenberg_schrodinger {H : B.Alg} (hH : IsSelfAdjoint H) 
     rw [B.heisenbergEvol_apply, B.star_unitaryEvol hH]
   rw [hρ, hX, hY, B.unifiedAction_unitary_conj hU]
 
-/-- Exact differential conservation of `B.unifiedAction` along coupled Schrödinger–Heisenberg
+/-- Differential conservation of `B.unifiedAction` along coupled Schrödinger–Heisenberg
 evolution. -/
 theorem hasDerivAt_unifiedAction_coupledEvol {H : B.Alg} (hH : IsSelfAdjoint H)
     (g : ℝ) (ρ X Y : B.Alg) (t : ℝ) :
@@ -111,8 +111,7 @@ theorem hasDerivAt_unifiedAction_coupledEvol {H : B.Alg} (hH : IsSelfAdjoint H)
   rw [hconst]
   exact hasDerivAt_const t (B.unifiedAction g ρ X Y)
 
-/-- Exact isometry of the Connes spectral distance along coupled Heisenberg–Schrödinger
-evolution. -/
+/-- Isometry of the Connes spectral distance along coupled Heisenberg–Schrödinger evolution. -/
 theorem spectralDist_coupledEvol {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ)
     (D ρ₁ ρ₂ : B.Alg) :
     B.spectralDist (B.heisenbergEvol H hH t D)
@@ -127,7 +126,7 @@ theorem spectralDist_coupledEvol {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ)
     rw [schrodingerEvol, neg_neg, B.star_unitaryEvol hH]
   rw [hD, h1, h2, B.spectralDist_unitary_conj hU]
 
-/-- Exact first variation of `B.unifiedAction g ρ X (Y + t • δA)` at `t = 0`. -/
+/-- First variation of `B.unifiedAction g ρ X (Y + t • δA)` at `t = 0`. -/
 theorem hasDerivAt_unifiedAction_field (g : ℝ) {ρ X Y δA : B.Alg}
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hδ : IsSelfAdjoint δA) :
     HasDerivAt (fun t : ℝ ↦ B.unifiedAction g ρ X (Y + (t : ℂ) • δA))
@@ -329,12 +328,7 @@ theorem unified_triviality_equivalence :
     · intro hF0
       by_contra hf
       exact (h.mpr hf) hF0
-  · constructor
-    · intro hf x y
-      exact B.commute_of_fwd_eq_zero hf x y
-    · intro hcomm
-      by_contra hf
-      exact B.not_commute_symGen_fluxGen_of_fwd_ne_zero hf (hcomm B.symGen B.fluxGen)
+  · exact B.commute_all_iff_fwd_eq_zero.symm
 
 /-- Skew-adjointness of `adOp X` under the canonical trace `B.tracial`. -/
 theorem tracial_adOp_skew (X Y Z : B.Alg) :
@@ -433,7 +427,7 @@ theorem spectralAction_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H)
     rw [B.heisenbergEvol_apply, B.star_unitaryEvol hH]
   rw [hD, B.spectralAction_unitary_conj hU]
 
-/-- Exact first variation of the quartic term `B.purity ((D + t • δD) ^ 2)` at `t = 0`. -/
+/-- First variation of the quartic term `B.purity ((D + t • δD) ^ 2)` at `t = 0`. -/
 theorem hasDerivAt_purity_sq_perturb {D δD : B.Alg}
     (hD : IsSelfAdjoint D) (hδ : IsSelfAdjoint δD) :
     HasDerivAt (fun t : ℝ ↦ B.purity ((D + (t : ℂ) • δD) ^ 2))
@@ -499,7 +493,7 @@ theorem hasDerivAt_purity_sq_perturb {D δD : B.Alg}
   convert hd_lin'.add hd_tail using 1
   simp
 
-/-- Exact first variation of `B.spectralAction c₂ c₄ (D + t • δD)` at `t = 0`. -/
+/-- First variation of `B.spectralAction c₂ c₄ (D + t • δD)` at `t = 0`. -/
 theorem hasDerivAt_spectralAction (c₂ c₄ : ℝ) {D δD : B.Alg}
     (hD : IsSelfAdjoint D) (hδ : IsSelfAdjoint δD) :
     HasDerivAt (fun t : ℝ ↦ B.spectralAction c₂ c₄ (D + (t : ℂ) • δD))
@@ -556,7 +550,7 @@ theorem spectralAction_stationary_iff (c₂ c₄ : ℝ) {D : B.Alg} (hD : IsSelf
 noncomputable def spectralMatterAction (c₂ c₄ g : ℝ) (ρ D : B.Alg) : ℝ :=
   B.spectralAction c₂ c₄ D + g * (B.expectation ρ D).re
 
-/-- Exact coupled backreaction Euler–Lagrange equation: `D` is stationary for
+/-- Coupled backreaction Euler–Lagrange equation: `D` is stationary for
 `B.spectralMatterAction c₂ c₄ g ρ` iff
 `(2 * c₂ : ℂ) • D + (4 * c₄ : ℂ) • D ^ 3 + (g : ℂ) • ρ = 0`. -/
 theorem spectralMatterAction_stationary_iff (c₂ c₄ g : ℝ) {ρ D : B.Alg}
@@ -655,7 +649,7 @@ theorem spectralAction_unique_stationary_zero_of_pos {c₂ c₄ : ℝ} (hc₂ : 
     (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg D))).2.symm
   exact B.tracial_faithful D (Complex.ext hpD0 him0)
 
-/-- Exact Mexican-hat identity completing the square for `B.spectralAction (-2 * c₄ * v ^ 2) c₄`. -/
+/-- Mexican-hat identity completing the square for `B.spectralAction (-2 * c₄ * v ^ 2) c₄`. -/
 theorem spectralAction_mexicanHat_eq (c₄ v : ℝ) {D : B.Alg} (hD : IsSelfAdjoint D) :
     B.spectralAction (-2 * c₄ * v ^ 2) c₄ D =
       c₄ * B.purity (D ^ 2 - ((v ^ 2 : ℝ) : ℂ) • (1 : B.Alg)) - c₄ * v ^ 4 := by
@@ -717,21 +711,23 @@ theorem spectralAction_mexicanHat_eq_min_iff {c₄ : ℝ} (hc₄ : 0 < c₄) (v 
     rw [hsq, sub_self, purity, mul_zero, map_zero, Complex.zero_re, mul_zero, zero_sub]
     ring
 
-/-- At causal depth 2 (`B.fwd ^ 2 = 0`), `B.symGen` is an exact global minimum of the Mexican-hat
-spectral action at vacuum scale `v = ‖B.fwd‖`. -/
-theorem depthTwo_symGen_is_higgs_vacuum (h2 : B.fwd ^ 2 = 0) {c₄ : ℝ} (hc₄ : 0 < c₄) :
-    B.spectralAction (-2 * c₄ * ‖B.fwd‖ ^ 2) c₄ B.symGen = -c₄ * ‖B.fwd‖ ^ 4 :=
-  (B.spectralAction_mexicanHat_eq_min_iff hc₄ ‖B.fwd‖ B.isSelfAdjoint_symGen).mpr
-    (B.symGen_sq_of_fwd_sq_eq_zero h2)
+/-- `B.symGen` is a global minimum of the Mexican-hat spectral action at vacuum scale `v = ‖B.fwd‖`
+if and only if `B.Alg` satisfies Wagner's quadratic commutator identity. -/
+theorem symGen_is_higgs_vacuum_iff {c₄ : ℝ} (hc₄ : 0 < c₄) :
+    B.spectralAction (-2 * c₄ * ‖B.fwd‖ ^ 2) c₄ B.symGen = -c₄ * ‖B.fwd‖ ^ 4 ↔
+      ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z :=
+  (B.spectralAction_mexicanHat_eq_min_iff hc₄ ‖B.fwd‖ B.isSelfAdjoint_symGen).trans
+    B.symGen_sq_iff
 
-/-- At causal depth 2 (`B.fwd ^ 2 = 0`), `B.fluxGen` is an exact global minimum of the Mexican-hat
-spectral action at vacuum scale `v = ‖B.fwd‖`. -/
-theorem depthTwo_fluxGen_is_higgs_vacuum (h2 : B.fwd ^ 2 = 0) {c₄ : ℝ} (hc₄ : 0 < c₄) :
-    B.spectralAction (-2 * c₄ * ‖B.fwd‖ ^ 2) c₄ B.fluxGen = -c₄ * ‖B.fwd‖ ^ 4 :=
-  (B.spectralAction_mexicanHat_eq_min_iff hc₄ ‖B.fwd‖ B.isSelfAdjoint_fluxGen).mpr
-    (B.fluxGen_sq_of_fwd_sq_eq_zero h2)
+/-- `B.fluxGen` is a global minimum of the Mexican-hat spectral action at vacuum scale `v = ‖B.fwd‖`
+if and only if `B.Alg` satisfies Wagner's quadratic commutator identity. -/
+theorem fluxGen_is_higgs_vacuum_iff {c₄ : ℝ} (hc₄ : 0 < c₄) :
+    B.spectralAction (-2 * c₄ * ‖B.fwd‖ ^ 2) c₄ B.fluxGen = -c₄ * ‖B.fwd‖ ^ 4 ↔
+      ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z :=
+  (B.spectralAction_mexicanHat_eq_min_iff hc₄ ‖B.fwd‖ B.isSelfAdjoint_fluxGen).trans
+    B.fluxGen_sq_iff
 
-/-- Exact fluctuation expansion of the Mexican-hat spectral action around any vacuum
+/-- Fluctuation expansion of the Mexican-hat spectral action around any vacuum
 `D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1`. -/
 theorem spectralAction_vacuum_fluctuation_eq (c₄ v : ℝ) {D δD : B.Alg}
     (hD : IsSelfAdjoint D) (hδ : IsSelfAdjoint δD)
@@ -787,7 +783,7 @@ theorem goldstone_mode_quartic_only (c₄ v : ℝ) {D δD : B.Alg}
   ring
 
 /-- Any commuting radial fluctuation (`Commute D δD`) around a Higgs vacuum
-`D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1` acquires exact quadratic Higgs mass `4 * v ^ 2 * B.purity δD`. -/
+`D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1` acquires quadratic Higgs mass `4 * v ^ 2 * B.purity δD`. -/
 theorem higgs_commuting_mode_mass (v : ℝ) {D δD : B.Alg}
     (hD : IsSelfAdjoint D)
     (hvac : D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • (1 : B.Alg)) (hcomm : Commute D δD) :
@@ -991,19 +987,113 @@ theorem higgs_broken_mode_ymCurrent (v : ℝ) {Φ Y : B.Alg}
   push_cast
   ring
 
-/-- At causal depth 2 (`B.fwd ^ 2 = 0`), the canonical causal pair `(B.symGen, B.fluxGen)` has exact
-vacuum Yang–Mills action `2 * ‖B.fwd‖ ^ 4`. -/
-theorem depthTwo_ymAction_symGen_fluxGen (h2 : B.fwd ^ 2 = 0) :
-    B.ymAction B.symGen B.fluxGen = 2 * ‖B.fwd‖ ^ 4 := by
-  have hact := B.higgs_broken_mode_ymAction ‖B.fwd‖ B.isSelfAdjoint_symGen
-    (B.symGen_sq_of_fwd_sq_eq_zero h2)
-    (B.symGen_mul_fluxGen_add_fluxGen_mul_symGen_of_fwd_sq_eq_zero h2)
-  have hpur : B.purity B.fluxGen = ‖B.fwd‖ ^ 2 := by
-    change (B.tracial (star B.fluxGen * B.fluxGen)).re = ‖B.fwd‖ ^ 2
-    rw [B.isSelfAdjoint_fluxGen.star_eq, ← sq, B.fluxGen_sq_of_fwd_sq_eq_zero h2, map_smul,
-      B.tracial_one, smul_eq_mul, mul_one, Complex.ofReal_re]
-  rw [hact, hpur]
-  ring
+private theorem ymAction_symGen_fluxGen_add_defect :
+    B.ymAction B.symGen B.fluxGen +
+      2 * ‖B.fwd‖ ^ 4 * B.purity (B.sourceProj 1 + B.targetProj 1 - 1) =
+    2 * ‖B.fwd‖ ^ 4 := by
+  by_cases hf : B.fwd = 0
+  · have hs0 : B.symGen = 0 := by rw [symGen, bwd, hf, star_zero, add_zero]
+    rw [hs0, (B.ymAction_eq_zero_iff 0 B.fluxGen).mpr (Commute.zero_left _), hf, norm_zero]
+    ring
+  · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+    set P1 : B.Alg := B.sourceProj 1
+    set Q1 : B.Alg := B.targetProj 1
+    have hP1 : IsProjection P1 := B.isProjection_sourceProj 1
+    have hQ1 : IsProjection Q1 := B.isProjection_targetProj 1
+    have hbf : B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • P1 := by
+      simp only [P1, sourceProj, pow_one, smul_smul, ← Complex.ofReal_mul,
+        mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
+    have hfb : B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • Q1 := by
+      simp only [Q1, targetProj, pow_one, smul_smul, ← Complex.ofReal_mul,
+        mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
+    have hF : B.fieldStrength B.symGen B.fluxGen =
+        (-((2 * ‖B.fwd‖ ^ 2 : ℝ) : ℂ)) • (P1 - Q1) := by
+      rw [fieldStrength, adOp_apply, B.symGen_comm_fluxGen, smul_smul, hbf, hfb, ← smul_sub,
+        smul_smul]
+      congr 1
+      rw [Complex.ofReal_mul, Complex.ofReal_ofNat]
+      calc
+        Complex.I * (2 * Complex.I) * ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)
+          = (2 : ℂ) * (Complex.I * Complex.I) * ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) := by ring
+        _ = -((2 : ℂ) * ((‖B.fwd‖ ^ 2 : ℝ) : ℂ)) := by rw [Complex.I_mul_I]; ring
+    have hsum_sq : star (P1 - Q1) * (P1 - Q1) +
+        star (P1 + Q1 - 1) * (P1 + Q1 - 1) = 1 := by
+      rw [star_sub, star_sub, star_add, star_one, hP1.2.star_eq, hQ1.2.star_eq]
+      have h1 : (P1 - Q1) * (P1 - Q1) = P1 + Q1 - P1 * Q1 - Q1 * P1 := by
+        rw [sub_mul, mul_sub, mul_sub, hP1.1, hQ1.1]
+        abel
+      have h2 : (P1 + Q1 - 1) * (P1 + Q1 - 1) = 1 - P1 - Q1 + P1 * Q1 + Q1 * P1 := by
+        rw [sub_mul, add_mul, mul_sub, mul_sub, mul_sub, mul_add, mul_add, one_mul, one_mul,
+          mul_one, mul_one, hP1.1, hQ1.1]
+        abel
+      rw [h1, h2]
+      abel
+    have hpur_sum : B.purity (P1 - Q1) + B.purity (P1 + Q1 - 1) = 1 := by
+      unfold purity
+      rw [← Complex.add_re, ← map_add, hsum_sq, B.tracial_one, Complex.one_re]
+    have hym : B.ymAction B.symGen B.fluxGen = 2 * ‖B.fwd‖ ^ 4 * B.purity (P1 - Q1) := by
+      rw [ymAction, hF, purity, star_smul, smul_mul_smul_comm, map_smul, smul_eq_mul]
+      have hc : star (-((2 * ‖B.fwd‖ ^ 2 : ℝ) : ℂ)) * (-((2 * ‖B.fwd‖ ^ 2 : ℝ) : ℂ)) =
+          ((4 * ‖B.fwd‖ ^ 4 : ℝ) : ℂ) := by
+        rw [star_neg, Complex.star_def, Complex.conj_ofReal, neg_mul_neg, ← Complex.ofReal_mul]
+        congr 1
+        ring
+      rw [hc, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+      change (1 / 2 : ℝ) * (4 * ‖B.fwd‖ ^ 4 * B.purity (P1 - Q1)) = _
+      ring
+    rw [hym, ← mul_add, hpur_sum, mul_one]
+
+/-- Upper bound `B.ymAction B.symGen B.fluxGen ≤ 2 * ‖B.fwd‖ ^ 4`. -/
+theorem ymAction_symGen_fluxGen_le :
+    B.ymAction B.symGen B.fluxGen ≤ 2 * ‖B.fwd‖ ^ 4 := by
+  have hdef := B.ymAction_symGen_fluxGen_add_defect
+  have hnn : 0 ≤ B.purity (B.sourceProj 1 + B.targetProj 1 - 1) := by
+    exact (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg _))).1
+  have hterm : 0 ≤ 2 * ‖B.fwd‖ ^ 4 * B.purity (B.sourceProj 1 + B.targetProj 1 - 1) :=
+    mul_nonneg (by positivity) hnn
+  linarith
+
+/-- The canonical causal pair `(B.symGen, B.fluxGen)` saturates the vacuum Yang–Mills action bound
+`2 * ‖B.fwd‖ ^ 4` if and only if `B.Alg` satisfies Wagner's quadratic commutator identity. -/
+theorem ymAction_symGen_fluxGen_eq_iff :
+    B.ymAction B.symGen B.fluxGen = 2 * ‖B.fwd‖ ^ 4 ↔
+      ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z := by
+  constructor
+  · intro heq
+    by_cases hf : B.fwd = 0
+    · exact B.commute_sq_commutator_iff_fwd_sq_eq_zero.mpr (by simp [hf])
+    · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+      have hpos : 0 < 2 * ‖B.fwd‖ ^ 4 := by positivity
+      have hdef := B.ymAction_symGen_fluxGen_add_defect
+      have hpur0 : B.purity (B.sourceProj 1 + B.targetProj 1 - 1) = 0 := by
+        have hmul0 : 2 * ‖B.fwd‖ ^ 4 * B.purity (B.sourceProj 1 + B.targetProj 1 - 1) = 0 := by
+          linarith
+        exact (mul_eq_zero.mp hmul0).resolve_left hpos.ne'
+      have htr_nn : (0 : ℂ) ≤ B.tracial (star (B.sourceProj 1 + B.targetProj 1 - 1) *
+          (B.sourceProj 1 + B.targetProj 1 - 1)) :=
+        B.tracial.map_nonneg (star_mul_self_nonneg _)
+      have him0 : (B.tracial (star (B.sourceProj 1 + B.targetProj 1 - 1) *
+          (B.sourceProj 1 + B.targetProj 1 - 1))).im = 0 :=
+        (Complex.le_def.mp htr_nn).2.symm
+      have hzero : B.sourceProj 1 + B.targetProj 1 - 1 = 0 :=
+        B.tracial_faithful _ (Complex.ext hpur0 him0)
+      have hsum1 : B.sourceProj 1 + B.targetProj 1 = 1 := sub_eq_zero.mp hzero
+      have hcar : B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+        have h := congrArg (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ·) hsum1
+        simp only [sourceProj, targetProj, pow_one, ← smul_add, smul_smul, ← Complex.ofReal_mul,
+          mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul] at h
+        exact h
+      exact B.bwd_mul_fwd_add_fwd_mul_bwd_iff.mp hcar
+  · intro hwag
+    have hact := B.higgs_broken_mode_ymAction ‖B.fwd‖ B.isSelfAdjoint_symGen
+      (B.symGen_sq_iff.mpr hwag)
+      (B.symGen_mul_fluxGen_add_fluxGen_mul_symGen_iff.mpr hwag)
+    have hpur : B.purity B.fluxGen = ‖B.fwd‖ ^ 2 := by
+      change (B.tracial (star B.fluxGen * B.fluxGen)).re = ‖B.fwd‖ ^ 2
+      rw [B.isSelfAdjoint_fluxGen.star_eq, ← sq, B.fluxGen_sq_iff.mpr hwag, map_smul,
+        B.tracial_one, smul_eq_mul, mul_one, Complex.ofReal_re]
+    rw [hact, hpur]
+    ring
 
 /-- Unbroken (commuting) gauge component of `Y` relative to a Higgs vacuum `Φ` at scale `v`. -/
 noncomputable def higgsEvenPart (v : ℝ) (Φ Y : B.Alg) : B.Alg :=
@@ -1055,7 +1145,7 @@ theorem anticommute_higgsOddPart {v : ℝ} (hv : v ≠ 0) {Φ : B.Alg}
   rw [h0, smul_zero]
 
 /-- Around any Higgs vacuum `Φ ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1` (`v ≠ 0`), the covariant Higgs kinetic
-action `B.ymAction Φ Y` kills the unbroken component `B.higgsEvenPart v Φ Y` and assigns exact mass
+action `B.ymAction Φ Y` kills the unbroken component `B.higgsEvenPart v Φ Y` and assigns mass
 `2 * v ^ 2` to the broken component `B.higgsOddPart v Φ Y`. -/
 theorem ymAction_eq_broken_mass {v : ℝ} (hv : v ≠ 0) {Φ : B.Alg} (hΦ : IsSelfAdjoint Φ)
     (hvac : Φ ^ 2 = ((v ^ 2 : ℝ) : ℂ) • (1 : B.Alg)) (Y : B.Alg) :
@@ -1217,7 +1307,7 @@ theorem ymHiggsAction_eq_min_iff {c₄ : ℝ} (hc₄ : 0 < c₄) (v : ℝ) (X Y 
       (B.spectralAction_mexicanHat_eq_min_iff hc₄ v hΦ).mpr hvac]
     ring
 
-/-- Exact first variation of `B.ymHiggsAction c₄ v X (Y + t • δA) Φ` at `t = 0`. -/
+/-- First variation of `B.ymHiggsAction c₄ v X (Y + t • δA) Φ` at `t = 0`. -/
 theorem hasDerivAt_ymHiggsAction_Y (c₄ v : ℝ) {X Y Φ δA : B.Alg}
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hΦ : IsSelfAdjoint Φ)
     (hδ : IsSelfAdjoint δA) :

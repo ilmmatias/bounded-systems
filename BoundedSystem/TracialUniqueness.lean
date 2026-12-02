@@ -10,16 +10,18 @@ public import BoundedSystem.SymmetricDiamondModel
 
 /-!
 This module proves uniqueness of the normalized tracial state on `FinOp n`, classifies every
-`BoundedSystem` algebra at arbitrary causal depth as `FinOp n` (`n ≥ 1`), identifies `B.tracial`
-with `finOpTracePosMap 2` at causal depth 2, and records concrete causal-asymmetry witnesses:
+`BoundedSystem` algebra at arbitrary causal depth as `FinOp n` (`n ≥ 1`) with tracial
+identification, characterizes non-trivial modular flow and causal asymmetry internally, and records
+concrete causal-asymmetry witnesses:
 
 - Every normalized tracial linear functional `f : FinOp n →ₗ[ℂ] ℂ` equals `finOpTracePosMap n`.
 - `finOpTracePosMap n` is automatically invariant under every `*-algebra` automorphism
   `Φ : FinOp n ≃⋆ₐ[ℂ] FinOp n`.
 - Every `BoundedSystem` at any causal depth satisfies `∃ n, 0 < n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n)`
-  (`exists_starAlgEquiv_finOp`).
-- At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), `B.tracial` coincides with the pullback of
-  `finOpTracePosMap 2` along `depthTwoEquivFinOpTwo B h2 hf`.
+  (`exists_starAlgEquiv_finOp`) with `B.tracial` identified as the pullback of `finOpTracePosMap n`
+  (`exists_starAlgEquiv_finOp_tracial`).
+- Strictly positive causal asymmetry and non-trivial modular flow are equivalent to
+  non-commutativity of `B.Alg`.
 - Concrete witness of strictly positive causal asymmetry on `diamond6Model θ hθ`.
 -/
 
@@ -253,31 +255,36 @@ theorem exists_starAlgEquiv_finOp (B : BoundedSystem.{u}) :
     rw [map_smul, hΦ_mat i j]
   exact ⟨n, hn, ⟨(StarAlgEquiv.ofBijective Φ ⟨hinj, hsurj⟩).symm⟩⟩
 
-/-- At depth 2, `B.tracial` coincides with the pullback of `finOpTracePosMap 2` along
-`depthTwoEquivFinOpTwo B h2 hf`. -/
-theorem depthTwo_tracial_eq_finOpTrace (B : BoundedSystem.{u}) (h2 : B.fwd ^ 2 = 0)
-    (hf : B.fwd ≠ 0) (x : B.Alg) :
-    B.tracial x = finOpTracePosMap 2 (depthTwoEquivFinOpTwo B h2 hf x) := by
-  let e : B.Alg ≃⋆ₐ[ℂ] FinOp 2 := depthTwoEquivFinOpTwo B h2 hf
-  let f : FinOp 2 →ₗ[ℂ] ℂ := B.tracial.toLinearMap.comp e.symm.toAlgEquiv.toLinearMap
+/-- Every `BoundedSystem` algebra `B.Alg` at any causal depth is `*-algebra`-isomorphic to `FinOp n`
+for some `n ≥ 1` with `B.tracial` pulled back from `finOpTracePosMap n`. -/
+theorem exists_starAlgEquiv_finOp_tracial (B : BoundedSystem.{u}) :
+    ∃ (n : ℕ) (_ : 0 < n) (e : B.Alg ≃⋆ₐ[ℂ] FinOp n),
+      ∀ x : B.Alg, B.tracial x = finOpTracePosMap n (e x) := by
+  rcases B.exists_starAlgEquiv_finOp with ⟨n, hn, ⟨e⟩⟩
+  have : NeZero n := ⟨hn.ne'⟩
+  refine ⟨n, hn, e, fun x ↦ ?_⟩
+  let f : FinOp n →ₗ[ℂ] ℂ := B.tracial.toLinearMap.comp e.symm.toAlgEquiv.toLinearMap
   have h1 : f 1 = 1 := by
     change B.tracial (e.symm 1) = 1
     rw [map_one, B.tracial_one]
-  have htr : ∀ A C : FinOp 2, f (A * C) = f (C * A) := by
+  have htr : ∀ A C : FinOp n, f (A * C) = f (C * A) := by
     intro A C
     change B.tracial (e.symm (A * C)) = B.tracial (e.symm (C * A))
     rw [map_mul e.symm, map_mul e.symm, B.tracial_mul_comm]
   have h := finOp_tracial_unique f h1 htr (e x)
-  change B.tracial (e.symm (e x)) = finOpTracePosMap 2 (e x) at h
+  change B.tracial (e.symm (e x)) = finOpTracePosMap n (e x) at h
   rwa [e.symm_apply_apply] at h
 
-/-- Every causal-depth-2 `BoundedSystem` unconditionally exhibits strictly positive causal asymmetry
-and non-trivial modular flow. -/
-theorem depthTwo_causalAsymmetry_pos (B : BoundedSystem.{u}) (_h2 : B.fwd ^ 2 = 0)
-    (hf : B.fwd ≠ 0) :
-    0 < B.causalAsymmetry ∧ B.modularAutomorphism ≠ AlgEquiv.refl := by
-  have hasym : 0 < B.causalAsymmetry := (B.arrow_of_time_asymmetry hf).2
-  exact ⟨hasym, B.modularAutomorphism_ne_refl_iff_causalAsymmetry_pos.mpr hasym⟩
+/-- Strictly positive causal asymmetry and non-trivial modular flow hold if and only if `B.Alg` is
+non-commutative. -/
+theorem causalAsymmetry_pos_and_modularAutomorphism_ne_refl_iff (B : BoundedSystem.{u}) :
+    (0 < B.causalAsymmetry ∧ B.modularAutomorphism ≠ AlgEquiv.refl) ↔
+      ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · exact fun h ↦ B.arrow_of_time_asymmetry_iff.mp h.1
+  · intro hnc
+    have hasym : 0 < B.causalAsymmetry := B.arrow_of_time_asymmetry_iff.mpr hnc
+    exact ⟨hasym, B.modularAutomorphism_ne_refl_iff_causalAsymmetry_pos.mpr hasym⟩
 
 /-- Concrete witness of strictly positive causal asymmetry on `diamond6Model θ hθ`. -/
 theorem diamond6Model_causalAsymmetry_pos (θ : ℝ) (hθ : 0 < θ ∧ θ < Real.pi / 2) :
@@ -287,6 +294,7 @@ theorem diamond6Model_causalAsymmetry_pos (θ : ℝ) (hθ : 0 < θ ∧ θ < Real
     have hn : ‖(diamond6Model θ hθ).fwd‖ = 1 := (norm_diamondOp θ : ‖diamondOp θ‖ = 1)
     rw [h0, norm_zero] at hn
     norm_num at hn
-  exact ((diamond6Model θ hθ).arrow_of_time_asymmetry hf).2
+  exact (diamond6Model θ hθ).arrow_of_time_asymmetry_iff.mpr
+    ((diamond6Model θ hθ).exists_not_commute_iff_fwd_ne_zero.mpr hf)
 
 end BoundedSystem

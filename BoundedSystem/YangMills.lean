@@ -6,17 +6,17 @@ public import BoundedSystem.GeneralRelativity
 This module develops non-abelian algebraic Yang–Mills gauge theory inside any `BoundedSystem` `B`:
 
 - Inhomogeneous unitary gauge transformations `B.gaugeTransform D U A = U * (D + A) * star U - D`
-  on self-adjoint connections `A : B.Alg`, obeying the exact group action law, preserving
+  on self-adjoint connections `A : B.Alg`, obeying the group action law, preserving
   self-adjointness, recovering the inhomogeneous formula `U * A * star U + U * adOp D (star U)`, and
   transforming covariant derivatives `adOp (D + A)` covariantly.
 - Non-abelian field strength `B.fieldStrength X Y = Complex.I • adOp X Y`, satisfying
   self-adjointness, antisymmetry, tracelessness, the non-abelian decomposition
-  `F(D₁ + A₁, D₂ + A₂) = F(D₁, D₂) + I • (adOp D₁ A₂ - adOp D₂ A₁ + adOp A₁ A₂)`, exact gauge
-  covariance, the algebraic Bianchi identity, and strict non-vanishing on `(B.symGen, B.fluxGen)`
-  whenever `B.fwd ≠ 0`.
+  `F(D₁ + A₁, D₂ + A₂) = F(D₁, D₂) + I • (adOp D₁ A₂ - adOp D₂ A₁ + adOp A₁ A₂)`, gauge covariance,
+  the algebraic Bianchi identity, and strict non-vanishing on `(B.symGen, B.fluxGen)` whenever
+  `B.fwd ≠ 0`.
 - Yang–Mills action `B.ymAction X Y = (1 / 2) * B.purity (B.fieldStrength X Y)`, obeying
-  non-negativity, flat-connection characterization (`= 0 ↔ Commute X Y`), exact gauge invariance,
-  strict positivity on `(B.symGen, B.fluxGen)` iff `B.fwd ≠ 0`, and invariance along Heisenberg
+  non-negativity, flat-connection characterization (`= 0 ↔ Commute X Y`), gauge invariance, strict
+  positivity on `(B.symGen, B.fluxGen)` iff `B.fwd ≠ 0`, and invariance along Heisenberg
   gauge orbits.
 - The first variation of `B.ymAction X (Y + t • δA)` equals `(B.tracial (B.ymCurrent X Y * δA)).re`
   for the self-adjoint, traceless, gauge-covariant Yang–Mills current
@@ -117,7 +117,7 @@ theorem fieldStrength_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Al
   rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
   noncomm_ring
 
-/-- Exact gauge covariance of `B.fieldStrength` under inhomogeneous connection transformations. -/
+/-- Gauge covariance of `B.fieldStrength` under inhomogeneous connection transformations. -/
 theorem fieldStrength_gaugeTransform {U : B.Alg} (hU : star U * U = 1)
     (D₁ D₂ A₁ A₂ : B.Alg) :
     B.fieldStrength (D₁ + B.gaugeTransform D₁ U A₁) (D₂ + B.gaugeTransform D₂ U A₂) =
@@ -140,12 +140,8 @@ theorem bianchi_identity (X Y Z : B.Alg) :
 only if `B.fwd ≠ 0`. -/
 theorem fieldStrength_symGen_fluxGen_ne_zero_iff :
     B.fieldStrength B.symGen B.fluxGen ≠ 0 ↔ B.fwd ≠ 0 := by
-  rw [ne_eq, B.fieldStrength_eq_zero_iff]
-  constructor
-  · intro hnc hf
-    exact hnc (B.commute_of_fwd_eq_zero hf B.symGen B.fluxGen)
-  · intro hf hcomm
-    exact B.not_commute_symGen_fluxGen_of_fwd_ne_zero hf hcomm
+  rw [ne_eq, B.fieldStrength_eq_zero_iff, ← B.exists_not_commute_iff_fwd_ne_zero]
+  exact B.not_commute_symGen_fluxGen_iff
 
 /-- Algebraic Yang–Mills action `(1 / 2) * B.purity (B.fieldStrength X Y)`. -/
 noncomputable def ymAction (X Y : B.Alg) : ℝ :=
@@ -171,12 +167,12 @@ theorem ymAction_eq_zero_iff (X Y : B.Alg) : B.ymAction X Y = 0 ↔ Commute X Y 
   · intro hF0
     simp [ymAction, hF0, purity]
 
-/-- Exact unitary gauge invariance of `B.ymAction`. -/
+/-- Unitary gauge invariance of `B.ymAction`. -/
 theorem ymAction_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
     B.ymAction (U * X * star U) (U * Y * star U) = B.ymAction X Y := by
   simp only [ymAction, B.fieldStrength_unitary_conj hU, B.purity_unitary_conj hU]
 
-/-- Exact gauge invariance of `B.ymAction` under inhomogeneous connection transformations. -/
+/-- Gauge invariance of `B.ymAction` under inhomogeneous connection transformations. -/
 theorem ymAction_gaugeTransform {U : B.Alg} (hU : star U * U = 1) (D₁ D₂ A₁ A₂ : B.Alg) :
     B.ymAction (D₁ + B.gaugeTransform D₁ U A₁) (D₂ + B.gaugeTransform D₂ U A₂) =
       B.ymAction (D₁ + A₁) (D₂ + A₂) := by
@@ -233,7 +229,7 @@ theorem isSelfAdjoint_ymCurrent {X Y : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSel
 theorem tracial_ymCurrent (X Y : B.Alg) : B.tracial (B.ymCurrent X Y) = 0 := by
   simp only [ymCurrent, adOp_apply, map_smul, map_sub, B.tracial_mul_comm X, sub_self, smul_zero]
 
-/-- Exact unitary gauge covariance of the Yang–Mills current `B.ymCurrent`. -/
+/-- Unitary gauge covariance of the Yang–Mills current `B.ymCurrent`. -/
 theorem ymCurrent_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
     B.ymCurrent (U * X * star U) (U * Y * star U) = U * B.ymCurrent X Y * star U := by
   rw [ymCurrent, ymCurrent, B.fieldStrength_unitary_conj hU]
@@ -261,7 +257,7 @@ theorem tracial_fieldStrength_mul_delta (X Y δA : B.Alg) :
   rw [h1, h2]
   ring
 
-/-- Exact first variation of the Yang–Mills action `B.ymAction X (Y + t • δA)` at `t = 0`. -/
+/-- First variation of the Yang–Mills action `B.ymAction X (Y + t • δA)` at `t = 0`. -/
 theorem hasDerivAt_ymAction_right {X Y δA : B.Alg}
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hδ : IsSelfAdjoint δA) :
     HasDerivAt (fun t : ℝ ↦ B.ymAction X (Y + (t : ℂ) • δA))

@@ -11,22 +11,22 @@ This module combines the previous theorems into a derivation of quantum mechanic
 
 - The canonical GNS orbit map `B.gnsOrbitMap : B.Alg →ₗ[ℂ] B.tracial.GNS` is a linear isomorphism
   (`B.gnsLinearEquiv`), so every GNS Hilbert-space vector arises from a unique internal amplitude
-  `ψ : B.Alg`; whenever `B.fwd ≠ 0`, `B.Alg ≃⋆ₐ[ℂ] FinOp n` has Hilbert dimension `n ≥ 2` and admits
-  no dispersion-free multiplicative characters (`IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ)`).
+  `ψ : B.Alg`; `B.Alg ≃⋆ₐ[ℂ] FinOp n` with `n ≥ 2` and absence of dispersion-free multiplicative
+  characters (`IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ)`) are each equivalent to non-commutativity of `B.Alg`.
 - Internal density states `B.IsDensityState ρ`
   (`0 ≤ ρ ∧ B.tracial ρ = 1`) induce normalized positive expectation functionals
   `B.densityPosMap ρ hρ : B.Alg →ₚ[ℂ] ℂ`, pure amplitude states `ψ * star ψ`, minimal-projection
   pure decompositions of `1`, and the Born rule `B.bornProb ρ P = (B.tracial (ρ * P)).re ∈ [0, 1]`
   with orthogonal additivity, layer completeness, and GNS norm-squared recovery.
 - Reversible state evolution `B.schrodingerEvol H t ρ = U_H(-t) * ρ * U_H(t)` preserves
-  `B.IsDensityState` and `B.purity`, satisfies exact duality with `B.heisenbergEvol`, and obeys the
+  `B.IsDensityState` and `B.purity`, satisfies duality with `B.heisenbergEvol`, and obeys the
   differential Schrödinger, Liouville–von Neumann, Heisenberg, and Ehrenfest equations (`HasDerivAt`
   via `innerDeriv H`).
 - Selective Lüders projection update `B.ludersUpdate P ρ` preserves `B.IsDensityState`, satisfies
-  repeatability (`bornProb = 1`) and Bayes sequential composition on commuting projectors, sums
-  unconditionally to binary and causal-layer Kraus pinching (`B.pastPinch`), obeys the
-  Robertson–Heisenberg uncertainty relation in every internal density state, and exhibits strict
-  measurement disturbance across causally branching projections (`CausalGrowth`).
+  repeatability (`bornProb = 1`) and Bayes sequential composition on commuting projectors, sums to
+  binary and causal-layer Kraus pinching (`B.pastPinch`), obeys the Robertson–Heisenberg uncertainty
+  relation in every internal density state, and exhibits strict measurement disturbance across
+  causally branching projections (`CausalGrowth`).
 -/
 
 @[expose] public section
@@ -160,65 +160,100 @@ theorem exists_finrank_gns_eq_sq :
   refine ⟨n, hn, ?_⟩
   rw [← B.gnsLinearEquiv.finrank_eq, hdim]
 
-/-- Whenever `B.fwd ≠ 0`, the irreducible Hilbert-space dimension `n` in `B.Alg ≃⋆ₐ[ℂ] FinOp n` is
-at least `2`. -/
-theorem exists_two_le_starAlgEquiv_finOp_of_fwd_ne_zero (hf : B.fwd ≠ 0) :
-    ∃ n : ℕ, 2 ≤ n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n) := by
-  rcases B.exists_starAlgEquiv_finOp with ⟨n, hn, ⟨e⟩⟩
-  refine ⟨n, ?_, ⟨e⟩⟩
-  by_contra hlt
-  have hn1 : n = 1 := by omega
-  subst hn1
-  have hcomm_fin : ∀ S T : FinOp 1, S * T = T * S := by
-    intro S T
-    rw [finOp_eq_sum_matUnit S, finOp_eq_sum_matUnit T]
-    simp only [Fin.sum_univ_one, smul_mul_smul_comm, mul_comm]
-  have hbf : Commute B.bwd B.fwd := by
-    apply e.injective
-    change e (B.bwd * B.fwd) = e (B.fwd * B.bwd)
-    rw [map_mul, map_mul]
-    exact hcomm_fin (e B.bwd) (e B.fwd)
-  exact hf (B.commute_bwd_fwd_iff_fwd_eq_zero.mp hbf)
-
-/-- Whenever `B.fwd ≠ 0`, `B.Alg` admits no multiplicative dispersion-free character
-`χ : B.Alg →⋆ₐ[ℂ] ℂ`. -/
-theorem isEmpty_starAlgHom_complex_of_fwd_ne_zero (hf : B.fwd ≠ 0) :
-    IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ) := by
-  refine ⟨fun χ ↦ ?_⟩
-  rcases B.exists_two_le_starAlgEquiv_finOp_of_fwd_ne_zero hf with ⟨n, hn2, ⟨e⟩⟩
-  let ψ : FinOp n →⋆ₐ[ℂ] ℂ := χ.comp e.symm.toStarAlgHom
-  have hoff : ∀ i j : Fin n, i ≠ j → ψ (matUnit n i j) = 0 := by
-    intro i j hij
-    have hsq : matUnit n i j * matUnit n i j = 0 := by
-      rw [matUnit_mul, ite_eq_right hij.symm]
-    have hmul : ψ (matUnit n i j) * ψ (matUnit n i j) = 0 := by
-      rw [← map_mul, hsq, map_zero]
-    exact mul_self_eq_zero.mp hmul
-  have hdiag : ∀ i : Fin n, ψ (matUnit n i i) = 0 := by
-    intro i
-    let j : Fin n := if i.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
-    have hij : i ≠ j := by
+/-- The irreducible Hilbert-space dimension `n` in `B.Alg ≃⋆ₐ[ℂ] FinOp n` is at least `2` if and
+only if `B.Alg` is non-commutative. -/
+theorem exists_two_le_starAlgEquiv_finOp_iff :
+    (∃ n : ℕ, 2 ≤ n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n)) ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · rintro ⟨n, hn2, ⟨e⟩⟩
+    let i0 : Fin n := ⟨0, by omega⟩
+    let i1 : Fin n := ⟨1, by omega⟩
+    have h01 : i0 ≠ i1 := by
       intro h
       have hv := congrArg Fin.val h
-      dsimp only [j] at hv
-      split_ifs at hv with h0 <;> simp only at hv <;> omega
-    have hfac : matUnit n i i = matUnit n i j * matUnit n j i := by
-      rw [matUnit_mul, ite_eq_left rfl]
-    rw [hfac, map_mul, hoff i j hij, zero_mul]
-  have hone : (1 : FinOp n) = ∑ i : Fin n, matUnit n i i := by
-    apply finOp_ext_basis
-    intro k
-    rw [FunLike.coe_sum, Finset.sum_apply, Finset.sum_eq_single k]
-    · rw [matUnit_basis, ite_eq_left rfl]; rfl
-    · intro i _ hik; rw [matUnit_basis, ite_eq_right hik]
-    · intro hmem; exact absurd (Finset.mem_univ k) hmem
-  have h10 : (1 : ℂ) = 0 := by
-    calc
-      (1 : ℂ) = ψ 1 := (map_one ψ).symm
-      _ = ψ (∑ i : Fin n, matUnit n i i) := by rw [← hone]
-      _ = ∑ i : Fin n, ψ (matUnit n i i) := map_sum ψ _ _
-      _ = 0 := Finset.sum_eq_zero fun i _ ↦ hdiag i
-  exact one_ne_zero h10
+      simp [i0, i1] at hv
+    refine ⟨e.symm (matUnit n i0 i1), e.symm (matUnit n i1 i0), fun hcomm ↦ ?_⟩
+    have h := congrArg e hcomm.eq
+    simp only [map_mul, e.apply_symm_apply, matUnit_mul, ↓reduceIte] at h
+    have h0 := congrArg (fun f : FinOp n ↦ f (stdBasis n i0)) h
+    simp only [matUnit_basis, ↓reduceIte, ite_eq_right h01.symm] at h0
+    exact stdBasis_ne_zero n i0 h0
+  · intro hnc
+    rcases B.exists_starAlgEquiv_finOp with ⟨n, hn, ⟨e⟩⟩
+    refine ⟨n, ?_, ⟨e⟩⟩
+    by_contra hlt
+    have hn1 : n = 1 := by omega
+    subst hn1
+    have hcomm_fin : ∀ S T : FinOp 1, S * T = T * S := by
+      intro S T
+      rw [finOp_eq_sum_matUnit S, finOp_eq_sum_matUnit T]
+      simp only [Fin.sum_univ_one, smul_mul_smul_comm, mul_comm]
+    rcases hnc with ⟨x, y, hxy⟩
+    apply hxy
+    apply e.injective
+    change e (x * y) = e (y * x)
+    rw [map_mul, map_mul]
+    exact hcomm_fin (e x) (e y)
+
+/-- `B.Alg` admits no multiplicative dispersion-free character `χ : B.Alg →⋆ₐ[ℂ] ℂ` if and only if
+`B.Alg` is non-commutative. -/
+theorem isEmpty_starAlgHom_complex_iff :
+    IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ) ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hempty
+    by_contra hall
+    push Not at hall
+    let χ : B.Alg →⋆ₐ[ℂ] ℂ :=
+      { toFun := fun x ↦ B.tracial x
+        map_one' := B.tracial_one
+        map_mul' := fun x y ↦ by
+          rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨cx, rfl⟩
+          rcases B.exists_smul_one_iff_commute.mpr hall y with ⟨cy, rfl⟩
+          rw [smul_mul_smul_comm, mul_one, map_smul, map_smul, map_smul, B.tracial_one,
+            smul_eq_mul, smul_eq_mul, smul_eq_mul, mul_one, mul_one, mul_one]
+        map_zero' := map_zero B.tracial
+        map_add' := fun x y ↦ map_add B.tracial x y
+        commutes' := fun c ↦ by
+          rw [Algebra.algebraMap_eq_smul_one, map_smul, B.tracial_one, smul_eq_mul, mul_one]
+          rfl
+        map_star' := fun x ↦ posMap_star B.tracial x }
+    exact hempty.false χ
+  · intro hnc
+    refine ⟨fun χ ↦ ?_⟩
+    rcases B.exists_two_le_starAlgEquiv_finOp_iff.mpr hnc with ⟨n, hn2, ⟨e⟩⟩
+    let ψ : FinOp n →⋆ₐ[ℂ] ℂ := χ.comp e.symm.toStarAlgHom
+    have hoff : ∀ i j : Fin n, i ≠ j → ψ (matUnit n i j) = 0 := by
+      intro i j hij
+      have hsq : matUnit n i j * matUnit n i j = 0 := by
+        rw [matUnit_mul, ite_eq_right hij.symm]
+      have hmul : ψ (matUnit n i j) * ψ (matUnit n i j) = 0 := by
+        rw [← map_mul, hsq, map_zero]
+      exact mul_self_eq_zero.mp hmul
+    have hdiag : ∀ i : Fin n, ψ (matUnit n i i) = 0 := by
+      intro i
+      let j : Fin n := if i.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+      have hij : i ≠ j := by
+        intro h
+        have hv := congrArg Fin.val h
+        dsimp only [j] at hv
+        split_ifs at hv with h0 <;> simp only at hv <;> omega
+      have hfac : matUnit n i i = matUnit n i j * matUnit n j i := by
+        rw [matUnit_mul, ite_eq_left rfl]
+      rw [hfac, map_mul, hoff i j hij, zero_mul]
+    have hone : (1 : FinOp n) = ∑ i : Fin n, matUnit n i i := by
+      apply finOp_ext_basis
+      intro k
+      rw [FunLike.coe_sum, Finset.sum_apply, Finset.sum_eq_single k]
+      · rw [matUnit_basis, ite_eq_left rfl]; rfl
+      · intro i _ hik; rw [matUnit_basis, ite_eq_right hik]
+      · intro hmem; exact absurd (Finset.mem_univ k) hmem
+    have h10 : (1 : ℂ) = 0 := by
+      calc
+        (1 : ℂ) = ψ 1 := (map_one ψ).symm
+        _ = ψ (∑ i : Fin n, matUnit n i i) := by rw [← hone]
+        _ = ∑ i : Fin n, ψ (matUnit n i i) := map_sum ψ _ _
+        _ = 0 := Finset.sum_eq_zero fun i _ ↦ hdiag i
+    exact one_ne_zero h10
 
 /-- An internal quantum state on `B` is a positive observable `ρ : B.Alg` normalized in the unique
 canonical trace (`0 ≤ ρ ∧ B.tracial ρ = 1`). -/
@@ -509,7 +544,7 @@ theorem isDensityState_schrodingerEvol {H ρ : B.Alg} (hH : IsSelfAdjoint H)
   · unfold schrodingerEvol
     rw [B.tracial_mul_comm, ← mul_assoc, B.unitaryEvol_mul_neg, one_mul, hρ.2]
 
-/-- Exact Schrödinger–Heisenberg expectation duality at all times `t : ℝ`. -/
+/-- Schrödinger–Heisenberg expectation duality at all times `t : ℝ`. -/
 theorem expectation_schrodingerEvol_eq_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H)
     (t : ℝ) (ρ X : B.Alg) :
     B.expectation (B.schrodingerEvol H t ρ) X =
@@ -525,7 +560,7 @@ theorem expectation_schrodingerEvol_eq_heisenbergEvol {H : B.Alg} (hH : IsSelfAd
     _ = B.tracial (ρ * (B.unitaryEvol H t * X * B.unitaryEvol H (-t))) := by
           simp only [mul_assoc]
 
-/-- Exact Schrödinger–Heisenberg Born-probability duality at all times `t : ℝ`. -/
+/-- Schrödinger–Heisenberg Born-probability duality at all times `t : ℝ`. -/
 theorem bornProb_schrodingerEvol_eq_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H)
     (t : ℝ) (ρ P : B.Alg) :
     B.bornProb (B.schrodingerEvol H t ρ) P =
@@ -585,7 +620,7 @@ private theorem hasDerivAt_unitaryEvol_neg_left (H : B.Alg) (t : ℝ) :
   have h1 := HasDerivAt.scomp (𝕜 := ℝ) t (B.hasDerivAt_unitaryEvol_left H (-t)) (hasDerivAt_neg t)
   simpa [Function.comp_def] using h1
 
-/-- Exact differential Liouville–von Neumann equation
+/-- Differential Liouville–von Neumann equation
 `(d/dt) ρ(t) = -innerDeriv H (ρ(t)) = -i • (H * ρ(t) - ρ(t) * H)`. -/
 theorem hasDerivAt_schrodingerEvol (H ρ : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ B.schrodingerEvol H s ρ)
@@ -606,7 +641,7 @@ theorem hasDerivAt_schrodingerEvol (H ρ : B.Alg) (t : ℝ) :
     abel
   rwa [hval] at hprod
 
-/-- Exact differential Heisenberg equation of motion
+/-- Differential Heisenberg equation of motion
 `(d/dt) X(t) = innerDeriv H (X(t)) = i • (H * X(t) - X(t) * H)`. -/
 theorem hasDerivAt_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H) (X : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ B.heisenbergEvol H hH s X)
@@ -738,8 +773,8 @@ theorem bornProb_mul_of_commute {ρ P Q : B.Alg} (hρ : 0 ≤ ρ) (hP : IsProjec
       smul_eq_mul, mul_inv_cancel_left₀ hp_ne, htr_prod]
   exact Complex.ofReal_injective (by simpa [Complex.ofReal_mul] using hC)
 
-/-- Unconditional weighted Lüders identity `(bornProb ρ P : ℂ) • ludersUpdate P ρ = P * ρ * P`
-(valid even when `bornProb ρ P = 0`). -/
+/-- Weighted Lüders identity `(bornProb ρ P : ℂ) • ludersUpdate P ρ = P * ρ * P` (valid even when
+`bornProb ρ P = 0`). -/
 theorem bornProb_smul_ludersUpdate {ρ P : B.Alg} (hρ : 0 ≤ ρ) (hP : IsProjection P) :
     (B.bornProb ρ P : ℂ) • B.ludersUpdate P ρ = P * ρ * P := by
   by_cases h0 : B.bornProb ρ P = 0
@@ -755,8 +790,8 @@ theorem bornProb_smul_ludersUpdate {ρ P : B.Alg} (hρ : 0 ≤ ρ) (hP : IsProje
 def binaryPinch (P x : B.Alg) : B.Alg :=
   P * x * P + (1 - P) * x * (1 - P)
 
-/-- Unconditional equivalence between the Born-weighted two-outcome Lüders ensemble and the binary
-non-selective pinching channel `B.binaryPinch P ρ`. -/
+/-- Equivalence between the Born-weighted two-outcome Lüders ensemble and the binary non-selective
+pinching channel `B.binaryPinch P ρ`. -/
 theorem sum_ludersUpdate_eq_binaryPinch {ρ P : B.Alg} (hρ : 0 ≤ ρ) (hP : IsProjection P) :
     (B.bornProb ρ P : ℂ) • B.ludersUpdate P ρ +
       (B.bornProb ρ (1 - P) : ℂ) • B.ludersUpdate (1 - P) ρ =
@@ -764,8 +799,8 @@ theorem sum_ludersUpdate_eq_binaryPinch {ρ P : B.Alg} (hρ : 0 ≤ ρ) (hP : Is
   rw [B.bornProb_smul_ludersUpdate hρ hP, B.bornProb_smul_ludersUpdate hρ hP.complement]
   rfl
 
-/-- Unconditional equivalence between the Born-weighted causal-layer Lüders ensemble and the
-canonical past-layer pinching channel `B.pastPinch ρ`. -/
+/-- Equivalence between the Born-weighted causal-layer Lüders ensemble and the canonical past-layer
+pinching channel `B.pastPinch ρ`. -/
 theorem sum_ludersUpdate_pastLayerProj_eq_pastPinch {ρ : B.Alg} (hρ : 0 ≤ ρ) :
     ∑ k ∈ Finset.range B.causalDepth,
       (B.bornProb ρ (B.pastLayerProj k) : ℂ) • B.ludersUpdate (B.pastLayerProj k) ρ =

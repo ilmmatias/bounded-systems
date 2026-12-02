@@ -11,8 +11,8 @@ operator of a `BoundedSystem` `B`:
 - 1-step quantum-mixing dichotomy `B.quantum_mixing_dichotomy` and all-order `(j, k)` dichotomy
   `B.fwd_pow_add_eq_zero_or_norm_eq_of_commute_proj`.
 - Nested past and future filtrations `1 = P₀ ≥ P₁ ≥ ⋯ ≥ P_d = 0` and `1 = Q₀ ≥ Q₁ ≥ ⋯ ≥ Q_d = 0`
-  (commuting within each family unconditionally), yielding two orthogonal resolutions of the
-  identity `B.pastLayerProj k = P_k - P_{k+1}` and `B.futureLayerProj k = Q_k - Q_{k+1}`.
+  (commuting within each family), yielding two orthogonal resolutions of the identity
+  `B.pastLayerProj k = P_k - P_{k+1}` and `B.futureLayerProj k = Q_k - Q_{k+1}`.
 - Intrinsic causal time operator `B.causalTimeOp = ∑ k ∈ Finset.range B.causalDepth, (Q_k - P_k)`,
   self-adjoint, `flipAut`-odd, `signAut`-even, and traceless in `B.tracial`.
 -/
@@ -61,7 +61,7 @@ theorem sourceProj_zero : B.sourceProj 0 = 1 := by
 theorem targetProj_zero : B.targetProj 0 = 1 := by
   simp [targetProj]
 
-/-- Powers at or above `B.causalDepth` vanish unconditionally. -/
+/-- Powers at or above `B.causalDepth` vanish. -/
 theorem fwd_pow_eq_zero_of_causalDepth_le {k : ℕ} (hk : B.causalDepth ≤ k) :
     B.fwd ^ k = 0 := by
   have hadd : B.causalDepth + (k - B.causalDepth) = k := Nat.add_sub_of_le hk
@@ -383,7 +383,7 @@ theorem sourceProj_mul_of_ge {j k : ℕ} (h : k ≤ j) :
   have hs := congrArg star (B.sourceProj_mul_of_le h)
   simpa [star_mul] using hs
 
-/-- Source projections commute pairwise unconditionally. -/
+/-- Source projections commute pairwise. -/
 theorem commute_sourceProj (j k : ℕ) : Commute (B.sourceProj j) (B.sourceProj k) := by
   rcases le_total j k with h | h
   · change B.sourceProj j * B.sourceProj k = B.sourceProj k * B.sourceProj j
@@ -403,7 +403,7 @@ theorem targetProj_mul_of_ge {j k : ℕ} (h : k ≤ j) :
   have hf := congrArg B.flipAut (B.sourceProj_mul_of_ge h)
   simpa [map_mul] using hf
 
-/-- Target projections commute pairwise unconditionally. -/
+/-- Target projections commute pairwise. -/
 theorem commute_targetProj (j k : ℕ) : Commute (B.targetProj j) (B.targetProj k) := by
   have hf := congrArg B.flipAut (B.commute_sourceProj j k).eq
   change B.targetProj j * B.targetProj k = B.targetProj k * B.targetProj j
@@ -544,17 +544,27 @@ theorem tracial_causalTimeOp : B.tracial B.causalTimeOp = 0 := by
     exact h2
   exact (mul_eq_zero.mp h3).resolve_left (by norm_num)
 
-/-- Whenever `B.fwd ≠ 0`, `B.causalTimeOp` alone generates a strictly proper subalgebra. -/
-theorem elemental_causalTimeOp_ne_top (hf : B.fwd ≠ 0) :
-    StarAlgebra.elemental ℂ B.causalTimeOp ≠ ⊤ := by
-  have hmem : B.causalTimeOp ∈ B.signFixedSubalgebra := B.signAut_causalTimeOp
-  have hle_adjoin : StarAlgebra.adjoin ℂ ({B.causalTimeOp} : Set B.Alg) ≤
-      B.signFixedSubalgebra := by
-    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
-    exact hmem
-  have hle := StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_signFixedSubalgebra
-  intro htop
-  have hfwd : B.fwd ∈ StarAlgebra.elemental ℂ B.causalTimeOp := by rw [htop]; trivial
-  exact B.fwd_not_mem_signFixedSubalgebra hf (hle hfwd)
+/-- `B.causalTimeOp` generates a strictly proper subalgebra if and only if `B.Alg` is
+non-commutative. -/
+theorem elemental_causalTimeOp_ne_top_iff :
+    StarAlgebra.elemental ℂ B.causalTimeOp ≠ ⊤ ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  constructor
+  · intro hne
+    by_contra hall
+    push Not at hall
+    apply hne
+    refine top_unique fun x _ ↦ ?_
+    rcases B.exists_smul_one_iff_commute.mpr hall x with ⟨c, rfl⟩
+    exact (StarAlgebra.elemental ℂ _).smul_mem (StarAlgebra.elemental ℂ _).one_mem c
+  · intro hnc
+    have hmem : B.causalTimeOp ∈ B.signFixedSubalgebra := B.signAut_causalTimeOp
+    have hle_adjoin : StarAlgebra.adjoin ℂ ({B.causalTimeOp} : Set B.Alg) ≤
+        B.signFixedSubalgebra := by
+      rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
+      exact hmem
+    have hle := StarSubalgebra.topologicalClosure_minimal hle_adjoin B.isClosed_signFixedSubalgebra
+    intro htop
+    have hfwd : B.fwd ∈ StarAlgebra.elemental ℂ B.causalTimeOp := by rw [htop]; trivial
+    exact (B.fwd_not_mem_signFixedSubalgebra_iff.mpr hnc) (hle hfwd)
 
 end BoundedSystem

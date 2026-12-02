@@ -12,13 +12,15 @@ horizon volume, and measurement purity decrease on a `BoundedSystem` `B`:
 
 - Binary Shannon entropy `binaryShannonEntropy`, projection entropy `B.projectionEntropy`,
   Hilbert–Schmidt distance `B.hsDistSq`, purity `B.purity ρ ≥ 1`, and `B.causalAsymmetry`.
-- Cumulative causal-horizon volume `B.horizonVolume k` increasing from `0` to `1`, exact `flipAut`
-  balance between past and future slice entropies, and localized Heisenberg invariance.
-- Arrow-of-time contrast (`B.tracial B.causalTimeOp = 0` alongside `0 < B.causalAsymmetry`),
-  modular invariance of `B.propagatorState`, and exact depth-2 values (`B.horizonVolume 1 = 1 / 2`
-  and `B.projectionEntropy (B.pastLayerProj 0) = Real.log 2`).
+- Cumulative causal-horizon volume `B.horizonVolume k` increasing from `0` to `1`, `flipAut` balance
+  between past and future slice entropies, and localized Heisenberg invariance.
+- Arrow-of-time contrast (`B.tracial B.causalTimeOp = 0` alongside
+  `0 < B.causalAsymmetry ↔ ∃ x y : B.Alg, ¬ Commute x y`), modular invariance of
+  `B.propagatorState`, `flipAut`-complementary half-trace and `Real.log 2` entropy laws, and
+  concrete depth-2 evaluations on `chainModel 2`.
 - Pythagorean purity-drop identity under `B.pastPinch`, showing layer measurement never increases
-  purity and strictly lowers purity on `B.symGen` and `B.fluxGen` whenever `B.fwd ≠ 0`.
+  purity and strictly lowers purity on `B.symGen` and `B.fluxGen` if and only if `B.Alg` is
+  non-commutative.
 -/
 
 @[expose] public section
@@ -203,7 +205,8 @@ theorem causalAsymmetry_eq_zero_iff_fwd_eq_zero :
     intro x y
     rw [propagatorState_apply, propagatorState_apply, hrho, one_mul, one_mul, B.tracial_mul_comm]
   · intro hf
-    have hK : B.fwdPropagator 1 = 1 := B.fwdPropagator_eq_one_of_fwd_eq_zero hf 1
+    have hK : B.fwdPropagator 1 = 1 :=
+      B.fwdPropagator_eq_one_iff.mpr (B.commute_all_iff_fwd_eq_zero.mpr hf) 1
     have hG : B.propagatorGram = 1 := by rw [propagatorGram, hK, star_one, mul_one]
     have hrho : B.propagatorDensity = 1 := by
       rw [propagatorDensity, hG, B.tracial_one, inv_one, one_smul]
@@ -279,13 +282,13 @@ theorem horizonVolume_mono : Monotone (B.horizonVolume) := by
     rw [B.horizonVolume_succ]
     linarith [B.tracial_proj_re_nonneg (B.isProjection_pastLayerProj m)]
 
-/-- Whenever `B.fwd ≠ 0`, the first horizon slice carries strictly positive tracial volume. -/
-theorem horizonVolume_one_pos (hf : B.fwd ≠ 0) :
+/-- The first horizon slice carries strictly positive tracial volume. -/
+theorem horizonVolume_one_pos :
     0 < B.horizonVolume 1 := by
   rw [B.horizonVolume_succ, B.horizonVolume_zero, zero_add]
-  exact B.tracial_proj_re_pos (B.isProjection_pastLayerProj 0) (B.pastLayerProj_zero_ne_zero hf)
+  exact B.tracial_proj_re_pos (B.isProjection_pastLayerProj 0) B.pastLayerProj_zero_ne_zero
 
-/-- Exact time-reversal symmetry of cumulative horizon volume. -/
+/-- Time-reversal symmetry of cumulative horizon volume. -/
 theorem horizonVolume_eq_future (k : ℕ) :
     B.horizonVolume k = (B.tracial (B.futureRegionProj (Finset.range k))).re := by
   unfold horizonVolume
@@ -337,15 +340,19 @@ theorem projectionEntropy_heisenbergEvol_of_disjoint_pastLayerNet
   unfold projectionEntropy
   rw [B.heisenbergEvol_eq_of_disjoint_pastLayerNet hdisj hH hHmem hPJ t]
 
-/-- In any non-trivial bounded system (`B.fwd ≠ 0`), every `B.FaithfulTracialState` assigns zero
-mean causal time (`τ T_causal = 0`) and balanced past/future horizon volume, while the causal
-propagator state exhibits strictly positive causal asymmetry (`0 < B.causalAsymmetry`). -/
-theorem arrow_of_time_asymmetry (hf : B.fwd ≠ 0) :
-    B.tracial B.causalTimeOp = 0 ∧ 0 < B.causalAsymmetry := by
-  refine ⟨B.tracial_causalTimeOp, ?_⟩
-  refine lt_of_le_of_ne (B.causalAsymmetry_nonneg) ?_
-  intro h0
-  exact hf ((B.causalAsymmetry_eq_zero_iff_fwd_eq_zero).mp h0.symm)
+/-- The causal propagator state exhibits strictly positive causal asymmetry if and only if `B.Alg`
+is non-commutative. -/
+theorem arrow_of_time_asymmetry_iff :
+    0 < B.causalAsymmetry ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hpos hf
+    have h0 := B.causalAsymmetry_eq_zero_iff_fwd_eq_zero.mpr hf
+    linarith
+  · intro hf
+    refine lt_of_le_of_ne B.causalAsymmetry_nonneg ?_
+    intro h0
+    exact hf (B.causalAsymmetry_eq_zero_iff_fwd_eq_zero.mp h0.symm)
 
 /-- Modular invariance `ω_prop (σ_τ x) = ω_prop x` of the propagator state. -/
 theorem propagatorState_modularAutomorphism_inv (x : B.Alg) :
@@ -357,13 +364,8 @@ theorem propagatorState_modularAutomorphism_inv (x : B.Alg) :
 /-- Non-triviality of modular flow is equivalent to strictly positive causal asymmetry. -/
 theorem modularAutomorphism_ne_refl_iff_causalAsymmetry_pos :
     B.modularAutomorphism ≠ AlgEquiv.refl ↔ 0 < B.causalAsymmetry := by
-  rw [ne_eq, B.modularAutomorphism_eq_refl_iff_fwd_eq_zero]
-  constructor
-  · intro hf
-    exact (B.arrow_of_time_asymmetry hf).2
-  · intro hpos hf
-    have h0 := (B.causalAsymmetry_eq_zero_iff_fwd_eq_zero).mpr hf
-    linarith
+  rw [ne_eq, B.modularAutomorphism_eq_refl_iff_fwd_eq_zero, ← ne_eq,
+    ← B.exists_not_commute_iff_fwd_ne_zero, B.arrow_of_time_asymmetry_iff]
 
 /-- On any modular-fixed observable (`σ_τ x = x`), the propagator state is tracial. -/
 theorem propagatorState_mul_comm_of_modular_fixed {x : B.Alg}
@@ -371,72 +373,152 @@ theorem propagatorState_mul_comm_of_modular_fixed {x : B.Alg}
     B.propagatorState (x * y) = B.propagatorState (y * x) := by
   rw [B.propagatorState_kms x y, hfix]
 
-/-- Whenever `B.fwd ^ 2 = 0` and `B.fwd ≠ 0`, the causal depth is exactly `2`. -/
-theorem causalDepth_eq_two_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
-    B.causalDepth = 2 := by
-  apply le_antisymm
-  · exact @Nat.find_min' (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd 2 h2
-  · by_contra hlt
-    have hle : B.causalDepth ≤ 1 := by omega
-    have h1 : B.fwd ^ 1 = 0 := B.fwd_pow_eq_zero_of_causalDepth_le hle
-    rw [pow_one] at h1
-    exact hf h1
+/-- `B.causalDepth = 2` holds if and only if `B.Alg` is non-commutative and satisfies Wagner's
+quadratic commutator identity. -/
+theorem causalDepth_eq_two_iff :
+    B.causalDepth = 2 ↔
+      (∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z) ∧ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.commute_sq_commutator_iff_fwd_sq_eq_zero, B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hd
+    refine ⟨?_, ?_⟩
+    · have h := B.fwd_pow_causalDepth
+      rwa [hd] at h
+    · have h1 := B.fwd_pow_ne_zero_of_lt_causalDepth (k := 1) (by omega)
+      rwa [pow_one] at h1
+  · rintro ⟨h2, hf⟩
+    apply le_antisymm
+    · exact @Nat.find_min' (fun d ↦ B.fwd ^ d = 0) (Classical.decPred _) B.isNilpotent_fwd 2 h2
+    · by_contra hlt
+      have hle : B.causalDepth ≤ 1 := by omega
+      have h1 : B.fwd ^ 1 = 0 := B.fwd_pow_eq_zero_of_causalDepth_le hle
+      rw [pow_one] at h1
+      exact hf h1
 
-/-- At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), `B.pastLayerProj 0 = B.targetProj 1`. -/
-theorem pastLayerProj_zero_eq_targetProj_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0)
-    (hf : B.fwd ≠ 0) : B.pastLayerProj 0 = B.targetProj 1 := by
-  have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-  have hcar := B.bwd_mul_fwd_add_fwd_mul_bwd_of_fwd_sq_eq_zero h2
-  have hsum : B.sourceProj 1 + B.targetProj 1 = 1 := by
-    rw [sourceProj, targetProj, pow_one, pow_one, ← smul_add, hcar, smul_smul,
-      ← Complex.ofReal_mul, inv_mul_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
-  rw [pastLayerProj, B.sourceProj_zero]
-  exact eq_sub_of_add_eq' hsum |>.symm
+/-- `B.pastLayerProj 0 = B.targetProj 1` holds if and only if `B.Alg` is non-commutative and
+satisfies Wagner's quadratic commutator identity. -/
+theorem pastLayerProj_zero_eq_targetProj_one_iff :
+    B.pastLayerProj 0 = B.targetProj 1 ↔
+      (∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z) ∧ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.commute_sq_commutator_iff_fwd_sq_eq_zero, B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro heq
+    have hf : B.fwd ≠ 0 := by
+      intro hf0
+      have ht0 : B.targetProj 1 = 0 := by simp [targetProj, hf0]
+      rw [ht0] at heq
+      exact B.pastLayerProj_zero_ne_zero heq
+    have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+    have hsum : B.sourceProj 1 + B.targetProj 1 = 1 := by
+      rw [pastLayerProj, B.sourceProj_zero] at heq
+      rw [← heq]
+      abel
+    have hcar : B.bwd * B.fwd + B.fwd * B.bwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+      have h := congrArg (((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • ·) hsum
+      simp only [sourceProj, targetProj, pow_one, ← smul_add, smul_smul, ← Complex.ofReal_mul,
+        mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul] at h
+      exact h
+    exact ⟨B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.mp hcar, hf⟩
+  · rintro ⟨h2, hf⟩
+    have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
+    have hcar := B.bwd_mul_fwd_add_fwd_mul_bwd_iff_fwd_sq_eq_zero.mpr h2
+    have hsum : B.sourceProj 1 + B.targetProj 1 = 1 := by
+      rw [sourceProj, targetProj, pow_one, pow_one, ← smul_add, hcar, smul_smul,
+        ← Complex.ofReal_mul, inv_mul_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
+    rw [pastLayerProj, B.sourceProj_zero]
+    exact eq_sub_of_add_eq' hsum |>.symm
 
-/-- At depth 2 (`B.fwd ^ 2 = 0`), `B.pastLayerProj 1 = B.sourceProj 1`. -/
-theorem pastLayerProj_one_eq_sourceProj_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0) :
-    B.pastLayerProj 1 = B.sourceProj 1 := by
-  have h2s : B.sourceProj (1 + 1) = 0 := by
-    change B.sourceProj 2 = 0
-    rw [sourceProj, h2, mul_zero, smul_zero]
-  rw [pastLayerProj, h2s, sub_zero]
+/-- `B.pastLayerProj 1 = B.sourceProj 1` holds if and only if `B.Alg` satisfies Wagner's quadratic
+commutator identity. -/
+theorem pastLayerProj_one_eq_sourceProj_one_iff :
+    B.pastLayerProj 1 = B.sourceProj 1 ↔ ∀ x y z : B.Alg, Commute ((x * y - y * x) ^ 2) z := by
+  rw [B.commute_sq_commutator_iff_fwd_sq_eq_zero]
+  constructor
+  · intro heq
+    have hs2 : B.sourceProj 2 = 0 := by
+      rw [pastLayerProj] at heq
+      exact sub_eq_self.mp heq
+    have hmul := B.fwd_pow_mul_sourceProj 2
+    rw [hs2, mul_zero] at hmul
+    exact hmul.symm
+  · intro h2
+    have h2s : B.sourceProj (1 + 1) = 0 := by
+      change B.sourceProj 2 = 0
+      rw [sourceProj, h2, mul_zero, smul_zero]
+    rw [pastLayerProj, h2s, sub_zero]
 
-/-- At depth 2 (`B.fwd ^ 2 = 0`, `B.fwd ≠ 0`), every `B.FaithfulTracialState` assigns weight `1/2`
-to `B.pastLayerProj 0`. -/
-theorem tracial_pastLayerProj_zero_of_fwd_sq_eq_zero
-    (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
-    B.tracial (B.pastLayerProj 0) = (2 : ℂ)⁻¹ := by
-  have hd : B.causalDepth = 2 := B.causalDepth_eq_two_of_fwd_sq_eq_zero h2 hf
-  have hsum : B.pastLayerProj 0 + B.pastLayerProj 1 = 1 := by
-    have h := B.sum_pastLayerProj
-    rw [hd, Finset.sum_range_succ, Finset.sum_range_one] at h
-    exact h
-  have hflip : B.flipAut (B.pastLayerProj 0) = B.pastLayerProj 1 := by
-    rw [B.pastLayerProj_zero_eq_targetProj_one_of_fwd_sq_eq_zero h2 hf,
-      B.pastLayerProj_one_eq_sourceProj_one_of_fwd_sq_eq_zero h2, B.flipAut_targetProj]
-  have heq : B.tracial (B.pastLayerProj 0) = B.tracial (B.pastLayerProj 1) := by
-    rw [← hflip, B.tracial_flipAut]
-  have htr : B.tracial (B.pastLayerProj 0) + B.tracial (B.pastLayerProj 1) = 1 := by
+/-- Tracial weight of the initial past boundary slice `B.pastLayerProj 0`. -/
+theorem tracial_pastLayerProj_zero :
+    B.tracial (B.pastLayerProj 0) = 1 - B.tracial (B.sourceProj 1) := by
+  rw [pastLayerProj, B.sourceProj_zero, map_sub, B.tracial_one]
+
+/-- The initial past boundary slice carries non-zero tracial weight. -/
+theorem tracial_pastLayerProj_zero_ne_zero :
+    B.tracial (B.pastLayerProj 0) ≠ 0 := by
+  intro h0
+  have hpos := B.tracial_proj_re_pos (B.isProjection_pastLayerProj 0) B.pastLayerProj_zero_ne_zero
+  rw [h0, Complex.zero_re] at hpos
+  exact lt_irrefl 0 hpos
+
+/-- First-slice horizon volume `B.horizonVolume 1`. -/
+theorem horizonVolume_one :
+    B.horizonVolume 1 = 1 - (B.tracial (B.sourceProj 1)).re := by
+  rw [B.horizonVolume_succ, B.horizonVolume_zero, zero_add, B.tracial_pastLayerProj_zero,
+    Complex.sub_re, Complex.one_re]
+
+/-- Any observable `P : B.Alg` summing with its causal reversal to `1` (`P + B.flipAut P = 1`)
+carries tracial weight `1 / 2`. -/
+theorem tracial_eq_half_of_add_flipAut_eq_one {P : B.Alg} (hsum : P + B.flipAut P = 1) :
+    B.tracial P = (2 : ℂ)⁻¹ := by
+  have htr : B.tracial P + B.tracial (B.flipAut P) = 1 := by
     rw [← map_add, hsum, B.tracial_one]
-  rw [← heq, ← two_mul] at htr
-  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
-  have hmul := congrArg (fun z : ℂ ↦ (2 : ℂ)⁻¹ * z) htr
-  rw [← mul_assoc, inv_mul_cancel₀ h2ne, one_mul, mul_one] at hmul
+  rw [B.tracial_flipAut, ← two_mul] at htr
+  have hmul := congrArg ((2 : ℂ)⁻¹ * ·) htr
+  rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at hmul
   exact hmul
 
-/-- At depth 2, `B.horizonVolume 1 = 1 / 2`. -/
-theorem horizonVolume_one_of_fwd_sq_eq_zero (h2 : B.fwd ^ 2 = 0)
-    (hf : B.fwd ≠ 0) : B.horizonVolume 1 = 1 / 2 := by
-  rw [B.horizonVolume_succ, B.horizonVolume_zero, zero_add,
-    B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero h2 hf]
+/-- Any observable `P : B.Alg` summing with its causal reversal to `1` (`P + B.flipAut P = 1`)
+carries projection entropy `Real.log 2`. -/
+theorem projectionEntropy_eq_log_two_of_add_flipAut_eq_one {P : B.Alg}
+    (hsum : P + B.flipAut P = 1) :
+    B.projectionEntropy P = Real.log 2 := by
+  unfold projectionEntropy
+  rw [B.tracial_eq_half_of_add_flipAut_eq_one hsum]
+  have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
+  rw [hre, binaryShannonEntropy_half]
+
+/-- Concrete depth-2 evaluation of `tracial (pastLayerProj 0)` on `chainModel 2`. -/
+theorem chainModel_two_tracial_pastLayerProj_zero :
+    (chainModel 2).tracial ((chainModel 2).pastLayerProj 0) = (2 : ℂ)⁻¹ := by
+  have h2 : (chainModel 2).fwd ^ 2 = 0 := chainOp_pow_eq_zero 2
+  have hf : (chainModel 2).fwd ≠ 0 := chainModel_fwd_ne_zero le_rfl
+  have hwag := (chainModel 2).commute_sq_commutator_iff_fwd_sq_eq_zero.mpr h2
+  have hnc := (chainModel 2).exists_not_commute_iff_fwd_ne_zero.mpr hf
+  have hp0 := (chainModel 2).pastLayerProj_zero_eq_targetProj_one_iff.mpr ⟨hwag, hnc⟩
+  have hp1 := (chainModel 2).pastLayerProj_one_eq_sourceProj_one_iff.mpr hwag
+  have hsum : (chainModel 2).pastLayerProj 0 +
+      (chainModel 2).flipAut ((chainModel 2).pastLayerProj 0) = 1 := by
+    have hflip : (chainModel 2).flipAut ((chainModel 2).pastLayerProj 0) =
+        (chainModel 2).pastLayerProj 1 := by
+      rw [hp0, hp1, (chainModel 2).flipAut_targetProj]
+    rw [hflip]
+    have hd : (chainModel 2).causalDepth = 2 := chainModel_causalDepth 2
+    have h := (chainModel 2).sum_pastLayerProj
+    rwa [hd, Finset.sum_range_succ, Finset.sum_range_one] at h
+  exact (chainModel 2).tracial_eq_half_of_add_flipAut_eq_one hsum
+
+/-- Concrete depth-2 evaluation of `horizonVolume 1` on `chainModel 2`. -/
+theorem chainModel_two_horizonVolume_one :
+    (chainModel 2).horizonVolume 1 = 1 / 2 := by
+  rw [(chainModel 2).horizonVolume_succ, (chainModel 2).horizonVolume_zero, zero_add,
+    chainModel_two_tracial_pastLayerProj_zero]
   norm_num
 
-/-- At depth 2, `B.projectionEntropy τ (B.pastLayerProj 0) = Real.log 2`. -/
-theorem projectionEntropy_pastLayerProj_zero_of_fwd_sq_eq_zero
-    (h2 : B.fwd ^ 2 = 0) (hf : B.fwd ≠ 0) :
-    B.projectionEntropy (B.pastLayerProj 0) = Real.log 2 := by
+/-- Concrete depth-2 evaluation of `projectionEntropy (pastLayerProj 0)` on `chainModel 2`. -/
+theorem chainModel_two_projectionEntropy_pastLayerProj_zero :
+    (chainModel 2).projectionEntropy ((chainModel 2).pastLayerProj 0) = Real.log 2 := by
   unfold projectionEntropy
-  rw [B.tracial_pastLayerProj_zero_of_fwd_sq_eq_zero h2 hf]
+  rw [chainModel_two_tracial_pastLayerProj_zero]
   have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
   rw [hre, binaryShannonEntropy_half]
 
@@ -483,30 +565,44 @@ theorem purity_pastPinch_eq_iff {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
   · intro heq
     rw [heq]
 
-/-- Whenever `B.fwd ≠ 0`, measuring past causal layers strictly lowers the purity of `B.symGen` from
-`B.purity B.symGen > 0` down to `0`. -/
-theorem purity_pastPinch_symGen_lt (hf : B.fwd ≠ 0) :
-    B.purity (B.pastPinch B.symGen) < B.purity B.symGen := by
-  refine lt_of_le_of_ne (B.purity_pastPinch_le B.isSelfAdjoint_symGen) ?_
-  intro heq
-  have hfix := (B.purity_pastPinch_eq_iff B.isSelfAdjoint_symGen).mp heq
-  rw [B.pastPinch_symGen] at hfix
-  have hcomm : Commute B.symGen B.fluxGen := by
-    rw [← hfix]
-    exact Commute.zero_left _
-  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
+/-- Measuring past causal layers strictly lowers the purity of `B.symGen` if and only if `B.Alg` is
+non-commutative. -/
+theorem purity_pastPinch_symGen_lt_iff :
+    B.purity (B.pastPinch B.symGen) < B.purity B.symGen ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hlt hf
+    have hs0 : B.symGen = 0 := by rw [symGen, bwd, hf, star_zero, add_zero]
+    rw [hs0, B.pastPinch_zero] at hlt
+    exact lt_irrefl _ hlt
+  · intro hf
+    refine lt_of_le_of_ne (B.purity_pastPinch_le B.isSelfAdjoint_symGen) ?_
+    intro heq
+    have hfix := (B.purity_pastPinch_eq_iff B.isSelfAdjoint_symGen).mp heq
+    rw [B.pastPinch_symGen] at hfix
+    have hcomm : Commute B.symGen B.fluxGen := by
+      rw [← hfix]
+      exact Commute.zero_left _
+    exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
 
-/-- Whenever `B.fwd ≠ 0`, measuring past causal layers strictly lowers the purity of `B.fluxGen`
-from `B.purity B.fluxGen > 0` down to `0`. -/
-theorem purity_pastPinch_fluxGen_lt (hf : B.fwd ≠ 0) :
-    B.purity (B.pastPinch B.fluxGen) < B.purity B.fluxGen := by
-  refine lt_of_le_of_ne (B.purity_pastPinch_le B.isSelfAdjoint_fluxGen) ?_
-  intro heq
-  have hfix := (B.purity_pastPinch_eq_iff B.isSelfAdjoint_fluxGen).mp heq
-  rw [B.pastPinch_fluxGen] at hfix
-  have hcomm : Commute B.symGen B.fluxGen := by
-    rw [← hfix]
-    exact Commute.zero_right _
-  exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
+/-- Measuring past causal layers strictly lowers the purity of `B.fluxGen` if and only if `B.Alg` is
+non-commutative. -/
+theorem purity_pastPinch_fluxGen_lt_iff :
+    B.purity (B.pastPinch B.fluxGen) < B.purity B.fluxGen ↔ ∃ x y : B.Alg, ¬ Commute x y := by
+  rw [B.exists_not_commute_iff_fwd_ne_zero]
+  constructor
+  · intro hlt hf
+    have hfl0 : B.fluxGen = 0 := by rw [fluxGen, bwd, hf, star_zero, sub_self, smul_zero]
+    rw [hfl0, B.pastPinch_zero] at hlt
+    exact lt_irrefl _ hlt
+  · intro hf
+    refine lt_of_le_of_ne (B.purity_pastPinch_le B.isSelfAdjoint_fluxGen) ?_
+    intro heq
+    have hfix := (B.purity_pastPinch_eq_iff B.isSelfAdjoint_fluxGen).mp heq
+    rw [B.pastPinch_fluxGen] at hfix
+    have hcomm : Commute B.symGen B.fluxGen := by
+      rw [← hfix]
+      exact Commute.zero_right _
+    exact hf (B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp hcomm)
 
 end BoundedSystem

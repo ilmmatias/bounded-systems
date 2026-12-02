@@ -193,19 +193,46 @@ theorem isSelfAdjoint_hermitianCausalOp {z : ℂ} (hz : IsSelfAdjoint z) :
   rw [hermitianCausalOp, star_smul, B.star_causalPropagator_of_isSelfAdjoint hz,
     Complex.star_def, Complex.conj_I, neg_smul, smul_neg, neg_neg]
 
-/-- When `B.fwd = 0`, `B.fwdPropagator z = 1` for every coupling `z`. -/
-theorem fwdPropagator_eq_one_of_fwd_eq_zero (hf : B.fwd = 0) (z : ℂ) :
-    B.fwdPropagator z = 1 := by
-  have h := B.fwdPropagator_mul_one_sub z
-  rw [hf, smul_zero, sub_zero, mul_one] at h
-  exact h
+/-- `B.fwdPropagator z = 1` for every coupling `z` if and only if `B.Alg` is commutative. -/
+theorem fwdPropagator_eq_one_iff :
+    (∀ z : ℂ, B.fwdPropagator z = 1) ↔ ∀ x y : B.Alg, Commute x y := by
+  rw [B.commute_all_iff_fwd_eq_zero]
+  constructor
+  · intro hall
+    have h := B.one_sub_mul_fwdPropagator 1
+    rw [hall 1, mul_one, one_smul] at h
+    exact sub_eq_self.mp h
+  · intro hf z
+    have h := B.fwdPropagator_mul_one_sub z
+    rw [hf, smul_zero, sub_zero, mul_one] at h
+    exact h
 
-/-- When `B.fwd = 0`, the causal propagator vanishes identically. -/
-theorem causalPropagator_eq_zero_of_fwd_eq_zero (hf : B.fwd = 0) (z : ℂ) :
-    B.causalPropagator z = 0 := by
-  have h1 := B.fwdPropagator_eq_one_of_fwd_eq_zero hf z
-  have h2 : B.bwdPropagator z = 1 := by rw [bwdPropagator, h1, map_one]
-  rw [causalPropagator, h1, h2, sub_self]
+/-- The causal propagator vanishes identically if and only if `B.Alg` is commutative. -/
+theorem causalPropagator_eq_zero_iff :
+    (∀ z : ℂ, B.causalPropagator z = 0) ↔ ∀ x y : B.Alg, Commute x y := by
+  constructor
+  · intro hall
+    have h1 : B.fwdPropagator 1 = B.bwdPropagator 1 := sub_eq_zero.mp (hall 1)
+    have hfb : (1 - B.fwd) * B.fwdPropagator 1 * (1 - B.bwd) = 1 - B.bwd := by
+      have h := B.one_sub_mul_fwdPropagator 1
+      rw [one_smul] at h
+      rw [h, one_mul]
+    have hbf : (1 - B.fwd) * B.bwdPropagator 1 * (1 - B.bwd) = 1 - B.fwd := by
+      have h := B.bwdPropagator_mul_one_sub 1
+      rw [one_smul] at h
+      rw [mul_assoc, h, mul_one]
+    have heq : (1 : B.Alg) - B.bwd = 1 - B.fwd := by rw [← hfb, h1, hbf]
+    have hbf_eq : B.bwd = B.fwd := by
+      have hsub : B.fwd - B.bwd = 0 := by
+        have h := congrArg (fun x : B.Alg ↦ x - (1 - B.fwd)) heq
+        simpa [sub_sub_cancel] using h
+      exact (sub_eq_zero.mp hsub).symm
+    have hcomm : Commute B.bwd B.fwd := by rw [hbf_eq]
+    exact B.commute_all_iff_fwd_eq_zero.mpr (B.commute_bwd_fwd_iff_fwd_eq_zero.mp hcomm)
+  · intro hcomm z
+    have h1 := B.fwdPropagator_eq_one_iff.mpr hcomm z
+    have h2 : B.bwdPropagator z = 1 := by rw [bwdPropagator, h1, map_one]
+    rw [causalPropagator, h1, h2, sub_self]
 
 /-- Whenever `B.fwd ^ d = 0`, `B.fwdPropagator z` equals the finite sum
 `∑ k ∈ Finset.range d, z ^ k • B.fwd ^ k`. -/

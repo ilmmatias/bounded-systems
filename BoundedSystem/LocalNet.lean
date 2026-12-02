@@ -8,7 +8,7 @@ instantiates them on every `BoundedSystem` `B` via the past and future causal-ra
 
 - Isotone families `B.LocalNet ι` of `*-subalgebras` `region : ι → StarSubalgebra ℂ B.Alg`.
 - Einstein locality (`IsEinsteinLocal`) via `algComplement`, `flipAut` transport `mapFlipAut`, and
-  commutativity of every local subalgebra when `B.fwd = 0`.
+  commutativity of all local subalgebras equivalent to commutativity of `B.Alg`.
 - Canonical causal-layer nets `B.pastLayerNet` and `B.futureLayerNet` indexed by finite layer sets
   `I : Finset ℕ`, satisfying strict Einstein locality for `Disjoint` regions, being swapped by
   `mapFlipAut`, reduce to scalars on `∅`, and exhaust `B.Alg` on `Finset.range B.causalDepth`.
@@ -135,14 +135,34 @@ theorem corner_pastLayerProj_mem_pastLayerNet (k : ℕ) (x : B.Alg) :
   rw [← B.pastRegionProj_singleton k]
   exact B.corner_mem_localizedSubalgebra (B.isProjection_pastRegionProj {k}) x
 
-theorem pastLayerNet_commute_of_fwd_eq_zero (hf : B.fwd = 0) (I : Finset ℕ)
-    {x y : B.Alg} (_hx : x ∈ B.pastLayerNet.region I) (_hy : y ∈ B.pastLayerNet.region I) :
-    Commute x y :=
-  B.commute_of_fwd_eq_zero hf x y
+/-- Every past-layer region subalgebra is commutative if and only if `B.Alg` is commutative. -/
+theorem pastLayerNet_commute_iff :
+    (∀ (I : Finset ℕ) {x y : B.Alg},
+      x ∈ B.pastLayerNet.region I → y ∈ B.pastLayerNet.region I → Commute x y) ↔
+      ∀ x y : B.Alg, Commute x y := by
+  constructor
+  · intro h x y
+    have hx : x ∈ B.pastLayerNet.region (Finset.range B.causalDepth) := by
+      rw [B.pastLayerNet_range_causalDepth]; trivial
+    have hy : y ∈ B.pastLayerNet.region (Finset.range B.causalDepth) := by
+      rw [B.pastLayerNet_range_causalDepth]; trivial
+    exact h (Finset.range B.causalDepth) hx hy
+  · intro hcomm _ x y _ _
+    exact hcomm x y
 
-theorem futureLayerNet_commute_of_fwd_eq_zero (hf : B.fwd = 0) (I : Finset ℕ)
-    {x y : B.Alg} (_hx : x ∈ B.futureLayerNet.region I) (_hy : y ∈ B.futureLayerNet.region I) :
-    Commute x y :=
-  B.commute_of_fwd_eq_zero hf x y
+/-- Every future-layer region subalgebra is commutative if and only if `B.Alg` is commutative. -/
+theorem futureLayerNet_commute_iff :
+    (∀ (I : Finset ℕ) {x y : B.Alg},
+      x ∈ B.futureLayerNet.region I → y ∈ B.futureLayerNet.region I → Commute x y) ↔
+      ∀ x y : B.Alg, Commute x y := by
+  constructor
+  · intro h x y
+    have hx : x ∈ B.futureLayerNet.region (Finset.range B.causalDepth) := by
+      rw [B.futureLayerNet_range_causalDepth]; trivial
+    have hy : y ∈ B.futureLayerNet.region (Finset.range B.causalDepth) := by
+      rw [B.futureLayerNet_range_causalDepth]; trivial
+    exact h (Finset.range B.causalDepth) hx hy
+  · intro hcomm _ x y _ _
+    exact hcomm x y
 
 end BoundedSystem

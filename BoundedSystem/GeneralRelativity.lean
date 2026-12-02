@@ -25,11 +25,11 @@ focusing, holographic horizon capacity bounds, and linearized horizon thermodyna
 - Every normalized self-adjoint state `ρ` supported inside a non-zero horizon projection `P`
   satisfies `1 ≤ (B.tracial P).re * B.purity ρ`, with equality if and only if `ρ` is the uniform
   horizon state `(B.tracial P).re⁻¹ • P`.
-- The first-order purity variation around `B.propagatorDensity` (the exact `β = 1` KMS state of
+- The first-order purity variation around `B.propagatorDensity` (the `β = 1` KMS state of
   `B.modularAutomorphism`) equals `2 * (B.propagatorState δρ).re`, vanishes identically at the
   tracial vacuum `1` with positive second-order stability, is strictly positive along
-  `B.propagatorDensity - 1` whenever `B.fwd ≠ 0`, and vanishes identically along reversible
-  Schrödinger evolutions (adiabaticity).
+  `B.propagatorDensity - 1` if and only if `B.Alg` is non-commutative, and vanishes identically
+  along reversible Schrödinger evolutions (adiabaticity).
 -/
 
 @[expose] public section
@@ -302,7 +302,7 @@ theorem spectralDist_unitary_conj {U : B.Alg} (hU : star U * U = 1) (D ρ₁ ρ�
     rw [← htr]
     exact le_iSup₂_of_le b hb_lip le_rfl
 
-/-- Time-reversal `B.flipAut` is an exact isometry of the `B.symGen` spectral geometry. -/
+/-- Time-reversal `B.flipAut` is an isometry of the `B.symGen` spectral geometry. -/
 theorem spectralDist_flipAut_symGen (ρ₁ ρ₂ : B.Alg) :
     B.spectralDist B.symGen (B.flipAut ρ₁) (B.flipAut ρ₂) =
       B.spectralDist B.symGen ρ₁ ρ₂ := by
@@ -366,7 +366,7 @@ measuring non-abelian causal curvature between consecutive causal steps. -/
 noncomputable def causalFocusingDefect (j k : ℕ) : ℝ :=
   B.branchingRate (j + k) - (B.branchingRate j + B.branchingRate k)
 
-/-- The causal focusing defect is unconditionally non-negative within the causal horizon. -/
+/-- The causal focusing defect is non-negative within the causal horizon. -/
 theorem causalFocusingDefect_nonneg {j k : ℕ} (hjk : j + k < B.causalDepth) :
     0 ≤ B.causalFocusingDefect j k :=
   sub_nonneg.mpr (B.branchingRate_superadditive hjk)
@@ -561,7 +561,7 @@ theorem tracial_mul_purity_eq_one_iff_of_supported {P ρ : B.Alg}
     have hpur : B.purity ρ = p⁻¹ := sub_eq_zero.mp h0
     rw [hpur, mul_inv_cancel₀ hp_pos.ne']
 
-/-- Exact quadratic expansion of `B.purity` along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
+/-- Quadratic expansion of `B.purity` along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
 theorem purity_perturb_eq {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀) (hδ : IsSelfAdjoint δρ)
     (t : ℝ) :
     B.purity (ρ₀ + (t : ℂ) • δρ) =
@@ -612,7 +612,7 @@ theorem hasDerivAt_purity_perturb {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀
   convert hd1.add hd2 using 1
   ring
 
-/-- At the exact `β = 1` KMS state `B.propagatorDensity`, the first-order purity variation equals
+/-- At the `β = 1` KMS state `B.propagatorDensity`, the first-order purity variation equals
 twice the KMS expectation value of the perturbation `δρ`. -/
 theorem hasDerivAt_purity_propagatorDensity {δρ : B.Alg} (hδ : IsSelfAdjoint δρ) :
     HasDerivAt (fun t : ℝ ↦ B.purity (B.propagatorDensity + (t : ℂ) • δρ))
@@ -629,9 +629,9 @@ theorem hasDerivAt_purity_vacuum {δρ : B.Alg} (hδ : IsSelfAdjoint δρ)
   simpa [one_mul, htr] using h
 
 /-- Along the canonical traceless perturbation `B.propagatorDensity - 1`, the first-order modular
-variation is strictly positive whenever `B.fwd ≠ 0`. -/
-theorem propagatorState_arrow_perturbation_pos (hf : B.fwd ≠ 0) :
-    0 < (B.propagatorState (B.propagatorDensity - 1)).re := by
+variation is strictly positive if and only if `B.Alg` is non-commutative. -/
+theorem propagatorState_arrow_perturbation_pos_iff :
+    0 < (B.propagatorState (B.propagatorDensity - 1)).re ↔ ∃ x y : B.Alg, ¬ Commute x y := by
   have hval : (B.propagatorState (B.propagatorDensity - 1)).re = B.causalAsymmetry := by
     rw [B.propagatorState_apply, mul_sub, mul_one, map_sub, B.tracial_propagatorDensity,
       Complex.sub_re, Complex.one_re]
@@ -640,7 +640,7 @@ theorem propagatorState_arrow_perturbation_pos (hf : B.fwd ≠ 0) :
       rw [B.isSelfAdjoint_propagatorDensity.star_eq]
     rw [causalAsymmetry, purity, hsq]
   rw [hval]
-  exact (B.arrow_of_time_asymmetry hf).2
+  exact B.arrow_of_time_asymmetry_iff
 
 /-- `B.purity` has zero time derivative along every Schrödinger evolution
 `B.schrodingerEvol H t ρ`. -/

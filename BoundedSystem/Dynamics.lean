@@ -178,7 +178,7 @@ theorem tracial_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (x :
     B.tracial (B.heisenbergEvol H hH t x) = B.tracial x := by
   rw [heisenbergEvol_apply, B.tracial_mul_comm, ← mul_assoc, B.unitaryEvol_neg_mul, one_mul]
 
-/-- Exact `ℤ₂` gauge covariance of `unitaryEvol` under `B.flipAut`. -/
+/-- `ℤ₂` gauge covariance of `unitaryEvol` under `B.flipAut`. -/
 theorem flipAut_unitaryEvol (H : B.Alg) (t : ℝ) :
     B.flipAut (B.unitaryEvol H t) = B.unitaryEvol (B.flipAut H) t := by
   unfold unitaryEvol
@@ -306,10 +306,7 @@ theorem trivial_innerDeriv_iff_fwd_eq_zero :
       ((innerDeriv_eq_zero_iff_commute _ _).mp hx)
   · intro hf H _
     ext x
-    rcases B.exists_smul_one_of_fwd_eq_zero hf H with ⟨cH, rfl⟩
-    rcases B.exists_smul_one_of_fwd_eq_zero hf x with ⟨cx, rfl⟩
     rw [LinearMap.zero_apply, innerDeriv_eq_zero_iff_commute]
-    change (cH • (1 : B.Alg)) * (cx • 1) = (cx • 1) * (cH • 1)
-    rw [smul_mul_smul_comm, smul_mul_smul_comm, mul_comm cH cx]
+    exact B.commute_all_iff_fwd_eq_zero.mpr hf H x
 
 end BoundedSystem

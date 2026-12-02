@@ -4,7 +4,7 @@ public import BoundedSystem.Projections
 public import Mathlib.RingTheory.SimpleRing.Basic
 
 /-!
-This module derives the intrinsic full-matrix structure of `B.Alg` unconditionally for and and every
+This module derives the intrinsic full-matrix structure of `B.Alg` for any and every
 `BoundedSystem` `B`:
 
 - Pure polynomial functional calculus on self-adjoint elements via `charpoly` and Lagrange
@@ -15,9 +15,9 @@ This module derives the intrinsic full-matrix structure of `B.Alg` unconditional
   units `E : Fin n → Fin n → B.Alg` (`exists_matrixUnits`).
 - `B.Alg` is a simple ring (`IsSimpleRing B.Alg`), admitting no nontrivial two-sided ideals and no
   proper quotient algebras.
-- All-depth uniqueness of the normalized tracial state (`tracial_unique`), automatic invariance of
-  `B.tracial` under every unital algebra endomorphism (`tracial_end_inv`), and perfect-square
-  complex dimension (`exists_finrank_eq_sq`).
+- Uniqueness of the normalized tracial state (`tracial_unique`), automatic invariance of `B.tracial`
+  under every unital algebra endomorphism (`tracial_end_inv`), and perfect-square complex dimension
+  (`exists_finrank_eq_sq`).
 -/
 
 @[expose] public section
@@ -29,22 +29,6 @@ universe u
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
-
-private theorem eq_zero_of_isSelfAdjoint_of_pow_eq_zero {x : B.Alg} (hx : IsSelfAdjoint x)
-    {m : ℕ} (hm : x ^ m = 0) : x = 0 := by
-  have hnorm_pow : ∀ k : ℕ, ‖x ^ (2 ^ k)‖ = ‖x‖ ^ (2 ^ k) := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      have hsq : x ^ (2 ^ (k + 1)) = star (x ^ (2 ^ k)) * x ^ (2 ^ k) := by
-        rw [pow_succ, pow_mul, sq, (hx.pow (2 ^ k)).star_eq]
-      rw [hsq, CStarRing.norm_star_mul_self, ih, pow_succ, pow_mul, sq]
-  have hk : m ≤ 2 ^ m := le_of_lt Nat.lt_two_pow_self
-  have hpow0 : x ^ (2 ^ m) = 0 := by
-    rw [← Nat.add_sub_of_le hk, pow_add, hm, zero_mul]
-  have hnk : ‖x‖ ^ (2 ^ m) = 0 := by rw [← hnorm_pow m, hpow0, norm_zero]
-  exact norm_eq_zero.mp (eq_zero_of_pow_eq_zero hnk)
 
 private theorem star_eq_self_of_mem_charpoly_roots {a : B.Alg} (ha : IsSelfAdjoint a) {μ : ℂ}
     (hμ : μ ∈ (Algebra.lmul ℂ B.Alg a).charpoly.roots) : star μ = μ := by
@@ -546,7 +530,7 @@ private theorem exists_orthogonal_minProjs :
       · rw [Fin.sum_univ_succ]
         simp only [Fin.cons_zero, Fin.cons_succ, he_sum, p', add_sub_cancel]
 
-/-- Every `BoundedSystem` unconditionally admits a complete finite system of matrix units
+/-- Every `BoundedSystem` admits a complete finite system of matrix units
 `E : Fin n → Fin n → B.Alg` (`n ≥ 1`) spanning `B.Alg`. -/
 theorem exists_matrixUnits :
     ∃ (n : ℕ) (_ : 0 < n) (E : Fin n → Fin n → B.Alg),
