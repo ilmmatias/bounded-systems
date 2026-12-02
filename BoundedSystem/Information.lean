@@ -1,18 +1,19 @@
 module
 
+public import BoundedSystem.Dynamics
 public import BoundedSystem.LocalNet
 
 /-!
 This module develops compressed Heisenberg channels, two-Kraus decompositions, decoherence defects,
-and canonical causal-layer pinching channels on `B.Alg`:
+and dyadic pinching channels on `B.Alg`:
 
 - Compressed Heisenberg map `compressedHeisenberg P U X = P * (star U * X * U) * P`, its two-Kraus
   decomposition for observables commuting with `P`, and positive decoherence defect.
-- Specialization to `B.pastLayerNet` and `B.futureLayerNet` observables.
-- Unital, positive, idempotent, trace-preserving layer-pinching channels `B.pastPinch` and
-  `B.futurePinch` (`B.pastPinch x = x` iff `x` commutes with every `B.pastLayerProj k`), which
-  annihilate every positive power `B.fwd ^ (n + 1)`, `B.symGen`, and `B.fluxGen` and collapse
-  `B.fwdPropagator z` to `1`.
+- Specialization to `B.dyadicNet k` observables.
+- Unital, positive, idempotent, vacuum-preserving, Klein-4-covariant scale-`k` pinching channel
+  `B.dyadicPinch k x = ∑ i < 2^k, P_{k,i} * x * P_{k,i}`, which fixes precisely the commutant of the
+  scale-`k` slices, annihilates every positive power of `B.dyadicChain k`, and collapses
+  `B.dirPropagator (B.dyadicChain k) N z` to `1`.
 -/
 
 @[expose] public section
@@ -97,7 +98,6 @@ theorem compressedHeisenberg_decoherence_zero_of_commute {P U X : A}
       _ = 0 := by rw [hP.complement_mul, mul_zero]
   rw [hD, star_zero, zero_mul]
 
-
 theorem monotone_of_nonneg_star_mul_self_end {A : Type*} [Ring A] [StarRing A] [PartialOrder A]
     [StarOrderedRing A] [Module ℂ A] (f : A →ₗ[ℂ] A)
     (hpos : ∀ s : A, (0 : A) ≤ f (star s * s)) : Monotone f := by
@@ -134,399 +134,272 @@ theorem commute_of_mem_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) {x 
   have hr : x - x * P = c • (1 - P) := by rw [← hra, mul_sub, mul_one]
   exact sub_right_inj.mp (hl.trans hr.symm)
 
-theorem pastRegion_two_kraus (I : Finset ℕ) (U : B.Alg) {X : B.Alg}
-    (hX : X ∈ B.pastLayerNet.region I) :
-    compressedHeisenberg (B.pastRegionProj I) U X =
-      star (B.pastRegionProj I * U * B.pastRegionProj I) * X *
-          (B.pastRegionProj I * U * B.pastRegionProj I) +
-        star ((1 - B.pastRegionProj I) * U * B.pastRegionProj I) * X *
-          ((1 - B.pastRegionProj I) * U * B.pastRegionProj I) :=
-  compressedHeisenberg_two_kraus (B.isProjection_pastRegionProj I)
-    (B.commute_of_mem_localizedSubalgebra (B.isProjection_pastRegionProj I) hX)
+theorem dyadicRegion_two_kraus (k : ℕ) (I : Finset ℕ) (U : B.Alg) {X : B.Alg}
+    (hX : X ∈ (B.dyadicNet k).region I) :
+    compressedHeisenberg (B.dyadicRegionProj k I) U X =
+      star (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) * X *
+          (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) +
+        star ((1 - B.dyadicRegionProj k I) * U * B.dyadicRegionProj k I) * X *
+          ((1 - B.dyadicRegionProj k I) * U * B.dyadicRegionProj k I) :=
+  compressedHeisenberg_two_kraus (B.isProjection_dyadicRegionProj k I)
+    (B.commute_of_mem_localizedSubalgebra (B.isProjection_dyadicRegionProj k I) hX)
 
-theorem futureRegion_two_kraus (I : Finset ℕ) (U : B.Alg) {X : B.Alg}
-    (hX : X ∈ B.futureLayerNet.region I) :
-    compressedHeisenberg (B.futureRegionProj I) U X =
-      star (B.futureRegionProj I * U * B.futureRegionProj I) * X *
-          (B.futureRegionProj I * U * B.futureRegionProj I) +
-        star ((1 - B.futureRegionProj I) * U * B.futureRegionProj I) * X *
-          ((1 - B.futureRegionProj I) * U * B.futureRegionProj I) :=
-  compressedHeisenberg_two_kraus (B.isProjection_futureRegionProj I)
-    (B.commute_of_mem_localizedSubalgebra (B.isProjection_futureRegionProj I) hX)
-
-theorem tracial_heisenbergEvol_eq_of_commute
+theorem vacuum_heisenbergEvol_eq_of_commute
     {H P : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
-    B.tracial (B.heisenbergEvol H hH t P) = B.tracial P := by
+    B.vacuum (B.heisenbergEvol H hH t P) = B.vacuum P := by
   rw [B.heisenbergEvol_eq_of_commute hH hcomm t]
 
-end BoundedSystem
-
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
-
-/-- Past causal-layer pinching channel `E_past(x) = ∑ k < causalDepth, Π^past_k * x * Π^past_k`. -/
-noncomputable def pastPinch (x : B.Alg) : B.Alg :=
-  ∑ k ∈ Finset.range B.causalDepth, B.pastLayerProj k * x * B.pastLayerProj k
-
-/-- Future causal-layer pinching channel `E_fut(x) = ∑ k < causalDepth, Π^fut_k * x * Π^fut_k`. -/
-noncomputable def futurePinch (x : B.Alg) : B.Alg :=
-  ∑ k ∈ Finset.range B.causalDepth, B.futureLayerProj k * x * B.futureLayerProj k
+/-- Scale-`k` dyadic pinching channel `E_k(x) = ∑ i < 2^k, P_{k,i} * x * P_{k,i}`. -/
+noncomputable def dyadicPinch (k : ℕ) (x : B.Alg) : B.Alg :=
+  ∑ i ∈ Finset.range (2 ^ k), B.dyadicProj k i * x * B.dyadicProj k i
 
 @[simp]
-theorem pastPinch_zero : B.pastPinch 0 = 0 := by
-  simp [pastPinch]
+theorem dyadicPinch_zero (k : ℕ) : B.dyadicPinch k 0 = 0 := by
+  simp [dyadicPinch]
 
 @[simp]
-theorem futurePinch_zero : B.futurePinch 0 = 0 := by
-  simp [futurePinch]
+theorem dyadicPinch_one (k : ℕ) : B.dyadicPinch k 1 = 1 := by
+  unfold dyadicPinch
+  have hterm : ∀ i ∈ Finset.range (2 ^ k),
+      B.dyadicProj k i * (1 : B.Alg) * B.dyadicProj k i = B.dyadicProj k i := fun i _ ↦ by
+    rw [mul_one, (B.isProjection_dyadicProj k i).1]
+  rw [Finset.sum_congr rfl hterm, B.dyadicProj_sum]
 
-@[simp]
-theorem pastPinch_one : B.pastPinch 1 = 1 := by
-  unfold pastPinch
-  have hterm : ∀ k ∈ Finset.range B.causalDepth,
-      B.pastLayerProj k * (1 : B.Alg) * B.pastLayerProj k = B.pastLayerProj k := by
-    intro k _
-    rw [mul_one, B.pastLayerProj_mul_self]
-  rw [Finset.sum_congr rfl hterm, B.sum_pastLayerProj]
-
-@[simp]
-theorem futurePinch_one : B.futurePinch 1 = 1 := by
-  unfold futurePinch
-  have hterm : ∀ k ∈ Finset.range B.causalDepth,
-      B.futureLayerProj k * (1 : B.Alg) * B.futureLayerProj k = B.futureLayerProj k := by
-    intro k _
-    rw [mul_one, B.futureLayerProj_mul_self]
-  rw [Finset.sum_congr rfl hterm, B.sum_futureLayerProj]
-
-theorem pastPinch_add (x y : B.Alg) :
-    B.pastPinch (x + y) = B.pastPinch x + B.pastPinch y := by
-  unfold pastPinch
+theorem dyadicPinch_add (k : ℕ) (x y : B.Alg) :
+    B.dyadicPinch k (x + y) = B.dyadicPinch k x + B.dyadicPinch k y := by
+  unfold dyadicPinch
   rw [← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_add, add_mul]
 
-theorem pastPinch_smul (c : ℂ) (x : B.Alg) :
-    B.pastPinch (c • x) = c • B.pastPinch x := by
-  unfold pastPinch
+theorem dyadicPinch_smul (k : ℕ) (c : ℂ) (x : B.Alg) :
+    B.dyadicPinch k (c • x) = c • B.dyadicPinch k x := by
+  unfold dyadicPinch
   rw [Finset.smul_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_smul_comm, smul_mul_assoc]
 
-theorem pastPinch_star (x : B.Alg) : B.pastPinch (star x) = star (B.pastPinch x) := by
-  unfold pastPinch
+theorem dyadicPinch_star (k : ℕ) (x : B.Alg) :
+    B.dyadicPinch k (star x) = star (B.dyadicPinch k x) := by
+  unfold dyadicPinch
   rw [star_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [star_mul, star_mul, B.star_pastLayerProj, mul_assoc]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [star_mul, star_mul, (B.isProjection_dyadicProj k i).2.star_eq, mul_assoc]
 
-theorem isSelfAdjoint_pastPinch {x : B.Alg} (hx : IsSelfAdjoint x) :
-    IsSelfAdjoint (B.pastPinch x) := by
-  change star (B.pastPinch x) = B.pastPinch x
-  rw [← B.pastPinch_star, hx.star_eq]
+theorem isSelfAdjoint_dyadicPinch {k : ℕ} {x : B.Alg} (hx : IsSelfAdjoint x) :
+    IsSelfAdjoint (B.dyadicPinch k x) := by
+  change star (B.dyadicPinch k x) = B.dyadicPinch k x
+  rw [← B.dyadicPinch_star, hx.star_eq]
 
-/-- `flipAut` intertwines `pastPinch` and `futurePinch`. -/
-theorem flipAut_pastPinch (x : B.Alg) :
-    B.flipAut (B.pastPinch x) = B.futurePinch (B.flipAut x) := by
-  unfold pastPinch futurePinch
+theorem dyadicPinch_mem_dyadicCore {k : ℕ} {x : B.Alg} (hx : x ∈ B.dyadicCore) :
+    B.dyadicPinch k x ∈ B.dyadicCore :=
+  sum_mem fun i hi ↦
+    mul_mem (mul_mem (B.dyadicProj_mem_dyadicCore k i (Finset.mem_range.mp hi)) hx)
+      (B.dyadicProj_mem_dyadicCore k i (Finset.mem_range.mp hi))
+
+/-- `B.flipAut` commutes with `B.dyadicPinch k`. -/
+theorem flipAut_dyadicPinch (k : ℕ) (x : B.Alg) :
+    B.flipAut (B.dyadicPinch k x) = B.dyadicPinch k (B.flipAut x) := by
+  unfold dyadicPinch
   rw [map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_mul, map_mul, B.flipAut_pastLayerProj]
+  refine Finset.sum_bij (fun i _ ↦ 2 ^ k - 1 - i) ?_ ?_ ?_ ?_
+  · intro i hi
+    have hi' := Finset.mem_range.mp hi
+    exact Finset.mem_range.mpr (by omega)
+  · intro i₁ hi₁ i₂ hi₂ heq
+    have h1 := Finset.mem_range.mp hi₁
+    have h2 := Finset.mem_range.mp hi₂
+    omega
+  · intro j hj
+    have hj' := Finset.mem_range.mp hj
+    exact ⟨2 ^ k - 1 - j, Finset.mem_range.mpr (by omega), by omega⟩
+  · intro i hi
+    have hi' := Finset.mem_range.mp hi
+    rw [map_mul, map_mul, B.flipAut_dyadicProj k i hi']
 
-theorem flipAut_futurePinch (x : B.Alg) :
-    B.flipAut (B.futurePinch x) = B.pastPinch (B.flipAut x) := by
-  have h := congrArg B.flipAut (B.flipAut_pastPinch (B.flipAut x))
-  rw [B.flipAut_flipAut, B.flipAut_flipAut] at h
-  exact h.symm
-
-/-- `signAut` commutes with `pastPinch`. -/
-theorem signAut_pastPinch (x : B.Alg) :
-    B.signAut (B.pastPinch x) = B.pastPinch (B.signAut x) := by
-  unfold pastPinch
+/-- `B.signAut` commutes with `B.dyadicPinch k`. -/
+theorem signAut_dyadicPinch (k : ℕ) (x : B.Alg) :
+    B.signAut (B.dyadicPinch k x) = B.dyadicPinch k (B.signAut x) := by
+  unfold dyadicPinch
   rw [map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_mul, map_mul, B.signAut_pastLayerProj]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [map_mul, map_mul, B.signAut_dyadicProj]
 
-theorem signAut_futurePinch (x : B.Alg) :
-    B.signAut (B.futurePinch x) = B.futurePinch (B.signAut x) := by
-  unfold futurePinch
-  rw [map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_mul, map_mul, B.signAut_futureLayerProj]
-
-
-
-/-- `B.pastPinch` bundled as a positive linear map `B.Alg →ₚ[ℂ] B.Alg`. -/
-noncomputable def pastPinchPosMap : B.Alg →ₚ[ℂ] B.Alg where
+/-- `B.dyadicPinch k` bundled as a positive linear map `B.Alg →ₚ[ℂ] B.Alg`. -/
+noncomputable def dyadicPinchPosMap (k : ℕ) : B.Alg →ₚ[ℂ] B.Alg where
   toLinearMap :=
-    { toFun := B.pastPinch
-      map_add' := B.pastPinch_add
-      map_smul' := fun c x ↦ by exact B.pastPinch_smul c x }
+    { toFun := B.dyadicPinch k
+      map_add' := B.dyadicPinch_add k
+      map_smul' := fun c x ↦ B.dyadicPinch_smul k c x }
   monotone' := monotone_of_nonneg_star_mul_self_end
-    { toFun := B.pastPinch
-      map_add' := B.pastPinch_add
-      map_smul' := fun c x ↦ by exact B.pastPinch_smul c x }
+    { toFun := B.dyadicPinch k
+      map_add' := B.dyadicPinch_add k
+      map_smul' := fun c x ↦ B.dyadicPinch_smul k c x }
     fun s ↦ by
-      change (0 : B.Alg) ≤ B.pastPinch (star s * s)
-      unfold pastPinch
-      refine Finset.sum_nonneg fun k _ ↦ ?_
-      have heq : B.pastLayerProj k * (star s * s) * B.pastLayerProj k =
-          star (s * B.pastLayerProj k) * (s * B.pastLayerProj k) := by
-        rw [star_mul, B.star_pastLayerProj]
+      change (0 : B.Alg) ≤ B.dyadicPinch k (star s * s)
+      unfold dyadicPinch
+      refine Finset.sum_nonneg fun i _ ↦ ?_
+      have heq : B.dyadicProj k i * (star s * s) * B.dyadicProj k i =
+          star (s * B.dyadicProj k i) * (s * B.dyadicProj k i) := by
+        rw [star_mul, (B.isProjection_dyadicProj k i).2.star_eq]
         simp only [mul_assoc]
       rw [heq]
-      exact star_mul_self_nonneg (s * B.pastLayerProj k)
+      exact star_mul_self_nonneg (s * B.dyadicProj k i)
 
 @[simp]
-theorem pastPinchPosMap_apply (x : B.Alg) : B.pastPinchPosMap x = B.pastPinch x :=
+theorem dyadicPinchPosMap_apply (k : ℕ) (x : B.Alg) :
+    B.dyadicPinchPosMap k x = B.dyadicPinch k x :=
   rfl
 
-theorem pastLayerProj_mul_pastPinch_of_lt {k : ℕ} (hk : k < B.causalDepth) (x : B.Alg) :
-    B.pastLayerProj k * B.pastPinch x = B.pastLayerProj k * x * B.pastLayerProj k := by
-  unfold pastPinch
-  rw [Finset.mul_sum, Finset.sum_eq_single k]
-  · rw [← mul_assoc, ← mul_assoc, B.pastLayerProj_mul_self]
-  · intro j _ hne
-    rw [← mul_assoc, ← mul_assoc, B.pastLayerProj_mul_of_ne hne.symm, zero_mul, zero_mul]
-  · intro hmem
-    exact absurd (Finset.mem_range.mpr hk) hmem
+theorem dyadicProj_mul_dyadicPinch {k i : ℕ} (hi : i < 2 ^ k) (x : B.Alg) :
+    B.dyadicProj k i * B.dyadicPinch k x = B.dyadicProj k i * x * B.dyadicProj k i := by
+  unfold dyadicPinch
+  rw [Finset.mul_sum, Finset.sum_eq_single i]
+  · rw [← mul_assoc, ← mul_assoc, (B.isProjection_dyadicProj k i).1]
+  · intro j hj hne
+    rw [← mul_assoc, ← mul_assoc,
+      B.dyadicProj_mul_of_ne hi (Finset.mem_range.mp hj) hne.symm, zero_mul, zero_mul]
+  · intro hnot
+    exact absurd (Finset.mem_range.mpr hi) hnot
 
-theorem pastPinch_mul_pastLayerProj_of_lt {k : ℕ} (hk : k < B.causalDepth) (x : B.Alg) :
-    B.pastPinch x * B.pastLayerProj k = B.pastLayerProj k * x * B.pastLayerProj k := by
-  unfold pastPinch
-  rw [Finset.sum_mul, Finset.sum_eq_single k]
-  · rw [mul_assoc, B.pastLayerProj_mul_self]
-  · intro j _ hne
-    rw [mul_assoc, B.pastLayerProj_mul_of_ne hne, mul_zero]
-  · intro hmem
-    exact absurd (Finset.mem_range.mpr hk) hmem
+theorem dyadicPinch_mul_dyadicProj {k i : ℕ} (hi : i < 2 ^ k) (x : B.Alg) :
+    B.dyadicPinch k x * B.dyadicProj k i = B.dyadicProj k i * x * B.dyadicProj k i := by
+  unfold dyadicPinch
+  rw [Finset.sum_mul, Finset.sum_eq_single i]
+  · rw [mul_assoc, (B.isProjection_dyadicProj k i).1]
+  · intro j hj hne
+    rw [mul_assoc, B.dyadicProj_mul_of_ne (Finset.mem_range.mp hj) hi hne, mul_zero]
+  · intro hnot
+    exact absurd (Finset.mem_range.mpr hi) hnot
 
-theorem pastLayerProj_eq_zero_of_causalDepth_le {k : ℕ} (hk : B.causalDepth ≤ k) :
-    B.pastLayerProj k = 0 := by
-  rw [pastLayerProj, B.sourceProj_eq_zero_of_causalDepth_le hk,
-    B.sourceProj_eq_zero_of_causalDepth_le (Nat.le_succ_of_le hk), sub_zero]
+theorem commute_dyadicProj_dyadicPinch {k i : ℕ} (hi : i < 2 ^ k) (x : B.Alg) :
+    Commute (B.dyadicProj k i) (B.dyadicPinch k x) := by
+  rw [Commute, SemiconjBy, B.dyadicProj_mul_dyadicPinch hi, B.dyadicPinch_mul_dyadicProj hi]
 
-/-- `B.pastPinch x` commutes with every past layer projection `B.pastLayerProj k`. -/
-theorem commute_pastLayerProj_pastPinch (k : ℕ) (x : B.Alg) :
-    Commute (B.pastLayerProj k) (B.pastPinch x) := by
-  by_cases hk : k < B.causalDepth
-  · rw [Commute, SemiconjBy, B.pastLayerProj_mul_pastPinch_of_lt hk,
-      B.pastPinch_mul_pastLayerProj_of_lt hk]
-  · have h0 : B.pastLayerProj k = 0 := B.pastLayerProj_eq_zero_of_causalDepth_le (by omega)
-    rw [h0]
-    exact Commute.zero_left _
-
-/-- Measuring causal layers twice equals measuring once. -/
 @[simp]
-theorem pastPinch_idem (x : B.Alg) : B.pastPinch (B.pastPinch x) = B.pastPinch x := by
-  change ∑ k ∈ Finset.range B.causalDepth,
-      B.pastLayerProj k * B.pastPinch x * B.pastLayerProj k =
-    ∑ k ∈ Finset.range B.causalDepth, B.pastLayerProj k * x * B.pastLayerProj k
-  refine Finset.sum_congr rfl fun k hk ↦ ?_
-  rw [B.pastLayerProj_mul_pastPinch_of_lt (Finset.mem_range.mp hk), mul_assoc,
-    B.pastLayerProj_mul_self]
+theorem dyadicPinch_idem (k : ℕ) (x : B.Alg) :
+    B.dyadicPinch k (B.dyadicPinch k x) = B.dyadicPinch k x := by
+  change ∑ i ∈ Finset.range (2 ^ k), B.dyadicProj k i * B.dyadicPinch k x * B.dyadicProj k i =
+    ∑ i ∈ Finset.range (2 ^ k), B.dyadicProj k i * x * B.dyadicProj k i
+  refine Finset.sum_congr rfl fun i hi ↦ ?_
+  rw [B.dyadicProj_mul_dyadicPinch (Finset.mem_range.mp hi), mul_assoc,
+    (B.isProjection_dyadicProj k i).1]
 
-/-- `x` is fixed by `B.pastPinch` if and only if `x` commutes with every `B.pastLayerProj k`. -/
-theorem pastPinch_eq_self_iff_commute (x : B.Alg) :
-    B.pastPinch x = x ↔ ∀ k : ℕ, Commute (B.pastLayerProj k) x := by
+theorem dyadicPinch_eq_self_iff_commute (k : ℕ) (x : B.Alg) :
+    B.dyadicPinch k x = x ↔ ∀ i < 2 ^ k, Commute (B.dyadicProj k i) x := by
   constructor
-  · intro h k
+  · intro h i hi
     rw [← h]
-    exact B.commute_pastLayerProj_pastPinch k x
+    exact B.commute_dyadicProj_dyadicPinch hi x
   · intro hcomm
-    unfold pastPinch
-    have hterm : ∀ k ∈ Finset.range B.causalDepth,
-        B.pastLayerProj k * x * B.pastLayerProj k = B.pastLayerProj k * x := by
-      intro k _
-      rw [mul_assoc, ← (hcomm k).eq, ← mul_assoc, B.pastLayerProj_mul_self]
-    rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, B.sum_pastLayerProj, one_mul]
+    unfold dyadicPinch
+    have hterm : ∀ i ∈ Finset.range (2 ^ k),
+        B.dyadicProj k i * x * B.dyadicProj k i = B.dyadicProj k i * x := fun i hi ↦ by
+      rw [mul_assoc, ← (hcomm i (Finset.mem_range.mp hi)).eq, ← mul_assoc,
+        (B.isProjection_dyadicProj k i).1]
+    rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, B.dyadicProj_sum, one_mul]
 
-/-- Conditional-expectation left-module property for layer-diagonal observables. -/
-theorem pastPinch_mul_of_commute {a : B.Alg} (ha : ∀ k : ℕ, Commute (B.pastLayerProj k) a)
-    (x : B.Alg) : B.pastPinch (a * x) = a * B.pastPinch x := by
-  unfold pastPinch
-  rw [Finset.mul_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  calc
-    B.pastLayerProj k * (a * x) * B.pastLayerProj k
-      = (B.pastLayerProj k * a) * x * B.pastLayerProj k := by simp only [mul_assoc]
-    _ = (a * B.pastLayerProj k) * x * B.pastLayerProj k := by rw [(ha k).eq]
-    _ = a * (B.pastLayerProj k * x * B.pastLayerProj k) := by simp only [mul_assoc]
-
-/-- Conditional-expectation right-module property for layer-diagonal observables. -/
-theorem mul_pastPinch_of_commute {a : B.Alg} (ha : ∀ k : ℕ, Commute (B.pastLayerProj k) a)
-    (x : B.Alg) : B.pastPinch (x * a) = B.pastPinch x * a := by
-  unfold pastPinch
-  rw [Finset.sum_mul]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  calc
-    B.pastLayerProj k * (x * a) * B.pastLayerProj k
-      = B.pastLayerProj k * x * (a * B.pastLayerProj k) := by simp only [mul_assoc]
-    _ = B.pastLayerProj k * x * (B.pastLayerProj k * a) := by rw [← (ha k).eq]
-    _ = B.pastLayerProj k * x * B.pastLayerProj k * a := by simp only [mul_assoc]
-
-@[simp]
-theorem pastPinch_pastLayerProj (k : ℕ) : B.pastPinch (B.pastLayerProj k) = B.pastLayerProj k := by
-  rw [B.pastPinch_eq_self_iff_commute]
-  intro j
-  by_cases hjk : j = k
-  · subst hjk; exact Commute.refl _
-  · rw [Commute, SemiconjBy, B.pastLayerProj_mul_of_ne hjk, B.pastLayerProj_mul_of_ne (Ne.symm hjk)]
-
-@[simp]
-theorem pastPinch_pastRegionProj (I : Finset ℕ) :
-    B.pastPinch (B.pastRegionProj I) = B.pastRegionProj I := by
-  unfold pastRegionProj
-  induction I using Finset.induction_on with
-  | empty => simp
-  | insert k s hks ih =>
-    rw [Finset.sum_insert hks, B.pastPinch_add, B.pastPinch_pastLayerProj, ih]
-
-/-- `B.pastPinch` preserves every `B.FaithfulTracialState`. -/
-theorem tracial_pastPinch (x : B.Alg) :
-    B.tracial (B.pastPinch x) = B.tracial x := by
-  unfold pastPinch
+/-- `B.dyadicPinch k` preserves the vacuum state `B.vacuum`. -/
+theorem vacuum_dyadicPinch (k : ℕ) (x : B.Alg) :
+    B.vacuum (B.dyadicPinch k x) = B.vacuum x := by
+  unfold dyadicPinch
   rw [map_sum]
-  have hterm : ∀ k ∈ Finset.range B.causalDepth,
-      B.tracial (B.pastLayerProj k * x * B.pastLayerProj k) =
-        B.tracial (B.pastLayerProj k * x) := by
-    intro k _
-    rw [B.tracial_mul_comm, ← mul_assoc, B.pastLayerProj_mul_self]
-  rw [Finset.sum_congr rfl hterm, ← map_sum, ← Finset.sum_mul, B.sum_pastLayerProj, one_mul]
+  have hterm : ∀ i ∈ Finset.range (2 ^ k),
+      B.vacuum (B.dyadicProj k i * x * B.dyadicProj k i) = B.vacuum (B.dyadicProj k i * x) := by
+    intro i hi
+    rw [← B.vacuum_mul_comm_of_mem_dyadicCore
+        (B.dyadicProj_mem_dyadicCore k i (Finset.mem_range.mp hi)),
+      ← mul_assoc, (B.isProjection_dyadicProj k i).1]
+  rw [Finset.sum_congr rfl hterm, ← map_sum, ← Finset.sum_mul, B.dyadicProj_sum, one_mul]
 
-/-- Hilbert–Schmidt self-adjointness of `B.pastPinch` in any `B.FaithfulTracialState`. -/
-theorem tracial_star_mul_pastPinch (x y : B.Alg) :
-    B.tracial (star x * B.pastPinch y) = B.tracial (star (B.pastPinch x) * y) := by
-  rw [← B.tracial_pastPinch (star x * B.pastPinch y),
-    B.mul_pastPinch_of_commute (fun k ↦ B.commute_pastLayerProj_pastPinch k y),
-    B.pastPinch_star, ← B.tracial_pastPinch (star (B.pastPinch x) * y),
-    B.pastPinch_mul_of_commute]
-  intro k
-  have h := B.commute_pastLayerProj_pastPinch k x
-  have hs := congrArg star h.eq
-  rw [star_mul, star_mul, B.star_pastLayerProj] at hs
-  exact hs.symm
-
-theorem fwd_pow_add_succ_mul_pastLayerProj (k n : ℕ) :
-    B.fwd ^ (k + (n + 1)) * B.pastLayerProj k = 0 := by
-  have h1 : B.fwd ^ (k + (n + 1)) * B.sourceProj k = B.fwd ^ (k + (n + 1)) := by
-    calc
-      B.fwd ^ (k + (n + 1)) * B.sourceProj k
-        = (B.fwd ^ (k + (n + 1)) * B.sourceProj (k + (n + 1))) * B.sourceProj k := by
-            rw [B.fwd_pow_mul_sourceProj]
-      _ = B.fwd ^ (k + (n + 1)) * (B.sourceProj (k + (n + 1)) * B.sourceProj k) := by
-            rw [mul_assoc]
-      _ = B.fwd ^ (k + (n + 1)) * B.sourceProj (k + (n + 1)) := by
-            rw [B.sourceProj_mul_of_ge (by omega)]
-      _ = B.fwd ^ (k + (n + 1)) := B.fwd_pow_mul_sourceProj _
-  have h2 : B.fwd ^ (k + (n + 1)) * B.sourceProj (k + 1) = B.fwd ^ (k + (n + 1)) := by
-    calc
-      B.fwd ^ (k + (n + 1)) * B.sourceProj (k + 1)
-        = (B.fwd ^ (k + (n + 1)) * B.sourceProj (k + (n + 1))) * B.sourceProj (k + 1) := by
-            rw [B.fwd_pow_mul_sourceProj]
-      _ = B.fwd ^ (k + (n + 1)) * (B.sourceProj (k + (n + 1)) * B.sourceProj (k + 1)) := by
-            rw [mul_assoc]
-      _ = B.fwd ^ (k + (n + 1)) * B.sourceProj (k + (n + 1)) := by
-            rw [B.sourceProj_mul_of_ge (by omega)]
-      _ = B.fwd ^ (k + (n + 1)) := B.fwd_pow_mul_sourceProj _
-  rw [pastLayerProj, mul_sub, h1, h2, sub_self]
-
-theorem sourceProj_mul_fwd_pow_succ_mul_pastLayerProj (k n : ℕ) :
-    B.sourceProj k * B.fwd ^ (n + 1) * B.pastLayerProj k = 0 := by
-  rw [sourceProj, smul_mul_assoc, smul_mul_assoc, mul_assoc (B.bwd ^ k),
-    mul_assoc (B.bwd ^ k), ← pow_add,
-    B.fwd_pow_add_succ_mul_pastLayerProj k n, mul_zero, smul_zero]
-
-/-- Every positive forward power is strictly off-diagonal with respect to the past causal layers
-(`Π^past_k * W^(n + 1) * Π^past_k = 0`). -/
-theorem pastLayerProj_mul_fwd_pow_succ_mul_pastLayerProj (k n : ℕ) :
-    B.pastLayerProj k * B.fwd ^ (n + 1) * B.pastLayerProj k = 0 := by
-  have hps : B.pastLayerProj k * B.sourceProj k = B.pastLayerProj k := by
-    rw [pastLayerProj, sub_mul, B.sourceProj_mul_self, B.sourceProj_mul_of_ge (Nat.le_succ k)]
+/-- Hilbert–Schmidt self-adjointness of `B.dyadicPinch k` in `B.vacuum` for all `x, y : B.Alg`. -/
+theorem vacuum_star_mul_dyadicPinch (k : ℕ) (x y : B.Alg) :
+    B.vacuum (star x * B.dyadicPinch k y) = B.vacuum (star (B.dyadicPinch k x) * y) := by
+  unfold dyadicPinch
+  rw [Finset.mul_sum, star_sum, Finset.sum_mul, map_sum, map_sum]
+  refine Finset.sum_congr rfl fun i hi ↦ ?_
+  have hi' := Finset.mem_range.mp hi
+  have hP := B.dyadicProj_mem_dyadicCore k i hi'
+  have hPs : star (B.dyadicProj k i) = B.dyadicProj k i := (B.isProjection_dyadicProj k i).2.star_eq
   calc
-    B.pastLayerProj k * B.fwd ^ (n + 1) * B.pastLayerProj k
-      = (B.pastLayerProj k * B.sourceProj k) * B.fwd ^ (n + 1) * B.pastLayerProj k := by
-          rw [hps]
-    _ = B.pastLayerProj k * (B.sourceProj k * B.fwd ^ (n + 1) * B.pastLayerProj k) := by
-          simp only [mul_assoc]
-    _ = 0 := by rw [B.sourceProj_mul_fwd_pow_succ_mul_pastLayerProj, mul_zero]
+    B.vacuum (star x * (B.dyadicProj k i * y * B.dyadicProj k i))
+      = B.vacuum ((star x * B.dyadicProj k i * y) * B.dyadicProj k i) := by simp only [mul_assoc]
+    _ = B.vacuum (B.dyadicProj k i * (star x * B.dyadicProj k i * y)) :=
+        (B.vacuum_mul_comm_of_mem_dyadicCore hP _).symm
+    _ = B.vacuum (star (B.dyadicProj k i * x * B.dyadicProj k i) * y) := by
+        rw [star_mul, star_mul, hPs]
+        simp only [mul_assoc]
 
-/-- Causal-layer pinching annihilates every positive power of `B.fwd`. -/
+/-- Scale-`k` pinching annihilates every positive power of `B.dyadicChain k`. -/
 @[simp]
-theorem pastPinch_fwd_pow_succ (n : ℕ) : B.pastPinch (B.fwd ^ (n + 1)) = 0 := by
-  unfold pastPinch
-  exact Finset.sum_eq_zero fun k _ ↦ B.pastLayerProj_mul_fwd_pow_succ_mul_pastLayerProj k n
+theorem dyadicPinch_dyadicChain_pow_succ (k n : ℕ) :
+    B.dyadicPinch k (B.dyadicChain k ^ (n + 1)) = 0 := by
+  by_cases hlt : n + 1 < 2 ^ k
+  · rw [B.dyadicChain_pow k (n + 1) (Nat.succ_pos n) hlt]
+    unfold dyadicPinch
+    refine Finset.sum_eq_zero fun r hr ↦ ?_
+    have hr' := Finset.mem_range.mp hr
+    rw [Finset.mul_sum, Finset.sum_mul]
+    refine Finset.sum_eq_zero fun i hi ↦ ?_
+    have hi' := Finset.mem_range.mp hi
+    by_cases hri : r = i
+    · subst hri
+      calc
+        B.dyadicProj k r * (B.dyadicIsom k r * star (B.dyadicIsom k (r + (n + 1)))) *
+            B.dyadicProj k r
+          = B.dyadicProj k r * B.dyadicIsom k r *
+              (star (B.dyadicIsom k (r + (n + 1))) * B.dyadicIsom k r) *
+              star (B.dyadicIsom k r) := by simp only [dyadicProj, mul_assoc]
+        _ = 0 := by
+              rw [B.dyadicIsom_star_mul_of_ne k (r + (n + 1)) r (by omega) hr' (by omega),
+                mul_zero, zero_mul]
+    · calc
+        B.dyadicProj k r * (B.dyadicIsom k i * star (B.dyadicIsom k (i + (n + 1)))) *
+            B.dyadicProj k r
+          = B.dyadicIsom k r * (star (B.dyadicIsom k r) * B.dyadicIsom k i) *
+              star (B.dyadicIsom k (i + (n + 1))) * B.dyadicProj k r := by
+                simp only [dyadicProj, mul_assoc]
+        _ = 0 := by
+              rw [B.dyadicIsom_star_mul_of_ne k r i hr' (by omega) hri, mul_zero, zero_mul,
+                zero_mul]
+  · have hge : 2 ^ k ≤ n + 1 := by omega
+    have hpow : B.dyadicChain k ^ (n + 1) = 0 := by
+      rw [← Nat.add_sub_of_le hge, pow_add, B.dyadicChain_pow_nilpotent, zero_mul]
+    rw [hpow, B.dyadicPinch_zero]
 
 @[simp]
-theorem pastPinch_fwd : B.pastPinch B.fwd = 0 := by
-  simpa [pow_one] using B.pastPinch_fwd_pow_succ 0
+theorem dyadicPinch_dyadicChain (k : ℕ) : B.dyadicPinch k (B.dyadicChain k) = 0 := by
+  simpa [pow_one] using B.dyadicPinch_dyadicChain_pow_succ k 0
 
 @[simp]
-theorem pastPinch_bwd : B.pastPinch B.bwd = 0 := by
-  rw [← star_fwd, B.pastPinch_star, B.pastPinch_fwd, star_zero B.Alg]
+theorem dyadicPinch_symGenOf_dyadicChain (k : ℕ) :
+    B.dyadicPinch k (B.symGenOf (B.dyadicChain k)) = 0 := by
+  rw [symGenOf, B.dyadicPinch_add, B.dyadicPinch_dyadicChain, B.dyadicPinch_star,
+    B.dyadicPinch_dyadicChain, star_zero, add_zero]
 
 @[simp]
-theorem pastPinch_symGen : B.pastPinch B.symGen = 0 := by
-  rw [symGen, B.pastPinch_add, B.pastPinch_fwd, B.pastPinch_bwd, add_zero]
+theorem dyadicPinch_fluxGenOf_dyadicChain (k : ℕ) :
+    B.dyadicPinch k (B.fluxGenOf (B.dyadicChain k)) = 0 := by
+  rw [fluxGenOf, B.dyadicPinch_smul, sub_eq_add_neg, B.dyadicPinch_add, B.dyadicPinch_dyadicChain,
+    ← neg_one_smul ℂ (star (B.dyadicChain k)), B.dyadicPinch_smul, B.dyadicPinch_star,
+    B.dyadicPinch_dyadicChain, star_zero, smul_zero, add_zero, smul_zero]
 
+/-- Scale-`k` pinching collapses the directed chain propagator to `1` for every `N ≥ 1`. -/
 @[simp]
-theorem pastPinch_fluxGen : B.pastPinch B.fluxGen = 0 := by
-  rw [fluxGen, B.pastPinch_smul, sub_eq_add_neg, B.pastPinch_add, B.pastPinch_fwd,
-    ← neg_one_smul ℂ B.bwd, B.pastPinch_smul, B.pastPinch_bwd, smul_zero, add_zero, smul_zero]
-
-/-- Causal-layer pinching collapses the forward propagator `G_fwd(z)` to `1`. -/
-@[simp]
-theorem pastPinch_fwdPropagator (z : ℂ) : B.pastPinch (B.fwdPropagator z) = 1 := by
-  have hd : 1 ≤ B.causalDepth := by
-    by_contra hlt
-    have h0 : B.causalDepth = 0 := by omega
-    have hpow : B.fwd ^ 0 = 0 := by
-      rw [← h0]
-      exact B.fwd_pow_causalDepth
-    rw [pow_zero] at hpow
-    exact one_ne_zero hpow
-  rw [B.fwdPropagator_eq_sum_of_pow_eq_zero B.fwd_pow_causalDepth z]
-  have hsum : B.pastPinch (∑ k ∈ Finset.range B.causalDepth, z ^ k • B.fwd ^ k) =
-      ∑ k ∈ Finset.range B.causalDepth, B.pastPinch (z ^ k • B.fwd ^ k) := by
-    change B.pastPinchPosMap (∑ k ∈ Finset.range B.causalDepth, z ^ k • B.fwd ^ k) = _
+theorem dyadicPinch_dirPropagator_dyadicChain (k : ℕ) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
+    B.dyadicPinch k (B.dirPropagator (B.dyadicChain k) N z) = 1 := by
+  rw [B.dirPropagator_eq_sum]
+  have hsum : B.dyadicPinch k (∑ m ∈ Finset.range N, z ^ m • B.dyadicChain k ^ m) =
+      ∑ m ∈ Finset.range N, B.dyadicPinch k (z ^ m • B.dyadicChain k ^ m) := by
+    change B.dyadicPinchPosMap k (∑ m ∈ Finset.range N, z ^ m • B.dyadicChain k ^ m) = _
     rw [map_sum]
     rfl
   rw [hsum, Finset.sum_eq_single 0]
-  · rw [pow_zero, pow_zero, one_smul, B.pastPinch_one]
-  · intro k _ hk0
-    rcases Nat.exists_eq_succ_of_ne_zero hk0 with ⟨n, rfl⟩
-    rw [B.pastPinch_smul, B.pastPinch_fwd_pow_succ, smul_zero]
-  · intro hmem
-    exact absurd (Finset.mem_range.mpr (by omega)) hmem
-
-@[simp]
-theorem futurePinch_fwd : B.futurePinch B.fwd = 0 := by
-  have h := B.flipAut_pastPinch B.bwd
-  rw [B.pastPinch_bwd, map_zero, B.flipAut_bwd] at h
-  exact h.symm
-
-@[simp]
-theorem futurePinch_bwd : B.futurePinch B.bwd = 0 := by
-  have h := B.flipAut_pastPinch B.fwd
-  rw [B.pastPinch_fwd, map_zero, B.flipAut_fwd, star_fwd] at h
-  exact h.symm
-
-@[simp]
-theorem futurePinch_symGen : B.futurePinch B.symGen = 0 := by
-  have h := B.flipAut_pastPinch B.symGen
-  rw [B.pastPinch_symGen, map_zero, B.flipAut_symGen] at h
-  exact h.symm
-
-@[simp]
-theorem futurePinch_fluxGen : B.futurePinch B.fluxGen = 0 := by
-  have h := B.flipAut_pastPinch B.fluxGen
-  rw [B.pastPinch_fluxGen, map_zero, B.flipAut_fluxGen,
-    ← neg_one_smul ℂ B.fluxGen] at h
-  have hlin : B.futurePinch ((-1 : ℂ) • B.fluxGen) = (-1 : ℂ) • B.futurePinch B.fluxGen := by
-    unfold futurePinch
-    rw [Finset.smul_sum]
-    refine Finset.sum_congr rfl fun k _ ↦ ?_
-    rw [mul_smul_comm, smul_mul_assoc]
-  rw [hlin, neg_one_smul] at h
-  exact neg_eq_zero.mp h.symm
+  · rw [pow_zero, pow_zero, one_smul, B.dyadicPinch_one]
+  · intro m _ hm0
+    rcases Nat.exists_eq_succ_of_ne_zero hm0 with ⟨n, rfl⟩
+    rw [B.dyadicPinch_smul, B.dyadicPinch_dyadicChain_pow_succ, smul_zero]
+  · intro hnot
+    exact absurd (Finset.mem_range.mpr (by omega)) hnot
 
 end BoundedSystem

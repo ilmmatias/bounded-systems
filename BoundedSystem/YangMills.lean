@@ -5,23 +5,22 @@ public import BoundedSystem.GeneralRelativity
 /-!
 This module develops non-abelian algebraic Yang–Mills gauge theory inside any `BoundedSystem` `B`:
 
-- Inhomogeneous unitary gauge transformations `B.gaugeTransform D U A = U * (D + A) * star U - D`
-  on self-adjoint connections `A : B.Alg`, obeying the group action law, preserving
-  self-adjointness, recovering the inhomogeneous formula `U * A * star U + U * adOp D (star U)`, and
-  transforming covariant derivatives `adOp (D + A)` covariantly.
+- Inhomogeneous unitary gauge transformations `B.gaugeTransform D U A = U * (D + A) * star U - D` on
+  self-adjoint connections `A : B.Alg`, obeying the group action law, preserving self-adjointness,
+  recovering `U * A * star U + U * adOp D (star U)` when `U * star U = 1`, and transforming
+  covariant derivatives `adOp (D + A)` covariantly.
 - Non-abelian field strength `B.fieldStrength X Y = Complex.I • adOp X Y`, satisfying
-  self-adjointness, antisymmetry, tracelessness, the non-abelian decomposition
-  `F(D₁ + A₁, D₂ + A₂) = F(D₁, D₂) + I • (adOp D₁ A₂ - adOp D₂ A₁ + adOp A₁ A₂)`, gauge covariance,
-  the algebraic Bianchi identity, and strict non-vanishing on `(B.symGen, B.fluxGen)` whenever
-  `B.fwd ≠ 0`.
+  self-adjointness, antisymmetry, vanishing vacuum expectation when `X ∈ B.dyadicCore`, the
+  non-abelian decomposition `F(D₁ + A₁, D₂ + A₂) = F(D₁, D₂) + I • (adOp D₁ A₂ - adOp D₂ A₁ +`
+  `adOp A₁ A₂)`, gauge covariance, the algebraic Bianchi identity, and non-vanishing
+  `B.fieldStrength B.pauliX B.pauliY = (2 : ℂ) • B.pauliZ ≠ 0`.
 - Yang–Mills action `B.ymAction X Y = (1 / 2) * B.purity (B.fieldStrength X Y)`, obeying
-  non-negativity, flat-connection characterization (`= 0 ↔ Commute X Y`), gauge invariance, strict
-  positivity on `(B.symGen, B.fluxGen)` iff `B.fwd ≠ 0`, and invariance along Heisenberg
-  gauge orbits.
-- The first variation of `B.ymAction X (Y + t • δA)` equals `(B.tracial (B.ymCurrent X Y * δA)).re`
-  for the self-adjoint, traceless, gauge-covariant Yang–Mills current
-  `B.ymCurrent X Y = (-Complex.I) • adOp X (F X Y)`, yielding `B.ymCurrent X Y = 0` if and only if
-  `(X, Y)` is stationary under all self-adjoint variations `δA`.
+  non-negativity, symmetry, vanishing on commuting pairs, core unitary and inhomogeneous gauge
+  invariance, `B.ymAction B.pauliX B.pauliY = 2`, and invariance along core Heisenberg gauge orbits.
+- First variation of `B.ymAction X (Y + t • δA)` equaling `(B.vacuum (B.ymCurrent X Y * δA)).re` for
+  `X ∈ B.dyadicCore`, where `B.ymCurrent X Y = (-Complex.I) • adOp X (F X Y)` is self-adjoint,
+  gauge-covariant, and zero-mean in `B.vacuum`, yielding `B.purity (B.ymCurrent X Y) = 0` if and
+  only if `(X, Y)` is stationary under all self-adjoint variations `δA`.
 -/
 
 @[expose] public section
@@ -39,13 +38,12 @@ relative to a background Dirac operator `D`. -/
 noncomputable def gaugeTransform (D U A : B.Alg) : B.Alg :=
   U * (D + A) * star U - D
 
-theorem gaugeTransform_eq_inhomogeneous {U : B.Alg} (hU : star U * U = 1) (D A : B.Alg) :
+theorem gaugeTransform_eq_inhomogeneous {U : B.Alg} (hU : U * star U = 1) (D A : B.Alg) :
     B.gaugeTransform D U A = U * A * star U + U * adOp D (star U) := by
-  have hUs : U * star U = 1 := B.unitary_mul_star_eq_one hU
   simp only [gaugeTransform, adOp_apply]
   calc
     U * (D + A) * star U - D = U * A * star U + U * D * star U - (U * star U) * D := by
-      rw [hUs, one_mul]
+      rw [hU, one_mul]
       noncomm_ring
     _ = U * A * star U + U * (D * star U - star U * D) := by noncomm_ring
 
@@ -74,7 +72,7 @@ theorem adOp_gaugeTransform {U : B.Alg} (hU : star U * U = 1) (D A x : B.Alg) :
   rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
   noncomm_ring
 
-/-- Non-abelian field strength (curvature) `Complex.I • [X, Y]` of a pair of operators `X, Y`. -/
+/-- Non-abelian field strength `Complex.I • [X, Y]` of a pair of operators `X, Y`. -/
 noncomputable def fieldStrength (X Y : B.Alg) : B.Alg :=
   Complex.I • adOp X Y
 
@@ -95,10 +93,11 @@ theorem fieldStrength_eq_zero_iff (X Y : B.Alg) : B.fieldStrength X Y = 0 ↔ Co
   simp only [fieldStrength, smul_eq_zero, Complex.I_ne_zero, false_or, adOp_apply, sub_eq_zero]
   rfl
 
-@[simp]
-theorem tracial_fieldStrength (X Y : B.Alg) : B.tracial (B.fieldStrength X Y) = 0 := by
-  simp only [fieldStrength, adOp_apply, map_smul, map_sub, B.tracial_mul_comm X Y, sub_self,
-    smul_zero]
+/-- Vacuum expectation of `B.fieldStrength X Y` vanishes whenever `X ∈ B.dyadicCore`. -/
+theorem vacuum_fieldStrength {X : B.Alg} (hX_core : X ∈ B.dyadicCore) (Y : B.Alg) :
+    B.vacuum (B.fieldStrength X Y) = 0 := by
+  simp only [fieldStrength, adOp_apply, map_smul, map_sub,
+    B.vacuum_mul_comm_of_mem_dyadicCore hX_core Y, sub_self, smul_zero]
 
 /-- Non-abelian decomposition of `B.fieldStrength (D₁ + A₁) (D₂ + A₂)` into background curvature,
 linearized curl, and non-abelian commutator self-interaction `adOp A₁ A₂`. -/
@@ -136,79 +135,87 @@ theorem bianchi_identity (X Y Z : B.Alg) :
     noncomm_ring
   rw [hjac, smul_zero]
 
-/-- The canonical causal pair `(B.symGen, B.fluxGen)` has non-zero non-abelian field strength if and
-only if `B.fwd ≠ 0`. -/
-theorem fieldStrength_symGen_fluxGen_ne_zero_iff :
-    B.fieldStrength B.symGen B.fluxGen ≠ 0 ↔ B.fwd ≠ 0 := by
-  rw [ne_eq, B.fieldStrength_eq_zero_iff, ← B.exists_not_commute_iff_fwd_ne_zero]
-  exact B.not_commute_symGen_fluxGen_iff
+/-- The Pauli pair `(B.pauliX, B.pauliY)` has field strength `(2 : ℂ) • B.pauliZ`. -/
+theorem fieldStrength_pauliX_pauliY :
+    B.fieldStrength B.pauliX B.pauliY = (2 : ℂ) • B.pauliZ := by
+  rw [fieldStrength, adOp_apply, B.pauliX_comm_pauliY, smul_smul]
+  congr 1
+  calc
+    Complex.I * ((-2 : ℂ) * Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
+    _ = 2 := by rw [Complex.I_mul_I]; ring
+
+/-- The Pauli pair `(B.pauliX, B.pauliY)` carries non-zero non-abelian field strength. -/
+theorem fieldStrength_pauliX_pauliY_ne_zero :
+    B.fieldStrength B.pauliX B.pauliY ≠ 0 := by
+  rw [B.fieldStrength_pauliX_pauliY]
+  intro h0
+  have hz : B.pauliZ = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
+  have h1 : B.pauliZ * B.pauliZ = 0 := by rw [hz, zero_mul]
+  rw [B.pauliZ_mul_self] at h1
+  exact one_ne_zero h1
 
 /-- Algebraic Yang–Mills action `(1 / 2) * B.purity (B.fieldStrength X Y)`. -/
 noncomputable def ymAction (X Y : B.Alg) : ℝ :=
   (1 / 2 : ℝ) * B.purity (B.fieldStrength X Y)
 
-theorem ymAction_nonneg (X Y : B.Alg) : 0 ≤ B.ymAction X Y := by
-  refine mul_nonneg (by norm_num) ?_
-  exact (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg _))).1
+theorem ymAction_nonneg (X Y : B.Alg) : 0 ≤ B.ymAction X Y :=
+  mul_nonneg (by norm_num) (B.purity_nonneg _)
 
 theorem ymAction_symm (X Y : B.Alg) : B.ymAction Y X = B.ymAction X Y := by
   rw [ymAction, ymAction, B.fieldStrength_antisymm, purity, purity, star_neg, neg_mul_neg]
 
-theorem ymAction_eq_zero_iff (X Y : B.Alg) : B.ymAction X Y = 0 ↔ Commute X Y := by
-  rw [← B.fieldStrength_eq_zero_iff]
-  constructor
-  · intro h0
-    have hpur0 : B.purity (B.fieldStrength X Y) = 0 := by
-      have : (1 / 2 : ℝ) * B.purity (B.fieldStrength X Y) = 0 := h0
-      linarith
-    have him0 : (B.tracial (star (B.fieldStrength X Y) * B.fieldStrength X Y)).im = 0 :=
-      (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg _))).2.symm
-    exact B.tracial_faithful _ (Complex.ext hpur0 him0)
-  · intro hF0
-    simp [ymAction, hF0, purity]
+theorem ymAction_eq_zero_of_commute {X Y : B.Alg} (h : Commute X Y) : B.ymAction X Y = 0 := by
+  rw [ymAction, (B.fieldStrength_eq_zero_iff X Y).mpr h, purity, star_zero, zero_mul, map_zero,
+    Complex.zero_re, mul_zero]
 
-/-- Unitary gauge invariance of `B.ymAction`. -/
-theorem ymAction_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
-    B.ymAction (U * X * star U) (U * Y * star U) = B.ymAction X Y := by
-  simp only [ymAction, B.fieldStrength_unitary_conj hU, B.purity_unitary_conj hU]
+/-- Core unitary gauge invariance of `B.ymAction`. -/
+theorem ymAction_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU : star U * U = 1)
+    (X Y : B.Alg) : B.ymAction (U * X * star U) (U * Y * star U) = B.ymAction X Y := by
+  simp only [ymAction, B.fieldStrength_unitary_conj hU, B.purity_unitary_conj hU_core hU]
 
-/-- Gauge invariance of `B.ymAction` under inhomogeneous connection transformations. -/
-theorem ymAction_gaugeTransform {U : B.Alg} (hU : star U * U = 1) (D₁ D₂ A₁ A₂ : B.Alg) :
+/-- Core gauge invariance of `B.ymAction` under inhomogeneous connection transformations. -/
+theorem ymAction_gaugeTransform {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU : star U * U = 1)
+    (D₁ D₂ A₁ A₂ : B.Alg) :
     B.ymAction (D₁ + B.gaugeTransform D₁ U A₁) (D₂ + B.gaugeTransform D₂ U A₂) =
       B.ymAction (D₁ + A₁) (D₂ + A₂) := by
-  simp only [ymAction, B.fieldStrength_gaugeTransform hU, B.purity_unitary_conj hU]
+  simp only [ymAction, B.fieldStrength_gaugeTransform hU, B.purity_unitary_conj hU_core hU]
 
-/-- Every non-trivial `BoundedSystem` carries strictly positive canonical Yang–Mills action on
-`(B.symGen, B.fluxGen)`. -/
-theorem ymAction_symGen_fluxGen_pos_iff :
-    0 < B.ymAction B.symGen B.fluxGen ↔ B.fwd ≠ 0 := by
-  rw [← B.fieldStrength_symGen_fluxGen_ne_zero_iff, ne_eq, B.fieldStrength_eq_zero_iff,
-    ← B.ymAction_eq_zero_iff]
-  constructor
-  · exact ne_of_gt
-  · intro hne
-    exact lt_of_le_of_ne (B.ymAction_nonneg _ _) (Ne.symm hne)
+/-- Yang–Mills action on `(B.pauliX, B.pauliY)` equals `2`. -/
+theorem ymAction_pauliX_pauliY : B.ymAction B.pauliX B.pauliY = 2 := by
+  rw [ymAction, B.fieldStrength_pauliX_pauliY, purity, star_smul, smul_mul_smul_comm,
+    B.isSelfAdjoint_pauliZ.star_eq, B.pauliZ_mul_self, map_smul, B.vacuum_one, smul_eq_mul,
+    mul_one]
+  have h2 : (star (2 : ℂ) * (2 : ℂ)).re = 4 := by norm_num
+  rw [h2]
+  norm_num
 
-/-- Gauge-orbit invariance of `B.ymAction` along any Heisenberg evolution. -/
-theorem ymAction_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ) (X Y : B.Alg) :
+/-- Every `BoundedSystem` carries strictly positive Yang–Mills action on `(B.pauliX, B.pauliY)`. -/
+theorem ymAction_pauliX_pauliY_pos : 0 < B.ymAction B.pauliX B.pauliY := by
+  rw [B.ymAction_pauliX_pauliY]
+  norm_num
+
+/-- Gauge-orbit invariance of `B.ymAction` along any core Heisenberg evolution. -/
+theorem ymAction_heisenbergEvol {H : B.Alg} (hH_core : H ∈ B.dyadicCore) (hH : IsSelfAdjoint H)
+    (t : ℝ) (X Y : B.Alg) :
     B.ymAction (B.heisenbergEvol H hH t X) (B.heisenbergEvol H hH t Y) = B.ymAction X Y := by
+  have hU_core : B.unitaryEvol H t ∈ B.dyadicCore := B.unitaryEvol_mem_dyadicCore hH_core t
   have hU : star (B.unitaryEvol H t) * B.unitaryEvol H t = 1 := B.star_unitaryEvol_mul_self hH t
   have h1 : B.heisenbergEvol H hH t X = B.unitaryEvol H t * X * star (B.unitaryEvol H t) := by
     rw [B.heisenbergEvol_apply, B.star_unitaryEvol hH]
   have h2 : B.heisenbergEvol H hH t Y = B.unitaryEvol H t * Y * star (B.unitaryEvol H t) := by
     rw [B.heisenbergEvol_apply, B.star_unitaryEvol hH]
-  rw [h1, h2, B.ymAction_unitary_conj hU]
+  rw [h1, h2, B.ymAction_unitary_conj hU_core hU]
 
-/-- Infinitesimal gauge-orbit stationarity of `B.ymAction` along any Heisenberg evolution. -/
-theorem hasDerivAt_ymAction_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H)
-    (X Y : B.Alg) (t : ℝ) :
+/-- Infinitesimal gauge-orbit stationarity of `B.ymAction` along any core Heisenberg evolution. -/
+theorem hasDerivAt_ymAction_heisenbergEvol {H : B.Alg} (hH_core : H ∈ B.dyadicCore)
+    (hH : IsSelfAdjoint H) (X Y : B.Alg) (t : ℝ) :
     HasDerivAt
       (fun s : ℝ ↦ B.ymAction (B.heisenbergEvol H hH s X) (B.heisenbergEvol H hH s Y)) 0 t := by
   have hconst :
       (fun s : ℝ ↦ B.ymAction (B.heisenbergEvol H hH s X) (B.heisenbergEvol H hH s Y)) =
         fun _ ↦ B.ymAction X Y := by
     funext s
-    exact B.ymAction_heisenbergEvol hH s X Y
+    exact B.ymAction_heisenbergEvol hH_core hH s X Y
   rw [hconst]
   exact hasDerivAt_const t (B.ymAction X Y)
 
@@ -225,9 +232,11 @@ theorem isSelfAdjoint_ymCurrent {X Y : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSel
   rw [star_smul, star_sub, star_mul, star_mul, hX.star_eq, hF.star_eq, star_neg,
     Complex.star_def, Complex.conj_I, neg_neg, neg_smul, ← smul_neg, neg_sub]
 
-@[simp]
-theorem tracial_ymCurrent (X Y : B.Alg) : B.tracial (B.ymCurrent X Y) = 0 := by
-  simp only [ymCurrent, adOp_apply, map_smul, map_sub, B.tracial_mul_comm X, sub_self, smul_zero]
+/-- Vacuum expectation of `B.ymCurrent X Y` vanishes whenever `X ∈ B.dyadicCore`. -/
+theorem vacuum_ymCurrent {X : B.Alg} (hX_core : X ∈ B.dyadicCore) (Y : B.Alg) :
+    B.vacuum (B.ymCurrent X Y) = 0 := by
+  simp only [ymCurrent, adOp_apply, map_smul, map_sub,
+    B.vacuum_mul_comm_of_mem_dyadicCore hX_core, sub_self, smul_zero]
 
 /-- Unitary gauge covariance of the Yang–Mills current `B.ymCurrent`. -/
 theorem ymCurrent_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
@@ -238,30 +247,32 @@ theorem ymCurrent_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
   rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
   noncomm_ring
 
-/-- Integration-by-parts identity `B.tracial (F * (I • adOp X δA)) = B.tracial (ymCurrent X Y * δA)`
-for the variational Yang–Mills derivative. -/
-theorem tracial_fieldStrength_mul_delta (X Y δA : B.Alg) :
-    B.tracial (B.fieldStrength X Y * B.fieldStrength X δA) =
-      B.tracial (B.ymCurrent X Y * δA) := by
+/-- Integration-by-parts identity `B.vacuum (F * (I • adOp X δA)) = B.vacuum (ymCurrent X Y * δA)`
+for any `X ∈ B.dyadicCore`. -/
+theorem vacuum_fieldStrength_mul_delta {X : B.Alg} (hX_core : X ∈ B.dyadicCore) (Y δA : B.Alg) :
+    B.vacuum (B.fieldStrength X Y * B.fieldStrength X δA) =
+      B.vacuum (B.ymCurrent X Y * δA) := by
   let F : B.Alg := B.fieldStrength X Y
-  have h1 : B.tracial (F * (Complex.I • (X * δA - δA * X))) =
-      Complex.I * (B.tracial (F * X * δA) - B.tracial (X * F * δA)) := by
+  have h1 : B.vacuum (F * (Complex.I • (X * δA - δA * X))) =
+      Complex.I * (B.vacuum (F * X * δA) - B.vacuum (X * F * δA)) := by
     rw [mul_smul_comm, map_smul, smul_eq_mul, mul_sub, map_sub]
     congr 1
-    rw [← mul_assoc, ← mul_assoc, B.tracial_mul_comm (F * δA) X, ← mul_assoc]
-  have h2 : B.tracial (B.ymCurrent X Y * δA) =
-      (-Complex.I) * (B.tracial (X * F * δA) - B.tracial (F * X * δA)) := by
+    rw [← mul_assoc, ← mul_assoc, ← B.vacuum_mul_comm_of_mem_dyadicCore hX_core (F * δA),
+      ← mul_assoc]
+  have h2 : B.vacuum (B.ymCurrent X Y * δA) =
+      (-Complex.I) * (B.vacuum (X * F * δA) - B.vacuum (F * X * δA)) := by
     simp only [ymCurrent, adOp_apply, smul_mul_assoc, map_smul, smul_eq_mul, sub_mul, map_sub]
     rfl
-  change B.tracial (F * (Complex.I • (X * δA - δA * X))) = _
+  change B.vacuum (F * (Complex.I • (X * δA - δA * X))) = _
   rw [h1, h2]
   ring
 
-/-- First variation of the Yang–Mills action `B.ymAction X (Y + t • δA)` at `t = 0`. -/
-theorem hasDerivAt_ymAction_right {X Y δA : B.Alg}
+/-- First variation of the Yang–Mills action `B.ymAction X (Y + t • δA)` at `t = 0` for
+`X ∈ B.dyadicCore`. -/
+theorem hasDerivAt_ymAction_right {X Y δA : B.Alg} (hX_core : X ∈ B.dyadicCore)
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hδ : IsSelfAdjoint δA) :
     HasDerivAt (fun t : ℝ ↦ B.ymAction X (Y + (t : ℂ) • δA))
-      (B.tracial (B.ymCurrent X Y * δA)).re 0 := by
+      (B.vacuum (B.ymCurrent X Y * δA)).re 0 := by
   have hF_lin : ∀ t : ℝ,
       B.fieldStrength X (Y + (t : ℂ) • δA) =
         B.fieldStrength X Y + (t : ℂ) • B.fieldStrength X δA := by
@@ -275,32 +286,48 @@ theorem hasDerivAt_ymAction_right {X Y δA : B.Alg}
   rw [hfun]
   have hd := (B.hasDerivAt_purity_perturb (B.isSelfAdjoint_fieldStrength hX hY)
     (B.isSelfAdjoint_fieldStrength hX hδ)).const_mul (1 / 2 : ℝ)
-  rw [B.tracial_fieldStrength_mul_delta X Y δA] at hd
+  rw [B.vacuum_fieldStrength_mul_delta hX_core Y δA] at hd
   convert hd using 1
   ring
 
-/-- `B.ymCurrent X Y = 0` holds if and only if `B.ymAction X (Y + t • δA)` is stationary at `t = 0`
-under every self-adjoint variation `δA`. -/
-theorem ymCurrent_eq_zero_iff_stationary {X Y : B.Alg}
+/-- Vanishing of `B.ymCurrent X Y` implies stationarity of `B.ymAction X (Y + t • δA)` under every
+self-adjoint variation `δA`. -/
+theorem ymAction_stationary_of_ymCurrent_eq_zero {X Y : B.Alg} (hX_core : X ∈ B.dyadicCore)
+    (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hJ0 : B.ymCurrent X Y = 0) :
+    ∀ δA : B.Alg, IsSelfAdjoint δA →
+      HasDerivAt (fun t : ℝ ↦ B.ymAction X (Y + (t : ℂ) • δA)) 0 0 := by
+  intro δA hδ
+  have hd := B.hasDerivAt_ymAction_right hX_core hX hY hδ
+  simpa [hJ0] using hd
+
+/-- For `X ∈ B.dyadicCore`, `B.purity (B.ymCurrent X Y) = 0` holds if and only if
+`B.ymAction X (Y + t • δA)` is stationary at `t = 0` under every self-adjoint variation `δA`. -/
+theorem purity_ymCurrent_eq_zero_iff_stationary {X Y : B.Alg} (hX_core : X ∈ B.dyadicCore)
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) :
-    B.ymCurrent X Y = 0 ↔
+    B.purity (B.ymCurrent X Y) = 0 ↔
       ∀ δA : B.Alg, IsSelfAdjoint δA →
         HasDerivAt (fun t : ℝ ↦ B.ymAction X (Y + (t : ℂ) • δA)) 0 0 := by
+  have hJ_sa : IsSelfAdjoint (B.ymCurrent X Y) := B.isSelfAdjoint_ymCurrent hX hY
   constructor
-  · intro hJ0 δA hδ
-    have hd := B.hasDerivAt_ymAction_right hX hY hδ
-    simpa [hJ0] using hd
-  · intro hstat
-    have hJ_sa : IsSelfAdjoint (B.ymCurrent X Y) := B.isSelfAdjoint_ymCurrent hX hY
-    have hd1 := B.hasDerivAt_ymAction_right hX hY hJ_sa
-    have hd2 := hstat (B.ymCurrent X Y) hJ_sa
-    have hre0 : (B.tracial (B.ymCurrent X Y * B.ymCurrent X Y)).re = 0 := hd1.unique hd2
-    have hsq : star (B.ymCurrent X Y) * B.ymCurrent X Y =
-        B.ymCurrent X Y * B.ymCurrent X Y := by
+  · intro hpur0 δA hδ
+    have hcs := gns_cauchy_schwarz B.vacuum (B.ymCurrent X Y) δA
+    rw [hJ_sa.star_eq] at hcs
+    have hpur_eq : (B.vacuum (B.ymCurrent X Y * B.ymCurrent X Y)).re =
+        B.purity (B.ymCurrent X Y) := by
+      unfold purity
       rw [hJ_sa.star_eq]
-    have him0 : (B.tracial (star (B.ymCurrent X Y) * B.ymCurrent X Y)).im = 0 :=
-      (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg _))).2.symm
-    rw [← hsq] at hre0
-    exact B.tracial_faithful _ (Complex.ext hre0 him0)
+    rw [hpur_eq, hpur0, zero_mul] at hcs
+    have hnorm0 : ‖B.vacuum (B.ymCurrent X Y * δA)‖ = 0 := by
+      nlinarith [sq_nonneg ‖B.vacuum (B.ymCurrent X Y * δA)‖,
+        norm_nonneg (B.vacuum (B.ymCurrent X Y * δA))]
+    have hvac0 : B.vacuum (B.ymCurrent X Y * δA) = 0 := norm_eq_zero.mp hnorm0
+    have hd := B.hasDerivAt_ymAction_right hX_core hX hY hδ
+    rwa [hvac0, Complex.zero_re] at hd
+  · intro hstat
+    have hd1 := B.hasDerivAt_ymAction_right hX_core hX hY hJ_sa
+    have hd2 := hstat (B.ymCurrent X Y) hJ_sa
+    have hre0 : (B.vacuum (B.ymCurrent X Y * B.ymCurrent X Y)).re = 0 := hd1.unique hd2
+    unfold purity
+    rwa [hJ_sa.star_eq]
 
 end BoundedSystem

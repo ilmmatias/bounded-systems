@@ -8,21 +8,21 @@ def forbiddenHypConstants : NameSet :=
   { ``IsNilpotent, ``FiniteDimensional, ``Fintype, ``Finite, ``IsSimpleRing,
     ``Module.rank, ``Module.finrank }
 
-/-- Strict whitelist of system-dependent non-propositional data heads allowed in `B`-theorems. -/
+/-- Whitelist of system-dependent non-propositional data heads allowed in `B`-theorems. -/
 def allowedDependentDataHeads : NameSet :=
   { `BoundedSystem.Alg }
 
-/-- Strict whitelist of non-system-dependent data heads allowed in `B`-theorems. -/
+/-- Whitelist of non-system-dependent data heads allowed in `B`-theorems. -/
 def allowedExternalDataHeads : NameSet :=
   { ``Nat, ``Real, ``Complex, ``Finset }
 
-/-- Explicit allowlist of impossibility theorems that quantify over arbitrary external `Type*`. -/
+/-- Whitelist of impossibility theorems that quantify over arbitrary external `Type*`. -/
 def allowedExternalTypeTheorems : NameSet :=
   { ``BoundedSystem.not_nonempty_starAlgEquiv_prod }
 
-/-- Explicit allowlist of theorems universally quantifying over a function on `B.Alg`. -/
+/-- Whitelist of theorems quantifying over a function on `B.Alg`. -/
 def allowedDependentFuncTheorems : NameSet :=
-  { ``BoundedSystem.tracial_unique, ``BoundedSystem.tracial_end_inv }
+  ∅
 
 private def dependsOnAny (e : Expr) (ids : Array FVarId) : Bool :=
   ids.any fun id => e.containsFVar id
@@ -129,15 +129,6 @@ private def isAllowedDependentData (declName : Name) (ty : Expr) : MetaM Bool :=
     | some n => pure (allowedDependentDataHeads.contains n)
     | none => pure false
 
-private def isNatBoundedSystemSeq (ty : Expr) : MetaM Bool := do
-  if !ty.isForall then
-    return false
-  forallTelescope ty fun fvars body => do
-    if fvars.size != 1 then
-      return false
-    let dom ← inferType fvars[0]!
-    pure (dom.isConstOf ``Nat && body.isAppOf `BoundedSystem)
-
 private def isAllowedExternalData (declName : Name) (ty : Expr) : MetaM Bool := do
   if ty.isForall then
     isAllowedArrow false ty
@@ -148,13 +139,12 @@ private def isAllowedExternalData (declName : Name) (ty : Expr) : MetaM Bool := 
     | some n => pure (allowedExternalDataHeads.contains n)
     | none => pure false
 
-/-- Audit every theorem and definition in modules prefixed by `root`, checking both single
-`BoundedSystem` declarations and `ℕ → BoundedSystem` sequence theorems. -/
+/-- Audit every theorem and definition in modules prefixed by `root`, reporting anything that seems
+like a suspicious and not yet derived/proved hypothesis. -/
 def auditHypotheses (root : Name) : MetaM Unit := do
   let env ← getEnv
   let mods := env.header.moduleNames
   let mut checkedThms : Nat := 0
-  let mut checkedSeqThms : Nat := 0
   let mut checkedDefs : Nat := 0
   let mut multiSystemHits : Array (Name × Name × Nat) := #[]
   let mut forbiddenHits : Array (Name × Name × Name × List Name × String) := #[]
@@ -172,24 +162,20 @@ def auditHypotheses (root : Name) : MetaM Unit := do
           let (sysCount, localForbidden, localSide, localDep) ←
             forallTelescope info.type fun fvars _ => do
               let mut systemIds : Array FVarId := #[]
-              let mut familyIds : Array FVarId := #[]
               let mut otherIds : Array FVarId := #[]
               let mut depAcc : Array (Name × Name × Name × String) := #[]
               for fv in fvars do
                 let decl ← fv.fvarId!.getDecl
                 let ty ← inferType fv
                 let isSys := ty.isAppOf `BoundedSystem
-                let isSeq ← isNatBoundedSystemSeq ty
                 if isSys then
                   systemIds := systemIds.push fv.fvarId!
-                else if isSeq then
-                  familyIds := familyIds.push fv.fvarId!
                 else if !(← isProp ty) then
                   otherIds := otherIds.push fv.fvarId!
                   if ty.getUsedConstants.contains `BoundedSystem then
                     let rendered ← ppExpr ty
                     depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
-              let mut dependentIds := systemIds ++ familyIds
+              let mut dependentIds := systemIds
               let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
               let mut sideAcc : Array (Name × Name × Name × String) := #[]
               for fv in fvars do
@@ -207,12 +193,9 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                     if dependsOnAny c systemIds && !dependsOnAny c otherIds && bad.isEmpty then
                       let rendered ← ppExpr c
                       sideAcc := sideAcc.push (modName, declName, decl.userName, s!"{rendered}")
-                if !familyIds.isEmpty && transitiveSystemDep && !isPropHyp then
-                  let rendered ← ppExpr ty
-                  depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
                 if transitiveSystemDep then
                   dependentIds := dependentIds.push fv.fvarId!
-              pure (systemIds.size + familyIds.size, badAcc, sideAcc, depAcc)
+              pure (systemIds.size, badAcc, sideAcc, depAcc)
           if sysCount > 1 then
             multiSystemHits := multiSystemHits.push (modName, declName, sysCount)
           forbiddenHits := forbiddenHits ++ localForbidden
@@ -220,7 +203,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
           dependentData := dependentData ++ localDep
         | some (.thmInfo info) =>
           checkedThms := checkedThms + 1
-          let (sysCount, hasFamily, localForbidden, localSide, localDep, localExt) ←
+          let (sysCount, localForbidden, localSide, localDep, localExt) ←
             forallTelescope info.type fun fvars body => do
               let mut hypCount := fvars.size
               if body.isConstOf ``False && fvars.size > 0 then
@@ -230,8 +213,6 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
               let mut systemFVars : Array Expr := #[]
               let mut systemIds : Array FVarId := #[]
-              let mut familyFVars : Array Expr := #[]
-              let mut familyIds : Array FVarId := #[]
               let mut otherIds : Array FVarId := #[]
               let mut depAcc : Array (Name × Name × Name × String) := #[]
               for i in [:hypCount] do
@@ -239,20 +220,16 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                 let decl ← fv.fvarId!.getDecl
                 let ty ← inferType fv
                 let isSys := ty.isAppOf `BoundedSystem
-                let isSeq ← isNatBoundedSystemSeq ty
                 if isSys then
                   systemFVars := systemFVars.push fv
                   systemIds := systemIds.push fv.fvarId!
-                else if isSeq then
-                  familyFVars := familyFVars.push fv
-                  familyIds := familyIds.push fv.fvarId!
                 else if !(← isProp ty) then
                   otherIds := otherIds.push fv.fvarId!
                   if ty.getUsedConstants.contains `BoundedSystem then
                     let rendered ← ppExpr ty
                     depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
-              let mut dependentIds := systemIds ++ familyIds
+              let mut dependentIds := systemIds
               let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
               let mut sideAcc : Array (Name × Name × Name × String) := #[]
               let mut extAcc : Array (Name × Name × Name × String) := #[]
@@ -262,7 +239,6 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                 let decl ← fv.fvarId!.getDecl
                 let ty ← inferType fv
                 let isSys := ty.isAppOf `BoundedSystem
-                let isSeq ← isNatBoundedSystemSeq ty
                 let transitiveSystemDep := dependsOnAny ty dependentIds
                 let isPropHyp ← isProp ty
                 let used := ty.getUsedConstants
@@ -279,11 +255,11 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                       sideAcc := sideAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
                 if transitiveSystemDep && !isPropHyp then
-                  if !familyIds.isEmpty || !(← isAllowedDependentData declName ty) then
+                  if !(← isAllowedDependentData declName ty) then
                     let rendered ← ppExpr ty
                     depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
-                if (!systemFVars.isEmpty || !familyFVars.isEmpty) && !isSys && !isSeq &&
+                if !systemFVars.isEmpty && !isSys &&
                     !transitiveSystemDep && !isPropHyp && !decl.binderInfo.isInstImplicit then
                   if !(← isAllowedExternalData declName ty) then
                     let rendered ← ppExpr ty
@@ -293,16 +269,13 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                   dependentIds := dependentIds.push fv.fvarId!
 
               let (nestedBad, nestedSide) ←
-                if systemIds.isEmpty && familyIds.isEmpty then
+                if systemIds.isEmpty then
                   pure (#[], #[])
                 else
                   auditNestedBody modName declName systemIds otherIds dependentIds body
 
-              pure (systemFVars.size + familyFVars.size, !familyFVars.isEmpty,
-                badAcc ++ nestedBad, sideAcc ++ nestedSide, depAcc, extAcc)
+              pure (systemFVars.size, badAcc ++ nestedBad, sideAcc ++ nestedSide, depAcc, extAcc)
 
-          if hasFamily then
-            checkedSeqThms := checkedSeqThms + 1
           if sysCount > 1 then
             multiSystemHits := multiSystemHits.push (modName, declName, sysCount)
           forbiddenHits := forbiddenHits ++ localForbidden
@@ -314,7 +287,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
   unless multiSystemHits.isEmpty do
     let listing := String.intercalate "\n"
       (multiSystemHits.toList.map fun (modName, declName, n) =>
-        s!"  ({modName}) {declName} quantifies over {n} BoundedSystem instances/sequences")
+        s!"  ({modName}) {declName} quantifies over {n} BoundedSystem instances")
     throwError m!"hypothesis audit `{root}`: {multiSystemHits.size} multi-system \
       declaration(s):\n{listing}"
 
@@ -346,8 +319,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
     throwError m!"hypothesis audit `{root}`: {externalData.size} unclassified \
       external parameter(s) on BoundedSystem theorem(s):\n{listing}"
 
-  logInfo m!"hypothesis audit `{root}`: {checkedThms} theorems ({checkedSeqThms} sequence) & \
-    {checkedDefs} defs checked; 0 multi-system decls / forbidden hyps / system-only prop hyps / \
-    unclassified dependent binders or external params"
+  logInfo m!"hypothesis audit `{root}`: {checkedThms} theorems & {checkedDefs} defs checked; \
+    0 multi-system decls / forbidden hyps / system-only prop hyps / unclassified dependent binders \
+    or external params"
 
 #eval auditHypotheses `BoundedSystem

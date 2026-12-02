@@ -5,20 +5,16 @@ public import Mathlib.LinearAlgebra.Matrix.Trace
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 
 /-!
-This module proves causal foliation invariance and slice-transfer obstructions both C⋆-algebraically
-on any `BoundedSystem` `B` and in the finite-dimensional matrix specialization:
+This module proves foliation invariance, core vs full slice-transfer contrast, and slice-compression
+obstructions on any `BoundedSystem` `B`, together with the finite matrix specialization:
 
-- Tracial slice-transfer obstruction (`tracial_eq_of_partial_isometry`,
-  `not_exists_partial_isometry_of_tracial_ne`), where if `V ∈ B.Alg` is a partial isometry
-  transferring slice `P` to slice `Q` (`star V * V = P` and `V * star V = Q`), then `B.tracial`
-  assigns `P` and `Q` equal weight.
-- Time-reversal balance of foliation weights (`tracial_pastLayerProj_eq_futureLayerProj`,
-  `tracial_pastRegionProj_eq_futureRegionProj`) and unit normalization (`sum_tracial_pastLayerProj`,
-  `sum_tracial_futureLayerProj`).
-- Unitary slice-compression obstruction (`pastRegion_compression_isometric_iff`,
-  `pastLayer_compression_isometric_iff`), where compressing an isometry `U ∈ B.Alg` to a causal
-  foliation region `P_I` is isometric on `P_I` if and only if there is zero leakage
-  `(1 - P_I) * U * P_I = 0`.
+- Core slice-transfer obstruction (`vacuum_eq_of_core_partial_isometry`,
+  `not_exists_core_partial_isometry_of_vacuum_ne`), where any partial isometry `V ∈ B.dyadicCore`
+  transferring `P = star V * V` to `Q = V * star V` forces equal vacuum weight, contrasted with
+  unrestricted recursive transfer `B.dyadicIsom k i` inside `B.Alg` mapping `1` onto weight `2⁻ᵏ`.
+- Time-reversal balance and unit normalization of dyadic foliation weights.
+- Unitary slice-compression obstruction (`dyadicRegion_compression_isometric_iff`,
+  `dyadicProj_compression_isometric_iff`).
 - Finite-dimensional matrix specialization (`eq_of_unitary_transfer`,
   `not_exists_unitary_transfer_of_ne`), where any unitary transfer matrix `Fin m → Fin n` forces
   `m = n`.
@@ -32,63 +28,76 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Any partial isometry `V ∈ B.Alg` transferring slice `P = star V * V` to `Q = V * star V` forces
-every `B.FaithfulTracialState` to assign `P` and `Q` equal weight. -/
-theorem tracial_eq_of_partial_isometry {V P Q : B.Alg}
+/-- Any core partial isometry `V ∈ B.dyadicCore` transferring `P = star V * V` to `Q = V * star V`
+forces equal vacuum weight `B.vacuum P = B.vacuum Q`. -/
+theorem vacuum_eq_of_core_partial_isometry {V P Q : B.Alg} (hV : V ∈ B.dyadicCore)
     (hsrc : star V * V = P) (htgt : V * star V = Q) :
-    B.tracial P = B.tracial Q := by
+    B.vacuum P = B.vacuum Q := by
   rw [← hsrc, ← htgt]
-  exact B.tracial_mul_comm (star V) V
+  exact B.vacuum_mul_comm_of_mem_dyadicCore (star_mem hV) V
 
-/-- Two slices with distinct tracial weights cannot be connected by any partial-isometric transfer
-operator inside `B.Alg`. -/
-theorem not_exists_partial_isometry_of_tracial_ne {P Q : B.Alg}
-    (hne : B.tracial P ≠ B.tracial Q) :
-    ¬ ∃ V : B.Alg, star V * V = P ∧ V * star V = Q := by
-  rintro ⟨V, hsrc, htgt⟩
-  exact hne (B.tracial_eq_of_partial_isometry hsrc htgt)
+/-- Two projections of distinct vacuum weight cannot be linked by a partial isometry inside the
+gauge-invariant UHF core `B.dyadicCore`. -/
+theorem not_exists_core_partial_isometry_of_vacuum_ne {P Q : B.Alg}
+    (hne : B.vacuum P ≠ B.vacuum Q) :
+    ¬ ∃ V : B.Alg, V ∈ B.dyadicCore ∧ star V * V = P ∧ V * star V = Q := by
+  rintro ⟨V, hV, hsrc, htgt⟩
+  exact hne (B.vacuum_eq_of_core_partial_isometry hV hsrc htgt)
 
-theorem tracial_sourceProj_eq_targetProj (k : ℕ) :
-    B.tracial (B.sourceProj k) = B.tracial (B.targetProj k) := by
-  rw [← B.flipAut_sourceProj k]
-  exact (B.tracial_flipAut (B.sourceProj k)).symm
+/-- At every scale `k ≥ 1`, there exists an isometry in `B.Alg` mapping `1` onto a proper dyadic
+slice of vacuum weight `2⁻ᵏ ≠ 1`. -/
+theorem exists_scale_transfer_isometry (k : ℕ) (hk : 1 ≤ k) :
+    ∃ V : B.Alg, star V * V = 1 ∧ V * star V = B.dyadicProj k 0 ∧
+      B.vacuum (V * star V) = ((2 : ℂ) ^ k)⁻¹ ∧ B.vacuum (V * star V) ≠ B.vacuum 1 := by
+  have h0 : 0 < 2 ^ k := Nat.two_pow_pos k
+  refine ⟨B.dyadicIsom k 0, B.dyadicIsom_star_mul k 0, rfl, B.vacuum_dyadicProj k 0 h0, ?_⟩
+  rw [show B.dyadicIsom k 0 * star (B.dyadicIsom k 0) = B.dyadicProj k 0 from rfl,
+    B.vacuum_dyadicProj k 0 h0, B.vacuum_one]
+  intro heq
+  have h2k : (2 : ℂ) ^ k = 1 := by
+    have h := congrArg Inv.inv heq
+    simpa using h
+  have hnorm := congrArg norm h2k
+  rw [norm_pow, show ‖(2 : ℂ)‖ = 2 by norm_num, norm_one] at hnorm
+  have hge : (2 : ℝ) ≤ (2 : ℝ) ^ k := by
+    have hnat : 2 ≤ 2 ^ k := by
+      have : 2 ^ 1 ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) hk
+      simpa using this
+    exact_mod_cast hnat
+  linarith
 
-theorem tracial_pastLayerProj_eq_futureLayerProj (k : ℕ) :
-    B.tracial (B.pastLayerProj k) = B.tracial (B.futureLayerProj k) := by
-  rw [← B.flipAut_pastLayerProj k]
-  exact (B.tracial_flipAut (B.pastLayerProj k)).symm
+theorem vacuum_dyadicPastProj_eq_future (k j : ℕ) :
+    B.vacuum (B.dyadicPastProj k j) = B.vacuum (B.dyadicFutureProj k j) := by
+  rw [← B.flipAut_dyadicPastProj k j]
+  exact (B.vacuum_flipAut _).symm
 
-theorem tracial_pastRegionProj_eq_futureRegionProj (I : Finset ℕ) :
-    B.tracial (B.pastRegionProj I) = B.tracial (B.futureRegionProj I) := by
-  rw [← B.flipAut_pastRegionProj I]
-  exact (B.tracial_flipAut (B.pastRegionProj I)).symm
+theorem vacuum_dyadicRegionProj_eq_flipAut (k : ℕ) (I : Finset ℕ) :
+    B.vacuum (B.dyadicRegionProj k I) = B.vacuum (B.dyadicRegionProj k (dyadicFlipSet k I)) := by
+  rw [← B.flipAut_dyadicRegionProj k I]
+  exact (B.vacuum_flipAut _).symm
 
-/-- The tracial weights of the past causal-foliation slices sum to `1`. -/
-theorem sum_tracial_pastLayerProj :
-    ∑ k ∈ Finset.range B.causalDepth, B.tracial (B.pastLayerProj k) = 1 := by
-  rw [← map_sum, B.sum_pastLayerProj, B.tracial_one]
+/-- The vacuum weights of the scale-`k` dyadic slices sum to `1`. -/
+theorem sum_vacuum_dyadicProj (k : ℕ) :
+    ∑ i ∈ Finset.range (2 ^ k), B.vacuum (B.dyadicProj k i) = 1 := by
+  rw [← map_sum, B.dyadicProj_sum, B.vacuum_one]
 
-/-- The tracial weights of the future causal-foliation slices sum to `1`. -/
-theorem sum_tracial_futureLayerProj :
-    ∑ k ∈ Finset.range B.causalDepth, B.tracial (B.futureLayerProj k) = 1 := by
-  rw [← map_sum, B.sum_futureLayerProj, B.tracial_one]
+/-- Compression of an isometry `U ∈ B.Alg` to a dyadic region `P_{k,I}` is isometric on `P_{k,I}` if
+and only if there is zero leakage across the region boundary. -/
+theorem dyadicRegion_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (k : ℕ)
+    (I : Finset ℕ) :
+    star (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) *
+        (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) =
+      B.dyadicRegionProj k I ↔
+    (1 - B.dyadicRegionProj k I) * U * B.dyadicRegionProj k I = 0 :=
+  projection_compression_isometric_iff (B.isProjection_dyadicRegionProj k I) hU
 
-/-- Compression of an isometry `U ∈ B.Alg` to a past causal-foliation region `P_I` is isometric on
-`P_I` if and only if there is zero leakage across the region boundary. -/
-theorem pastRegion_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (I : Finset ℕ) :
-    star (B.pastRegionProj I * U * B.pastRegionProj I) *
-        (B.pastRegionProj I * U * B.pastRegionProj I) =
-      B.pastRegionProj I ↔
-    (1 - B.pastRegionProj I) * U * B.pastRegionProj I = 0 :=
-  projection_compression_isometric_iff (B.isProjection_pastRegionProj I) hU
-
-/-- Single-slice specialization of `pastRegion_compression_isometric_iff`. -/
-theorem pastLayer_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (k : ℕ) :
-    star (B.pastLayerProj k * U * B.pastLayerProj k) *
-        (B.pastLayerProj k * U * B.pastLayerProj k) =
-      B.pastLayerProj k ↔
-    (1 - B.pastLayerProj k) * U * B.pastLayerProj k = 0 :=
-  projection_compression_isometric_iff (B.isProjection_pastLayerProj k) hU
+/-- Single-slice specialization of `dyadicRegion_compression_isometric_iff`. -/
+theorem dyadicProj_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (k i : ℕ) :
+    star (B.dyadicProj k i * U * B.dyadicProj k i) *
+        (B.dyadicProj k i * U * B.dyadicProj k i) =
+      B.dyadicProj k i ↔
+    (1 - B.dyadicProj k i) * U * B.dyadicProj k i = 0 :=
+  projection_compression_isometric_iff (B.isProjection_dyadicProj k i) hU
 
 end BoundedSystem
 

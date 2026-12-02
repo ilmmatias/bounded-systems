@@ -7,12 +7,12 @@ public import Mathlib.LinearAlgebra.Dimension.StrongRankCondition
 
 /-!
 This module builds the GNS Hilbert-space representation of any positive linear functional on a
-unital C⋆-algebra and derives its structural consequences on a `BoundedSystem` `B`:
+unital C⋆-algebra and rules out multiplicative characters on a `BoundedSystem` `B`:
 
 - GNS pre-Hilbert quotient, completion, cyclic vector `gnsCyclicVector ω`, expectation recovery, and
   unitary equivalence for pullbacks along `*-algebra` isomorphisms.
-- No-go theorems for multiplicative characters `χ : B.Alg →⋆ₐ[ℂ] ℂ` (`χ B.fwd = 0`,
-  `χ B.symGen = 0`, `χ B.fluxGen = 0`, `χ (B.fwdPropagator z) = 1`).
+- Every `BoundedSystem` admits no unital `*-algebra` homomorphism `B.Alg →⋆ₐ[ℂ] ℂ`, ruling out
+  dispersion-free classical point evaluations.
 -/
 
 @[expose] public section
@@ -29,8 +29,8 @@ variable {A A₁ A₂ : Type*}
   [CStarAlgebra A₁] [PartialOrder A₁] [StarOrderedRing A₁]
   [CStarAlgebra A₂] [PartialOrder A₂] [StarOrderedRing A₂]
 
-/-- The canonical cyclic vector `Ω_ω ∈ ω.GNS` obtained from the unit `1 ∈ A` of a unital C⋆-algebra
-equipped with a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
+/-- The cyclic vector `Ω_ω ∈ ω.GNS` obtained from the unit `1 ∈ A` of a unital C⋆-algebra equipped
+with a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
 noncomputable def gnsCyclicVector (ω : A →ₚ[ℂ] ℂ) : ω.GNS :=
   (ω.toPreGNS (1 : A) : ω.GNS)
 
@@ -130,7 +130,7 @@ noncomputable def preGNSLinearIsometrySymm (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω�
     rw [map_mul, map_star, Φ.apply_symm_apply]
 
 /-- Pulling back any positive linear functional `ω₂` along a unital ⋆-algebra isomorphism
-`Φ : A₁ ≃⋆ₐ[ℂ] A₂` yields a canonical surjective linear isometry (unitary equivalence)
+`Φ : A₁ ≃⋆ₐ[ℂ] A₂` yields a surjective linear isometry (unitary equivalence)
 `U : (pullbackPosMap Φ ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS`. -/
 noncomputable def gnsIntertwiner (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) :
     (pullbackPosMap Φ.toStarAlgHom ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS where
@@ -190,8 +190,8 @@ theorem gnsIntertwiner_cyclicVector (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A�
   congr 1
   simp [preGNSLinearIsometry]
 
-/-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable
-`x : A₁` and every state vector `ψ : (ω₂ ∘ Φ).GNS`. -/
+/-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable `x : A₁` and every state vector
+`ψ : (ω₂ ∘ Φ).GNS`. -/
 theorem gnsIntertwiner_intertwines (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ)
     (x : A₁) (ψ : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) :
     gnsIntertwiner Φ ω₂ ((pullbackPosMap Φ.toStarAlgHom ω₂).gnsStarAlgHom x ψ) =
@@ -231,5 +231,19 @@ end GeneralGNS
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
+
+/-- No unital `*-algebra` homomorphism `B.Alg →⋆ₐ[ℂ] ℂ` exists on a `BoundedSystem`, ruling out
+dispersion-free classical point evaluations. -/
+theorem isEmpty_starAlgHom_complex : IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ) := by
+  refine ⟨fun χ ↦ ?_⟩
+  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  have h1 : χ (s₁ * star s₁) = 1 := by
+    rw [map_mul, mul_comm, ← map_mul, hs.star_left_mul_left, map_one]
+  have h2 : χ (s₂ * star s₂) = 1 := by
+    rw [map_mul, mul_comm, ← map_mul, hs.star_right_mul_right, map_one]
+  have hsum : χ (s₁ * star s₁) + χ (s₂ * star s₂) = 1 := by
+    rw [← map_add, hs.range_add, map_one]
+  rw [h1, h2] at hsum
+  norm_num at hsum
 
 end BoundedSystem

@@ -5,16 +5,13 @@ public import BoundedSystem.CausalFiltration
 
 /-!
 This module develops algebraic causal complements (commutants), causal completions (bicommutants),
-causal-filtration region projections, and projection-localized `StarSubalgebra`s on `B.Alg`:
+dyadic region projections, and projection-localized `StarSubalgebra`s on `B.Alg`:
 
 - `algComplement S = Set.centralizer S` and `algCompletion S = (S')'`, with Galois closure
-  properties and `B.flipAut` covariance.
-- Filtration projections `B.sourceProj k`, `B.targetProj k`, `B.pastLayerProj k`, and
-  `B.futureLayerProj k` satisfy `IsProjection`, mutually commute within the past or future
-  filtration, and fail to lie in each other's `algComplement` whenever `sourceProj k` and
-  `targetProj k` do not commute (as in Level-2 quantum-mixing models).
-- Region projections `B.pastRegionProj I` and `B.futureRegionProj I` for finite layer sets
-  `I : Finset ℕ`, forming an orthogonal Boolean algebra of projections swapped by `B.flipAut`.
+  properties and `*-automorphism` covariance.
+- Region projections `B.dyadicRegionProj k I` for finite cell sets `I : Finset ℕ`, forming an
+  orthogonal Boolean algebra of projections inside `B.dyadicCore` with vacuum weight
+  `(I ∩ range (2^k)).card * 2⁻ᵏ`.
 - Projection-localized causal-diamond subalgebras `B.localizedSubalgebra P hP`, with isotony,
   orthogonality-implies-commutativity (`algComplement`), and `B.flipAut` covariance.
 -/
@@ -86,185 +83,125 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-theorem isProjection_sourceProj (k : ℕ) : IsProjection (B.sourceProj k) :=
-  ⟨B.sourceProj_mul_self k, B.isSelfAdjoint_sourceProj k⟩
+/-- Projection onto the dyadic cells `I ∩ range (2 ^ k)` at resolution scale `k`. -/
+noncomputable def dyadicRegionProj (k : ℕ) (I : Finset ℕ) : B.Alg :=
+  ∑ i ∈ I ∩ Finset.range (2 ^ k), B.dyadicProj k i
 
-theorem isProjection_targetProj (k : ℕ) : IsProjection (B.targetProj k) :=
-  ⟨B.targetProj_mul_self k, B.isSelfAdjoint_targetProj k⟩
-
-theorem isProjection_pastLayerProj (k : ℕ) : IsProjection (B.pastLayerProj k) :=
-  ⟨B.pastLayerProj_mul_self k, B.star_pastLayerProj k⟩
-
-theorem isProjection_futureLayerProj (k : ℕ) : IsProjection (B.futureLayerProj k) :=
-  ⟨B.futureLayerProj_mul_self k, B.star_futureLayerProj k⟩
-
-theorem sourceProj_mem_algComplement_sourceProj (j k : ℕ) :
-    B.sourceProj j ∈ algComplement ({B.sourceProj k} : Set B.Alg) := by
-  intro y hy
-  rw [Set.mem_singleton_iff.mp hy]
-  exact (B.commute_sourceProj k j).eq
-
-theorem targetProj_mem_algComplement_targetProj (j k : ℕ) :
-    B.targetProj j ∈ algComplement ({B.targetProj k} : Set B.Alg) := by
-  intro y hy
-  rw [Set.mem_singleton_iff.mp hy]
-  exact (B.commute_targetProj k j).eq
-
-theorem pastLayerProj_mem_algComplement_pastLayerProj (j k : ℕ) :
-    B.pastLayerProj j ∈ algComplement ({B.pastLayerProj k} : Set B.Alg) := by
-  intro y hy
-  rw [Set.mem_singleton_iff.mp hy]
-  by_cases h : k = j
-  · subst h; rfl
-  · rw [B.pastLayerProj_mul_of_ne h, B.pastLayerProj_mul_of_ne (Ne.symm h)]
-
-theorem futureLayerProj_mem_algComplement_futureLayerProj (j k : ℕ) :
-    B.futureLayerProj j ∈ algComplement ({B.futureLayerProj k} : Set B.Alg) := by
-  intro y hy
-  rw [Set.mem_singleton_iff.mp hy]
-  by_cases h : k = j
-  · subst h; rfl
-  · rw [B.futureLayerProj_mul_of_ne h, B.futureLayerProj_mul_of_ne (Ne.symm h)]
-
-/-- In any Level-2 quantum-mixing system where `sourceProj k` and `targetProj k` fail to commute,
-the past projection lies outside the algebraic causal complement of the future projection. -/
-theorem sourceProj_not_mem_algComplement_targetProj {k : ℕ}
-    (hnc : ¬ Commute (B.sourceProj k) (B.targetProj k)) :
-    B.sourceProj k ∉ algComplement ({B.targetProj k} : Set B.Alg) := by
-  intro hmem
-  exact hnc (hmem (B.targetProj k) (Set.mem_singleton _)).symm
-
-/-- Projection onto a finite set `I : Finset ℕ` of past causal rank layers. -/
-noncomputable def pastRegionProj (I : Finset ℕ) : B.Alg :=
-  ∑ k ∈ I, B.pastLayerProj k
-
-/-- Projection onto a finite set `I : Finset ℕ` of future causal rank layers. -/
-noncomputable def futureRegionProj (I : Finset ℕ) : B.Alg :=
-  ∑ k ∈ I, B.futureLayerProj k
+/-- Reversed cell index set at scale `k` under `i ↦ 2 ^ k - 1 - i`. -/
+def dyadicFlipSet (k : ℕ) (I : Finset ℕ) : Finset ℕ :=
+  (I ∩ Finset.range (2 ^ k)).image (fun i ↦ 2 ^ k - 1 - i)
 
 @[simp]
-theorem pastRegionProj_empty : B.pastRegionProj ∅ = 0 := by
-  simp [pastRegionProj]
+theorem dyadicRegionProj_empty (k : ℕ) : B.dyadicRegionProj k ∅ = 0 := by
+  simp [dyadicRegionProj]
+
+theorem dyadicRegionProj_singleton {k i : ℕ} (hi : i < 2 ^ k) :
+    B.dyadicRegionProj k {i} = B.dyadicProj k i := by
+  unfold dyadicRegionProj
+  have h : ({i} : Finset ℕ) ∩ Finset.range (2 ^ k) = {i} := by
+    ext j
+    simp only [Finset.mem_inter, Finset.mem_singleton, Finset.mem_range]
+    constructor
+    · exact fun hj ↦ hj.1
+    · rintro rfl; exact ⟨rfl, hi⟩
+  rw [h, Finset.sum_singleton]
 
 @[simp]
-theorem futureRegionProj_empty : B.futureRegionProj ∅ = 0 := by
-  simp [futureRegionProj]
+theorem dyadicRegionProj_range (k : ℕ) :
+    B.dyadicRegionProj k (Finset.range (2 ^ k)) = 1 := by
+  rw [dyadicRegionProj, Finset.inter_self, B.dyadicProj_sum]
+
+theorem dyadicRegionProj_mem_dyadicCore (k : ℕ) (I : Finset ℕ) :
+    B.dyadicRegionProj k I ∈ B.dyadicCore :=
+  sum_mem fun i hi ↦
+    B.dyadicProj_mem_dyadicCore k i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
 
 @[simp]
-theorem pastRegionProj_singleton (k : ℕ) : B.pastRegionProj {k} = B.pastLayerProj k := by
-  simp [pastRegionProj]
+theorem star_dyadicRegionProj (k : ℕ) (I : Finset ℕ) :
+    star (B.dyadicRegionProj k I) = B.dyadicRegionProj k I := by
+  rw [dyadicRegionProj, star_sum]
+  exact Finset.sum_congr rfl fun i _ ↦ (B.isProjection_dyadicProj k i).2.star_eq
 
 @[simp]
-theorem futureRegionProj_singleton (k : ℕ) : B.futureRegionProj {k} = B.futureLayerProj k := by
-  simp [futureRegionProj]
+theorem signAut_dyadicRegionProj (k : ℕ) (I : Finset ℕ) :
+    B.signAut (B.dyadicRegionProj k I) = B.dyadicRegionProj k I :=
+  B.signAut_eq_self_of_mem_dyadicCore (B.dyadicRegionProj_mem_dyadicCore k I)
 
-@[simp]
-theorem pastRegionProj_range_causalDepth : B.pastRegionProj (Finset.range B.causalDepth) = 1 :=
-  B.sum_pastLayerProj
+theorem flipAut_dyadicRegionProj (k : ℕ) (I : Finset ℕ) :
+    B.flipAut (B.dyadicRegionProj k I) = B.dyadicRegionProj k (dyadicFlipSet k I) := by
+  unfold dyadicRegionProj dyadicFlipSet
+  have hsub : (I ∩ Finset.range (2 ^ k)).image (fun i ↦ 2 ^ k - 1 - i) ∩ Finset.range (2 ^ k) =
+      (I ∩ Finset.range (2 ^ k)).image (fun i ↦ 2 ^ k - 1 - i) := by
+    refine Finset.inter_eq_left.mpr ?_
+    intro j hj
+    rcases Finset.mem_image.mp hj with ⟨i, hi, rfl⟩
+    have hi_lt : i < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hi).2
+    exact Finset.mem_range.mpr (by omega)
+  rw [hsub, map_sum, Finset.sum_image]
+  · refine Finset.sum_congr rfl fun i hi ↦ ?_
+    exact B.flipAut_dyadicProj k i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
+  · intro i₁ hi₁ i₂ hi₂ heq
+    have h1 : i₁ < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hi₁).2
+    have h2 : i₂ < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hi₂).2
+    dsimp only at heq
+    omega
 
-@[simp]
-theorem futureRegionProj_range_causalDepth :
-    B.futureRegionProj (Finset.range B.causalDepth) = 1 :=
-  B.sum_futureLayerProj
-
-@[simp]
-theorem star_pastRegionProj (I : Finset ℕ) : star (B.pastRegionProj I) = B.pastRegionProj I := by
-  rw [pastRegionProj, star_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.star_pastLayerProj k
-
-@[simp]
-theorem star_futureRegionProj (I : Finset ℕ) :
-    star (B.futureRegionProj I) = B.futureRegionProj I := by
-  rw [futureRegionProj, star_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.star_futureLayerProj k
-
-@[simp]
-theorem flipAut_pastRegionProj (I : Finset ℕ) :
-    B.flipAut (B.pastRegionProj I) = B.futureRegionProj I := by
-  rw [pastRegionProj, futureRegionProj, map_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.flipAut_pastLayerProj k
-
-@[simp]
-theorem flipAut_futureRegionProj (I : Finset ℕ) :
-    B.flipAut (B.futureRegionProj I) = B.pastRegionProj I := by
-  rw [futureRegionProj, pastRegionProj, map_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.flipAut_futureLayerProj k
-
-@[simp]
-theorem signAut_pastRegionProj (I : Finset ℕ) :
-    B.signAut (B.pastRegionProj I) = B.pastRegionProj I := by
-  rw [pastRegionProj, map_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.signAut_pastLayerProj k
-
-@[simp]
-theorem signAut_futureRegionProj (I : Finset ℕ) :
-    B.signAut (B.futureRegionProj I) = B.futureRegionProj I := by
-  rw [futureRegionProj, map_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ B.signAut_futureLayerProj k
-
-theorem pastRegionProj_mul_pastRegionProj (I J : Finset ℕ) :
-    B.pastRegionProj I * B.pastRegionProj J = B.pastRegionProj (I ∩ J) := by
-  rw [pastRegionProj, pastRegionProj, pastRegionProj, Finset.sum_mul]
-  trans (∑ i ∈ I, if i ∈ J then B.pastLayerProj i else 0)
-  · refine Finset.sum_congr rfl fun i _ ↦ ?_
+theorem dyadicRegionProj_mul (k : ℕ) (I J : Finset ℕ) :
+    B.dyadicRegionProj k I * B.dyadicRegionProj k J = B.dyadicRegionProj k (I ∩ J) := by
+  unfold dyadicRegionProj
+  rw [Finset.sum_mul]
+  trans (∑ i ∈ I ∩ Finset.range (2 ^ k), if i ∈ J then B.dyadicProj k i else 0)
+  · refine Finset.sum_congr rfl fun i hi ↦ ?_
+    have hi_lt : i < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hi).2
     rw [Finset.mul_sum]
-    by_cases hi : i ∈ J
-    · rw [ite_eq_left hi, Finset.sum_eq_single i]
-      · exact B.pastLayerProj_mul_self i
-      · intro j _ hji
-        exact B.pastLayerProj_mul_of_ne hji.symm
-      · intro hmem
-        exact absurd hi hmem
-    · rw [ite_eq_right hi]
+    by_cases hiJ : i ∈ J
+    · rw [ite_eq_left hiJ, Finset.sum_eq_single i]
+      · exact (B.isProjection_dyadicProj k i).1
+      · intro j hj hne
+        have hj_lt : j < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hj).2
+        exact B.dyadicProj_mul_of_ne hi_lt hj_lt hne.symm
+      · intro hnot
+        exact absurd (Finset.mem_inter.mpr ⟨hiJ, Finset.mem_range.mpr hi_lt⟩) hnot
+    · rw [ite_eq_right hiJ]
       refine Finset.sum_eq_zero fun j hj ↦ ?_
-      exact B.pastLayerProj_mul_of_ne (fun h ↦ hi (h ▸ hj))
+      have hj_lt : j < 2 ^ k := Finset.mem_range.mp (Finset.mem_inter.mp hj).2
+      have hjJ : j ∈ J := (Finset.mem_inter.mp hj).1
+      exact B.dyadicProj_mul_of_ne hi_lt hj_lt (fun h ↦ hiJ (h ▸ hjJ))
   · rw [← Finset.sum_filter]
     refine Finset.sum_congr ?_ fun _ _ ↦ rfl
-    ext x
-    simp [Finset.mem_inter]
-
-theorem futureRegionProj_mul_futureRegionProj (I J : Finset ℕ) :
-    B.futureRegionProj I * B.futureRegionProj J = B.futureRegionProj (I ∩ J) := by
-  have h := congrArg B.flipAut (B.pastRegionProj_mul_pastRegionProj I J)
-  simpa [map_mul] using h
+    ext i
+    simp only [Finset.mem_filter, Finset.mem_inter]
+    tauto
 
 @[simp]
-theorem pastRegionProj_mul_self (I : Finset ℕ) :
-    B.pastRegionProj I * B.pastRegionProj I = B.pastRegionProj I := by
-  rw [B.pastRegionProj_mul_pastRegionProj, Finset.inter_self]
+theorem dyadicRegionProj_mul_self (k : ℕ) (I : Finset ℕ) :
+    B.dyadicRegionProj k I * B.dyadicRegionProj k I = B.dyadicRegionProj k I := by
+  rw [B.dyadicRegionProj_mul, Finset.inter_self]
 
-@[simp]
-theorem futureRegionProj_mul_self (I : Finset ℕ) :
-    B.futureRegionProj I * B.futureRegionProj I = B.futureRegionProj I := by
-  rw [B.futureRegionProj_mul_futureRegionProj, Finset.inter_self]
+theorem isProjection_dyadicRegionProj (k : ℕ) (I : Finset ℕ) :
+    IsProjection (B.dyadicRegionProj k I) :=
+  ⟨B.dyadicRegionProj_mul_self k I, B.star_dyadicRegionProj k I⟩
 
-theorem isProjection_pastRegionProj (I : Finset ℕ) : IsProjection (B.pastRegionProj I) :=
-  ⟨B.pastRegionProj_mul_self I, B.star_pastRegionProj I⟩
+theorem dyadicRegionProj_mul_of_subset (k : ℕ) {I J : Finset ℕ} (h : I ⊆ J) :
+    B.dyadicRegionProj k I * B.dyadicRegionProj k J = B.dyadicRegionProj k I := by
+  rw [B.dyadicRegionProj_mul, Finset.inter_eq_left.mpr h]
 
-theorem isProjection_futureRegionProj (I : Finset ℕ) : IsProjection (B.futureRegionProj I) :=
-  ⟨B.futureRegionProj_mul_self I, B.star_futureRegionProj I⟩
+theorem dyadicRegionProj_mul_of_disjoint (k : ℕ) {I J : Finset ℕ} (h : Disjoint I J) :
+    B.dyadicRegionProj k I * B.dyadicRegionProj k J = 0 := by
+  rw [B.dyadicRegionProj_mul, Finset.disjoint_iff_inter_eq_empty.mp h, B.dyadicRegionProj_empty]
 
-theorem pastRegionProj_mul_of_subset {I J : Finset ℕ} (h : I ⊆ J) :
-    B.pastRegionProj I * B.pastRegionProj J = B.pastRegionProj I := by
-  rw [B.pastRegionProj_mul_pastRegionProj, Finset.inter_eq_left.mpr h]
+/-- Vacuum expectation of a dyadic region projection equals its normalized cell count. -/
+theorem vacuum_dyadicRegionProj (k : ℕ) (I : Finset ℕ) :
+    B.vacuum (B.dyadicRegionProj k I) =
+      ((I ∩ Finset.range (2 ^ k)).card : ℂ) * ((2 : ℂ) ^ k)⁻¹ := by
+  rw [dyadicRegionProj, map_sum]
+  have hterm : ∀ i ∈ I ∩ Finset.range (2 ^ k), B.vacuum (B.dyadicProj k i) = ((2 : ℂ) ^ k)⁻¹ :=
+    fun i hi ↦ B.vacuum_dyadicProj k i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
+  rw [Finset.sum_congr rfl hterm, Finset.sum_const, nsmul_eq_mul]
 
-theorem futureRegionProj_mul_of_subset {I J : Finset ℕ} (h : I ⊆ J) :
-    B.futureRegionProj I * B.futureRegionProj J = B.futureRegionProj I := by
-  rw [B.futureRegionProj_mul_futureRegionProj, Finset.inter_eq_left.mpr h]
-
-theorem pastRegionProj_mul_of_disjoint {I J : Finset ℕ} (h : Disjoint I J) :
-    B.pastRegionProj I * B.pastRegionProj J = 0 := by
-  rw [B.pastRegionProj_mul_pastRegionProj, Finset.disjoint_iff_inter_eq_empty.mp h,
-    B.pastRegionProj_empty]
-
-theorem futureRegionProj_mul_of_disjoint {I J : Finset ℕ} (h : Disjoint I J) :
-    B.futureRegionProj I * B.futureRegionProj J = 0 := by
-  rw [B.futureRegionProj_mul_futureRegionProj, Finset.disjoint_iff_inter_eq_empty.mp h,
-    B.futureRegionProj_empty]
-
-/-- The unital `StarSubalgebra` of observables localized on an orthogonal projection `P`:
-elements `a ∈ B.Alg` that act as a scalar multiple of `1 - P` on the complementary subspace
-on both sides. -/
+/-- The unital `StarSubalgebra` of observables localized on an orthogonal projection `P`, consisting
+of elements `a ∈ B.Alg` acting as a scalar multiple of `1 - P` on the complementary subspace on both
+sides. -/
 def localizedSubalgebra (P : B.Alg) (hP : IsProjection P) : StarSubalgebra ℂ B.Alg where
   carrier := { a : B.Alg | ∃ c : ℂ, (1 - P) * a = c • (1 - P) ∧ a * (1 - P) = c • (1 - P) }
   mul_mem' := by
@@ -387,14 +324,8 @@ theorem localizedSubalgebra_subset_algComplement {P Q : B.Alg}
             smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
     _ = a * b := by rw [← ha, ← hb]
 
-theorem isProjection_zero : IsProjection (0 : B.Alg) :=
-  ⟨mul_zero 0, by change star (0 : B.Alg) = 0; exact star_zero B.Alg⟩
-
-theorem isProjection_one : IsProjection (1 : B.Alg) :=
-  ⟨mul_one 1, by change star (1 : B.Alg) = 1; exact star_one B.Alg⟩
-
 theorem localizedSubalgebra_zero :
-    B.localizedSubalgebra 0 B.isProjection_zero = ⊥ := by
+    B.localizedSubalgebra 0 isProjection_zero = ⊥ := by
   apply le_antisymm
   · rintro a ⟨c, hla, _⟩
     rw [sub_zero, one_mul] at hla
@@ -403,7 +334,7 @@ theorem localizedSubalgebra_zero :
   · exact bot_le
 
 theorem localizedSubalgebra_one :
-    B.localizedSubalgebra 1 B.isProjection_one = ⊤ := by
+    B.localizedSubalgebra 1 isProjection_one = ⊤ := by
   apply top_unique
   intro a _
   exact ⟨0, by rw [sub_self, zero_mul, smul_zero], by rw [sub_self, mul_zero, smul_zero]⟩

@@ -6,18 +6,18 @@ public import BoundedSystem.CausalCutoff
 public import BoundedSystem.Entropy
 
 /-!
-This module derives the general C⋆-algebraic Robertson–Heisenberg uncertainty relation from the GNS
-inner-product structure (`GNS.lean`) and specializes it to `BoundedSystem`:
+This module derives the C⋆-algebraic Robertson–Heisenberg uncertainty relation from the GNS
+inner-product structure (`GNS.lean`) and proves saturation on every `BoundedSystem` `B`:
 
 - GNS inner-product identities and Cauchy–Schwarz for any positive linear functional `ω : A →ₚ[ℂ] ℂ`
   on a unital C⋆-algebra `A`, `‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re`.
 - `stateVariance ω x = (ω (star (x - ω x • 1) * (x - ω x • 1))).re ≥ 0`.
-- The Robertson–Heisenberg bound for any positive functional `ω` and self-adjoint `x, y`,
+- Robertson–Heisenberg bound for any positive functional `ω` and self-adjoint `x, y`,
   `‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y`, together with its
-  saturation condition for anticommuting scaled involutions.
-- Specialization to `B.symGen` and `B.fluxGen` (`symGen_fluxGen_uncertainty`), tracial variances
-  `2 * ‖B.fwd‖ ^ 2 * (B.tracial (B.sourceProj 1)).re`, the normalized initial past-layer state
-  `B.pastLayerZeroState`, and concrete depth-2 uncertainty saturation on `chainModel 2`.
+  saturation identity for anticommuting scaled involutions.
+- Vacuum variances `stateVariance B.vacuum B.pauliX = 1`, `stateVariance B.vacuum B.pauliY = 1`, and
+  normalized half-system state `B.splitLeftState` saturating the Robertson–Heisenberg bound on
+  `(B.pauliX, B.pauliY)` inside every `BoundedSystem`.
 -/
 
 @[expose] public section
@@ -80,7 +80,7 @@ theorem stateVariance_nonneg (ω : A →ₚ[ℂ] ℂ) (x : A) : 0 ≤ stateVaria
   rw [← gns_norm_sq]
   positivity
 
-/-- General Robertson–Heisenberg uncertainty relation for any state `ω` (`ω 1 = 1`) and any two
+/-- Robertson–Heisenberg uncertainty relation for any positive functional `ω` and any two
 self-adjoint observables `x, y : A`. -/
 theorem robertson_heisenberg_uncertainty (ω : A →ₚ[ℂ] ℂ) {x y : A}
     (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
@@ -147,189 +147,116 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Robertson–Heisenberg uncertainty relation for the internal generators `B.symGen` and `B.fluxGen`
-in `B.tracial`. -/
-theorem symGen_fluxGen_uncertainty :
-    ‖B.tracial (adOp B.symGen B.fluxGen)‖ ^ 2 ≤
-      4 * stateVariance B.tracial B.symGen * stateVariance B.tracial B.fluxGen :=
-  robertson_heisenberg_uncertainty B.tracial B.isSelfAdjoint_symGen B.isSelfAdjoint_fluxGen
+/-- Robertson–Heisenberg uncertainty relation for `B.pauliX` and `B.pauliY` in `B.vacuum`. -/
+theorem pauliX_pauliY_vacuum_uncertainty :
+    ‖B.vacuum (adOp B.pauliX B.pauliY)‖ ^ 2 ≤
+      4 * stateVariance B.vacuum B.pauliX * stateVariance B.vacuum B.pauliY :=
+  robertson_heisenberg_uncertainty B.vacuum B.isSelfAdjoint_pauliX B.isSelfAdjoint_pauliY
 
-/-- Tracial variance of `B.symGen`. -/
-theorem tracial_variance_symGen :
-    stateVariance B.tracial B.symGen = 2 * ‖B.fwd‖ ^ 2 * (B.tracial (B.sourceProj 1)).re := by
-  have h0 : B.tracial B.symGen = 0 := by
-    simpa [pow_one] using B.odd_pow_symGen_eq_zero 0
-  have htr_f2 : B.tracial (B.fwd ^ 2) = 0 := by
-    refine B.tracial_eq_zero_of_pow_eq_zero (m := B.causalDepth) ?_
-    rw [← pow_mul, mul_comm, pow_mul, B.fwd_pow_causalDepth, zero_pow (by norm_num)]
-  have htr_b2 : B.tracial (B.bwd ^ 2) = 0 := by
-    refine B.tracial_eq_zero_of_pow_eq_zero (m := B.causalDepth) ?_
-    rw [← pow_mul, mul_comm, pow_mul, B.bwd_pow_causalDepth, zero_pow (by norm_num)]
-  have hbf : B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.sourceProj 1 := by
-    by_cases hf : B.fwd = 0
-    · simp [hf]
-    · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-      rw [sourceProj, pow_one, pow_one, smul_smul, ← Complex.ofReal_mul,
-        mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
-  have hsq : B.symGen ^ 2 = (B.fwd ^ 2 + B.bwd ^ 2) + (B.fwd * B.bwd + B.bwd * B.fwd) := by
-    rw [sq, sq, sq, symGen, add_mul, mul_add, mul_add]
-    abel
+theorem vacuum_variance_pauliX : stateVariance B.vacuum B.pauliX = 1 := by
   unfold stateVariance
-  rw [h0, zero_smul, sub_zero, B.isSelfAdjoint_symGen.star_eq, ← sq, hsq, map_add, map_add,
-    htr_f2, htr_b2, add_zero, zero_add, map_add, B.tracial_mul_comm B.fwd B.bwd, hbf, map_smul,
-    smul_eq_mul]
-  simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
-    sub_zero]
-  ring
+  rw [B.vacuum_pauliX, zero_smul, sub_zero, B.isSelfAdjoint_pauliX.star_eq, B.pauliX_mul_self,
+    B.vacuum_one, Complex.one_re]
 
-/-- Tracial variance of `B.fluxGen`. -/
-theorem tracial_variance_fluxGen :
-    stateVariance B.tracial B.fluxGen = 2 * ‖B.fwd‖ ^ 2 * (B.tracial (B.sourceProj 1)).re := by
-  have h0 : B.tracial B.fluxGen = 0 := by
-    simpa [pow_one] using B.odd_pow_fluxGen_eq_zero 0
-  have htr_f2 : B.tracial (B.fwd ^ 2) = 0 := by
-    refine B.tracial_eq_zero_of_pow_eq_zero (m := B.causalDepth) ?_
-    rw [← pow_mul, mul_comm, pow_mul, B.fwd_pow_causalDepth, zero_pow (by norm_num)]
-  have htr_b2 : B.tracial (B.bwd ^ 2) = 0 := by
-    refine B.tracial_eq_zero_of_pow_eq_zero (m := B.causalDepth) ?_
-    rw [← pow_mul, mul_comm, pow_mul, B.bwd_pow_causalDepth, zero_pow (by norm_num)]
-  have hbf : B.bwd * B.fwd = ((‖B.fwd‖ ^ 2 : ℝ) : ℂ) • B.sourceProj 1 := by
-    by_cases hf : B.fwd = 0
-    · simp [hf]
-    · have hr_ne : ‖B.fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-      rw [sourceProj, pow_one, pow_one, smul_smul, ← Complex.ofReal_mul,
-        mul_inv_cancel₀ (pow_ne_zero 2 hr_ne), Complex.ofReal_one, one_smul]
-  have hsq : B.fluxGen ^ 2 = -(B.fwd ^ 2 + B.bwd ^ 2) + (B.fwd * B.bwd + B.bwd * B.fwd) := by
-    rw [sq, sq, sq, fluxGen, smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul, sub_mul, mul_sub,
-      mul_sub]
-    abel
+theorem vacuum_variance_pauliY : stateVariance B.vacuum B.pauliY = 1 := by
   unfold stateVariance
-  rw [h0, zero_smul, sub_zero, B.isSelfAdjoint_fluxGen.star_eq, ← sq, hsq, map_add, map_neg,
-    map_add, htr_f2, htr_b2, add_zero, neg_zero, zero_add, map_add, B.tracial_mul_comm B.fwd B.bwd,
-    hbf, map_smul, smul_eq_mul]
-  simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
-    sub_zero]
-  ring
+  rw [B.vacuum_pauliY, zero_smul, sub_zero, B.isSelfAdjoint_pauliY.star_eq, B.pauliY_mul_self,
+    B.vacuum_one, Complex.one_re]
 
-/-- Normalized past-layer boundary state `ω₀(x) = τ(Π^past_0)⁻¹ * τ(Π^past_0 * x * Π^past_0)` at
-arbitrary causal depth. -/
-noncomputable def pastLayerZeroState : B.Alg →ₚ[ℂ] ℂ where
+theorem vacuum_variance_pauliZ : stateVariance B.vacuum B.pauliZ = 1 := by
+  unfold stateVariance
+  rw [B.vacuum_pauliZ, zero_smul, sub_zero, B.isSelfAdjoint_pauliZ.star_eq, B.pauliZ_mul_self,
+    B.vacuum_one, Complex.one_re]
+
+/-- Normalized half-system state `x ↦ 2 * B.vacuum ((s₁ s₁*) * x * (s₁ s₁*))` supported on the left
+recursive splitting sector. -/
+noncomputable def splitLeftState : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
     { toFun := fun x ↦
-        (B.tracial (B.pastLayerProj 0))⁻¹ *
-          B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0)
+        (2 : ℂ) * B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft))
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
         ring }
   monotone' := monotone_of_nonneg_star_mul_self
     { toFun := fun x ↦
-        (B.tracial (B.pastLayerProj 0))⁻¹ *
-          B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0)
+        (2 : ℂ) * B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft))
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
         ring }
     fun s ↦ by
       dsimp only [LinearMap.coe_mk, AddHom.coe_mk]
-      have heq : B.pastLayerProj 0 * (star s * s) * B.pastLayerProj 0 =
-          star (s * B.pastLayerProj 0) * (s * B.pastLayerProj 0) := by
-        rw [star_mul, B.star_pastLayerProj]
+      have hP := B.isRecursiveSplitting_split.isProjection_left
+      have heq : (B.splitLeft * star B.splitLeft) * (star s * s) *
+          (B.splitLeft * star B.splitLeft) =
+          star (s * (B.splitLeft * star B.splitLeft)) *
+            (s * (B.splitLeft * star B.splitLeft)) := by
+        rw [star_mul, hP.2.star_eq]
         simp only [mul_assoc]
       rw [heq]
-      have hpos : (0 : ℂ) ≤
-          B.tracial (star (s * B.pastLayerProj 0) * (s * B.pastLayerProj 0)) := by
-        simpa using B.tracial.monotone' (star_mul_self_nonneg (s * B.pastLayerProj 0))
-      have hP0_nn : (0 : ℂ) ≤ B.tracial (B.pastLayerProj 0) := by
-        have hmul : star (B.pastLayerProj 0) * B.pastLayerProj 0 = B.pastLayerProj 0 := by
-          rw [B.star_pastLayerProj, B.pastLayerProj_mul_self]
-        have h : B.tracial 0 ≤ B.tracial (star (B.pastLayerProj 0) * B.pastLayerProj 0) :=
-          B.tracial.monotone' (star_mul_self_nonneg (B.pastLayerProj 0))
-        rwa [map_zero, hmul] at h
-      have hinv_nn : (0 : ℂ) ≤ (B.tracial (B.pastLayerProj 0))⁻¹ := by
-        rcases Complex.le_def.mp hP0_nn with ⟨hre, him⟩
-        have hre_pos : 0 < (B.tracial (B.pastLayerProj 0)).re :=
-          B.tracial_proj_re_pos (B.isProjection_pastLayerProj 0) B.pastLayerProj_zero_ne_zero
-        have heq_real : B.tracial (B.pastLayerProj 0) =
-            ((B.tracial (B.pastLayerProj 0)).re : ℂ) :=
-          Complex.ext rfl (by simpa using him.symm)
-        rw [heq_real, ← Complex.ofReal_inv]
-        exact Complex.le_def.mpr ⟨inv_nonneg.mpr hre_pos.le, by simp⟩
-      exact mul_nonneg hinv_nn hpos
+      exact mul_nonneg (by norm_num : (0 : ℂ) ≤ 2) (B.vacuum_nonneg (star_mul_self_nonneg _))
 
 @[simp]
-theorem pastLayerZeroState_apply (x : B.Alg) :
-    B.pastLayerZeroState x =
-      (B.tracial (B.pastLayerProj 0))⁻¹ *
-        B.tracial (B.pastLayerProj 0 * x * B.pastLayerProj 0) :=
+theorem splitLeftState_apply (x : B.Alg) :
+    B.splitLeftState x =
+      (2 : ℂ) *
+        B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft)) :=
   rfl
 
-/-- `B.pastLayerZeroState` is normalized (`B.pastLayerZeroState 1 = 1`) for every
-`BoundedSystem` `B`. -/
 @[simp]
-theorem pastLayerZeroState_one : B.pastLayerZeroState 1 = 1 := by
-  rw [pastLayerZeroState_apply, mul_one, B.pastLayerProj_mul_self,
-    inv_mul_cancel₀ B.tracial_pastLayerProj_zero_ne_zero]
+theorem splitLeftState_one : B.splitLeftState 1 = 1 := by
+  have hP := B.isRecursiveSplitting_split.isProjection_left
+  rw [splitLeftState_apply, mul_one, hP.1]
+  have hv : B.vacuum (B.splitLeft * star B.splitLeft) = (2 : ℂ)⁻¹ := by
+    simpa [mul_one, B.vacuum_one] using B.vacuum_left_conj 1
+  rw [hv]
+  norm_num
 
-/-- Concrete depth-2 saturation of the Robertson–Heisenberg uncertainty relation for `symGen` and
-`fluxGen` on `chainModel 2` in `(chainModel 2).pastLayerZeroState`. -/
-theorem chainModel_two_symGen_fluxGen_uncertainty_eq :
-    ‖(chainModel 2).pastLayerZeroState (adOp (chainModel 2).symGen (chainModel 2).fluxGen)‖ ^ 2 =
-      4 * stateVariance (chainModel 2).pastLayerZeroState (chainModel 2).symGen *
-        stateVariance (chainModel 2).pastLayerZeroState (chainModel 2).fluxGen := by
-  have h2 : (chainModel 2).fwd ^ 2 = 0 := chainOp_pow_eq_zero 2
-  have hf : (chainModel 2).fwd ≠ 0 := chainModel_fwd_ne_zero le_rfl
-  have hr_ne : ‖(chainModel 2).fwd‖ ≠ 0 := norm_ne_zero_iff.mpr hf
-  have hwag := (chainModel 2).commute_sq_commutator_iff_fwd_sq_eq_zero.mpr h2
-  have hnc := (chainModel 2).exists_not_commute_iff_fwd_ne_zero.mpr hf
-  have hP0_fwd : (chainModel 2).pastLayerProj 0 * (chainModel 2).fwd *
-      (chainModel 2).pastLayerProj 0 = 0 := by
-    simpa [pow_one] using (chainModel 2).pastLayerProj_mul_fwd_pow_succ_mul_pastLayerProj 0 0
-  have hP0_bwd : (chainModel 2).pastLayerProj 0 * (chainModel 2).bwd *
-      (chainModel 2).pastLayerProj 0 = 0 := by
-    have hs := congrArg star hP0_fwd
-    rw [star_mul, star_mul, (chainModel 2).star_pastLayerProj, star_fwd,
-      star_zero (chainModel 2).Alg, ← mul_assoc] at hs
-    exact hs
-  have hsym0 : (chainModel 2).pastLayerZeroState (chainModel 2).symGen = 0 := by
-    rw [pastLayerZeroState_apply, symGen, mul_add, add_mul, hP0_fwd, hP0_bwd, add_zero,
-      map_zero, mul_zero]
-  have hflux0 : (chainModel 2).pastLayerZeroState (chainModel 2).fluxGen = 0 := by
-    rw [pastLayerZeroState_apply, fluxGen, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul,
-      hP0_fwd, hP0_bwd, sub_zero, smul_zero, map_zero, mul_zero]
-  have hP0_bf : (chainModel 2).pastLayerProj 0 * ((chainModel 2).bwd * (chainModel 2).fwd) *
-      (chainModel 2).pastLayerProj 0 = 0 := by
-    have hbf : (chainModel 2).bwd * (chainModel 2).fwd =
-        ((‖(chainModel 2).fwd‖ ^ 2 : ℝ) : ℂ) • (chainModel 2).pastLayerProj 1 := by
-      rw [(chainModel 2).pastLayerProj_one_eq_sourceProj_one_iff.mpr hwag, sourceProj, pow_one,
-        pow_one, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (pow_ne_zero 2 hr_ne),
-        Complex.ofReal_one, one_smul]
-    rw [hbf, mul_smul_comm, smul_mul_assoc,
-      (chainModel 2).pastLayerProj_mul_of_ne (by decide : (0 : ℕ) ≠ 1), zero_mul, smul_zero]
-  have hP0_fb : (chainModel 2).pastLayerProj 0 * ((chainModel 2).fwd * (chainModel 2).bwd) *
-      (chainModel 2).pastLayerProj 0 =
-      ((‖(chainModel 2).fwd‖ ^ 2 : ℝ) : ℂ) • (chainModel 2).pastLayerProj 0 := by
-    have hfb : (chainModel 2).fwd * (chainModel 2).bwd =
-        ((‖(chainModel 2).fwd‖ ^ 2 : ℝ) : ℂ) • (chainModel 2).pastLayerProj 0 := by
-      rw [(chainModel 2).pastLayerProj_zero_eq_targetProj_one_iff.mpr ⟨hwag, hnc⟩, targetProj,
-        pow_one, pow_one, smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (pow_ne_zero 2 hr_ne),
-        Complex.ofReal_one, one_smul]
-    rw [hfb, mul_smul_comm, smul_mul_assoc, (chainModel 2).pastLayerProj_mul_self,
-      (chainModel 2).pastLayerProj_mul_self]
-  have hxy : ‖(chainModel 2).pastLayerZeroState ((chainModel 2).symGen * (chainModel 2).fluxGen)‖ =
-      ‖(chainModel 2).fwd‖ ^ 2 := by
-    rw [(chainModel 2).symGen_mul_fluxGen_iff.mpr hwag, map_smul, smul_eq_mul,
-      pastLayerZeroState_apply, mul_sub, sub_mul, hP0_bf, hP0_fb, zero_sub, map_neg, map_smul,
-      smul_eq_mul, mul_neg,
-      mul_left_comm ((chainModel 2).tracial ((chainModel 2).pastLayerProj 0))⁻¹,
-      inv_mul_cancel₀ (chainModel 2).tracial_pastLayerProj_zero_ne_zero, mul_one, mul_neg,
-      norm_neg, norm_mul, Complex.norm_I, one_mul, Complex.norm_real,
-      Real.norm_of_nonneg (sq_nonneg _)]
+/-- Saturation of the Robertson–Heisenberg uncertainty relation for `(B.pauliX, B.pauliY)` in
+`B.splitLeftState` on every `BoundedSystem`. -/
+theorem pauliX_pauliY_splitLeftState_uncertainty_eq :
+    ‖B.splitLeftState (adOp B.pauliX B.pauliY)‖ ^ 2 =
+      4 * stateVariance B.splitLeftState B.pauliX * stateVariance B.splitLeftState B.pauliY := by
+  have hs := B.isRecursiveSplitting_split
+  let P1 : B.Alg := B.splitLeft * star B.splitLeft
+  have hP1e : P1 * (B.splitLeft * star B.splitRight) * P1 = 0 := by
+    calc
+      P1 * (B.splitLeft * star B.splitRight) * P1
+        = P1 * B.splitLeft * (star B.splitRight * B.splitLeft) * star B.splitLeft := by
+            simp only [P1, mul_assoc]
+      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
+  have hP1es : P1 * star (B.splitLeft * star B.splitRight) * P1 = 0 := by
+    calc
+      P1 * star (B.splitLeft * star B.splitRight) * P1
+        = B.splitLeft * (star B.splitLeft * B.splitRight) * star B.splitLeft * P1 := by
+            simp only [P1, star_mul, star_star, mul_assoc]
+      _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul, zero_mul]
+  have hx0 : B.splitLeftState B.pauliX = 0 := by
+    rw [splitLeftState_apply, pauliX, symGenOf, mul_add, add_mul, hP1e, hP1es, add_zero, map_zero,
+      mul_zero]
+  have hy0 : B.splitLeftState B.pauliY = 0 := by
+    rw [splitLeftState_apply, pauliY, fluxGenOf, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul,
+      hP1e, hP1es, sub_zero, smul_zero, map_zero, mul_zero]
+  have hP1Z : P1 * B.pauliZ * P1 = P1 := by
+    have h12 : P1 * (B.splitRight * star B.splitRight) = 0 := by
+      calc
+        P1 * (B.splitRight * star B.splitRight)
+          = B.splitLeft * (star B.splitLeft * B.splitRight) * star B.splitRight := by
+              simp only [P1, mul_assoc]
+        _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul]
+    rw [pauliZ, mul_sub, hs.isProjection_left.1, h12, sub_zero, hs.isProjection_left.1]
+  have hZ1 : B.splitLeftState B.pauliZ = 1 := by
+    rw [splitLeftState_apply, show B.splitLeft * star B.splitLeft = P1 from rfl, hP1Z]
+    have hv : B.vacuum P1 = (2 : ℂ)⁻¹ := by
+      simpa [P1, mul_one, B.vacuum_one] using B.vacuum_left_conj 1
+    rw [hv]
+    norm_num
+  have hxy : ‖B.splitLeftState (B.pauliX * B.pauliY)‖ = 1 ^ 2 := by
+    rw [B.pauliX_mul_pauliY, map_smul, hZ1, smul_eq_mul, mul_one, norm_neg, Complex.norm_I, one_pow]
   rw [adOp_apply]
-  exact robertson_heisenberg_uncertainty_eq_of_anticommute (chainModel 2).pastLayerZeroState
-    (chainModel 2).pastLayerZeroState_one (chainModel 2).isSelfAdjoint_symGen
-    (chainModel 2).isSelfAdjoint_fluxGen hsym0 hflux0
-    ((chainModel 2).symGen_sq_iff.mpr hwag) ((chainModel 2).fluxGen_sq_iff.mpr hwag)
-    ((chainModel 2).symGen_mul_fluxGen_add_fluxGen_mul_symGen_iff.mpr hwag) hxy
+  exact robertson_heisenberg_uncertainty_eq_of_anticommute B.splitLeftState B.splitLeftState_one
+    B.isSelfAdjoint_pauliX B.isSelfAdjoint_pauliY hx0 hy0
+    (by simpa using B.pauliX_sq) (by simpa using B.pauliY_sq) B.pauliX_anticommute_pauliY hxy
 
 end BoundedSystem

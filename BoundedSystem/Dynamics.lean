@@ -4,17 +4,16 @@ public import BoundedSystem.States
 public import Mathlib.Analysis.Normed.Algebra.Exponential
 
 /-!
-This module develops reversible unitary, Heisenberg, and algebraic modular dynamics on a
-`BoundedSystem` `B`:
+This module develops reversible unitary and Heisenberg dynamics on a `BoundedSystem` `B`:
 
 - Inner `*-derivations` `innerDeriv H : x ↦ i • (H * x - x * H)`.
 - One-parameter unitary evolution `B.unitaryEvol H t = exp ((t * i) • H)` and Heisenberg
-  `*-automorphisms` `B.heisenbergEvol H hH t`, preserving `B.tracial`.
-- Under `B.flipAut`, `symGen` generates `flipAut`-invariant evolution while `fluxGen` and
-  `hermitianCausalOp z` reverse time (`B.flipAut (U(t)) = U(-t)`).
-- Algebraic modular automorphism `B.modularAutomorphism` satisfying the KMS identity
-  `ω_K(x * y) = ω_K(y * Δ_{ω_K}(x))`; both `modularAutomorphism = refl` and vanishing of all
-  self-adjoint inner derivations hold if and only if `B.fwd = 0`.
+  `*-automorphisms` `B.heisenbergEvol H hH t`.
+- Preservation of the UHF core `B.dyadicCore` and of `B.vacuum` under core Hamiltonians
+  `H ∈ B.dyadicCore`.
+- Covariance of `B.unitaryEvol` under `B.flipAut`, `B.signAut`, and `B.ctAut`, including time
+  reversal on `fluxGenOf f` and `hermitianCausalOp f N z`.
+- Non-vanishing of self-adjoint inner derivations on every `BoundedSystem`.
 -/
 
 @[expose] public section
@@ -130,6 +129,18 @@ theorem commute_unitaryEvol_of_commute {H x : B.Alg} (hcomm : Commute H x) (t : 
   unfold unitaryEvol
   exact (hcomm.smul_left ((t : ℂ) * Complex.I)).exp_left
 
+/-- Exponential of any element of a closed unital subalgebra stays inside `B.dyadicCore`. -/
+theorem unitaryEvol_mem_dyadicCore {H : B.Alg} (hH : H ∈ B.dyadicCore) (t : ℝ) :
+    B.unitaryEvol H t ∈ B.dyadicCore := by
+  let x : B.Alg := ((t : ℂ) * Complex.I) • H
+  have hx : x ∈ B.dyadicCore := SMulMemClass.smul_mem _ hH
+  have hhas : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • x ^ n) (NormedSpace.exp x) := by
+    rw [NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
+    exact (NormedSpace.expSeries_summable' (𝕂 := ℂ) x).hasSum
+  have hpart : ∀ s : Finset ℕ, (∑ n ∈ s, (n.factorial : ℂ)⁻¹ • x ^ n) ∈ B.dyadicCore := fun s ↦
+    sum_mem fun n _ ↦ SMulMemClass.smul_mem _ (pow_mem hx n)
+  exact B.dyadicCore_closed.mem_of_tendsto hhas (Filter.Eventually.of_forall hpart)
+
 /-- Heisenberg `*-automorphism` `α_t(x) = U_H(t) * x * U_H(-t)` on `B.Alg`. -/
 noncomputable def heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) :
     B.Alg ≃⋆ₐ[ℂ] B.Alg where
@@ -174,11 +185,22 @@ theorem heisenbergEvol_eq_of_commute {H x : B.Alg} (hH : IsSelfAdjoint H) (hcomm
   rw [heisenbergEvol_apply, (B.commute_unitaryEvol_of_commute hcomm t).eq, mul_assoc,
     B.unitaryEvol_mul_neg, mul_one]
 
-theorem tracial_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (x : B.Alg) :
-    B.tracial (B.heisenbergEvol H hH t x) = B.tracial x := by
-  rw [heisenbergEvol_apply, B.tracial_mul_comm, ← mul_assoc, B.unitaryEvol_neg_mul, one_mul]
+theorem heisenbergEvol_mem_dyadicCore {H x : B.Alg} (hH_core : H ∈ B.dyadicCore)
+    (hH : IsSelfAdjoint H) (hx : x ∈ B.dyadicCore) (t : ℝ) :
+    B.heisenbergEvol H hH t x ∈ B.dyadicCore := by
+  rw [heisenbergEvol_apply]
+  exact mul_mem (mul_mem (B.unitaryEvol_mem_dyadicCore hH_core t) hx)
+    (B.unitaryEvol_mem_dyadicCore hH_core (-t))
 
-/-- `ℤ₂` gauge covariance of `unitaryEvol` under `B.flipAut`. -/
+/-- Core Heisenberg dynamics preserves `B.vacuum` on every observable `x : B.Alg`. -/
+theorem vacuum_heisenbergEvol_of_mem_dyadicCore {H : B.Alg} (hH_core : H ∈ B.dyadicCore)
+    (hH : IsSelfAdjoint H) (t : ℝ) (x : B.Alg) :
+    B.vacuum (B.heisenbergEvol H hH t x) = B.vacuum x := by
+  rw [heisenbergEvol_apply,
+    ← B.vacuum_mul_comm_of_mem_dyadicCore (B.unitaryEvol_mem_dyadicCore hH_core (-t)) _,
+    ← mul_assoc, B.unitaryEvol_neg_mul, one_mul]
+
+/-- Covariance of `unitaryEvol` under `B.flipAut`. -/
 theorem flipAut_unitaryEvol (H : B.Alg) (t : ℝ) :
     B.flipAut (B.unitaryEvol H t) = B.unitaryEvol (B.flipAut H) t := by
   unfold unitaryEvol
@@ -186,127 +208,113 @@ theorem flipAut_unitaryEvol (H : B.Alg) (t : ℝ) :
     B.flipAut (NormedSpace.exp (((t : ℂ) * Complex.I) • H))
       = B.flipAut.toRingHom (NormedSpace.exp (((t : ℂ) * Complex.I) • H)) := rfl
     _ = NormedSpace.exp (B.flipAut.toRingHom (((t : ℂ) * Complex.I) • H)) :=
-        map_exp _ B.flipAut_continuous _
+        map_exp _ B.flipAut_isometry.continuous _
     _ = NormedSpace.exp (((t : ℂ) * Complex.I) • B.flipAut H) := by
         change NormedSpace.exp (B.flipAut (((t : ℂ) * Complex.I) • H)) = _
         rw [map_smul]
 
-@[simp]
-theorem flipAut_unitaryEvol_symGen (t : ℝ) :
-    B.flipAut (B.unitaryEvol B.symGen t) = B.unitaryEvol B.symGen t := by
-  rw [B.flipAut_unitaryEvol, B.flipAut_symGen]
+/-- Covariance of `unitaryEvol` under `B.signAut`. -/
+theorem signAut_unitaryEvol (H : B.Alg) (t : ℝ) :
+    B.signAut (B.unitaryEvol H t) = B.unitaryEvol (B.signAut H) t := by
+  unfold unitaryEvol
+  calc
+    B.signAut (NormedSpace.exp (((t : ℂ) * Complex.I) • H))
+      = B.signAut.toRingHom (NormedSpace.exp (((t : ℂ) * Complex.I) • H)) := rfl
+    _ = NormedSpace.exp (B.signAut.toRingHom (((t : ℂ) * Complex.I) • H)) :=
+        map_exp _ B.signAut_isometry.continuous _
+    _ = NormedSpace.exp (((t : ℂ) * Complex.I) • B.signAut H) := by
+        change NormedSpace.exp (B.signAut (((t : ℂ) * Complex.I) • H)) = _
+        rw [map_smul]
 
-@[simp]
-theorem flipAut_unitaryEvol_fluxGen (t : ℝ) :
-    B.flipAut (B.unitaryEvol B.fluxGen t) = B.unitaryEvol B.fluxGen (-t) := by
-  rw [B.flipAut_unitaryEvol, B.flipAut_fluxGen]
+theorem flipAut_unitaryEvol_symGenOf {f : B.Alg} (hf : B.flipAut f = star f) (t : ℝ) :
+    B.flipAut (B.unitaryEvol (B.symGenOf f) t) = B.unitaryEvol (B.symGenOf f) t := by
+  rw [B.flipAut_unitaryEvol, symGenOf, map_add, map_star, hf, star_star, add_comm]
+
+theorem flipAut_unitaryEvol_fluxGenOf {f : B.Alg} (hf : B.flipAut f = star f) (t : ℝ) :
+    B.flipAut (B.unitaryEvol (B.fluxGenOf f) t) = B.unitaryEvol (B.fluxGenOf f) (-t) := by
+  have hflux : B.flipAut (B.fluxGenOf f) = -B.fluxGenOf f := by
+    rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
+  rw [B.flipAut_unitaryEvol, hflux]
   unfold unitaryEvol
   rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
 
-@[simp]
-theorem flipAut_unitaryEvol_hermitianCausalOp (z : ℂ) (t : ℝ) :
-    B.flipAut (B.unitaryEvol (B.hermitianCausalOp z) t) =
-      B.unitaryEvol (B.hermitianCausalOp z) (-t) := by
+theorem flipAut_unitaryEvol_hermitianCausalOp (f : B.Alg) (N : ℕ) (z : ℂ) (t : ℝ) :
+    B.flipAut (B.unitaryEvol (B.hermitianCausalOp f N z) t) =
+      B.unitaryEvol (B.hermitianCausalOp f N z) (-t) := by
   rw [B.flipAut_unitaryEvol, B.flipAut_hermitianCausalOp]
   unfold unitaryEvol
   rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
 
-/-- Algebraic modular automorphism `Δ_{ω_K}(x) = ρ_K * x * ρ_K⁻¹` on `B.Alg`. -/
-noncomputable def modularAutomorphism : B.Alg ≃ₐ[ℂ] B.Alg where
-  toFun x := B.propagatorDensity * x * B.propagatorDensityInv
-  invFun x := B.propagatorDensityInv * x * B.propagatorDensity
-  left_inv x := by
+theorem signAut_unitaryEvol_symGenOf_of_odd {f : B.Alg} (hf : B.signAut f = -f) (t : ℝ) :
+    B.signAut (B.unitaryEvol (B.symGenOf f) t) = B.unitaryEvol (B.symGenOf f) (-t) := by
+  have hsym : B.signAut (B.symGenOf f) = -B.symGenOf f := by
+    rw [symGenOf, map_add, map_star, hf, star_neg, neg_add]
+  rw [B.signAut_unitaryEvol, hsym]
+  unfold unitaryEvol
+  rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
+
+/-- Every `BoundedSystem` admits a nonzero self-adjoint inner derivation generated inside
+`B.dyadicCore`. -/
+theorem exists_nonzero_innerDeriv :
+    ∃ H X : B.Alg, H ∈ B.dyadicCore ∧ X ∈ B.dyadicCore ∧ IsSelfAdjoint H ∧ innerDeriv H X ≠ 0 := by
+  have hs := B.isRecursiveSplitting_split
+  let e : B.Alg := B.splitLeft * star B.splitRight
+  have he_core : e ∈ B.dyadicCore := by
+    have h := B.dyadicUnit_mem_dyadicCore 1 0 1 (by norm_num) (by norm_num)
+    simpa [dyadicIsom, e] using h
+  refine ⟨B.symGenOf e, B.fluxGenOf e,
+    add_mem he_core (star_mem he_core),
+    SMulMemClass.smul_mem _ (sub_mem he_core (star_mem he_core)),
+    B.isSelfAdjoint_symGenOf e, ?_⟩
+  intro h0
+  have hcomm : Commute (B.symGenOf e) (B.fluxGenOf e) :=
+    (innerDeriv_eq_zero_iff_commute _ _).mp h0
+  have he2 : e * e = 0 := by
     calc
-      B.propagatorDensityInv * (B.propagatorDensity * x * B.propagatorDensityInv) *
-          B.propagatorDensity
-        = (B.propagatorDensityInv * B.propagatorDensity) * x *
-            (B.propagatorDensityInv * B.propagatorDensity) := by
-          simp only [mul_assoc]
-      _ = x := by rw [B.propagatorDensityInv_mul, one_mul, mul_one]
-  right_inv x := by
+      e * e = B.splitLeft * (star B.splitRight * B.splitLeft) * star B.splitRight := by
+        simp only [e, mul_assoc]
+      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
+  have hes : e * star e = B.splitLeft * star B.splitLeft := by
     calc
-      B.propagatorDensity * (B.propagatorDensityInv * x * B.propagatorDensity) *
-          B.propagatorDensityInv
-        = (B.propagatorDensity * B.propagatorDensityInv) * x *
-            (B.propagatorDensity * B.propagatorDensityInv) := by
-          simp only [mul_assoc]
-      _ = x := by rw [B.propagatorDensity_mul_inv, one_mul, mul_one]
-  map_mul' x y := by
+      e * star e = B.splitLeft * (star B.splitRight * B.splitRight) * star B.splitLeft := by
+        simp only [e, star_mul, star_star, mul_assoc]
+      _ = B.splitLeft * star B.splitLeft := by rw [hs.star_right_mul_right, mul_one]
+  have hse : star e * e = B.splitRight * star B.splitRight := by
     calc
-      B.propagatorDensity * (x * y) * B.propagatorDensityInv
-        = B.propagatorDensity * x * (B.propagatorDensityInv * B.propagatorDensity) * y *
-            B.propagatorDensityInv := by
-          rw [B.propagatorDensityInv_mul, mul_one]
-          simp only [mul_assoc]
-      _ = (B.propagatorDensity * x * B.propagatorDensityInv) *
-            (B.propagatorDensity * y * B.propagatorDensityInv) := by
-          simp only [mul_assoc]
-  map_add' x y := by rw [mul_add, add_mul]
-  commutes' r := by
-    rw [Algebra.algebraMap_eq_smul_one, mul_smul_comm, smul_mul_assoc, mul_one,
-      B.propagatorDensity_mul_inv]
-
-@[simp]
-theorem modularAutomorphism_apply (x : B.Alg) :
-    B.modularAutomorphism x = B.propagatorDensity * x * B.propagatorDensityInv :=
-  rfl
-
-/-- Algebraic KMS identity `ω_K (x * y) = ω_K (y * Δ_{ω_K}(x))`. -/
-theorem propagatorState_kms (x y : B.Alg) :
-    B.propagatorState (x * y) = B.propagatorState (y * B.modularAutomorphism x) := by
-  rw [propagatorState_apply, propagatorState_apply, modularAutomorphism_apply]
-  calc
-    B.tracial (B.propagatorDensity * (x * y))
-      = B.tracial (B.propagatorDensity * x *
-          (B.propagatorDensityInv * B.propagatorDensity) * y) := by
-        rw [B.propagatorDensityInv_mul, mul_one, mul_assoc]
-    _ = B.tracial ((B.propagatorDensity * x * B.propagatorDensityInv) *
-          (B.propagatorDensity * y)) := by
-        simp only [mul_assoc]
-    _ = B.tracial ((B.propagatorDensity * y) *
-          (B.propagatorDensity * x * B.propagatorDensityInv)) := by
-        rw [B.tracial_mul_comm]
-    _ = B.tracial (B.propagatorDensity *
-          (y * (B.propagatorDensity * x * B.propagatorDensityInv))) := by
-        simp only [mul_assoc]
-
-/-- The algebraic modular automorphism is trivial if and only if `B.fwd = 0`. -/
-theorem modularAutomorphism_eq_refl_iff_fwd_eq_zero :
-    B.modularAutomorphism = AlgEquiv.refl ↔ B.fwd = 0 := by
-  rw [← B.propagatorState_tracial_iff_fwd_eq_zero]
-  constructor
-  · intro hid x y
-    rw [B.propagatorState_kms x y, hid]
-    rfl
-  · intro htr
-    ext x
-    change B.propagatorDensity * x * B.propagatorDensityInv = x
-    have hcomm : B.propagatorDensity * x = x * B.propagatorDensity := by
-      rw [← sub_eq_zero]
-      apply B.tracial_eq_zero_of_mul_eq_zero
-      intro y
-      rw [sub_mul, map_sub, sub_eq_zero]
-      have hxy := htr x y
-      rw [propagatorState_apply, propagatorState_apply, ← mul_assoc] at hxy
-      rw [hxy, B.tracial_mul_comm (B.propagatorDensity) (y * x), mul_assoc,
-        B.tracial_mul_comm y (x * B.propagatorDensity)]
-    rw [hcomm, mul_assoc, B.propagatorDensity_mul_inv, mul_one]
-
-/-- All self-adjoint inner derivations on `B.Alg` vanish if and
-only if `B.fwd = 0` (for nilpotent communication). -/
-theorem trivial_innerDeriv_iff_fwd_eq_zero :
-    (∀ H : B.Alg, IsSelfAdjoint H → innerDeriv H = 0) ↔ B.fwd = 0 := by
-  constructor
-  · intro htriv
-    have h0 := htriv B.symGen B.isSelfAdjoint_symGen
-    have hx : innerDeriv B.symGen B.fluxGen = 0 := by
-      rw [h0]
-      rfl
-    exact B.commute_symGen_fluxGen_iff_fwd_eq_zero.mp
-      ((innerDeriv_eq_zero_iff_commute _ _).mp hx)
-  · intro hf H _
-    ext x
-    rw [LinearMap.zero_apply, innerDeriv_eq_zero_iff_commute]
-    exact B.commute_all_iff_fwd_eq_zero.mpr hf H x
+      star e * e = B.splitRight * (star B.splitLeft * B.splitLeft) * star B.splitRight := by
+        simp only [e, star_mul, star_star, mul_assoc]
+      _ = B.splitRight * star B.splitRight := by rw [hs.star_left_mul_left, mul_one]
+  have hprod : B.symGenOf e * B.fluxGenOf e - B.fluxGenOf e * B.symGenOf e =
+      ((-2 : ℂ) * Complex.I) • (e * star e - star e * e) := by
+    rw [symGenOf, fluxGenOf, mul_smul_comm, smul_mul_assoc, ← smul_sub]
+    have h1 : (e + star e) * (e - star e) - (e - star e) * (e + star e) =
+        (-2 : ℂ) • (e * star e - star e * e) := by
+      rw [neg_smul, two_smul]
+      noncomm_ring
+    rw [h1, smul_smul, mul_comm Complex.I]
+  rw [sub_eq_zero.mpr hcomm.eq] at hprod
+  have hdiff : e * star e - star e * e = 0 := by
+    have hne : ((-2 : ℂ) * Complex.I) ≠ 0 := mul_ne_zero (by norm_num) Complex.I_ne_zero
+    have hinv := congrArg (fun u : B.Alg ↦ ((-2 : ℂ) * Complex.I)⁻¹ • u) hprod.symm
+    rw [smul_smul, inv_mul_cancel₀ hne, one_smul, smul_zero] at hinv
+    exact hinv
+  have heq : B.splitLeft * star B.splitLeft = B.splitRight * star B.splitRight := by
+    rw [← hes, ← hse]
+    exact sub_eq_zero.mp hdiff
+  have hleft := congrArg (fun u : B.Alg ↦ star B.splitLeft * u * B.splitLeft) heq
+  have hl : star B.splitLeft * (B.splitLeft * star B.splitLeft) * B.splitLeft = 1 := by
+    calc
+      star B.splitLeft * (B.splitLeft * star B.splitLeft) * B.splitLeft
+        = (star B.splitLeft * B.splitLeft) * (star B.splitLeft * B.splitLeft) := by
+            simp only [mul_assoc]
+      _ = 1 := by rw [hs.star_left_mul_left, mul_one]
+  have hr : star B.splitLeft * (B.splitRight * star B.splitRight) * B.splitLeft = 0 := by
+    calc
+      star B.splitLeft * (B.splitRight * star B.splitRight) * B.splitLeft
+        = (star B.splitLeft * B.splitRight) * (star B.splitRight * B.splitLeft) := by
+            simp only [mul_assoc]
+      _ = 0 := by rw [hs.star_left_mul_right, zero_mul]
+  rw [hl, hr] at hleft
+  exact one_ne_zero hleft
 
 end BoundedSystem

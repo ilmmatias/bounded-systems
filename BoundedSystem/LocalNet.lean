@@ -3,15 +3,14 @@ module
 public import BoundedSystem.CausalDiamonds
 
 /-!
-This module defines algebraic nets of local `StarSubalgebra`s inside `B.Alg` and canonically
-instantiates them on every `BoundedSystem` `B` via the past and future causal-rank foliations:
+This module defines algebraic nets of local `StarSubalgebra`s inside `B.Alg` and instantiates them
+at every dyadic resolution scale `k : ℕ`:
 
 - Isotone families `B.LocalNet ι` of `*-subalgebras` `region : ι → StarSubalgebra ℂ B.Alg`.
-- Einstein locality (`IsEinsteinLocal`) via `algComplement`, `flipAut` transport `mapFlipAut`, and
-  commutativity of all local subalgebras equivalent to commutativity of `B.Alg`.
-- Canonical causal-layer nets `B.pastLayerNet` and `B.futureLayerNet` indexed by finite layer sets
-  `I : Finset ℕ`, satisfying strict Einstein locality for `Disjoint` regions, being swapped by
-  `mapFlipAut`, reduce to scalars on `∅`, and exhaust `B.Alg` on `Finset.range B.causalDepth`.
+- Einstein locality (`IsEinsteinLocal`) via `algComplement` and `flipAut` transport `mapFlipAut`.
+- Dyadic nets `B.dyadicNet k` indexed by finite cell sets `I : Finset ℕ`, satisfying Einstein
+  locality for `Disjoint` regions, reducing to scalars on `∅`, exhausting `B.Alg` on
+  `Finset.range (2 ^ k)`, and transforming covariantly under `B.flipAut`.
 -/
 
 @[expose] public section
@@ -28,14 +27,6 @@ structure LocalNet (B : BoundedSystem.{u}) (ι : Type*) [Preorder ι] where
 
 variable {B : BoundedSystem.{u}} {ι : Type*} [Preorder ι]
 
-private theorem LocalNet.ext {N₁ N₂ : B.LocalNet ι}
-    (h : ∀ i, N₁.region i = N₂.region i) : N₁ = N₂ := by
-  cases N₁
-  cases N₂
-  congr
-  funext i
-  exact h i
-
 def LocalNet.IsEinsteinLocal (N : B.LocalNet ι) (sep : ι → ι → Prop) : Prop :=
   ∀ {i j : ι}, sep i j → (N.region i : Set B.Alg) ⊆ algComplement (N.region j : Set B.Alg)
 
@@ -45,124 +36,60 @@ noncomputable def LocalNet.mapFlipAut (N : B.LocalNet ι) : B.LocalNet ι where
 
 variable (B : BoundedSystem.{u})
 
-/-- Canonical local net of observables localized on finite sets of past causal rank layers. -/
-noncomputable def pastLayerNet : B.LocalNet (Finset ℕ) where
-  region I := B.localizedSubalgebra (B.pastRegionProj I) (B.isProjection_pastRegionProj I)
+/-- Local net of observables localized on dyadic cell sets at resolution scale `k`. -/
+noncomputable def dyadicNet (k : ℕ) : B.LocalNet (Finset ℕ) where
+  region I := B.localizedSubalgebra (B.dyadicRegionProj k I) (B.isProjection_dyadicRegionProj k I)
   isotone _ _ hle :=
-    B.localizedSubalgebra_mono (B.isProjection_pastRegionProj _)
-      (B.isProjection_pastRegionProj _) (B.pastRegionProj_mul_of_subset hle)
+    B.localizedSubalgebra_mono (B.isProjection_dyadicRegionProj k _)
+      (B.isProjection_dyadicRegionProj k _) (B.dyadicRegionProj_mul_of_subset k hle)
 
-/-- Canonical local net of observables localized on finite sets of future causal rank layers. -/
-noncomputable def futureLayerNet : B.LocalNet (Finset ℕ) where
-  region I := B.localizedSubalgebra (B.futureRegionProj I) (B.isProjection_futureRegionProj I)
-  isotone _ _ hle :=
-    B.localizedSubalgebra_mono (B.isProjection_futureRegionProj _)
-      (B.isProjection_futureRegionProj _) (B.futureRegionProj_mul_of_subset hle)
-
-/-- Disjoint sets of past causal layers carry mutually commuting local subalgebras. -/
-theorem pastLayerNet_isEinsteinLocal : B.pastLayerNet.IsEinsteinLocal Disjoint := by
+/-- Disjoint dyadic cell sets at scale `k` carry mutually commuting local subalgebras. -/
+theorem dyadicNet_isEinsteinLocal (k : ℕ) : (B.dyadicNet k).IsEinsteinLocal Disjoint := by
   intro I J hdisj
   exact B.localizedSubalgebra_subset_algComplement
-    (B.isProjection_pastRegionProj I) (B.isProjection_pastRegionProj J)
-    (B.pastRegionProj_mul_of_disjoint hdisj)
+    (B.isProjection_dyadicRegionProj k I) (B.isProjection_dyadicRegionProj k J)
+    (B.dyadicRegionProj_mul_of_disjoint k hdisj)
 
-/-- Disjoint sets of future causal layers carry mutually commuting local subalgebras. -/
-theorem futureLayerNet_isEinsteinLocal : B.futureLayerNet.IsEinsteinLocal Disjoint := by
-  intro I J hdisj
-  exact B.localizedSubalgebra_subset_algComplement
-    (B.isProjection_futureRegionProj I) (B.isProjection_futureRegionProj J)
-    (B.futureRegionProj_mul_of_disjoint hdisj)
-
-/-- Causal reversal `B.flipAut` transports `B.pastLayerNet` onto `B.futureLayerNet`. -/
-theorem pastLayerNet_mapFlipAut : B.pastLayerNet.mapFlipAut = B.futureLayerNet := by
-  apply LocalNet.ext
-  intro I
-  have hFP : IsProjection (B.flipAut (B.pastRegionProj I)) := by
-    rw [B.flipAut_pastRegionProj]
-    exact B.isProjection_futureRegionProj I
+/-- Causal reversal `B.flipAut` transports `(B.dyadicNet k).region I` onto the reversed region
+`dyadicFlipSet k I`. -/
+theorem dyadicNet_mapFlipAut_region (k : ℕ) (I : Finset ℕ) :
+    ((B.dyadicNet k).mapFlipAut).region I = (B.dyadicNet k).region (dyadicFlipSet k I) := by
+  have hFP : IsProjection (B.flipAut (B.dyadicRegionProj k I)) := by
+    rw [B.flipAut_dyadicRegionProj]
+    exact B.isProjection_dyadicRegionProj k (dyadicFlipSet k I)
   calc
-    B.pastLayerNet.mapFlipAut.region I
-      = B.localizedSubalgebra (B.flipAut (B.pastRegionProj I)) hFP :=
-        B.localizedSubalgebra_map_flipAut (B.isProjection_pastRegionProj I) hFP
-    _ = B.futureLayerNet.region I :=
-        B.localizedSubalgebra_congr hFP (B.isProjection_futureRegionProj I)
-          (B.flipAut_pastRegionProj I)
-
-/-- Causal reversal `B.flipAut` transports `B.futureLayerNet` onto `B.pastLayerNet`. -/
-theorem futureLayerNet_mapFlipAut : B.futureLayerNet.mapFlipAut = B.pastLayerNet := by
-  apply LocalNet.ext
-  intro I
-  have hFP : IsProjection (B.flipAut (B.futureRegionProj I)) := by
-    rw [B.flipAut_futureRegionProj]
-    exact B.isProjection_pastRegionProj I
-  calc
-    B.futureLayerNet.mapFlipAut.region I
-      = B.localizedSubalgebra (B.flipAut (B.futureRegionProj I)) hFP :=
-        B.localizedSubalgebra_map_flipAut (B.isProjection_futureRegionProj I) hFP
-    _ = B.pastLayerNet.region I :=
-        B.localizedSubalgebra_congr hFP (B.isProjection_pastRegionProj I)
-          (B.flipAut_futureRegionProj I)
+    ((B.dyadicNet k).mapFlipAut).region I
+      = B.localizedSubalgebra (B.flipAut (B.dyadicRegionProj k I)) hFP :=
+        B.localizedSubalgebra_map_flipAut (B.isProjection_dyadicRegionProj k I) hFP
+    _ = (B.dyadicNet k).region (dyadicFlipSet k I) :=
+        B.localizedSubalgebra_congr hFP (B.isProjection_dyadicRegionProj k (dyadicFlipSet k I))
+          (B.flipAut_dyadicRegionProj k I)
 
 @[simp]
-theorem pastLayerNet_empty : B.pastLayerNet.region ∅ = ⊥ :=
-  (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj ∅) B.isProjection_zero
-    B.pastRegionProj_empty).trans B.localizedSubalgebra_zero
+theorem dyadicNet_empty (k : ℕ) : (B.dyadicNet k).region ∅ = ⊥ :=
+  (B.localizedSubalgebra_congr (B.isProjection_dyadicRegionProj k ∅) isProjection_zero
+    (B.dyadicRegionProj_empty k)).trans B.localizedSubalgebra_zero
 
 @[simp]
-theorem futureLayerNet_empty : B.futureLayerNet.region ∅ = ⊥ :=
-  (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj ∅) B.isProjection_zero
-    B.futureRegionProj_empty).trans B.localizedSubalgebra_zero
+theorem dyadicNet_range (k : ℕ) : (B.dyadicNet k).region (Finset.range (2 ^ k)) = ⊤ :=
+  (B.localizedSubalgebra_congr (B.isProjection_dyadicRegionProj k _) isProjection_one
+    (B.dyadicRegionProj_range k)).trans B.localizedSubalgebra_one
 
-@[simp]
-theorem pastLayerNet_range_causalDepth :
-    B.pastLayerNet.region (Finset.range B.causalDepth) = ⊤ :=
-  (B.localizedSubalgebra_congr (B.isProjection_pastRegionProj _) B.isProjection_one
-    B.pastRegionProj_range_causalDepth).trans B.localizedSubalgebra_one
+theorem dyadicProj_mem_dyadicNet {k i : ℕ} (hi : i < 2 ^ k) :
+    B.dyadicProj k i ∈ (B.dyadicNet k).region {i} := by
+  rw [← B.dyadicRegionProj_singleton hi]
+  exact B.self_mem_localizedSubalgebra (B.isProjection_dyadicRegionProj k {i})
 
-@[simp]
-theorem futureLayerNet_range_causalDepth :
-    B.futureLayerNet.region (Finset.range B.causalDepth) = ⊤ :=
-  (B.localizedSubalgebra_congr (B.isProjection_futureRegionProj _) B.isProjection_one
-    B.futureRegionProj_range_causalDepth).trans B.localizedSubalgebra_one
+theorem corner_dyadicProj_mem_dyadicNet {k i : ℕ} (hi : i < 2 ^ k) (x : B.Alg) :
+    B.dyadicProj k i * x * B.dyadicProj k i ∈ (B.dyadicNet k).region {i} := by
+  rw [← B.dyadicRegionProj_singleton hi]
+  exact B.corner_mem_localizedSubalgebra (B.isProjection_dyadicRegionProj k {i}) x
 
-theorem pastLayerProj_mem_pastLayerNet (k : ℕ) :
-    B.pastLayerProj k ∈ B.pastLayerNet.region {k} := by
-  rw [← B.pastRegionProj_singleton k]
-  exact B.self_mem_localizedSubalgebra (B.isProjection_pastRegionProj {k})
-
-theorem corner_pastLayerProj_mem_pastLayerNet (k : ℕ) (x : B.Alg) :
-    B.pastLayerProj k * x * B.pastLayerProj k ∈ B.pastLayerNet.region {k} := by
-  rw [← B.pastRegionProj_singleton k]
-  exact B.corner_mem_localizedSubalgebra (B.isProjection_pastRegionProj {k}) x
-
-/-- Every past-layer region subalgebra is commutative if and only if `B.Alg` is commutative. -/
-theorem pastLayerNet_commute_iff :
-    (∀ (I : Finset ℕ) {x y : B.Alg},
-      x ∈ B.pastLayerNet.region I → y ∈ B.pastLayerNet.region I → Commute x y) ↔
-      ∀ x y : B.Alg, Commute x y := by
-  constructor
-  · intro h x y
-    have hx : x ∈ B.pastLayerNet.region (Finset.range B.causalDepth) := by
-      rw [B.pastLayerNet_range_causalDepth]; trivial
-    have hy : y ∈ B.pastLayerNet.region (Finset.range B.causalDepth) := by
-      rw [B.pastLayerNet_range_causalDepth]; trivial
-    exact h (Finset.range B.causalDepth) hx hy
-  · intro hcomm _ x y _ _
-    exact hcomm x y
-
-/-- Every future-layer region subalgebra is commutative if and only if `B.Alg` is commutative. -/
-theorem futureLayerNet_commute_iff :
-    (∀ (I : Finset ℕ) {x y : B.Alg},
-      x ∈ B.futureLayerNet.region I → y ∈ B.futureLayerNet.region I → Commute x y) ↔
-      ∀ x y : B.Alg, Commute x y := by
-  constructor
-  · intro h x y
-    have hx : x ∈ B.futureLayerNet.region (Finset.range B.causalDepth) := by
-      rw [B.futureLayerNet_range_causalDepth]; trivial
-    have hy : y ∈ B.futureLayerNet.region (Finset.range B.causalDepth) := by
-      rw [B.futureLayerNet_range_causalDepth]; trivial
-    exact h (Finset.range B.causalDepth) hx hy
-  · intro hcomm _ x y _ _
-    exact hcomm x y
+/-- Every scale-`k` net carries non-commuting observables on its full region. -/
+theorem exists_not_commute_dyadicNet (k : ℕ) :
+    ∃ x y : B.Alg, x ∈ (B.dyadicNet k).region (Finset.range (2 ^ k)) ∧
+      y ∈ (B.dyadicNet k).region (Finset.range (2 ^ k)) ∧ ¬ Commute x y := by
+  rcases B.exists_not_commute with ⟨x, y, hnc⟩
+  exact ⟨x, y, by rw [B.dyadicNet_range]; trivial, by rw [B.dyadicNet_range]; trivial, hnc⟩
 
 end BoundedSystem

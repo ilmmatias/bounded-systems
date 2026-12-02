@@ -3,33 +3,29 @@ module
 public import BoundedSystem.QuantumFieldTheory
 
 /-!
-This module derives dimension-independent algebraic spacetime geometry, gauge invariance, causal
-focusing, holographic horizon capacity bounds, and linearized horizon thermodynamics inside any
-`BoundedSystem` `B`:
+This module derives algebraic spacetime geometry, unitary gauge invariance, causal focusing,
+holographic horizon capacity bounds, and linearized purity thermodynamics inside any `BoundedSystem`
+`B`:
 
-- Every left-unitary `U` (`star U * U = 1`) is two-sided unitary, norm-preserving under conjugation
-  `U * x * star U`, and leaves `B.tracial`, `B.purity`, `B.hsDistSq`, and `B.projectionEntropy`
-  invariant.
+- Unitary gauge conjugation `U * x * star U` is isometric for every `star U * U = 1` and preserves
+  `B.vacuum`, `B.purity`, `B.hsDistSq`, and `B.projectionEntropy` for every core unitary
+  `U ∈ B.dyadicCore`.
 - The commutator Lipschitz seminorm `B.lipNorm D a = ‖adOp D a‖` obeys the Leibniz rule and unitary
-  gauge invariance, inducing an extended metric `B.spectralDist D ρ₁ ρ₂ : ENNReal` on self-adjoint
-  states that is symmetric, satisfies the triangle inequality, separates distinct self-adjoint
-  states (`= 0 ↔ ρ₁ = ρ₂`), is invariant under unitary gauge transformations and time-reversal
-  `flipAut` (for `D = B.symGen`), and assigns infinite distance across disconnected commutant
-  sectors.
-- The causal focusing defect
-  `B.causalFocusingDefect j k = B.branchingRate (j + k) - (B.branchingRate j + B.branchingRate k)`
-  is non-negative (discrete Raychaudhuri monotonicity), vanishes under commuting causal projections
-  and identically on flat 1D geodesics (`chainModel`), and causal slab volumes
-  `B.horizonVolume k - B.horizonVolume j` equal
-  `(B.tracial (B.pastRegionProj (Finset.Ico j k))).re`.
-- Every normalized self-adjoint state `ρ` supported inside a non-zero horizon projection `P`
-  satisfies `1 ≤ (B.tracial P).re * B.purity ρ`, with equality if and only if `ρ` is the uniform
-  horizon state `(B.tracial P).re⁻¹ • P`.
-- The first-order purity variation around `B.propagatorDensity` (the `β = 1` KMS state of
-  `B.modularAutomorphism`) equals `2 * (B.propagatorState δρ).re`, vanishes identically at the
-  tracial vacuum `1` with positive second-order stability, is strictly positive along
-  `B.propagatorDensity - 1` if and only if `B.Alg` is non-commutative, and vanishes identically
-  along reversible Schrödinger evolutions (adiabaticity).
+  invariance, inducing the Connes spectral extended pseudometric `B.spectralDist D ρ₁ ρ₂ : ENNReal`,
+  which is symmetric, satisfies the triangle inequality, separates states distinguished by
+  `B.vacuum`, is invariant under core two-sided unitaries and `flipAut`/`signAut`-even Dirac
+  operators, assigns infinite distance across disconnected commutant sectors, and satisfies
+  `1 ≤ B.spectralDist B.pauliX ρ₁ ρ₂` on the splitting slices.
+- The causal focusing defect `B.causalFocusingDefect f j m` is non-negative whenever
+  `f ^ (j + m) ≠ 0`, vanishes identically on `B.dyadicChain k`, is strictly positive on a directed
+  mode `f ∈ B.Dir`, and slab volumes `B.horizonVolume k l - B.horizonVolume k j` equal
+  `(B.vacuum (B.dyadicRegionProj k (Finset.Ico j l))).re`.
+- Every normalized self-adjoint state `ρ` supported inside a projection `P` with positive vacuum
+  weight satisfies `1 ≤ (B.vacuum P).re * B.purity ρ`, with equality if and only if
+  `B.hsDistSq ρ ((B.vacuum P).re⁻¹ • P) = 0`.
+- The quadratic expansion and first-order variation of `B.purity` around any self-adjoint `ρ₀` equal
+  `2 * (B.vacuum (ρ₀ * δρ)).re`, vanish at the vacuum density `1` for zero-mean perturbations, and
+  vanish identically along core Schrödinger evolutions.
 -/
 
 @[expose] public section
@@ -42,65 +38,49 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- In finite-dimensional `B.Alg`, every left-unitary `U` (`star U * U = 1`) is two-sided unitary
-(`U * star U = 1`). -/
-theorem unitary_mul_star_eq_one {U : B.Alg} (hU : star U * U = 1) : U * star U = 1 := by
-  have hinj : Function.Injective (Algebra.lmul ℂ B.Alg U) := by
-    intro x y hxy
-    have h : star U * (U * x) = star U * (U * y) := congrArg (star U * ·) hxy
-    simpa [← mul_assoc, hU] using h
-  have hsurj : Function.Surjective (Algebra.lmul ℂ B.Alg U) :=
-    LinearMap.injective_iff_surjective.mp hinj
-  rcases hsurj 1 with ⟨V, hV⟩
-  have hUV : U * V = 1 := hV
-  have hV_eq : V = star U := by
-    calc
-      V = (star U * U) * V := by rw [hU, one_mul]
-      _ = star U * (U * V) := by rw [mul_assoc]
-      _ = star U := by rw [hUV, mul_one]
-  rwa [← hV_eq]
-
-/-- Left multiplication by a unitary preserves the C⋆-norm on `B.Alg`. -/
+/-- Left multiplication by an isometry `star U * U = 1` preserves the C⋆-norm on `B.Alg`. -/
 theorem norm_unitary_mul {U : B.Alg} (hU : star U * U = 1) (x : B.Alg) : ‖U * x‖ = ‖x‖ := by
   have hsq : ‖U * x‖ * ‖U * x‖ = ‖x‖ * ‖x‖ := by
     rw [← CStarRing.norm_star_mul_self, ← CStarRing.norm_star_mul_self, star_mul, mul_assoc,
       ← mul_assoc (star U) U, hU, one_mul]
   nlinarith [norm_nonneg (U * x), norm_nonneg x]
 
-/-- Unitary gauge conjugation `U * x * star U` is an isometry of `B.Alg`. -/
+/-- Conjugation `U * x * star U` by an isometry `star U * U = 1` is an isometry of `B.Alg`. -/
 theorem norm_unitary_conj {U : B.Alg} (hU : star U * U = 1) (x : B.Alg) :
     ‖U * x * star U‖ = ‖x‖ := by
   have h1 : ‖U * x * star U‖ = ‖star (U * x * star U)‖ := (norm_star _).symm
   rw [h1, star_mul, star_mul, star_star, B.norm_unitary_mul hU, ← star_mul, norm_star,
     B.norm_unitary_mul hU]
 
-/-- `B.tracial` is invariant under every unitary gauge transformation `U * x * star U`. -/
-theorem tracial_unitary_conj {U : B.Alg} (hU : star U * U = 1) (x : B.Alg) :
-    B.tracial (U * x * star U) = B.tracial x := by
-  rw [B.tracial_mul_comm, ← mul_assoc, hU, one_mul]
+/-- `B.vacuum` is invariant under conjugation by any core isometry `U ∈ B.dyadicCore` with
+`star U * U = 1`. -/
+theorem vacuum_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU : star U * U = 1)
+    (x : B.Alg) : B.vacuum (U * x * star U) = B.vacuum x := by
+  rw [← B.vacuum_mul_comm_of_mem_dyadicCore (star_mem hU_core), ← mul_assoc, hU, one_mul]
 
-/-- `B.purity` is invariant under every unitary gauge transformation. -/
-theorem purity_unitary_conj {U : B.Alg} (hU : star U * U = 1) (ρ : B.Alg) :
-    B.purity (U * ρ * star U) = B.purity ρ := by
-  have hUs : U * star U = 1 := B.unitary_mul_star_eq_one hU
+/-- `B.purity` is invariant under conjugation by any core isometry `U ∈ B.dyadicCore` with
+`star U * U = 1`. -/
+theorem purity_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU : star U * U = 1)
+    (ρ : B.Alg) : B.purity (U * ρ * star U) = B.purity ρ := by
   have hmul : star (U * ρ * star U) * (U * ρ * star U) = U * (star ρ * ρ) * star U := by
     simp only [star_mul, star_star, mul_assoc]
     rw [← mul_assoc (star U) U, hU, one_mul]
-  change (B.tracial (star (U * ρ * star U) * (U * ρ * star U))).re = _
-  rw [hmul, B.tracial_unitary_conj hU]
+  change (B.vacuum (star (U * ρ * star U) * (U * ρ * star U))).re = _
+  rw [hmul, B.vacuum_unitary_conj hU_core hU]
   rfl
 
-/-- The Hilbert–Schmidt state-space metric `B.hsDistSq` is gauge-invariant. -/
-theorem hsDistSq_unitary_conj {U : B.Alg} (hU : star U * U = 1) (ρ₁ ρ₂ : B.Alg) :
-    B.hsDistSq (U * ρ₁ * star U) (U * ρ₂ * star U) = B.hsDistSq ρ₁ ρ₂ := by
+/-- Hilbert–Schmidt squared distance `B.hsDistSq` is invariant under core isometric conjugation. -/
+theorem hsDistSq_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU : star U * U = 1)
+    (ρ₁ ρ₂ : B.Alg) : B.hsDistSq (U * ρ₁ * star U) (U * ρ₂ * star U) = B.hsDistSq ρ₁ ρ₂ := by
   have hsub : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
   change B.purity (U * ρ₁ * star U - U * ρ₂ * star U) = B.purity (ρ₁ - ρ₂)
-  rw [hsub, B.purity_unitary_conj hU]
+  rw [hsub, B.purity_unitary_conj hU_core hU]
 
-/-- `B.projectionEntropy` is invariant under every unitary gauge transformation. -/
-theorem projectionEntropy_unitary_conj {U : B.Alg} (hU : star U * U = 1) (P : B.Alg) :
+/-- `B.projectionEntropy` is invariant under core isometric conjugation. -/
+theorem projectionEntropy_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore)
+    (hU : star U * U = 1) (P : B.Alg) :
     B.projectionEntropy (U * P * star U) = B.projectionEntropy P := by
-  simp only [projectionEntropy, B.tracial_unitary_conj hU]
+  simp only [projectionEntropy, B.vacuum_unitary_conj hU_core hU]
 
 /-- Commutator Lipschitz seminorm `‖[D, a]‖` induced by a Dirac operator `D : B.Alg`. -/
 noncomputable def lipNorm (D a : B.Alg) : ℝ :=
@@ -143,10 +123,9 @@ theorem lipNorm_mul_le (D a b : B.Alg) :
     _ ≤ ‖adOp D a‖ * ‖b‖ + ‖a‖ * ‖adOp D b‖ :=
       add_le_add (norm_mul_le _ _) (norm_mul_le _ _)
 
-/-- The commutator Lipschitz seminorm is invariant under unitary gauge transformations. -/
+/-- The commutator Lipschitz seminorm is invariant under isometric conjugation `U * · * star U`. -/
 theorem lipNorm_unitary_conj {U : B.Alg} (hU : star U * U = 1) (D a : B.Alg) :
     B.lipNorm (U * D * star U) (U * a * star U) = B.lipNorm D a := by
-  have hUs : U * star U = 1 := B.unitary_mul_star_eq_one hU
   have had : adOp (U * D * star U) (U * a * star U) = U * adOp D a * star U := by
     simp only [adOp_apply, mul_assoc]
     rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
@@ -154,10 +133,10 @@ theorem lipNorm_unitary_conj {U : B.Alg} (hU : star U * U = 1) (D a : B.Alg) :
   rw [lipNorm, had, B.norm_unitary_conj hU]
   rfl
 
-/-- Connes spectral distance between internal states `ρ₁, ρ₂ : B.Alg` with respect to an intrinsic
-Dirac operator `D : B.Alg`, valued in `ENNReal`. -/
+/-- Connes spectral distance between internal states `ρ₁, ρ₂ : B.Alg` with respect to a Dirac
+operator `D : B.Alg`, valued in `ENNReal`. -/
 noncomputable def spectralDist (D ρ₁ ρ₂ : B.Alg) : ENNReal :=
-  ⨆ (a : B.Alg) (_ : B.lipNorm D a ≤ 1), ENNReal.ofReal ‖B.tracial ((ρ₁ - ρ₂) * a)‖
+  ⨆ (a : B.Alg) (_ : B.lipNorm D a ≤ 1), ENNReal.ofReal ‖B.vacuum ((ρ₁ - ρ₂) * a)‖
 
 @[simp]
 theorem spectralDist_self (D ρ : B.Alg) : B.spectralDist D ρ ρ = 0 := by
@@ -167,7 +146,7 @@ theorem spectralDist_self (D ρ : B.Alg) : B.spectralDist D ρ ρ = 0 := by
 
 theorem spectralDist_symm (D ρ₁ ρ₂ : B.Alg) :
     B.spectralDist D ρ₁ ρ₂ = B.spectralDist D ρ₂ ρ₁ := by
-  have hneg : ∀ a : B.Alg, ‖B.tracial ((ρ₁ - ρ₂) * a)‖ = ‖B.tracial ((ρ₂ - ρ₁) * a)‖ := by
+  have hneg : ∀ a : B.Alg, ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ = ‖B.vacuum ((ρ₂ - ρ₁) * a)‖ := by
     intro a
     rw [← neg_sub ρ₂ ρ₁, neg_mul, map_neg, norm_neg]
   simp only [spectralDist, hneg]
@@ -177,70 +156,23 @@ theorem spectralDist_triangle (D ρ₁ ρ₂ ρ₃ : B.Alg) :
     B.spectralDist D ρ₁ ρ₃ ≤ B.spectralDist D ρ₁ ρ₂ + B.spectralDist D ρ₂ ρ₃ := by
   refine iSup₂_le fun a ha ↦ ?_
   have hsplit : (ρ₁ - ρ₃) * a = (ρ₁ - ρ₂) * a + (ρ₂ - ρ₃) * a := by noncomm_ring
-  have hnorm : ‖B.tracial ((ρ₁ - ρ₃) * a)‖ ≤
-      ‖B.tracial ((ρ₁ - ρ₂) * a)‖ + ‖B.tracial ((ρ₂ - ρ₃) * a)‖ := by
+  have hnorm : ‖B.vacuum ((ρ₁ - ρ₃) * a)‖ ≤
+      ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ + ‖B.vacuum ((ρ₂ - ρ₃) * a)‖ := by
     rw [hsplit, map_add]
     exact norm_add_le _ _
   calc
-    ENNReal.ofReal ‖B.tracial ((ρ₁ - ρ₃) * a)‖
-      ≤ ENNReal.ofReal (‖B.tracial ((ρ₁ - ρ₂) * a)‖ + ‖B.tracial ((ρ₂ - ρ₃) * a)‖) :=
+    ENNReal.ofReal ‖B.vacuum ((ρ₁ - ρ₃) * a)‖
+      ≤ ENNReal.ofReal (‖B.vacuum ((ρ₁ - ρ₂) * a)‖ + ‖B.vacuum ((ρ₂ - ρ₃) * a)‖) :=
         ENNReal.ofReal_le_ofReal hnorm
-    _ = ENNReal.ofReal ‖B.tracial ((ρ₁ - ρ₂) * a)‖ +
-        ENNReal.ofReal ‖B.tracial ((ρ₂ - ρ₃) * a)‖ :=
+    _ = ENNReal.ofReal ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ +
+        ENNReal.ofReal ‖B.vacuum ((ρ₂ - ρ₃) * a)‖ :=
         ENNReal.ofReal_add (norm_nonneg _) (norm_nonneg _)
     _ ≤ B.spectralDist D ρ₁ ρ₂ + B.spectralDist D ρ₂ ρ₃ :=
         add_le_add (le_iSup₂_of_le a ha le_rfl) (le_iSup₂_of_le a ha le_rfl)
 
-/-- `B.spectralDist D ρ₁ ρ₂ = 0` holds if and only if `ρ₁ = ρ₂` for all self-adjoint
-`ρ₁, ρ₂ : B.Alg`. -/
-theorem spectralDist_eq_zero_iff (D : B.Alg) {ρ₁ ρ₂ : B.Alg}
-    (h1 : IsSelfAdjoint ρ₁) (h2 : IsSelfAdjoint ρ₂) :
-    B.spectralDist D ρ₁ ρ₂ = 0 ↔ ρ₁ = ρ₂ := by
-  constructor
-  · intro h0
-    let δ : B.Alg := ρ₁ - ρ₂
-    have hδ_sa : IsSelfAdjoint δ := by
-      change star (ρ₁ - ρ₂) = ρ₁ - ρ₂
-      rw [star_sub, h1.star_eq, h2.star_eq]
-    have htr0 : B.tracial (star δ * δ) = 0 := by
-      by_cases had : B.lipNorm D δ = 0
-      · have hle : ENNReal.ofReal ‖B.tracial (δ * δ)‖ ≤ 0 := by
-          rw [← h0]
-          exact le_iSup₂_of_le δ (by rw [had]; norm_num) le_rfl
-        have hnorm0 : ‖B.tracial (δ * δ)‖ = 0 := by
-          have hle' := ENNReal.ofReal_eq_zero.mp (le_antisymm hle bot_le)
-          exact le_antisymm hle' (norm_nonneg _)
-        rw [hδ_sa.star_eq]
-        exact norm_eq_zero.mp hnorm0
-      · have hpos : 0 < B.lipNorm D δ := lt_of_le_of_ne (B.lipNorm_nonneg D δ) (Ne.symm had)
-        let c : ℝ := B.lipNorm D δ
-        have hc_pos : 0 < c := hpos
-        let a : B.Alg := ((c⁻¹ : ℝ) : ℂ) • δ
-        have ha_lip : B.lipNorm D a ≤ 1 := by
-          have hscale : B.lipNorm D a = c⁻¹ * c := by
-            simp only [lipNorm, a, map_smul, norm_smul, Complex.norm_real, Real.norm_eq_abs,
-              abs_of_pos (inv_pos.mpr hc_pos)]
-            rfl
-          rw [hscale, inv_mul_cancel₀ hpos.ne']
-        have hle : ENNReal.ofReal ‖B.tracial (δ * a)‖ ≤ 0 := by
-          rw [← h0]
-          exact le_iSup₂_of_le a ha_lip le_rfl
-        have hnorm0 : ‖B.tracial (δ * a)‖ = 0 := by
-          have hle' := ENNReal.ofReal_eq_zero.mp (le_antisymm hle bot_le)
-          exact le_antisymm hle' (norm_nonneg _)
-        have hmul0 : ((c⁻¹ : ℝ) : ℂ) * B.tracial (δ * δ) = 0 := by
-          have htr := norm_eq_zero.mp hnorm0
-          simpa [a, mul_smul_comm, map_smul, smul_eq_mul] using htr
-        have hc_ne : ((c⁻¹ : ℝ) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (inv_ne_zero hpos.ne')
-        rw [hδ_sa.star_eq]
-        exact (mul_eq_zero.mp hmul0).resolve_left hc_ne
-    exact sub_eq_zero.mp (B.tracial_faithful δ htr0)
-  · rintro rfl
-    exact B.spectralDist_self D ρ₁
-
-/-- Explicit lower bound on `B.spectralDist D` from any non-commuting test observable `a`. -/
+/-- Lower bound on `B.spectralDist D` from any non-commuting test observable `a`. -/
 theorem ofReal_div_lipNorm_le_spectralDist (D ρ₁ ρ₂ a : B.Alg) (ha : B.lipNorm D a ≠ 0) :
-    ENNReal.ofReal (‖B.tracial ((ρ₁ - ρ₂) * a)‖ / B.lipNorm D a) ≤ B.spectralDist D ρ₁ ρ₂ := by
+    ENNReal.ofReal (‖B.vacuum ((ρ₁ - ρ₂) * a)‖ / B.lipNorm D a) ≤ B.spectralDist D ρ₁ ρ₂ := by
   have hpos : 0 < B.lipNorm D a := lt_of_le_of_ne (B.lipNorm_nonneg D a) (Ne.symm ha)
   let c : ℝ := B.lipNorm D a
   have hc_pos : 0 < c := hpos
@@ -251,92 +183,22 @@ theorem ofReal_div_lipNorm_le_spectralDist (D ρ₁ ρ₂ a : B.Alg) (ha : B.lip
         abs_of_pos (inv_pos.mpr hc_pos)]
       rfl
     rw [hscale, inv_mul_cancel₀ hpos.ne']
-  have hval : ‖B.tracial ((ρ₁ - ρ₂) * a')‖ = ‖B.tracial ((ρ₁ - ρ₂) * a)‖ / B.lipNorm D a := by
+  have hval : ‖B.vacuum ((ρ₁ - ρ₂) * a')‖ = ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ / B.lipNorm D a := by
     simp only [a', mul_smul_comm, map_smul, smul_eq_mul, norm_mul, Complex.norm_real,
       Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hc_pos), div_eq_inv_mul]
     rfl
   rw [← hval]
   exact le_iSup₂_of_le a' ha'_lip le_rfl
 
-/-- Unitary gauge (active diffeomorphism) invariance of the Connes spectral distance. -/
-theorem spectralDist_unitary_conj {U : B.Alg} (hU : star U * U = 1) (D ρ₁ ρ₂ : B.Alg) :
-    B.spectralDist (U * D * star U) (U * ρ₁ * star U) (U * ρ₂ * star U) =
-      B.spectralDist D ρ₁ ρ₂ := by
-  have hUs : U * star U = 1 := B.unitary_mul_star_eq_one hU
-  have hUs' : star (star U) * star U = 1 := by rwa [star_star]
-  refine le_antisymm ?_ ?_
-  · refine iSup₂_le fun a ha ↦ ?_
-    let b : B.Alg := star U * a * U
-    have hUb : U * b * star U = a := by
-      simp only [b, mul_assoc]
-      rw [← mul_assoc U (star U), hUs, one_mul, mul_one]
-    have hb_lip : B.lipNorm D b ≤ 1 := by
-      rw [← B.lipNorm_unitary_conj hU D b, hUb]
-      exact ha
-    have htr : B.tracial ((U * ρ₁ * star U - U * ρ₂ * star U) * a) =
-        B.tracial ((ρ₁ - ρ₂) * b) := by
-      rw [← hUb]
-      have hmul : (U * ρ₁ * star U - U * ρ₂ * star U) * (U * b * star U) =
-          U * ((ρ₁ - ρ₂) * b) * star U := by
-        have h1 : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
-        rw [h1]
-        simp only [mul_assoc]
-        rw [← mul_assoc (star U) U, hU, one_mul]
-      rw [hmul, B.tracial_unitary_conj hU]
-    rw [htr]
-    exact le_iSup₂_of_le b hb_lip le_rfl
-  · refine iSup₂_le fun a ha ↦ ?_
-    let b : B.Alg := U * a * star U
-    have hb_lip : B.lipNorm (U * D * star U) b ≤ 1 := by
-      rw [B.lipNorm_unitary_conj hU D a]
-      exact ha
-    have htr : B.tracial ((U * ρ₁ * star U - U * ρ₂ * star U) * b) =
-        B.tracial ((ρ₁ - ρ₂) * a) := by
-      have hmul : (U * ρ₁ * star U - U * ρ₂ * star U) * (U * a * star U) =
-          U * ((ρ₁ - ρ₂) * a) * star U := by
-        have h1 : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
-        rw [h1]
-        simp only [mul_assoc]
-        rw [← mul_assoc (star U) U, hU, one_mul]
-      rw [hmul, B.tracial_unitary_conj hU]
-    rw [← htr]
-    exact le_iSup₂_of_le b hb_lip le_rfl
-
-/-- Time-reversal `B.flipAut` is an isometry of the `B.symGen` spectral geometry. -/
-theorem spectralDist_flipAut_symGen (ρ₁ ρ₂ : B.Alg) :
-    B.spectralDist B.symGen (B.flipAut ρ₁) (B.flipAut ρ₂) =
-      B.spectralDist B.symGen ρ₁ ρ₂ := by
-  have hlip : ∀ a : B.Alg, B.lipNorm B.symGen (B.flipAut a) = B.lipNorm B.symGen a := by
-    intro a
-    rw [lipNorm, ← B.flipAut_adOp_symGen a, B.flipAut_norm]
-    rfl
-  have htr : ∀ a : B.Alg,
-      B.tracial ((B.flipAut ρ₁ - B.flipAut ρ₂) * B.flipAut a) = B.tracial ((ρ₁ - ρ₂) * a) := by
-    intro a
-    rw [← map_sub B.flipAut, ← map_mul B.flipAut, B.tracial_flipAut]
-  refine le_antisymm ?_ ?_
-  · refine iSup₂_le fun a ha ↦ ?_
-    have hb : B.lipNorm B.symGen (B.flipAut a) ≤ 1 := by rwa [hlip]
-    have htr' : B.tracial ((B.flipAut ρ₁ - B.flipAut ρ₂) * a) =
-        B.tracial ((ρ₁ - ρ₂) * B.flipAut a) := by
-      have h := htr (B.flipAut a)
-      rwa [B.flipAut_flipAut] at h
-    rw [htr']
-    exact le_iSup₂_of_le (B.flipAut a) hb le_rfl
-  · refine iSup₂_le fun a ha ↦ ?_
-    have hb : B.lipNorm B.symGen (B.flipAut a) ≤ 1 := by rwa [hlip]
-    rw [← htr a]
-    exact le_iSup₂_of_le (B.flipAut a) hb le_rfl
-
 /-- If `a` commutes with `D` and distinguishes `ρ₁` from `ρ₂`, then `B.spectralDist D ρ₁ ρ₂ = ⊤`. -/
 theorem spectralDist_eq_top_of_commute_ne (D ρ₁ ρ₂ a : B.Alg)
-    (hcomm : Commute D a) (hne : B.tracial ((ρ₁ - ρ₂) * a) ≠ 0) :
+    (hcomm : Commute D a) (hne : B.vacuum ((ρ₁ - ρ₂) * a) ≠ 0) :
     B.spectralDist D ρ₁ ρ₂ = ⊤ := by
   rw [eq_top_iff]
-  have hpos : 0 < ‖B.tracial ((ρ₁ - ρ₂) * a)‖ := norm_pos_iff.mpr hne
+  have hpos : 0 < ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ := norm_pos_iff.mpr hne
   have hle : ∀ r : ℝ, ENNReal.ofReal r ≤ B.spectralDist D ρ₁ ρ₂ := by
     intro r
-    let t : ℝ := max r 0 / ‖B.tracial ((ρ₁ - ρ₂) * a)‖
+    let t : ℝ := max r 0 / ‖B.vacuum ((ρ₁ - ρ₂) * a)‖
     have ht0 : 0 ≤ t := div_nonneg (le_max_right r 0) hpos.le
     let b : B.Alg := (t : ℂ) • a
     have hb_lip : B.lipNorm D b ≤ 1 := by
@@ -344,13 +206,13 @@ theorem spectralDist_eq_top_of_commute_ne (D ρ₁ ρ₂ a : B.Alg)
         simp only [b, map_smul, adOp_apply, hcomm.eq, sub_self, smul_zero]
       rw [lipNorm, h0, norm_zero]
       norm_num
-    have hval : ‖B.tracial ((ρ₁ - ρ₂) * b)‖ = max r 0 := by
+    have hval : ‖B.vacuum ((ρ₁ - ρ₂) * b)‖ = max r 0 := by
       simp only [b, mul_smul_comm, map_smul, smul_eq_mul, norm_mul, Complex.norm_real,
         Real.norm_eq_abs, abs_of_nonneg ht0]
       exact div_mul_cancel₀ (max r 0) hpos.ne'
     calc
       ENNReal.ofReal r ≤ ENNReal.ofReal (max r 0) := ENNReal.ofReal_le_ofReal (le_max_left r 0)
-      _ = ENNReal.ofReal ‖B.tracial ((ρ₁ - ρ₂) * b)‖ := by rw [hval]
+      _ = ENNReal.ofReal ‖B.vacuum ((ρ₁ - ρ₂) * b)‖ := by rw [hval]
       _ ≤ B.spectralDist D ρ₁ ρ₂ := le_iSup₂_of_le b hb_lip le_rfl
   by_contra hlt
   have hfin : B.spectralDist D ρ₁ ρ₂ ≠ ⊤ := fun htop ↦ hlt (by rw [htop])
@@ -361,158 +223,249 @@ theorem spectralDist_eq_top_of_commute_ne (D ρ₁ ρ₂ a : B.Alg)
     exact ENNReal.lt_add_right hfin one_ne_zero
   exact not_le_of_gt hlt' hbound
 
-/-- Incremental causal focusing defect `branchingRate (j + k) - (branchingRate j + branchingRate k)`
-measuring non-abelian causal curvature between consecutive causal steps. -/
-noncomputable def causalFocusingDefect (j k : ℕ) : ℝ :=
-  B.branchingRate (j + k) - (B.branchingRate j + B.branchingRate k)
+/-- Any observable `a` with `B.vacuum ((ρ₁ - ρ₂) * a) ≠ 0` gives `0 < B.spectralDist D ρ₁ ρ₂`. -/
+theorem spectralDist_pos_of_vacuum_ne (D ρ₁ ρ₂ a : B.Alg) (hne : B.vacuum ((ρ₁ - ρ₂) * a) ≠ 0) :
+    0 < B.spectralDist D ρ₁ ρ₂ := by
+  by_cases ha : B.lipNorm D a = 0
+  · have hcomm : Commute D a := by
+      have h0 : adOp D a = 0 := norm_eq_zero.mp ha
+      exact sub_eq_zero.mp h0
+    rw [B.spectralDist_eq_top_of_commute_ne D ρ₁ ρ₂ a hcomm hne]
+    exact bot_lt_top
+  · have hpos_num : 0 < ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ := norm_pos_iff.mpr hne
+    have hpos_den : 0 < B.lipNorm D a := lt_of_le_of_ne (B.lipNorm_nonneg D a) (Ne.symm ha)
+    have hdiv : 0 < ‖B.vacuum ((ρ₁ - ρ₂) * a)‖ / B.lipNorm D a := div_pos hpos_num hpos_den
+    exact lt_of_lt_of_le (ENNReal.ofReal_pos.mpr hdiv)
+      (B.ofReal_div_lipNorm_le_spectralDist D ρ₁ ρ₂ a ha)
 
-/-- The causal focusing defect is non-negative within the causal horizon. -/
-theorem causalFocusingDefect_nonneg {j k : ℕ} (hjk : j + k < B.causalDepth) :
-    0 ≤ B.causalFocusingDefect j k :=
-  sub_nonneg.mpr (B.branchingRate_superadditive hjk)
+/-- Core two-sided unitary gauge invariance of `B.spectralDist D`. -/
+theorem spectralDist_unitary_conj {U : B.Alg} (hU_core : U ∈ B.dyadicCore) (hU1 : star U * U = 1)
+    (hU2 : U * star U = 1) (D ρ₁ ρ₂ : B.Alg) :
+    B.spectralDist (U * D * star U) (U * ρ₁ * star U) (U * ρ₂ * star U) =
+      B.spectralDist D ρ₁ ρ₂ := by
+  refine le_antisymm ?_ ?_
+  · refine iSup₂_le fun a ha ↦ ?_
+    let b : B.Alg := star U * a * U
+    have hUb : U * b * star U = a := by
+      simp only [b, mul_assoc]
+      rw [← mul_assoc U (star U), hU2, one_mul, mul_one]
+    have hb_lip : B.lipNorm D b ≤ 1 := by
+      rw [← B.lipNorm_unitary_conj hU1 D b, hUb]
+      exact ha
+    have hvac : B.vacuum ((U * ρ₁ * star U - U * ρ₂ * star U) * a) =
+        B.vacuum ((ρ₁ - ρ₂) * b) := by
+      rw [← hUb]
+      have hmul : (U * ρ₁ * star U - U * ρ₂ * star U) * (U * b * star U) =
+          U * ((ρ₁ - ρ₂) * b) * star U := by
+        have h1 : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
+        rw [h1]
+        simp only [mul_assoc]
+        rw [← mul_assoc (star U) U, hU1, one_mul]
+      rw [hmul, B.vacuum_unitary_conj hU_core hU1]
+    rw [hvac]
+    exact le_iSup₂_of_le b hb_lip le_rfl
+  · refine iSup₂_le fun a ha ↦ ?_
+    let b : B.Alg := U * a * star U
+    have hb_lip : B.lipNorm (U * D * star U) b ≤ 1 := by
+      rw [B.lipNorm_unitary_conj hU1 D a]
+      exact ha
+    have hvac : B.vacuum ((U * ρ₁ * star U - U * ρ₂ * star U) * b) =
+        B.vacuum ((ρ₁ - ρ₂) * a) := by
+      have hmul : (U * ρ₁ * star U - U * ρ₂ * star U) * (U * a * star U) =
+          U * ((ρ₁ - ρ₂) * a) * star U := by
+        have h1 : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
+        rw [h1]
+        simp only [mul_assoc]
+        rw [← mul_assoc (star U) U, hU1, one_mul]
+      rw [hmul, B.vacuum_unitary_conj hU_core hU1]
+    rw [← hvac]
+    exact le_iSup₂_of_le b hb_lip le_rfl
 
-/-- When the `j`-step target and `k`-step source projections commute, the causal focusing defect
-vanishes identically. -/
-theorem causalFocusingDefect_eq_zero_of_commute_proj {j k : ℕ} (hjk : j + k < B.causalDepth)
-    (hcomm : Commute (B.sourceProj j) (B.targetProj k)) :
-    B.causalFocusingDefect j k = 0 := by
-  rw [causalFocusingDefect, B.branchingRate_add_eq_of_commute_proj hjk hcomm, sub_self]
+/-- Causal reversal `B.flipAut` is an isometry of `B.spectralDist D` for every `flipAut`-even Dirac
+operator `D`. -/
+theorem spectralDist_flipAut {D : B.Alg} (hD : B.flipAut D = D) (ρ₁ ρ₂ : B.Alg) :
+    B.spectralDist D (B.flipAut ρ₁) (B.flipAut ρ₂) = B.spectralDist D ρ₁ ρ₂ := by
+  have hlip : ∀ a : B.Alg, B.lipNorm D (B.flipAut a) = B.lipNorm D a := by
+    intro a
+    unfold lipNorm
+    conv_lhs => rw [← hD]
+    rw [← B.flipAut_adOp, B.flipAut_norm]
+  have hvac : ∀ a : B.Alg,
+      B.vacuum ((B.flipAut ρ₁ - B.flipAut ρ₂) * B.flipAut a) = B.vacuum ((ρ₁ - ρ₂) * a) := by
+    intro a
+    rw [← map_sub B.flipAut, ← map_mul B.flipAut, B.vacuum_flipAut]
+  refine le_antisymm ?_ ?_
+  · refine iSup₂_le fun a ha ↦ ?_
+    have hb : B.lipNorm D (B.flipAut a) ≤ 1 := by rwa [hlip]
+    have hvac' : B.vacuum ((B.flipAut ρ₁ - B.flipAut ρ₂) * a) =
+        B.vacuum ((ρ₁ - ρ₂) * B.flipAut a) := by
+      have h := hvac (B.flipAut a)
+      rwa [B.flipAut_flipAut] at h
+    rw [hvac']
+    exact le_iSup₂_of_le (B.flipAut a) hb le_rfl
+  · refine iSup₂_le fun a ha ↦ ?_
+    have hb : B.lipNorm D (B.flipAut a) ≤ 1 := by rwa [hlip]
+    rw [← hvac a]
+    exact le_iSup₂_of_le (B.flipAut a) hb le_rfl
 
-/-- On `chainModel n`, the causal focusing defect vanishes identically (flat 1D geodesic). -/
-theorem chainModel_causalFocusingDefect_eq_zero {n j k : ℕ} [NeZero n] (hjk : j + k < n) :
-    (chainModel n).causalFocusingDefect j k = 0 := by
-  have hj : j < n := by omega
-  have hk : k < n := by omega
-  simp only [causalFocusingDefect, branchingRate, chainModel_survivalRatio hjk,
-    chainModel_survivalRatio hj, chainModel_survivalRatio hk, Real.log_one, neg_zero, add_zero,
+/-- `B.flipAut` is an isometry of the `B.pauliX` spectral geometry. -/
+theorem spectralDist_flipAut_pauliX (ρ₁ ρ₂ : B.Alg) :
+    B.spectralDist B.pauliX (B.flipAut ρ₁) (B.flipAut ρ₂) =
+      B.spectralDist B.pauliX ρ₁ ρ₂ :=
+  B.spectralDist_flipAut B.flipAut_pauliX ρ₁ ρ₂
+
+/-- `B.signAut` is an isometry of `B.spectralDist D` for every `signAut`-even Dirac operator `D`. -/
+theorem spectralDist_signAut {D : B.Alg} (hD : B.signAut D = D) (ρ₁ ρ₂ : B.Alg) :
+    B.spectralDist D (B.signAut ρ₁) (B.signAut ρ₂) = B.spectralDist D ρ₁ ρ₂ := by
+  have hlip : ∀ a : B.Alg, B.lipNorm D (B.signAut a) = B.lipNorm D a := by
+    intro a
+    unfold lipNorm
+    conv_lhs => rw [← hD]
+    rw [← B.signAut_adOp, B.signAut_norm]
+  have hvac : ∀ a : B.Alg,
+      B.vacuum ((B.signAut ρ₁ - B.signAut ρ₂) * B.signAut a) = B.vacuum ((ρ₁ - ρ₂) * a) := by
+    intro a
+    rw [← map_sub B.signAut, ← map_mul B.signAut, B.vacuum_signAut]
+  refine le_antisymm ?_ ?_
+  · refine iSup₂_le fun a ha ↦ ?_
+    have hb : B.lipNorm D (B.signAut a) ≤ 1 := by rwa [hlip]
+    have hvac' : B.vacuum ((B.signAut ρ₁ - B.signAut ρ₂) * a) =
+        B.vacuum ((ρ₁ - ρ₂) * B.signAut a) := by
+      have h := hvac (B.signAut a)
+      rwa [B.signAut_signAut] at h
+    rw [hvac']
+    exact le_iSup₂_of_le (B.signAut a) hb le_rfl
+  · refine iSup₂_le fun a ha ↦ ?_
+    have hb : B.lipNorm D (B.signAut a) ≤ 1 := by rwa [hlip]
+    rw [← hvac a]
+    exact le_iSup₂_of_le (B.signAut a) hb le_rfl
+
+/-- The two splitting density slices have `B.pauliX` spectral distance at least `1`. -/
+theorem one_le_spectralDist_pauliX_splitSlices :
+    (1 : ENNReal) ≤
+      B.spectralDist B.pauliX
+        ((2 : ℂ) • (B.splitLeft * star B.splitLeft))
+        ((2 : ℂ) • (B.splitRight * star B.splitRight)) := by
+  have hdiff : (2 : ℂ) • (B.splitLeft * star B.splitLeft) -
+      (2 : ℂ) • (B.splitRight * star B.splitRight) = (2 : ℂ) • B.pauliZ := by
+    rw [← smul_sub, pauliZ]
+  have hvac : B.vacuum (((2 : ℂ) • (B.splitLeft * star B.splitLeft) -
+      (2 : ℂ) • (B.splitRight * star B.splitRight)) * B.pauliZ) = 2 := by
+    rw [hdiff, smul_mul_assoc, B.pauliZ_mul_self, map_smul, B.vacuum_one, smul_eq_mul, mul_one]
+  have hcomm : adOp B.pauliX B.pauliZ = ((2 : ℂ) * Complex.I) • B.pauliY := by
+    have hzx := B.pauliZ_mul_pauliX
+    have hxz : B.pauliX * B.pauliZ = Complex.I • B.pauliY := by
+      have h := congrArg star hzx
+      rw [star_mul, B.isSelfAdjoint_pauliZ.star_eq, B.isSelfAdjoint_pauliX.star_eq, star_smul,
+        B.isSelfAdjoint_pauliY.star_eq, star_neg, Complex.star_def, Complex.conj_I, neg_neg] at h
+      exact h
+    rw [adOp_apply, hxz, hzx, neg_smul, sub_neg_eq_add, ← add_smul]
+    congr 1
+    ring
+  have hnormY : ‖B.pauliY‖ = 1 := by
+    have hsq : ‖B.pauliY‖ * ‖B.pauliY‖ = 1 := by
+      rw [← CStarRing.norm_star_mul_self, B.isSelfAdjoint_pauliY.star_eq, B.pauliY_mul_self,
+        norm_one]
+    nlinarith [norm_nonneg B.pauliY]
+  have hlip : B.lipNorm B.pauliX B.pauliZ = 2 := by
+    rw [lipNorm, hcomm, norm_smul, norm_mul, Complex.norm_ofNat, Complex.norm_I, mul_one, hnormY,
+      mul_one]
+  have hlb := B.ofReal_div_lipNorm_le_spectralDist B.pauliX
+    ((2 : ℂ) • (B.splitLeft * star B.splitLeft))
+    ((2 : ℂ) • (B.splitRight * star B.splitRight)) B.pauliZ (by rw [hlip]; norm_num)
+  rw [hvac, hlip, Complex.norm_ofNat, div_self (by norm_num : (2 : ℝ) ≠ 0),
+    ENNReal.ofReal_one] at hlb
+  exact hlb
+
+/-- Incremental causal focusing defect
+`B.branchingRate f (j + m) - (B.branchingRate f j + B.branchingRate f m)` measuring non-abelian
+causal curvature between consecutive causal steps along `f : B.Alg`. -/
+noncomputable def causalFocusingDefect (f : B.Alg) (j m : ℕ) : ℝ :=
+  B.branchingRate f (j + m) - (B.branchingRate f j + B.branchingRate f m)
+
+/-- The causal focusing defect is non-negative whenever `f ^ (j + m) ≠ 0`. -/
+theorem causalFocusingDefect_nonneg {f : B.Alg} {j m : ℕ} (hne : f ^ (j + m) ≠ 0) :
+    0 ≤ B.causalFocusingDefect f j m :=
+  sub_nonneg.mpr (B.branchingRate_superadditive hne)
+
+/-- On every dyadic chain `B.dyadicChain k`, the causal focusing defect vanishes identically inside
+the horizon `j + m < 2 ^ k` (flat 1D geodesic). -/
+theorem dyadicChain_causalFocusingDefect_eq_zero {k j m : ℕ} (hjm : j + m < 2 ^ k) :
+    B.causalFocusingDefect (B.dyadicChain k) j m = 0 := by
+  rw [causalFocusingDefect, B.dyadicChain_branchingRate hjm,
+    B.dyadicChain_branchingRate (by omega), B.dyadicChain_branchingRate (by omega), add_zero,
     sub_self]
 
-/-- Causal horizon volume is bounded in `[0, 1]` globally. -/
-theorem horizonVolume_nonneg (k : ℕ) : 0 ≤ B.horizonVolume k := by
-  have h := B.horizonVolume_mono (Nat.zero_le k)
+/-- Every `BoundedSystem` contains a directed mode `f ∈ B.Dir` with strictly positive causal
+focusing defect `0 < B.causalFocusingDefect f 1 1`. -/
+theorem exists_dir_causalFocusingDefect_pos :
+    ∃ f : B.Alg, f ∈ B.Dir ∧ f ^ 2 ≠ 0 ∧ 0 < B.causalFocusingDefect f 1 1 := by
+  rcases B.exists_pos_branchingRate_in_dir with ⟨f, hf_dir, hf2, hrate⟩
+  have hf_ne : f ≠ 0 := fun h0 ↦ hf2 (by rw [h0, zero_pow (by norm_num)])
+  have hr1 : B.branchingRate f 1 = 0 := by
+    rw [branchingRate, B.survivalRatio_one hf_ne, Real.log_one, neg_zero]
+  refine ⟨f, hf_dir, hf2, ?_⟩
+  rw [causalFocusingDefect, hr1, add_zero, sub_zero]
+  exact hrate
+
+theorem horizonVolume_nonneg (k j : ℕ) : 0 ≤ B.horizonVolume k j := by
+  have h := B.horizonVolume_mono k (Nat.zero_le j)
   rwa [B.horizonVolume_zero] at h
 
-theorem horizonVolume_le_one (k : ℕ) : B.horizonVolume k ≤ 1 := by
-  by_cases hk : k ≤ B.causalDepth
-  · calc
-      B.horizonVolume k ≤ B.horizonVolume B.causalDepth := B.horizonVolume_mono hk
-      _ = 1 := B.horizonVolume_causalDepth
-  · have hge : B.causalDepth ≤ k := by omega
-    have hconst : ∀ m : ℕ, B.causalDepth ≤ m → B.horizonVolume m = 1 := by
-      intro m
-      induction m with
-      | zero =>
-        intro hm
-        have hpos : 0 < B.causalDepth :=
-          Nat.pos_of_ne_zero fun h0 ↦
-            (one_ne_zero : (1 : B.Alg) ≠ 0) (by simpa [h0] using B.fwd_pow_causalDepth)
-        omega
-      | succ m ih =>
-        intro hm
-        by_cases hlt : B.causalDepth ≤ m
-        · rw [B.horizonVolume_succ, ih hlt]
-          have h0 : B.pastLayerProj m = 0 := by
-            rw [pastLayerProj, B.sourceProj_eq_zero_of_causalDepth_le hlt,
-              B.sourceProj_eq_zero_of_causalDepth_le (by omega), sub_zero]
-          simp [h0]
-        · have heq : m + 1 = B.causalDepth := by omega
-          rw [heq, B.horizonVolume_causalDepth]
-    exact le_of_eq (hconst k hge)
+theorem horizonVolume_le_one (k j : ℕ) : B.horizonVolume k j ≤ 1 :=
+  B.vacuum_proj_re_le_one (B.isProjection_dyadicRegionProj k (Finset.range j))
 
-/-- The causal volume of a foliation slab `[j, k)` equals the tracial measure of the slab projection
-`B.pastRegionProj (Finset.Ico j k)`. -/
-theorem horizonVolume_sub_eq_tracial_pastRegionProj {j k : ℕ} (hjk : j ≤ k) :
-    B.horizonVolume k - B.horizonVolume j = (B.tracial (B.pastRegionProj (Finset.Ico j k))).re := by
-  have hhv : ∀ m : ℕ, B.horizonVolume m = (B.tracial (B.pastRegionProj (Finset.range m))).re := by
-    intro m
-    induction m with
-    | zero => simp [pastRegionProj_empty]
-    | succ m ih =>
-      rw [B.horizonVolume_succ, ih, Finset.range_add_one]
-      have hnot : m ∉ Finset.range m := Finset.notMem_range_self
-      simp only [pastRegionProj]
-      rw [Finset.sum_insert hnot, map_add, Complex.add_re, add_comm]
-  rw [hhv k, hhv j]
-  have hdisj : Disjoint (Finset.range j) (Finset.Ico j k) := by
+/-- The causal volume of a dyadic slab `[j, l)` at scale `k` equals the vacuum measure of the slab
+projection `B.dyadicRegionProj k (Finset.Ico j l)`. -/
+theorem horizonVolume_sub_eq_vacuum_dyadicRegionProj (k : ℕ) {j l : ℕ} (hjl : j ≤ l) :
+    B.horizonVolume k l - B.horizonVolume k j =
+      (B.vacuum (B.dyadicRegionProj k (Finset.Ico j l))).re := by
+  have hdisj : Disjoint (Finset.range j ∩ Finset.range (2 ^ k))
+      (Finset.Ico j l ∩ Finset.range (2 ^ k)) := by
     rw [Finset.disjoint_left]
     intro a ha hb
-    have h1 := Finset.mem_range.mp ha
-    have h2 := (Finset.mem_Ico.mp hb).1
+    have h1 := Finset.mem_range.mp (Finset.mem_inter.mp ha).1
+    have h2 := (Finset.mem_Ico.mp (Finset.mem_inter.mp hb).1).1
     omega
-  have hunion : Finset.range k = Finset.range j ∪ Finset.Ico j k := by
+  have hunion : Finset.range l ∩ Finset.range (2 ^ k) =
+      (Finset.range j ∩ Finset.range (2 ^ k)) ∪ (Finset.Ico j l ∩ Finset.range (2 ^ k)) := by
     ext a
-    simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]
+    simp only [Finset.mem_inter, Finset.mem_range, Finset.mem_union, Finset.mem_Ico]
     omega
-  rw [hunion, pastRegionProj, Finset.sum_union hdisj, map_add, Complex.add_re]
-  change (B.tracial (B.pastRegionProj (Finset.range j))).re +
-      (B.tracial (B.pastRegionProj (Finset.Ico j k))).re -
-      (B.tracial (B.pastRegionProj (Finset.range j))).re = _
+  have hadd : B.dyadicRegionProj k (Finset.range l) =
+      B.dyadicRegionProj k (Finset.range j) + B.dyadicRegionProj k (Finset.Ico j l) := by
+    unfold dyadicRegionProj
+    rw [hunion, Finset.sum_union hdisj]
+  unfold horizonVolume
+  rw [hadd, map_add, Complex.add_re]
   ring
 
-/-- Every normalized self-adjoint state `ρ` supported inside a non-zero horizon projection `P`
-satisfies `1 ≤ (B.tracial P).re * B.purity ρ`. -/
-theorem one_le_tracial_mul_purity_of_supported {P ρ : B.Alg}
-    (hP : IsProjection P) (hP0 : P ≠ 0) (hρ_sa : IsSelfAdjoint ρ)
-    (hρ_tr : B.tracial ρ = 1) (hsupp : P * ρ = ρ) :
-    1 ≤ (B.tracial P).re * B.purity ρ := by
-  have hp_pos : 0 < (B.tracial P).re := B.tracial_proj_re_pos hP hP0
-  let p : ℝ := (B.tracial P).re
-  have hP_im : (B.tracial P).im = 0 := by
-    have hnn : (0 : ℂ) ≤ B.tracial P := by
-      have hsq : star P * P = P := by rw [hP.2.star_eq, hP.1]
-      rw [← hsq]
-      exact B.tracial.map_nonneg (star_mul_self_nonneg P)
-    exact (Complex.le_def.mp hnn).2.symm
-  have hP_real : B.tracial P = (p : ℂ) := Complex.ext rfl hP_im
-  have hρP : ρ * P = ρ := by
-    have h := congrArg star hsupp
-    simpa [star_mul, hP.2.star_eq, hρ_sa.star_eq] using h
-  let δ : B.Alg := ρ - ((p⁻¹ : ℝ) : ℂ) • P
-  have hδ_sa : IsSelfAdjoint δ := by
-    change star (ρ - ((p⁻¹ : ℝ) : ℂ) • P) = ρ - ((p⁻¹ : ℝ) : ℂ) • P
-    rw [star_sub, star_smul, hρ_sa.star_eq, hP.2.star_eq, Complex.star_def, Complex.conj_ofReal]
-  have hnn : 0 ≤ (B.tracial (star δ * δ)).re :=
-    (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg δ))).1
-  have hcalc : (B.tracial (star δ * δ)).re = B.purity ρ - p⁻¹ := by
-    have hexp : star δ * δ =
-        star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
-          (((p⁻¹ : ℝ) ^ 2 : ℝ) : ℂ) • P := by
-      rw [hδ_sa.star_eq]
-      calc
-        δ * δ = ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • (ρ * P) - ((p⁻¹ : ℝ) : ℂ) • (P * ρ) +
-            (((p⁻¹ : ℝ) : ℂ) * ((p⁻¹ : ℝ) : ℂ)) • (P * P) := by
-          simp only [δ, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_sub, smul_smul]
-          abel
-        _ = star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
-            (((p⁻¹ : ℝ) ^ 2 : ℝ) : ℂ) • P := by
-          rw [hρ_sa.star_eq, hρP, hsupp, hP.1, ← Complex.ofReal_mul, sq]
-    rw [hexp, map_add, map_sub, map_sub, map_smul, map_smul, hρ_tr, hP_real]
-    simp only [smul_eq_mul, mul_one, ← Complex.ofReal_mul]
-    simp only [Complex.add_re, Complex.sub_re, Complex.ofReal_re]
-    change B.purity ρ - p⁻¹ - p⁻¹ + p⁻¹ ^ 2 * p = B.purity ρ - p⁻¹
-    have hp_ne : p ≠ 0 := hp_pos.ne'
-    field_simp
-    ring
-  rw [hcalc] at hnn
-  have hinv : p⁻¹ ≤ B.purity ρ := sub_nonneg.mp hnn
-  have hmul := mul_le_mul_of_nonneg_left hinv hp_pos.le
-  rwa [mul_inv_cancel₀ hp_pos.ne'] at hmul
+/-- Vacuum weight of a dyadic region projection is strictly positive whenever `I` meets
+`Finset.range (2 ^ k)`. -/
+theorem vacuum_dyadicRegionProj_re_pos (k : ℕ) {I : Finset ℕ}
+    (hne : (I ∩ Finset.range (2 ^ k)).Nonempty) :
+    0 < (B.vacuum (B.dyadicRegionProj k I)).re := by
+  rw [B.vacuum_dyadicRegionProj]
+  have hcast : ((I ∩ Finset.range (2 ^ k)).card : ℂ) * ((2 : ℂ) ^ k)⁻¹ =
+      ((((I ∩ Finset.range (2 ^ k)).card : ℝ) / ((2 : ℝ) ^ k) : ℝ) : ℂ) := by
+    push_cast
+    rw [div_eq_mul_inv]
+  rw [hcast, Complex.ofReal_re]
+  exact div_pos (Nat.cast_pos.mpr hne.card_pos) (by positivity)
 
-/-- Equality in the holographic horizon bound holds if and only if `ρ` is the uniform horizon state
-`(B.tracial P).re⁻¹ • P`. -/
-theorem tracial_mul_purity_eq_one_iff_of_supported {P ρ : B.Alg}
-    (hP : IsProjection P) (hP0 : P ≠ 0) (hρ_sa : IsSelfAdjoint ρ)
-    (hρ_tr : B.tracial ρ = 1) (hsupp : P * ρ = ρ) :
-    (B.tracial P).re * B.purity ρ = 1 ↔ ρ = (((B.tracial P).re⁻¹ : ℝ) : ℂ) • P := by
-  have hp_pos : 0 < (B.tracial P).re := B.tracial_proj_re_pos hP hP0
-  let p : ℝ := (B.tracial P).re
-  have hP_im : (B.tracial P).im = 0 := by
-    have hnn : (0 : ℂ) ≤ B.tracial P := by
+private theorem hsDistSq_uniform_horizon_eq {P ρ : B.Alg}
+    (hP : IsProjection P) (hP_pos : 0 < (B.vacuum P).re) (hρ_sa : IsSelfAdjoint ρ)
+    (hρ_vac : B.vacuum ρ = 1) (hsupp : P * ρ = ρ) :
+    B.hsDistSq ρ ((((B.vacuum P).re⁻¹ : ℝ) : ℂ) • P) =
+      B.purity ρ - (B.vacuum P).re⁻¹ := by
+  let p : ℝ := (B.vacuum P).re
+  have hP_im : (B.vacuum P).im = 0 := by
+    have hnn : (0 : ℂ) ≤ B.vacuum P := by
       have hsq : star P * P = P := by rw [hP.2.star_eq, hP.1]
       rw [← hsq]
-      exact B.tracial.map_nonneg (star_mul_self_nonneg P)
+      exact B.vacuum_nonneg (star_mul_self_nonneg P)
     exact (Complex.le_def.mp hnn).2.symm
-  have hP_real : B.tracial P = (p : ℂ) := Complex.ext rfl hP_im
+  have hP_real : B.vacuum P = (p : ℂ) := Complex.ext rfl hP_im
   have hρP : ρ * P = ρ := by
     have h := congrArg star hsupp
     simpa [star_mul, hP.2.star_eq, hρ_sa.star_eq] using h
@@ -520,52 +473,65 @@ theorem tracial_mul_purity_eq_one_iff_of_supported {P ρ : B.Alg}
   have hδ_sa : IsSelfAdjoint δ := by
     change star (ρ - ((p⁻¹ : ℝ) : ℂ) • P) = ρ - ((p⁻¹ : ℝ) : ℂ) • P
     rw [star_sub, star_smul, hρ_sa.star_eq, hP.2.star_eq, Complex.star_def, Complex.conj_ofReal]
-  have hcalc : (B.tracial (star δ * δ)).re = B.purity ρ - p⁻¹ := by
-    have hexp : star δ * δ =
-        star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
+  have hexp : star δ * δ =
+      star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
+        (((p⁻¹ : ℝ) ^ 2 : ℝ) : ℂ) • P := by
+    rw [hδ_sa.star_eq]
+    calc
+      δ * δ = ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • (ρ * P) - ((p⁻¹ : ℝ) : ℂ) • (P * ρ) +
+          (((p⁻¹ : ℝ) : ℂ) * ((p⁻¹ : ℝ) : ℂ)) • (P * P) := by
+        simp only [δ, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_sub, smul_smul]
+        abel
+      _ = star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
           (((p⁻¹ : ℝ) ^ 2 : ℝ) : ℂ) • P := by
-      rw [hδ_sa.star_eq]
-      calc
-        δ * δ = ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • (ρ * P) - ((p⁻¹ : ℝ) : ℂ) • (P * ρ) +
-            (((p⁻¹ : ℝ) : ℂ) * ((p⁻¹ : ℝ) : ℂ)) • (P * P) := by
-          simp only [δ, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_sub, smul_smul]
-          abel
-        _ = star ρ * ρ - ((p⁻¹ : ℝ) : ℂ) • ρ - ((p⁻¹ : ℝ) : ℂ) • ρ +
-            (((p⁻¹ : ℝ) ^ 2 : ℝ) : ℂ) • P := by
-          rw [hρ_sa.star_eq, hρP, hsupp, hP.1, ← Complex.ofReal_mul, sq]
-    rw [hexp, map_add, map_sub, map_sub, map_smul, map_smul, hρ_tr, hP_real]
-    simp only [smul_eq_mul, mul_one, ← Complex.ofReal_mul]
-    simp only [Complex.add_re, Complex.sub_re, Complex.ofReal_re]
-    change B.purity ρ - p⁻¹ - p⁻¹ + p⁻¹ ^ 2 * p = B.purity ρ - p⁻¹
-    have hp_ne : p ≠ 0 := hp_pos.ne'
-    field_simp
-    ring
+        rw [hρ_sa.star_eq, hρP, hsupp, hP.1, ← Complex.ofReal_mul, sq]
+  change (B.vacuum (star δ * δ)).re = B.purity ρ - p⁻¹
+  rw [hexp, map_add, map_sub, map_sub, map_smul, map_smul, hρ_vac, hP_real]
+  simp only [smul_eq_mul, mul_one, ← Complex.ofReal_mul]
+  simp only [Complex.add_re, Complex.sub_re, Complex.ofReal_re]
+  change B.purity ρ - p⁻¹ - p⁻¹ + p⁻¹ ^ 2 * p = B.purity ρ - p⁻¹
+  have hp_ne : p ≠ 0 := hP_pos.ne'
+  field_simp
+  ring
+
+/-- Every normalized self-adjoint state `ρ` supported inside a projection `P` with positive vacuum
+weight satisfies the holographic horizon capacity bound `1 ≤ (B.vacuum P).re * B.purity ρ`. -/
+theorem one_le_vacuum_mul_purity_of_supported {P ρ : B.Alg}
+    (hP : IsProjection P) (hP_pos : 0 < (B.vacuum P).re) (hρ_sa : IsSelfAdjoint ρ)
+    (hρ_vac : B.vacuum ρ = 1) (hsupp : P * ρ = ρ) :
+    1 ≤ (B.vacuum P).re * B.purity ρ := by
+  have hnn : 0 ≤ B.hsDistSq ρ ((((B.vacuum P).re⁻¹ : ℝ) : ℂ) • P) := B.hsDistSq_nonneg _ _
+  rw [B.hsDistSq_uniform_horizon_eq hP hP_pos hρ_sa hρ_vac hsupp] at hnn
+  have hinv : (B.vacuum P).re⁻¹ ≤ B.purity ρ := sub_nonneg.mp hnn
+  have hmul := mul_le_mul_of_nonneg_left hinv hP_pos.le
+  rwa [mul_inv_cancel₀ hP_pos.ne'] at hmul
+
+/-- Equality in the holographic horizon capacity bound holds if and only if `ρ` has zero
+Hilbert–Schmidt distance from the uniform horizon state `(B.vacuum P).re⁻¹ • P`. -/
+theorem vacuum_mul_purity_eq_one_iff_hsDistSq_zero {P ρ : B.Alg}
+    (hP : IsProjection P) (hP_pos : 0 < (B.vacuum P).re) (hρ_sa : IsSelfAdjoint ρ)
+    (hρ_vac : B.vacuum ρ = 1) (hsupp : P * ρ = ρ) :
+    (B.vacuum P).re * B.purity ρ = 1 ↔
+      B.hsDistSq ρ ((((B.vacuum P).re⁻¹ : ℝ) : ℂ) • P) = 0 := by
+  rw [B.hsDistSq_uniform_horizon_eq hP hP_pos hρ_sa hρ_vac hsupp]
+  have hp_ne : (B.vacuum P).re ≠ 0 := hP_pos.ne'
   constructor
   · intro heq
-    have hre0 : (B.tracial (star δ * δ)).re = 0 := by
-      rw [hcalc]
-      have hp_ne : p ≠ 0 := hp_pos.ne'
-      have hpur : B.purity ρ = p⁻¹ := by
-        calc
-          B.purity ρ = p⁻¹ * (p * B.purity ρ) := by rw [← mul_assoc, inv_mul_cancel₀ hp_ne, one_mul]
-          _ = p⁻¹ := by rw [heq, mul_one]
-      rw [hpur, sub_self]
-    have him0 : (B.tracial (star δ * δ)).im = 0 :=
-      (Complex.le_def.mp (B.tracial.map_nonneg (star_mul_self_nonneg δ))).2.symm
-    have hδ0 : δ = 0 := B.tracial_faithful δ (Complex.ext hre0 him0)
-    exact sub_eq_zero.mp hδ0
-  · intro hρ_eq
-    have hδ0 : δ = 0 := sub_eq_zero.mpr hρ_eq
-    have h0 : B.purity ρ - p⁻¹ = 0 := by
-      rw [← hcalc, hδ0, mul_zero, map_zero, Complex.zero_re]
-    have hpur : B.purity ρ = p⁻¹ := sub_eq_zero.mp h0
-    rw [hpur, mul_inv_cancel₀ hp_pos.ne']
+    have hpur : B.purity ρ = (B.vacuum P).re⁻¹ := by
+      calc
+        B.purity ρ = (B.vacuum P).re⁻¹ * ((B.vacuum P).re * B.purity ρ) := by
+          rw [← mul_assoc, inv_mul_cancel₀ hp_ne, one_mul]
+        _ = (B.vacuum P).re⁻¹ := by rw [heq, mul_one]
+    rw [hpur, sub_self]
+  · intro h0
+    have hpur : B.purity ρ = (B.vacuum P).re⁻¹ := sub_eq_zero.mp h0
+    rw [hpur, mul_inv_cancel₀ hp_ne]
 
 /-- Quadratic expansion of `B.purity` along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
 theorem purity_perturb_eq {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀) (hδ : IsSelfAdjoint δρ)
     (t : ℝ) :
     B.purity (ρ₀ + (t : ℂ) • δρ) =
-      B.purity ρ₀ + (2 * (B.tracial (ρ₀ * δρ)).re) * t + B.purity δρ * t ^ 2 := by
+      B.purity ρ₀ + (2 * (B.vacuum (ρ₀ * δρ)).re) * t + B.purity δρ * t ^ 2 := by
   have hsa : IsSelfAdjoint (ρ₀ + (t : ℂ) • δρ) := by
     change star (ρ₀ + (t : ℂ) • δρ) = ρ₀ + (t : ℂ) • δρ
     rw [star_add, star_smul, h0.star_eq, hδ.star_eq, Complex.star_def, Complex.conj_ofReal]
@@ -582,74 +548,52 @@ theorem purity_perturb_eq {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀) (hδ :
       _ = ρ₀ * ρ₀ + (t : ℂ) • (ρ₀ * δρ) + (t : ℂ) • (δρ * ρ₀) +
           ((t ^ 2 : ℝ) : ℂ) • (δρ * δρ) := by
           rw [← Complex.ofReal_mul, sq]
-  change (B.tracial (star (ρ₀ + (t : ℂ) • δρ) * (ρ₀ + (t : ℂ) • δρ))).re = _
+  have hcross_re : (B.vacuum (δρ * ρ₀)).re = (B.vacuum (ρ₀ * δρ)).re := by
+    have hst : star (ρ₀ * δρ) = δρ * ρ₀ := by rw [star_mul, h0.star_eq, hδ.star_eq]
+    rw [← hst, B.vacuum_star, Complex.star_def, Complex.conj_re]
+  change (B.vacuum (star (ρ₀ + (t : ℂ) • δρ) * (ρ₀ + (t : ℂ) • δρ))).re = _
   rw [hmul, map_add, map_add, map_add]
   simp only [map_smul, smul_eq_mul]
-  rw [B.tracial_mul_comm δρ ρ₀]
   simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
-    sub_zero]
-  change B.purity ρ₀ + t * (B.tracial (ρ₀ * δρ)).re + t * (B.tracial (ρ₀ * δρ)).re +
+    sub_zero, hcross_re]
+  change B.purity ρ₀ + t * (B.vacuum (ρ₀ * δρ)).re + t * (B.vacuum (ρ₀ * δρ)).re +
       t ^ 2 * B.purity δρ = _
   ring
 
-/-- Linearized First Law of purity / quadratic entropy along any self-adjoint perturbation
-`ρ₀ + t • δρ`. -/
+/-- Linearized first law of purity along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
 theorem hasDerivAt_purity_perturb {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀) (hδ : IsSelfAdjoint δρ) :
     HasDerivAt (fun t : ℝ ↦ B.purity (ρ₀ + (t : ℂ) • δρ))
-      (2 * (B.tracial (ρ₀ * δρ)).re) 0 := by
+      (2 * (B.vacuum (ρ₀ * δρ)).re) 0 := by
   have hfun : (fun t : ℝ ↦ B.purity (ρ₀ + (t : ℂ) • δρ)) =
-      fun t : ℝ ↦ B.purity ρ₀ + (2 * (B.tracial (ρ₀ * δρ)).re) * t + B.purity δρ * t ^ 2 := by
+      fun t : ℝ ↦ B.purity ρ₀ + (2 * (B.vacuum (ρ₀ * δρ)).re) * t + B.purity δρ * t ^ 2 := by
     funext t
     exact B.purity_perturb_eq h0 hδ t
   rw [hfun]
-  have hd1 : HasDerivAt (fun t : ℝ ↦ B.purity ρ₀ + (2 * (B.tracial (ρ₀ * δρ)).re) * t)
-      (0 + (2 * (B.tracial (ρ₀ * δρ)).re) * 1) 0 :=
+  have hd1 : HasDerivAt (fun t : ℝ ↦ B.purity ρ₀ + (2 * (B.vacuum (ρ₀ * δρ)).re) * t)
+      (0 + (2 * (B.vacuum (ρ₀ * δρ)).re) * 1) 0 :=
     (hasDerivAt_const (0 : ℝ) (B.purity ρ₀)).add
-      ((hasDerivAt_id (0 : ℝ)).const_mul (2 * (B.tracial (ρ₀ * δρ)).re))
+      ((hasDerivAt_id (0 : ℝ)).const_mul (2 * (B.vacuum (ρ₀ * δρ)).re))
   have hd2 : HasDerivAt (fun t : ℝ ↦ B.purity δρ * t ^ 2)
       (B.purity δρ * (2 * (0 : ℝ) ^ (2 - 1))) 0 :=
     (hasDerivAt_pow 2 (0 : ℝ)).const_mul (B.purity δρ)
   convert hd1.add hd2 using 1
   ring
 
-/-- At the `β = 1` KMS state `B.propagatorDensity`, the first-order purity variation equals
-twice the KMS expectation value of the perturbation `δρ`. -/
-theorem hasDerivAt_purity_propagatorDensity {δρ : B.Alg} (hδ : IsSelfAdjoint δρ) :
-    HasDerivAt (fun t : ℝ ↦ B.purity (B.propagatorDensity + (t : ℂ) • δρ))
-      (2 * (B.propagatorState δρ).re) 0 := by
-  rw [B.propagatorState_apply]
-  exact B.hasDerivAt_purity_perturb B.isSelfAdjoint_propagatorDensity hδ
-
-/-- At the maximally mixed tracial state `1`, every traceless self-adjoint perturbation has zero
-first-order purity variation. -/
-theorem hasDerivAt_purity_vacuum {δρ : B.Alg} (hδ : IsSelfAdjoint δρ)
-    (htr : B.tracial δρ = 0) :
+/-- At the vacuum density `1`, every zero-mean self-adjoint perturbation has zero first-order purity
+variation. -/
+theorem hasDerivAt_purity_vacuum {δρ : B.Alg} (hδ : IsSelfAdjoint δρ) (hvac : B.vacuum δρ = 0) :
     HasDerivAt (fun t : ℝ ↦ B.purity (1 + (t : ℂ) • δρ)) 0 0 := by
   have h := B.hasDerivAt_purity_perturb (star_one (B.Alg)) hδ
-  simpa [one_mul, htr] using h
+  simpa [one_mul, hvac] using h
 
-/-- Along the canonical traceless perturbation `B.propagatorDensity - 1`, the first-order modular
-variation is strictly positive if and only if `B.Alg` is non-commutative. -/
-theorem propagatorState_arrow_perturbation_pos_iff :
-    0 < (B.propagatorState (B.propagatorDensity - 1)).re ↔ ∃ x y : B.Alg, ¬ Commute x y := by
-  have hval : (B.propagatorState (B.propagatorDensity - 1)).re = B.causalAsymmetry := by
-    rw [B.propagatorState_apply, mul_sub, mul_one, map_sub, B.tracial_propagatorDensity,
-      Complex.sub_re, Complex.one_re]
-    have hsq : star B.propagatorDensity * B.propagatorDensity =
-        B.propagatorDensity * B.propagatorDensity := by
-      rw [B.isSelfAdjoint_propagatorDensity.star_eq]
-    rw [causalAsymmetry, purity, hsq]
-  rw [hval]
-  exact B.arrow_of_time_asymmetry_iff
-
-/-- `B.purity` has zero time derivative along every Schrödinger evolution
+/-- `B.purity` has zero time derivative along every core Schrödinger evolution
 `B.schrodingerEvol H t ρ`. -/
-theorem hasDerivAt_purity_schrodingerEvol {H : B.Alg} (hH : IsSelfAdjoint H)
-    (ρ : B.Alg) (t : ℝ) :
+theorem hasDerivAt_purity_schrodingerEvol {H : B.Alg} (hH_core : H ∈ B.dyadicCore)
+    (hH : IsSelfAdjoint H) (ρ : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ B.purity (B.schrodingerEvol H s ρ)) 0 t := by
   have hconst : (fun s : ℝ ↦ B.purity (B.schrodingerEvol H s ρ)) = fun _ ↦ B.purity ρ := by
     funext s
-    exact B.purity_schrodingerEvol hH s ρ
+    exact B.purity_schrodingerEvol hH_core hH s ρ
   rw [hconst]
   exact hasDerivAt_const t (B.purity ρ)
 
