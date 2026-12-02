@@ -20,13 +20,11 @@ public import BoundedSystem.TrivialModel
 public import BoundedSystem.ChainModels
 public import BoundedSystem.AxiomNecessity
 public import BoundedSystem.QuantumMixingModel
-public import BoundedSystem.BranchMixingModels
 public import BoundedSystem.CausalGrowth
 public import BoundedSystem.QuantumUncertainty
 public import BoundedSystem.SpectralSymmetry
 public import BoundedSystem.SymmetricDiamondModel
 public import BoundedSystem.TracialUniqueness
-public import BoundedSystem.DelayedDiamondModels
 public import BoundedSystem.ContinuumLimit
 public import BoundedSystem.QuantumMechanics
 public import BoundedSystem.QuantumFieldTheory

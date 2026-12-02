@@ -26,8 +26,8 @@ field theory inside any `BoundedSystem` `B`:
   insertions obey Furry-type odd-correlator vanishing.
 - On `chainModel (n + 1)`, the 2-point propagator susceptibility converges as `n → ∞` to the free
   pole `(1 - ‖z‖ ^ 2)⁻¹` for `‖z‖ < 1` while diverging linearly as `(n + 2) / 2 → ∞` at the critical
-  point `z = 1`; on `branchingMixingModel`, bulk quantum branching shifts the pole out to
-  `(Real.sin θ)⁻¹ > 1`, uniformly bounding the propagator across all causal depths even at `z = 1`.
+  point `z = 1`; in any `BoundedSystem` or sequence with positive branching density `ρ`, the 2-point
+  susceptibility stays uniformly bounded up to radius `Real.exp (ρ / 2)` (including `‖z‖ = 1`).
 -/
 
 @[expose] public section
@@ -845,60 +845,73 @@ theorem chainModel_propagator_susceptibility_tendsto {z : ℂ} (hz : ‖z‖ < 1
       simpa using hinv.mul_const (((1 - r) ^ 2)⁻¹)
   simpa [r] using hmain.sub herr
 
-/-- On `branchingMixingModel`, bulk quantum branching (`0 < θ < π / 2`) shifts the propagator
-convergence radius out to `(Real.sin θ)⁻¹ > 1`, uniformly bounding `‖fwdPropagator z‖` across all
-causal depths `m : ℕ` (including at `z = 1`). -/
-theorem branchingMixingModel_propagator_mass_gap_bound (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) {z : ℂ} (hz : ‖z‖ * Real.sin θ < 1) (m : ℕ) :
-    ‖(branchingMixingModel (m + 1) (by omega) θ hθ).fwdPropagator z‖ ≤
-      1 + ‖z‖ * (1 - ‖z‖ * Real.sin θ)⁻¹ := by
-  let B_m := branchingMixingModel (m + 1) (by omega) θ hθ
-  have hs_pos : 0 < Real.sin θ := Real.sin_pos_of_pos_of_lt_pi hθ.1 (by linarith [Real.pi_pos])
-  have hdepth : B_m.causalDepth = m + 3 :=
-    branchingMixingModel_causalDepth (m + 1) (by omega) θ hθ
-  have hn_le : ‖B_m.fwdPropagator z‖ ≤
-      ∑ k ∈ Finset.range B_m.causalDepth, ‖z‖ ^ k * ‖B_m.fwd ^ k‖ :=
-    B_m.norm_fwdPropagator_le z
-  rw [hdepth, Finset.sum_range_succ' _ (m + 2)] at hn_le
-  have h0 : ‖z‖ ^ 0 * ‖B_m.fwd ^ 0‖ = 1 := by
-    have h1 : B_m.fwd ^ 0 = 1 := pow_zero _
-    have hn1 : ‖(1 : B_m.Alg)‖ = 1 := norm_one
-    rw [pow_zero, h1, hn1, mul_one]
-  have hterm : ∀ k ∈ Finset.range (m + 2),
-      ‖z‖ ^ (k + 1) * ‖B_m.fwd ^ (k + 1)‖ = ‖z‖ * (‖z‖ * Real.sin θ) ^ k := by
-    intro k hk
-    have hk_le : k ≤ m + 1 := Nat.le_of_lt_succ (Finset.mem_range.mp hk)
-    have hnk : ‖B_m.fwd ^ (k + 1)‖ = Real.sin θ ^ k :=
-      (norm_branchingOp_pow_succ (m := m + 1) (by omega) hs_pos hk_le :
-        ‖branchingOp (m + 1) (by omega) θ ^ (k + 1)‖ = Real.sin θ ^ k)
-    rw [hnk, pow_succ', mul_assoc, ← mul_pow]
-  rw [h0, Finset.sum_congr rfl hterm, ← Finset.mul_sum, add_comm] at hn_le
-  let q : ℝ := ‖z‖ * Real.sin θ
-  have hq0 : 0 ≤ q := mul_nonneg (norm_nonneg z) hs_pos.le
-  have h1mq : 0 < 1 - q := sub_pos.mpr hz
-  have hgeom : ∑ k ∈ Finset.range (m + 2), q ^ k ≤ (1 - q)⁻¹ := by
-    have hg : (1 - q) * ∑ k ∈ Finset.range (m + 2), q ^ k = 1 - q ^ (m + 2) := by
-      have h := mul_neg_geom_sum q (m + 2)
-      linarith
-    have hqm : 0 ≤ q ^ (m + 2) := pow_nonneg hq0 (m + 2)
-    have hle1 : (1 - q) * ∑ k ∈ Finset.range (m + 2), q ^ k ≤ 1 := by linarith
-    have hmul := mul_le_mul_of_nonneg_left hle1 (inv_nonneg.mpr h1mq.le)
-    rwa [← mul_assoc, inv_mul_cancel₀ h1mq.ne', one_mul, mul_one] at hmul
+/-- A branching rate `B.branchingRate m` at an active step `0 < m < B.causalDepth` bounds the
+2-point propagator susceptibility on the disk
+`‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * m))` independently of causal depth. -/
+theorem tracial_propagator_susceptibility_le_of_branchingRate
+    {m : ℕ} (hm : 0 < m) (hmd : m < B.causalDepth) {z : ℂ}
+    (hz : ‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * (m : ℝ)))) :
+    (B.tracial (star (B.fwdPropagator z) * B.fwdPropagator z)).re ≤
+      ((∑ r ∈ Finset.range m, (‖z‖ * ‖B.fwd‖) ^ r) *
+        (1 - (‖z‖ * ‖B.fwd‖) ^ m * Real.exp (-B.branchingRate m / 2))⁻¹) ^ 2 := by
   calc
-    ‖B_m.fwdPropagator z‖ ≤ 1 + ‖z‖ * ∑ k ∈ Finset.range (m + 2), q ^ k := hn_le
-    _ ≤ 1 + ‖z‖ * (1 - q)⁻¹ :=
-      add_le_add_right (mul_le_mul_of_nonneg_left hgeom (norm_nonneg z)) 1
+    (B.tracial (star (B.fwdPropagator z) * B.fwdPropagator z)).re
+      = B.purity (B.fwdPropagator z) := rfl
+    _ ≤ ‖B.fwdPropagator z‖ ^ 2 := B.purity_le_norm_sq (B.fwdPropagator z)
+    _ ≤ ((∑ r ∈ Finset.range m, (‖z‖ * ‖B.fwd‖) ^ r) *
+          (1 - (‖z‖ * ‖B.fwd‖) ^ m * Real.exp (-B.branchingRate m / 2))⁻¹) ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg _) (B.norm_fwdPropagator_le_of_branchingRate hm hmd hz) 2
 
-/-- At the critical coupling `z = 1` where `chainModel` diverges, `branchingMixingModel` remains
-uniformly bounded across all causal depths by `1 + (1 - Real.sin θ)⁻¹`. -/
-theorem branchingMixingModel_critical_propagator_bounded (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) (m : ℕ) :
-    ‖(branchingMixingModel (m + 1) (by omega) θ hθ).fwdPropagator 1‖ ≤
-      1 + (1 - Real.sin θ)⁻¹ := by
-  have hs_lt : Real.sin θ < 1 := by
-    rw [← Real.sin_pi_div_two]
-    exact Real.sin_lt_sin_of_lt_of_le_pi_div_two (by linarith [Real.pi_pos, hθ.1]) (le_refl _) hθ.2
-  have hz : ‖(1 : ℂ)‖ * Real.sin θ < 1 := by simpa using hs_lt
-  simpa using branchingMixingModel_propagator_mass_gap_bound θ hθ hz m
+/-- Any strictly positive branching rate `0 < B.branchingRate m` at an active step `0 < m` bounds
+the 2-point propagator susceptibility at the critical coupling `‖z‖ * ‖B.fwd‖ = 1` independently of
+causal depth. -/
+theorem tracial_propagator_susceptibility_critical_le_of_branchingRate_pos
+    {m : ℕ} (hm : 0 < m) (hmd : m < B.causalDepth)
+    (hpos : 0 < B.branchingRate m) {z : ℂ} (hz : ‖z‖ * ‖B.fwd‖ = 1) :
+    (B.tracial (star (B.fwdPropagator z) * B.fwdPropagator z)).re ≤
+      ((m : ℝ) * (1 - Real.exp (-B.branchingRate m / 2))⁻¹) ^ 2 := by
+  calc
+    (B.tracial (star (B.fwdPropagator z) * B.fwdPropagator z)).re
+      = B.purity (B.fwdPropagator z) := rfl
+    _ ≤ ‖B.fwdPropagator z‖ ^ 2 := B.purity_le_norm_sq (B.fwdPropagator z)
+    _ ≤ ((m : ℝ) * (1 - Real.exp (-B.branchingRate m / 2))⁻¹) ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg _)
+          (B.norm_fwdPropagator_critical_le_of_branchingRate_pos hm hmd hpos hz) 2
+
+omit B in
+/-- Along any sequence of bounded systems with diverging causal depth and Fekete branching density
+`ρ`, the 2-point propagator susceptibility stays eventually uniformly bounded on every disk
+`‖z‖ < Real.exp (ρ / 2)`. -/
+theorem exists_eventually_susceptibility_le_of_fekete (S : ℕ → BoundedSystem.{u})
+    {β : ℕ → ℝ} {ρ : ℝ}
+    (hdepth : Tendsto (fun n ↦ (S n).causalDepth) atTop atTop)
+    (hβ : ∀ k, Tendsto (fun n ↦ (S n).branchingRate k) atTop (nhds (β k)))
+    (hρ : Tendsto (fun k : ℕ ↦ β k / (k : ℝ)) atTop (nhds ρ))
+    {z : ℂ} (hz : ‖z‖ < Real.exp (ρ / 2)) :
+    ∃ C : ℝ, ∀ᶠ n in atTop,
+      ((S n).tracial (star ((S n).normFwdPropagator z) * (S n).normFwdPropagator z)).re ≤ C := by
+  rcases exists_eventually_norm_fwdPropagator_le_of_fekete S hdepth hβ hρ hz with ⟨M, hM⟩
+  refine ⟨M ^ 2, ?_⟩
+  filter_upwards [hM] with n hn
+  calc
+    ((S n).tracial (star ((S n).normFwdPropagator z) * (S n).normFwdPropagator z)).re
+      = (S n).purity ((S n).normFwdPropagator z) := rfl
+    _ ≤ ‖(S n).normFwdPropagator z‖ ^ 2 := (S n).purity_le_norm_sq _
+    _ ≤ M ^ 2 := pow_le_pow_left₀ (norm_nonneg _) hn 2
+
+omit B in
+/-- Whenever the continuum Fekete branching density `ρ` is strictly positive, the 2-point propagator
+susceptibility stays eventually uniformly bounded at the critical coupling `‖z‖ = 1` where
+`chainModel` diverges. -/
+theorem exists_eventually_critical_susceptibility_le_of_fekete_pos (S : ℕ → BoundedSystem.{u})
+    {β : ℕ → ℝ} {ρ : ℝ}
+    (hdepth : Tendsto (fun n ↦ (S n).causalDepth) atTop atTop)
+    (hβ : ∀ k, Tendsto (fun n ↦ (S n).branchingRate k) atTop (nhds (β k)))
+    (hρ : Tendsto (fun k : ℕ ↦ β k / (k : ℝ)) atTop (nhds ρ))
+    (hρ_pos : 0 < ρ) {z : ℂ} (hz : ‖z‖ = 1) :
+    ∃ C : ℝ, ∀ᶠ n in atTop,
+      ((S n).tracial (star ((S n).normFwdPropagator z) * (S n).normFwdPropagator z)).re ≤ C :=
+  exists_eventually_susceptibility_le_of_fekete S hdepth hβ hρ
+    (by rw [hz]; exact Real.one_lt_exp_iff.mpr (by linarith))
 
 end BoundedSystem

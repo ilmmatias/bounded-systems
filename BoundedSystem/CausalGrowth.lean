@@ -3,7 +3,6 @@ module
 public import BoundedSystem.Foliation
 public import BoundedSystem.LocalNet
 public import BoundedSystem.ChainModels
-public import BoundedSystem.BranchMixingModels
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
@@ -20,8 +19,8 @@ This module derives the causal growth and branching mechanism of a `BoundedSyste
 - Multi-step survival ratio `B.survivalRatio k = ‖B.fwd ^ k‖ ^ 2 / ‖B.fwd‖ ^ (2 * k) ∈ [0, 1]`
   (submultiplicative `σ_{j+k} ≤ σ_j * σ_k`) and intrinsic branching-rate functional
   `B.branchingRate k = -Real.log (B.survivalRatio k)` (non-negative and superadditive for
-  `j + k < B.causalDepth`), evaluated explicitly on `chainModel` (`σ_k = 1`, rate `0`) and
-  `branchingMixingModel` (`σ_{k+1} = (sin θ)^(2k)`, constant rate `-2 * k * log (sin θ)`).
+  `j + k < B.causalDepth`), evaluated explicitly on `chainModel` (`σ_k = 1`, rate `0`), together
+  with the finite-depth Fekete lower bound and depth-independent propagator mass-gap bounds.
 -/
 
 @[expose] public section
@@ -429,39 +428,150 @@ theorem chainModel_branchingRate {n k : ℕ} [NeZero n] (hk : k < n) :
     (chainModel n).branchingRate k = 0 := by
   rw [branchingRate, chainModel_survivalRatio hk, Real.log_one, neg_zero]
 
-theorem branchingMixingModel_branchingFraction (m : ℕ) (hm : 1 ≤ m) (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) :
-    (branchingMixingModel m hm θ hθ).branchingFraction = Real.cos θ ^ 2 := by
-  unfold branchingFraction
-  have hs : 0 < Real.sin θ := Real.sin_pos_of_pos_of_lt_pi hθ.1 (by linarith [Real.pi_pos])
-  have hn1 : ‖(branchingMixingModel m hm θ hθ).fwd‖ = 1 :=
-    (by simpa [pow_one] using norm_branchingOp_pow_succ hm hs (Nat.zero_le m) :
-      ‖branchingOp m hm θ‖ = 1)
-  have hn2 : ‖(branchingMixingModel m hm θ hθ).fwd ^ 2‖ = Real.sin θ :=
-    (by simpa [pow_one] using norm_branchingOp_pow_succ hm hs hm :
-      ‖branchingOp m hm θ ^ 2‖ = Real.sin θ)
-  rw [hn1, hn2]
-  have htrig : Real.cos θ ^ 2 + Real.sin θ ^ 2 = 1 := Real.cos_sq_add_sin_sq θ
-  linarith
+/-- Repeated superadditivity of `B.branchingRate` on multiples `q * m < B.causalDepth`. -/
+theorem mul_branchingRate_le {q m : ℕ} (hqm : q * m < B.causalDepth) :
+    (q : ℝ) * B.branchingRate m ≤ B.branchingRate (q * m) := by
+  induction q with
+  | zero => simp
+  | succ q ih =>
+    have hle : q * m ≤ (q + 1) * m := Nat.mul_le_mul_right m (Nat.le_succ q)
+    have hadd : (q + 1) * m = q * m + m := by ring
+    have hsup := B.branchingRate_superadditive (j := q * m) (k := m) (by omega)
+    rw [hadd]
+    push_cast
+    linarith [ih (by omega)]
 
-theorem branchingMixingModel_survivalRatio (m : ℕ) (hm : 1 ≤ m) (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) {k : ℕ} (hk : k ≤ m) :
-    (branchingMixingModel m hm θ hθ).survivalRatio (k + 1) = Real.sin θ ^ (2 * k) := by
-  unfold survivalRatio
-  have hs : 0 < Real.sin θ := Real.sin_pos_of_pos_of_lt_pi hθ.1 (by linarith [Real.pi_pos])
-  have hn1 : ‖(branchingMixingModel m hm θ hθ).fwd‖ = 1 :=
-    (by simpa [pow_one] using norm_branchingOp_pow_succ hm hs (Nat.zero_le m) :
-      ‖branchingOp m hm θ‖ = 1)
-  have hnk : ‖(branchingMixingModel m hm θ hθ).fwd ^ (k + 1)‖ = Real.sin θ ^ k :=
-    (norm_branchingOp_pow_succ hm hs hk : ‖branchingOp m hm θ ^ (k + 1)‖ = Real.sin θ ^ k)
-  rw [hn1, hnk, one_pow, div_one, ← pow_mul, mul_comm]
+/-- Finite-depth Fekete inequality bounding the intensive branching rate `B.branchingRate k / k`
+from below by `(1 - m / k) * (B.branchingRate m / m)` for active steps `0 < k < B.causalDepth`. -/
+theorem branchingRate_div_ge_of_pos {m k : ℕ} (hm : 0 < m) (hk0 : 0 < k)
+    (hk : k < B.causalDepth) :
+    (1 - (m : ℝ) / (k : ℝ)) * (B.branchingRate m / (m : ℝ)) ≤
+      B.branchingRate k / (k : ℝ) := by
+  have hm_pos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
+  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr hk0
+  have hdiv : (k / m) * m + k % m = k := by
+    rw [mul_comm]
+    exact Nat.div_add_mod k m
+  have hqm_lt : (k / m) * m < B.causalDepth := by omega
+  have hsup := B.branchingRate_superadditive (j := (k / m) * m) (k := k % m) (by omega)
+  rw [hdiv] at hsup
+  have hq_le : ((k / m : ℕ) : ℝ) * B.branchingRate m ≤ B.branchingRate k := by
+    linarith [B.mul_branchingRate_le hqm_lt, B.branchingRate_nonneg (k % m)]
+  have hmod_lt : k % m < m := Nat.mod_lt k hm
+  have hkm_nat : k < (k / m) * m + m := by omega
+  have hkm_real : (k : ℝ) - (m : ℝ) ≤ ((k / m : ℕ) : ℝ) * (m : ℝ) := by
+    have hcast : (k : ℝ) < (((k / m) * m + m : ℕ) : ℝ) := Nat.cast_lt.mpr hkm_nat
+    push_cast at hcast
+    linarith
+  have hrate_nn : 0 ≤ B.branchingRate m := B.branchingRate_nonneg m
+  have hmul_le : ((k : ℝ) - (m : ℝ)) * B.branchingRate m ≤
+      (((k / m : ℕ) : ℝ) * (m : ℝ)) * B.branchingRate m :=
+    mul_le_mul_of_nonneg_right hkm_real hrate_nn
+  have hlhs : (1 - (m : ℝ) / (k : ℝ)) * (B.branchingRate m / (m : ℝ)) =
+      ((k : ℝ) - (m : ℝ)) * B.branchingRate m / ((k : ℝ) * (m : ℝ)) := by
+    field_simp [hm_pos.ne', hk_pos.ne']
+  have hmid : (((k / m : ℕ) : ℝ) * (m : ℝ)) * B.branchingRate m / ((k : ℝ) * (m : ℝ)) =
+      ((k / m : ℕ) : ℝ) * B.branchingRate m / (k : ℝ) := by
+    field_simp [hm_pos.ne', hk_pos.ne']
+  calc
+    (1 - (m : ℝ) / (k : ℝ)) * (B.branchingRate m / (m : ℝ))
+      = ((k : ℝ) - (m : ℝ)) * B.branchingRate m / ((k : ℝ) * (m : ℝ)) := hlhs
+    _ ≤ (((k / m : ℕ) : ℝ) * (m : ℝ)) * B.branchingRate m / ((k : ℝ) * (m : ℝ)) :=
+        div_le_div_of_nonneg_right hmul_le (mul_pos hk_pos hm_pos).le
+    _ = ((k / m : ℕ) : ℝ) * B.branchingRate m / (k : ℝ) := hmid
+    _ ≤ B.branchingRate k / (k : ℝ) := div_le_div_of_nonneg_right hq_le hk_pos.le
 
-theorem branchingMixingModel_branchingRate (m : ℕ) (hm : 1 ≤ m) (θ : ℝ)
-    (hθ : 0 < θ ∧ θ < Real.pi / 2) {k : ℕ} (hk : k ≤ m) :
-    (branchingMixingModel m hm θ hθ).branchingRate (k + 1) =
-      -(2 * (k : ℝ) * Real.log (Real.sin θ)) := by
-  rw [branchingRate, branchingMixingModel_survivalRatio m hm θ hθ hk, Real.log_pow]
-  push_cast
-  ring
+/-- Every bounded system has a finite non-negative upper bound on its active intensive branching
+rates `B.branchingRate k / k`. -/
+theorem exists_branchingRate_div_le :
+    ∃ M : ℝ, 0 ≤ M ∧
+      ∀ k : ℕ, 0 < k → k < B.causalDepth → B.branchingRate k / (k : ℝ) ≤ M := by
+  refine ⟨∑ j ∈ Finset.range B.causalDepth, B.branchingRate j,
+    Finset.sum_nonneg fun j _ ↦ B.branchingRate_nonneg j, fun k hk0 hk ↦ ?_⟩
+  have hk1 : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk0
+  have hdiv : B.branchingRate k / (k : ℝ) ≤ B.branchingRate k :=
+    div_le_self (B.branchingRate_nonneg k) hk1
+  have hle : B.branchingRate k ≤ ∑ j ∈ Finset.range B.causalDepth, B.branchingRate j :=
+    Finset.single_le_sum (fun j _ ↦ B.branchingRate_nonneg j) (Finset.mem_range.mpr hk)
+  exact hdiv.trans hle
+
+/-- Exponential identity expressing `‖B.fwd ^ m‖` via `‖B.fwd‖ ^ m` and `B.branchingRate m` on all
+active causal steps `m < B.causalDepth`. -/
+theorem norm_fwd_pow_eq_mul_exp_branchingRate {m : ℕ} (hmd : m < B.causalDepth) :
+    ‖B.fwd ^ m‖ = ‖B.fwd‖ ^ m * Real.exp (-B.branchingRate m / 2) := by
+  cases m with
+  | zero => simp
+  | succ m =>
+    have hpos : 0 < B.survivalRatio (m + 1) := B.survivalRatio_pos_of_lt_causalDepth hmd
+    have hne : B.fwd ^ (m + 1) ≠ 0 := B.fwd_pow_ne_zero_of_lt_causalDepth hmd
+    have hf : B.fwd ≠ 0 := fun h0 ↦ hne (by rw [h0, zero_pow (Nat.succ_ne_zero m)])
+    have hfn : 0 < ‖B.fwd‖ ^ (2 * (m + 1)) := pow_pos (norm_pos_iff.mpr hf) _
+    have hexp : Real.exp (-B.branchingRate (m + 1)) = B.survivalRatio (m + 1) := by
+      rw [branchingRate, neg_neg, Real.exp_log hpos]
+    have hsq :
+        ‖B.fwd ^ (m + 1)‖ ^ 2 =
+          (‖B.fwd‖ ^ (m + 1) * Real.exp (-B.branchingRate (m + 1) / 2)) ^ 2 := by
+      rw [mul_pow, ← Real.exp_nat_mul]
+      have h2 : ((2 : ℕ) : ℝ) * (-B.branchingRate (m + 1) / 2) = -B.branchingRate (m + 1) := by
+        push_cast; ring
+      rw [h2, hexp, survivalRatio]
+      have hpow : (‖B.fwd‖ ^ (m + 1)) ^ 2 = ‖B.fwd‖ ^ (2 * (m + 1)) := by
+        rw [← pow_mul, mul_comm]
+      rw [hpow, mul_div_cancel₀ _ hfn.ne']
+    have hnn1 : 0 ≤ ‖B.fwd ^ (m + 1)‖ := norm_nonneg _
+    have hnn2 : 0 ≤ ‖B.fwd‖ ^ (m + 1) * Real.exp (-B.branchingRate (m + 1) / 2) :=
+      mul_nonneg (pow_nonneg (norm_nonneg _) _) (Real.exp_pos _).le
+    nlinarith
+
+/-- Whenever `‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * m))` at an active step
+`0 < m < B.causalDepth`, the `m`-step block contraction `‖z‖ ^ m * ‖B.fwd ^ m‖ < 1` holds. -/
+theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate {m : ℕ} (hm : 0 < m)
+    (hmd : m < B.causalDepth) {z : ℂ}
+    (hz : ‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * (m : ℝ)))) :
+    ‖z‖ ^ m * ‖B.fwd ^ m‖ < 1 := by
+  rw [B.norm_fwd_pow_eq_mul_exp_branchingRate hmd, ← mul_assoc, ← mul_pow]
+  have hpow : (‖z‖ * ‖B.fwd‖) ^ m < (Real.exp (B.branchingRate m / (2 * (m : ℝ)))) ^ m :=
+    pow_lt_pow_left₀ hz (mul_nonneg (norm_nonneg z) (norm_nonneg _)) hm.ne'
+  rw [← Real.exp_nat_mul] at hpow
+  have hm_ne : (m : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hm.ne'
+  have harg : (m : ℝ) * (B.branchingRate m / (2 * (m : ℝ))) = B.branchingRate m / 2 := by
+    field_simp [hm_ne]
+  rw [harg] at hpow
+  have hmul := mul_lt_mul_of_pos_right hpow (Real.exp_pos (-B.branchingRate m / 2))
+  rw [← Real.exp_add] at hmul
+  have hzero : B.branchingRate m / 2 + -B.branchingRate m / 2 = 0 := by ring
+  simpa [hzero] using hmul
+
+/-- Propagator mass-gap bound in terms of the branching rate `B.branchingRate m` at any active step
+`0 < m < B.causalDepth`, independent of `B.causalDepth`. -/
+theorem norm_fwdPropagator_le_of_branchingRate {m : ℕ} (hm : 0 < m)
+    (hmd : m < B.causalDepth) {z : ℂ}
+    (hz : ‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * (m : ℝ)))) :
+    ‖B.fwdPropagator z‖ ≤
+      (∑ r ∈ Finset.range m, (‖z‖ * ‖B.fwd‖) ^ r) *
+        (1 - (‖z‖ * ‖B.fwd‖) ^ m * Real.exp (-B.branchingRate m / 2))⁻¹ := by
+  have hlt := B.mul_norm_pow_lt_one_of_lt_exp_branchingRate hm hmd hz
+  have hle := B.norm_fwdPropagator_le_of_mul_norm_pow_lt_one hm hlt
+  have heq : ‖z‖ ^ m * ‖B.fwd ^ m‖ = (‖z‖ * ‖B.fwd‖) ^ m * Real.exp (-B.branchingRate m / 2) := by
+    rw [B.norm_fwd_pow_eq_mul_exp_branchingRate hmd, ← mul_assoc, ← mul_pow]
+  rw [heq] at hle hlt
+  have hsum : ∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖B.fwd ^ r‖ ≤
+      ∑ r ∈ Finset.range m, (‖z‖ * ‖B.fwd‖) ^ r := by
+    refine Finset.sum_le_sum fun r _ ↦ ?_
+    rw [mul_pow]
+    exact mul_le_mul_of_nonneg_left (B.norm_fwd_pow_le r) (pow_nonneg (norm_nonneg z) r)
+  exact hle.trans (mul_le_mul_of_nonneg_right hsum (inv_nonneg.mpr (sub_pos.mpr hlt).le))
+
+/-- Any strictly positive branching rate `0 < B.branchingRate m` at an active step `0 < m` bounds
+`B.fwdPropagator z` at the critical coupling `‖z‖ * ‖B.fwd‖ = 1` independently of causal depth. -/
+theorem norm_fwdPropagator_critical_le_of_branchingRate_pos {m : ℕ} (hm : 0 < m)
+    (hmd : m < B.causalDepth) (hpos : 0 < B.branchingRate m) {z : ℂ}
+    (hz : ‖z‖ * ‖B.fwd‖ = 1) :
+    ‖B.fwdPropagator z‖ ≤ (m : ℝ) * (1 - Real.exp (-B.branchingRate m / 2))⁻¹ := by
+  have hlt : ‖z‖ * ‖B.fwd‖ < Real.exp (B.branchingRate m / (2 * (m : ℝ))) := by
+    rw [hz]
+    exact Real.one_lt_exp_iff.mpr (div_pos hpos (mul_pos two_pos (Nat.cast_pos.mpr hm)))
+  have h := B.norm_fwdPropagator_le_of_branchingRate hm hmd hlt
+  simpa [hz] using h
 
 end BoundedSystem

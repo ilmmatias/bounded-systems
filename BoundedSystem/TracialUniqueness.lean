@@ -5,7 +5,6 @@ public import BoundedSystem.SimpleStructure
 public import BoundedSystem.Entropy
 public import BoundedSystem.ChainModels
 public import BoundedSystem.QuantumMixingModel
-public import BoundedSystem.BranchMixingModels
 public import BoundedSystem.SymmetricDiamondModel
 
 /-!
@@ -19,7 +18,7 @@ concrete causal-asymmetry witnesses:
   `Φ : FinOp n ≃⋆ₐ[ℂ] FinOp n`.
 - Every `BoundedSystem` at any causal depth satisfies `∃ n, 0 < n ∧ Nonempty (B.Alg ≃⋆ₐ[ℂ] FinOp n)`
   (`exists_starAlgEquiv_finOp`) with `B.tracial` identified as the pullback of `finOpTracePosMap n`
-  (`exists_starAlgEquiv_finOp_tracial`).
+  (`exists_starAlgEquiv_finOp_tracial`), giving `‖B.tracial x‖ ≤ ‖x‖` and `B.purity x ≤ ‖x‖ ^ 2`.
 - Strictly positive causal asymmetry and non-trivial modular flow are equivalent to
   non-commutativity of `B.Alg`.
 - Concrete witness of strictly positive causal asymmetry on `diamond6Model θ hθ`.
@@ -274,6 +273,49 @@ theorem exists_starAlgEquiv_finOp_tracial (B : BoundedSystem.{u}) :
   have h := finOp_tracial_unique f h1 htr (e x)
   change B.tracial (e.symm (e x)) = finOpTracePosMap n (e x) at h
   rwa [e.symm_apply_apply] at h
+
+/-- Operator-norm contractivity `‖finOpTracePosMap n T‖ ≤ ‖T‖` of the normalized trace on
+`FinOp n`. -/
+theorem finOpTracePosMap_norm_le (n : ℕ) [NeZero n] (T : FinOp n) :
+    ‖finOpTracePosMap n T‖ ≤ ‖T‖ := by
+  change ‖(n : ℂ)⁻¹ * ∑ i : Fin n, ⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖ ≤ ‖T‖
+  rw [norm_mul, norm_inv, Complex.norm_natCast]
+  have hsum : ‖∑ i : Fin n, ⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖ ≤ (n : ℝ) * ‖T‖ := by
+    calc
+      ‖∑ i : Fin n, ⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖
+        ≤ ∑ i : Fin n, ‖⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖ := norm_sum_le _ _
+      _ ≤ ∑ _i : Fin n, ‖T‖ := Finset.sum_le_sum fun i _ ↦ by
+          calc
+            ‖⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖
+              ≤ ‖stdBasis n i‖ * ‖T (stdBasis n i)‖ := norm_inner_le_norm _ _
+            _ ≤ ‖stdBasis n i‖ * (‖T‖ * ‖stdBasis n i‖) :=
+                mul_le_mul_of_nonneg_left (T.le_opNorm _) (norm_nonneg _)
+            _ = ‖T‖ := by rw [norm_stdBasis, one_mul, mul_one]
+      _ = (n : ℝ) * ‖T‖ := by
+          rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+  have hn : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne n)
+  calc
+    (n : ℝ)⁻¹ * ‖∑ i : Fin n, ⟪stdBasis n i, T (stdBasis n i)⟫_ℂ‖
+      ≤ (n : ℝ)⁻¹ * ((n : ℝ) * ‖T‖) :=
+          mul_le_mul_of_nonneg_left hsum (inv_nonneg.mpr (Nat.cast_nonneg n))
+    _ = ‖T‖ := by rw [← mul_assoc, inv_mul_cancel₀ hn, one_mul]
+
+/-- The canonical tracial state `B.tracial` is contractive (`‖B.tracial x‖ ≤ ‖x‖`). -/
+theorem norm_tracial_le (B : BoundedSystem.{u}) (x : B.Alg) :
+    ‖B.tracial x‖ ≤ ‖x‖ := by
+  rcases B.exists_starAlgEquiv_finOp_tracial with ⟨n, hn, e, he⟩
+  have : NeZero n := ⟨hn.ne'⟩
+  rw [he x]
+  exact (finOpTracePosMap_norm_le n (e x)).trans_eq (StarAlgEquiv.norm_map e x)
+
+/-- Hilbert–Schmidt purity `B.purity x = (B.tracial (star x * x)).re` is bounded by `‖x‖ ^ 2`. -/
+theorem purity_le_norm_sq (B : BoundedSystem.{u}) (x : B.Alg) :
+    B.purity x ≤ ‖x‖ ^ 2 := by
+  calc
+    B.purity x = (B.tracial (star x * x)).re := rfl
+    _ ≤ ‖B.tracial (star x * x)‖ := Complex.re_le_norm _
+    _ ≤ ‖star x * x‖ := B.norm_tracial_le (star x * x)
+    _ = ‖x‖ ^ 2 := by rw [CStarRing.norm_star_mul_self, sq]
 
 /-- Strictly positive causal asymmetry and non-trivial modular flow hold if and only if `B.Alg` is
 non-commutative. -/

@@ -12,8 +12,10 @@ horizon volume, and measurement purity decrease on a `BoundedSystem` `B`:
 
 - Binary Shannon entropy `binaryShannonEntropy`, projection entropy `B.projectionEntropy`,
   Hilbert–Schmidt distance `B.hsDistSq`, purity `B.purity ρ ≥ 1`, and `B.causalAsymmetry`.
-- Cumulative causal-horizon volume `B.horizonVolume k` increasing from `0` to `1`, `flipAut` balance
-  between past and future slice entropies, and localized Heisenberg invariance.
+- Cumulative causal-horizon volume `B.horizonVolume k` increasing from `0` to `1`, maximum layer
+  mesh `B.maxLayerWeight ≥ (B.causalDepth : ℝ)⁻¹`, discrete horizon cut `B.horizonCut x` with
+  `|B.horizonVolume (B.horizonCut x) - x| ≤ B.maxLayerWeight` on `[0, 1]`, `flipAut` balance between
+  past and future slice entropies, and localized Heisenberg invariance.
 - Arrow-of-time contrast (`B.tracial B.causalTimeOp = 0` alongside
   `0 < B.causalAsymmetry ↔ ∃ x y : B.Alg, ¬ Commute x y`), modular invariance of
   `B.propagatorState`, `flipAut`-complementary half-trace and `Real.log 2` entropy laws, and
@@ -293,6 +295,92 @@ theorem horizonVolume_eq_future (k : ℕ) :
     B.horizonVolume k = (B.tracial (B.futureRegionProj (Finset.range k))).re := by
   unfold horizonVolume
   rw [B.tracial_pastRegionProj_eq_futureRegionProj]
+
+/-- Largest single-layer tracial weight among the active past causal layers of `B`. -/
+noncomputable def maxLayerWeight : ℝ :=
+  (Finset.range B.causalDepth).sup' ⟨0, Finset.mem_range.mpr B.one_le_causalDepth⟩
+    fun k ↦ (B.tracial (B.pastLayerProj k)).re
+
+theorem tracial_pastLayerProj_re_le_maxLayerWeight (k : ℕ) :
+    (B.tracial (B.pastLayerProj k)).re ≤ B.maxLayerWeight := by
+  by_cases hk : k < B.causalDepth
+  · exact Finset.le_sup' (fun j ↦ (B.tracial (B.pastLayerProj j)).re) (Finset.mem_range.mpr hk)
+  · have h0 : B.pastLayerProj k = 0 := B.pastLayerProj_eq_zero_of_causalDepth_le (by omega)
+    rw [h0, map_zero, Complex.zero_re]
+    exact (B.tracial_proj_re_nonneg (B.isProjection_pastLayerProj 0)).trans
+      (Finset.le_sup' (fun j ↦ (B.tracial (B.pastLayerProj j)).re)
+        (Finset.mem_range.mpr B.one_le_causalDepth))
+
+theorem maxLayerWeight_pos : 0 < B.maxLayerWeight :=
+  (B.tracial_proj_re_pos (B.isProjection_pastLayerProj 0) B.pastLayerProj_zero_ne_zero).trans_le
+    (B.tracial_pastLayerProj_re_le_maxLayerWeight 0)
+
+theorem maxLayerWeight_le_one : B.maxLayerWeight ≤ 1 :=
+  Finset.sup'_le _ _ fun k _ ↦ B.tracial_proj_re_le_one (B.isProjection_pastLayerProj k)
+
+/-- The maximum layer weight is bounded below by the reciprocal causal depth `(B.causalDepth)⁻¹`. -/
+theorem inv_causalDepth_le_maxLayerWeight :
+    ((B.causalDepth : ℝ)⁻¹) ≤ B.maxLayerWeight := by
+  have hsum : ∀ n : ℕ,
+      B.horizonVolume n = ∑ k ∈ Finset.range n, (B.tracial (B.pastLayerProj k)).re := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih => rw [B.horizonVolume_succ, Finset.sum_range_succ, ih]
+  have h1 : (1 : ℝ) ≤ (B.causalDepth : ℝ) * B.maxLayerWeight := by
+    calc
+      (1 : ℝ) = B.horizonVolume B.causalDepth := B.horizonVolume_causalDepth.symm
+      _ = ∑ k ∈ Finset.range B.causalDepth, (B.tracial (B.pastLayerProj k)).re :=
+          hsum B.causalDepth
+      _ ≤ ∑ _k ∈ Finset.range B.causalDepth, B.maxLayerWeight :=
+          Finset.sum_le_sum fun k _ ↦ B.tracial_pastLayerProj_re_le_maxLayerWeight k
+      _ = (B.causalDepth : ℝ) * B.maxLayerWeight := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  have hd : (0 : ℝ) < (B.causalDepth : ℝ) := Nat.cast_pos.mpr B.one_le_causalDepth
+  have hmul := mul_le_mul_of_nonneg_left h1 (inv_nonneg.mpr hd.le)
+  rwa [mul_one, ← mul_assoc, inv_mul_cancel₀ hd.ne', one_mul] at hmul
+
+theorem horizonVolume_succ_sub_le (k : ℕ) :
+    B.horizonVolume (k + 1) - B.horizonVolume k ≤ B.maxLayerWeight := by
+  rw [B.horizonVolume_succ, add_sub_cancel_left]
+  exact B.tracial_pastLayerProj_re_le_maxLayerWeight k
+
+/-- Smallest causal step `k` whose cumulative horizon volume reaches `min x 1`. -/
+noncomputable def horizonCut (x : ℝ) : ℕ :=
+  @Nat.find (fun k ↦ min x 1 ≤ B.horizonVolume k) (Classical.decPred _)
+    ⟨B.causalDepth, by rw [B.horizonVolume_causalDepth]; exact min_le_right x 1⟩
+
+theorem horizonCut_le_causalDepth (x : ℝ) :
+    B.horizonCut x ≤ B.causalDepth :=
+  @Nat.find_min' (fun k ↦ min x 1 ≤ B.horizonVolume k) (Classical.decPred _)
+    ⟨B.causalDepth, by rw [B.horizonVolume_causalDepth]; exact min_le_right x 1⟩
+    B.causalDepth (by rw [B.horizonVolume_causalDepth]; exact min_le_right x 1)
+
+theorem le_horizonVolume_horizonCut {x : ℝ} (hx1 : x ≤ 1) :
+    x ≤ B.horizonVolume (B.horizonCut x) := by
+  have h := @Nat.find_spec (fun k ↦ min x 1 ≤ B.horizonVolume k) (Classical.decPred _)
+    ⟨B.causalDepth, by rw [B.horizonVolume_causalDepth]; exact min_le_right x 1⟩
+  simpa [horizonCut, min_eq_left hx1] using h
+
+theorem horizonVolume_horizonCut_sub_le {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) :
+    B.horizonVolume (B.horizonCut x) - x ≤ B.maxLayerWeight := by
+  cases hk : B.horizonCut x with
+  | zero =>
+    rw [B.horizonVolume_zero]
+    linarith [B.maxLayerWeight_pos]
+  | succ k =>
+    have hlt : k < B.horizonCut x := by rw [hk]; exact Nat.lt_succ_self k
+    have hnot : ¬ (min x 1 ≤ B.horizonVolume k) :=
+      @Nat.find_min (fun j ↦ min x 1 ≤ B.horizonVolume j) (Classical.decPred _) _ k hlt
+    rw [min_eq_left hx1, not_le] at hnot
+    linarith [B.horizonVolume_succ_sub_le k]
+
+/-- Discrete intermediate-value bound showing `B.horizonVolume (B.horizonCut x)` approximates every
+target volume `x ∈ [0, 1]` within `B.maxLayerWeight`. -/
+theorem abs_horizonVolume_horizonCut_sub_le {x : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) :
+    |B.horizonVolume (B.horizonCut x) - x| ≤ B.maxLayerWeight := by
+  rw [abs_of_nonneg (sub_nonneg.mpr (B.le_horizonVolume_horizonCut hx1))]
+  exact B.horizonVolume_horizonCut_sub_le hx0 hx1
 
 theorem projectionEntropy_pastLayerProj_eq_future (k : ℕ) :
     B.projectionEntropy (B.pastLayerProj k) =

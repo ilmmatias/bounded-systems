@@ -12,6 +12,8 @@ This module develops the intrinsic forward, backward, symmetric, and causal prop
 - Finite Neumann expansion `nilpotentPropagator x n = ∑ k ∈ Finset.range n, x ^ k` when `x ^ n = 0`,
   its two-sided inverse and Dyson equations, and identification of `B.fwdPropagator z` and
   `B.bwdPropagator z` with `nilpotentPropagator` at `B.causalDepth`.
+- Truncated Neumann partial sums `B.fwdPropagatorTrunc N z` and depth-independent geometric tail and
+  norm bounds whenever `‖z‖ ^ m * ‖B.fwd ^ m‖ < 1` for some step `m > 0`.
 -/
 
 @[expose] public section
@@ -344,5 +346,133 @@ theorem norm_fwdPropagator_le (z : ℂ) :
   refine (norm_sum_le _ _).trans ?_
   refine Finset.sum_le_sum fun k _ ↦ ?_
   rw [norm_smul, norm_pow]
+
+/-- `N`-term Neumann partial sum `∑ k ∈ Finset.range N, z ^ k • B.fwd ^ k` of the forward
+propagator. -/
+noncomputable def fwdPropagatorTrunc (N : ℕ) (z : ℂ) : B.Alg :=
+  ∑ k ∈ Finset.range N, z ^ k • B.fwd ^ k
+
+@[simp]
+theorem fwdPropagatorTrunc_zero (z : ℂ) : B.fwdPropagatorTrunc 0 z = 0 := by
+  simp [fwdPropagatorTrunc]
+
+/-- Once `B.causalDepth ≤ N`, the `N`-term Neumann partial sum coincides with `B.fwdPropagator`. -/
+theorem fwdPropagatorTrunc_eq_of_causalDepth_le {N : ℕ} (hN : B.causalDepth ≤ N) (z : ℂ) :
+    B.fwdPropagatorTrunc N z = B.fwdPropagator z := by
+  rw [B.fwdPropagator_eq_sum z, fwdPropagatorTrunc]
+  symm
+  refine Finset.sum_subset (Finset.range_mono hN) fun k _ hnot ↦ ?_
+  have hge : B.causalDepth ≤ k := by
+    rw [Finset.mem_range] at hnot
+    omega
+  have hpow : B.fwd ^ k = 0 := by
+    rw [← Nat.add_sub_of_le hge, pow_add, B.fwd_pow_causalDepth, zero_mul]
+  rw [hpow, smul_zero]
+
+/-- Submultiplicative block bound `‖B.fwd ^ k‖ ≤ ‖B.fwd ^ m‖ ^ (k / m) * ‖B.fwd ^ (k % m)‖`. -/
+theorem norm_fwd_pow_div_mod (k m : ℕ) :
+    ‖B.fwd ^ k‖ ≤ ‖B.fwd ^ m‖ ^ (k / m) * ‖B.fwd ^ (k % m)‖ := by
+  have hdiv : k = m * (k / m) + k % m := (Nat.div_add_mod k m).symm
+  conv_lhs => rw [hdiv, pow_add, pow_mul]
+  exact (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_pow_le _ _) (norm_nonneg _))
+
+/-- Depth-independent geometric tail bound for the Neumann truncation of `B.fwdPropagator z`
+whenever `‖z‖ ^ m * ‖B.fwd ^ m‖ < 1` at a positive block length `m`. -/
+theorem norm_fwdPropagator_sub_trunc_le {m : ℕ} (hm : 0 < m) (q : ℕ) {z : ℂ}
+    (hz : ‖z‖ ^ m * ‖B.fwd ^ m‖ < 1) :
+    ‖B.fwdPropagator z - B.fwdPropagatorTrunc (q * m) z‖ ≤
+      (∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖B.fwd ^ r‖) * (‖z‖ ^ m * ‖B.fwd ^ m‖) ^ q *
+        (1 - ‖z‖ ^ m * ‖B.fwd ^ m‖)⁻¹ := by
+  have hblock : ∀ Q : ℕ,
+      B.fwdPropagatorTrunc ((q + Q) * m) z - B.fwdPropagatorTrunc (q * m) z =
+        ∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
+          z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r) := by
+    intro Q
+    induction Q with
+    | zero => simp
+    | succ Q ih =>
+      have hidx : (q + (Q + 1)) * m = (q + Q) * m + m := by ring
+      rw [Finset.sum_range_succ, ← ih, fwdPropagatorTrunc, hidx, Finset.sum_range_add]
+      change (B.fwdPropagatorTrunc ((q + Q) * m) z +
+          ∑ r ∈ Finset.range m, z ^ ((q + Q) * m + r) • B.fwd ^ ((q + Q) * m + r)) -
+          B.fwdPropagatorTrunc (q * m) z =
+        (B.fwdPropagatorTrunc ((q + Q) * m) z - B.fwdPropagatorTrunc (q * m) z) +
+          ∑ r ∈ Finset.range m, z ^ ((q + Q) * m + r) • B.fwd ^ ((q + Q) * m + r)
+      abel
+  let Q : ℕ := B.causalDepth
+  have hdepth : B.causalDepth ≤ (q + Q) * m := by
+    calc
+      B.causalDepth = Q * 1 := (mul_one Q).symm
+      _ ≤ (q + Q) * m := Nat.mul_le_mul (Nat.le_add_left Q q) hm
+  rw [← B.fwdPropagatorTrunc_eq_of_causalDepth_le hdepth z, hblock Q]
+  let ρ : ℝ := ‖z‖ ^ m * ‖B.fwd ^ m‖
+  let C : ℝ := ∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖B.fwd ^ r‖
+  have hρ0 : 0 ≤ ρ := mul_nonneg (pow_nonneg (norm_nonneg z) m) (norm_nonneg _)
+  have hC0 : 0 ≤ C := Finset.sum_nonneg fun r _ ↦
+    mul_nonneg (pow_nonneg (norm_nonneg z) r) (norm_nonneg _)
+  have h1mρ : 0 < 1 - ρ := sub_pos.mpr hz
+  have hterm : ∀ j r : ℕ,
+      ‖z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r)‖ ≤
+        ρ ^ (q + j) * (‖z‖ ^ r * ‖B.fwd ^ r‖) := by
+    intro j r
+    rw [norm_smul, norm_pow, pow_add, pow_add, mul_comm (q + j) m, pow_mul, pow_mul]
+    have hf : ‖(B.fwd ^ m) ^ (q + j) * B.fwd ^ r‖ ≤ ‖B.fwd ^ m‖ ^ (q + j) * ‖B.fwd ^ r‖ :=
+      (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_pow_le _ _) (norm_nonneg _))
+    have hmul := mul_le_mul_of_nonneg_left hf
+      (mul_nonneg (pow_nonneg (pow_nonneg (norm_nonneg z) m) (q + j))
+        (pow_nonneg (norm_nonneg z) r))
+    calc
+      (‖z‖ ^ m) ^ (q + j) * ‖z‖ ^ r * ‖(B.fwd ^ m) ^ (q + j) * B.fwd ^ r‖
+        ≤ (‖z‖ ^ m) ^ (q + j) * ‖z‖ ^ r * (‖B.fwd ^ m‖ ^ (q + j) * ‖B.fwd ^ r‖) := hmul
+      _ = (‖z‖ ^ m * ‖B.fwd ^ m‖) ^ (q + j) * (‖z‖ ^ r * ‖B.fwd ^ r‖) := by
+          rw [mul_pow]; ring
+  have hsum_le :
+      ‖∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
+          z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r)‖ ≤
+        C * ρ ^ q * ∑ j ∈ Finset.range Q, ρ ^ j := by
+    calc
+      ‖∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
+          z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r)‖
+        ≤ ∑ j ∈ Finset.range Q, ‖∑ r ∈ Finset.range m,
+            z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r)‖ := norm_sum_le _ _
+      _ ≤ ∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
+            ‖z ^ ((q + j) * m + r) • B.fwd ^ ((q + j) * m + r)‖ :=
+          Finset.sum_le_sum fun j _ ↦ norm_sum_le _ _
+      _ ≤ ∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
+            ρ ^ (q + j) * (‖z‖ ^ r * ‖B.fwd ^ r‖) :=
+          Finset.sum_le_sum fun j _ ↦ Finset.sum_le_sum fun r _ ↦ hterm j r
+      _ = ∑ j ∈ Finset.range Q, ρ ^ (q + j) * C := by
+          refine Finset.sum_congr rfl fun j _ ↦ ?_
+          rw [← Finset.mul_sum]
+      _ = C * ρ ^ q * ∑ j ∈ Finset.range Q, ρ ^ j := by
+          rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun j _ ↦ ?_
+          rw [pow_add]; ring
+  have hgeom : ∑ j ∈ Finset.range Q, ρ ^ j ≤ (1 - ρ)⁻¹ := by
+    have hg : (1 - ρ) * ∑ j ∈ Finset.range Q, ρ ^ j = 1 - ρ ^ Q := by
+      have h := mul_neg_geom_sum ρ Q
+      linarith
+    have hle1 : (1 - ρ) * ∑ j ∈ Finset.range Q, ρ ^ j ≤ 1 := by
+      linarith [pow_nonneg hρ0 Q]
+    have hmul := mul_le_mul_of_nonneg_left hle1 (inv_nonneg.mpr h1mρ.le)
+    rwa [← mul_assoc, inv_mul_cancel₀ h1mρ.ne', one_mul, mul_one] at hmul
+  exact hsum_le.trans (mul_le_mul_of_nonneg_left hgeom (mul_nonneg hC0 (pow_nonneg hρ0 q)))
+
+/-- Depth-independent norm bound for `B.fwdPropagator z` whenever `‖z‖ ^ m * ‖B.fwd ^ m‖ < 1` at
+some positive block length `m`. -/
+theorem norm_fwdPropagator_le_of_mul_norm_pow_lt_one {m : ℕ} (hm : 0 < m) {z : ℂ}
+    (hz : ‖z‖ ^ m * ‖B.fwd ^ m‖ < 1) :
+    ‖B.fwdPropagator z‖ ≤
+      (∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖B.fwd ^ r‖) * (1 - ‖z‖ ^ m * ‖B.fwd ^ m‖)⁻¹ := by
+  have h := B.norm_fwdPropagator_sub_trunc_le hm 0 hz
+  simpa using h
+
+/-- Depth-independent resolvent norm bound `‖B.fwdPropagator z‖ ≤ (1 - ‖z‖ * ‖B.fwd‖)⁻¹` inside the
+disk `‖z‖ * ‖B.fwd‖ < 1`. -/
+theorem norm_fwdPropagator_le_of_mul_norm_lt_one {z : ℂ} (hz : ‖z‖ * ‖B.fwd‖ < 1) :
+    ‖B.fwdPropagator z‖ ≤ (1 - ‖z‖ * ‖B.fwd‖)⁻¹ := by
+  have hz1 : ‖z‖ ^ 1 * ‖B.fwd ^ 1‖ < 1 := by simpa using hz
+  have h := B.norm_fwdPropagator_le_of_mul_norm_pow_lt_one Nat.one_pos hz1
+  simpa using h
 
 end BoundedSystem
