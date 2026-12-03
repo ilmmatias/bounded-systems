@@ -5,16 +5,17 @@ public import Mathlib.LinearAlgebra.Matrix.Trace
 public import Mathlib.LinearAlgebra.Dimension.Finrank
 
 /-!
-This module proves foliation invariance, core vs full slice-transfer contrast, and slice-compression
-obstructions on any `BoundedSystem` `B`, together with the finite matrix specialization:
+This module proves foliation invariance, centralizer vs full slice-transfer contrast, and
+slice-compression obstructions, together with the finite matrix specialization:
 
-- Core slice-transfer obstruction (`vacuum_eq_of_core_partial_isometry`,
-  `not_exists_core_partial_isometry_of_vacuum_ne`), where any partial isometry `V ∈ B.dyadicCore`
-  transferring `P = star V * V` to `Q = V * star V` forces equal vacuum weight, contrasted with
-  unrestricted recursive transfer `B.dyadicIsom k i` inside `B.Alg` mapping `1` onto weight `2⁻ᵏ`.
-- Time-reversal balance and unit normalization of dyadic foliation weights.
-- Unitary slice-compression obstruction (`dyadicRegion_compression_isometric_iff`,
-  `dyadicProj_compression_isometric_iff`).
+- Centralizer slice-transfer obstruction (`posMap_eq_of_centralizer_partial_isometry`,
+  `not_exists_centralizer_partial_isometry_of_ne`), where a partial isometry
+  `V ∈ stateCentralizer ω` transferring `P = star V * V` to `Q = V * star V` forces `ω P = ω Q`,
+  contrasted with unrestricted `k`-ary scale-transfer isometries `kAryIsom k t m 0` mapping `1`
+  onto weight `k⁻ᵐ ≠ 1` when `k ≥ 2` and `m ≥ 1`.
+- Balance and unit normalization of `k`-ary foliation weights.
+- Unitary slice-compression obstruction (`kAryRegion_compression_isometric_iff`,
+  `kAryProj_compression_isometric_iff`).
 - Finite-dimensional matrix specialization (`eq_of_unitary_transfer`,
   `not_exists_unitary_transfer_of_ne`), where any unitary transfer matrix `Fin m → Fin n` forces
   `m = n`.
@@ -22,82 +23,109 @@ obstructions on any `BoundedSystem` `B`, together with the finite matrix special
 
 @[expose] public section
 
+open scoped ComplexOrder
+
 universe u
+
+section GeneralFoliation
+
+variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+
+/-- Any partial isometry `V ∈ stateCentralizer ω` transferring `P = star V * V` to `Q = V * star V`
+forces equal weight `ω P = ω Q`. -/
+theorem posMap_eq_of_centralizer_partial_isometry {ω : A →ₚ[ℂ] ℂ} {V P Q : A}
+    (hV : V ∈ stateCentralizer ω) (hsrc : star V * V = P) (htgt : V * star V = Q) :
+    ω P = ω Q := by
+  rw [← hsrc, ← htgt]
+  exact (star_mem hV) V
+
+/-- Two projections of distinct `ω`-weight cannot be linked by a partial isometry inside
+`stateCentralizer ω`. -/
+theorem not_exists_centralizer_partial_isometry_of_ne {ω : A →ₚ[ℂ] ℂ} {P Q : A}
+    (hne : ω P ≠ ω Q) :
+    ¬ ∃ V : A, V ∈ stateCentralizer ω ∧ star V * V = P ∧ V * star V = Q := by
+  rintro ⟨V, hV, hsrc, htgt⟩
+  exact hne (posMap_eq_of_centralizer_partial_isometry hV hsrc htgt)
+
+omit [StarOrderedRing A] in
+/-- For `k ≥ 2`, `m ≥ 1`, and a normalized `k`-fold invariant state `ω`, `kAryIsom k t m 0` maps `1`
+onto a proper slice of weight `k⁻ᵐ ≠ 1`. -/
+theorem exists_kAry_scale_transfer_isometry {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
+    {m : ℕ} (hm : 1 ≤ m) :
+    ∃ V : A, star V * V = 1 ∧ V * star V = kAryProj k t m 0 ∧
+      ω (V * star V) = ((k : ℂ) ^ m)⁻¹ ∧ ω (V * star V) ≠ ω 1 := by
+  have h0 : 0 < k ^ m := pow_pos (by omega) m
+  refine ⟨kAryIsom k t m 0, kAryIsom_star_mul ht m 0 h0, rfl,
+    kFold_kAryProj ht h1 hω m 0 h0, ?_⟩
+  rw [show kAryIsom k t m 0 * star (kAryIsom k t m 0) = kAryProj k t m 0 from rfl,
+    kFold_kAryProj ht h1 hω m 0 h0, h1]
+  intro heq
+  have hkm : (k : ℂ) ^ m = 1 := by
+    have h := congrArg Inv.inv heq
+    simpa using h
+  have hnorm := congrArg norm hkm
+  rw [norm_pow, Complex.norm_natCast, norm_one] at hnorm
+  have hge : (2 : ℝ) ≤ (k : ℝ) ^ m := by
+    have hnat : 2 ≤ k ^ m := by
+      calc
+        2 ≤ k := hk2
+        _ = k ^ 1 := (pow_one k).symm
+        _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
+    exact_mod_cast hnat
+  linarith
+
+omit [StarOrderedRing A] in
+/-- The `ω`-weights of the level-`m` `k`-ary slices sum to `1` for every normalized state `ω`. -/
+theorem sum_posMap_kAryProj {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (m : ℕ) :
+    ∑ i ∈ Finset.range (k ^ m), ω (kAryProj k t m i) = 1 := by
+  rw [← map_sum, kAryProj_sum ht, h1]
+
+omit [PartialOrder A] [StarOrderedRing A] in
+/-- Compression of an isometry `U : A` to a `k`-ary region `kAryRegionProj k t m I` is isometric
+if and only if there is zero leakage across the region boundary. -/
+theorem kAryRegion_compression_isometric_iff {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
+    {U : A} (hU : star U * U = 1) (m : ℕ) (I : Finset ℕ) :
+    star (kAryRegionProj k t m I * U * kAryRegionProj k t m I) *
+        (kAryRegionProj k t m I * U * kAryRegionProj k t m I) =
+      kAryRegionProj k t m I ↔
+    (1 - kAryRegionProj k t m I) * U * kAryRegionProj k t m I = 0 :=
+  projection_compression_isometric_iff (isProjection_kAryRegionProj ht m I) hU
+
+omit [PartialOrder A] [StarOrderedRing A] in
+/-- Single-slice specialization of `kAryRegion_compression_isometric_iff`. -/
+theorem kAryProj_compression_isometric_iff {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
+    {U : A} (hU : star U * U = 1) {m i : ℕ} (hi : i < k ^ m) :
+    star (kAryProj k t m i * U * kAryProj k t m i) *
+        (kAryProj k t m i * U * kAryProj k t m i) =
+      kAryProj k t m i ↔
+    (1 - kAryProj k t m i) * U * kAryProj k t m i = 0 :=
+  projection_compression_isometric_iff (isProjection_kAryProj ht m i hi) hU
+
+end GeneralFoliation
 
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Any core partial isometry `V ∈ B.dyadicCore` transferring `P = star V * V` to `Q = V * star V`
-forces equal vacuum weight `B.vacuum P = B.vacuum Q`. -/
-theorem vacuum_eq_of_core_partial_isometry {V P Q : B.Alg} (hV : V ∈ B.dyadicCore)
-    (hsrc : star V * V = P) (htgt : V * star V = Q) :
-    B.vacuum P = B.vacuum Q := by
-  rw [← hsrc, ← htgt]
-  exact B.vacuum_mul_comm_of_mem_dyadicCore (star_mem hV) V
+/-- For `k ≥ 2` and `m ≥ 1`, `B` admits a `k`-fold `Dir`-splitting `t`, a `k`-fold invariant state
+`ω`, and a scale-transfer isometry `V : B.Alg` mapping `1` onto a slice of weight `k⁻ᵐ ≠ 1`. -/
+theorem exists_scale_transfer_isometry (k m : ℕ) (hk : 2 ≤ k) (hm : 1 ≤ m) :
+    ∃ t : ℕ → B.Alg, B.IsRecursiveKSplitting k t ∧
+      ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ (∀ x : B.Alg, ω (kFoldCoarseMap k t x) = ω x) ∧
+        ∃ V : B.Alg, star V * V = 1 ∧ V * star V = kAryProj k t m 0 ∧
+          ω (V * star V) = ((k : ℂ) ^ m)⁻¹ ∧ ω (V * star V) ≠ ω 1 := by
+  rcases B.exists_cuntz_dir_splitting k (by omega) with ⟨t, ht⟩
+  rcases exists_kFoldState ht.1 with ⟨ω, hω1, hωinv⟩
+  exact ⟨t, ht, ω, hω1, hωinv, exists_kAry_scale_transfer_isometry hk ht.1 hω1 hωinv hm⟩
 
-/-- Two projections of distinct vacuum weight cannot be linked by a partial isometry inside the
-gauge-invariant UHF core `B.dyadicCore`. -/
-theorem not_exists_core_partial_isometry_of_vacuum_ne {P Q : B.Alg}
-    (hne : B.vacuum P ≠ B.vacuum Q) :
-    ¬ ∃ V : B.Alg, V ∈ B.dyadicCore ∧ star V * V = P ∧ V * star V = Q := by
-  rintro ⟨V, hV, hsrc, htgt⟩
-  exact hne (B.vacuum_eq_of_core_partial_isometry hV hsrc htgt)
-
-/-- At every scale `k ≥ 1`, there exists an isometry in `B.Alg` mapping `1` onto a proper dyadic
-slice of vacuum weight `2⁻ᵏ ≠ 1`. -/
-theorem exists_scale_transfer_isometry (k : ℕ) (hk : 1 ≤ k) :
-    ∃ V : B.Alg, star V * V = 1 ∧ V * star V = B.dyadicProj k 0 ∧
-      B.vacuum (V * star V) = ((2 : ℂ) ^ k)⁻¹ ∧ B.vacuum (V * star V) ≠ B.vacuum 1 := by
-  have h0 : 0 < 2 ^ k := Nat.two_pow_pos k
-  refine ⟨B.dyadicIsom k 0, B.dyadicIsom_star_mul k 0, rfl, B.vacuum_dyadicProj k 0 h0, ?_⟩
-  rw [show B.dyadicIsom k 0 * star (B.dyadicIsom k 0) = B.dyadicProj k 0 from rfl,
-    B.vacuum_dyadicProj k 0 h0, B.vacuum_one]
-  intro heq
-  have h2k : (2 : ℂ) ^ k = 1 := by
-    have h := congrArg Inv.inv heq
-    simpa using h
-  have hnorm := congrArg norm h2k
-  rw [norm_pow, show ‖(2 : ℂ)‖ = 2 by norm_num, norm_one] at hnorm
-  have hge : (2 : ℝ) ≤ (2 : ℝ) ^ k := by
-    have hnat : 2 ≤ 2 ^ k := by
-      have : 2 ^ 1 ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) hk
-      simpa using this
-    exact_mod_cast hnat
-  linarith
-
-theorem vacuum_dyadicPastProj_eq_future (k j : ℕ) :
-    B.vacuum (B.dyadicPastProj k j) = B.vacuum (B.dyadicFutureProj k j) := by
-  rw [← B.flipAut_dyadicPastProj k j]
-  exact (B.vacuum_flipAut _).symm
-
-theorem vacuum_dyadicRegionProj_eq_flipAut (k : ℕ) (I : Finset ℕ) :
-    B.vacuum (B.dyadicRegionProj k I) = B.vacuum (B.dyadicRegionProj k (dyadicFlipSet k I)) := by
-  rw [← B.flipAut_dyadicRegionProj k I]
-  exact (B.vacuum_flipAut _).symm
-
-/-- The vacuum weights of the scale-`k` dyadic slices sum to `1`. -/
-theorem sum_vacuum_dyadicProj (k : ℕ) :
-    ∑ i ∈ Finset.range (2 ^ k), B.vacuum (B.dyadicProj k i) = 1 := by
-  rw [← map_sum, B.dyadicProj_sum, B.vacuum_one]
-
-/-- Compression of an isometry `U ∈ B.Alg` to a dyadic region `P_{k,I}` is isometric on `P_{k,I}` if
-and only if there is zero leakage across the region boundary. -/
-theorem dyadicRegion_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (k : ℕ)
-    (I : Finset ℕ) :
-    star (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) *
-        (B.dyadicRegionProj k I * U * B.dyadicRegionProj k I) =
-      B.dyadicRegionProj k I ↔
-    (1 - B.dyadicRegionProj k I) * U * B.dyadicRegionProj k I = 0 :=
-  projection_compression_isometric_iff (B.isProjection_dyadicRegionProj k I) hU
-
-/-- Single-slice specialization of `dyadicRegion_compression_isometric_iff`. -/
-theorem dyadicProj_compression_isometric_iff {U : B.Alg} (hU : star U * U = 1) (k i : ℕ) :
-    star (B.dyadicProj k i * U * B.dyadicProj k i) *
-        (B.dyadicProj k i * U * B.dyadicProj k i) =
-      B.dyadicProj k i ↔
-    (1 - B.dyadicProj k i) * U * B.dyadicProj k i = 0 :=
-  projection_compression_isometric_iff (B.isProjection_dyadicProj k i) hU
+theorem splittingVacuum_kAryRegionProj_eq_flipAut {s₁ s₂ : B.Alg}
+    (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (I : Finset ℕ) :
+    splittingVacuum hs (kAryRegionProj 2 (pairTuple s₁ s₂) m I) =
+      splittingVacuum hs (kAryRegionProj 2 (pairTuple s₁ s₂) m (kAryFlipSet 2 m I)) := by
+  rw [← flipAut_kAryRegionProj_pairTuple hs m I]
+  exact (splittingVacuum_flipAut hs _).symm
 
 end BoundedSystem
 

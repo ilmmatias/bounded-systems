@@ -7,17 +7,16 @@ public import BoundedSystem.Entropy
 
 /-!
 This module derives the C⋆-algebraic Robertson–Heisenberg uncertainty relation from the GNS
-inner-product structure (`GNS.lean`) and proves saturation on every `BoundedSystem` `B`:
+inner-product structure (`GNS.lean`) and proves saturation on `BoundedSystem`:
 
-- GNS inner-product identities and Cauchy–Schwarz for any positive linear functional `ω : A →ₚ[ℂ] ℂ`
-  on a unital C⋆-algebra `A`, `‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re`.
+- GNS inner-product identities and Cauchy–Schwarz for positive linear functionals `ω : A →ₚ[ℂ] ℂ`,
+  `‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re`.
 - `stateVariance ω x = (ω (star (x - ω x • 1) * (x - ω x • 1))).re ≥ 0`.
-- Robertson–Heisenberg bound for any positive functional `ω` and self-adjoint `x, y`,
+- Robertson–Heisenberg bound for self-adjoint `x, y`,
   `‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y`, together with its
   saturation identity for anticommuting scaled involutions.
-- Vacuum variances `stateVariance B.vacuum B.pauliX = 1`, `stateVariance B.vacuum B.pauliY = 1`, and
-  normalized half-system state `B.splitLeftState` saturating the Robertson–Heisenberg bound on
-  `(B.pauliX, B.pauliY)` inside every `BoundedSystem`.
+- Variances `stateVariance (splittingVacuum hs) (B.pauliX/Y/Z s₁ s₂) = 1` and normalized
+  half-system state `splitLeftState hs` saturating the bound on `(B.pauliX s₁ s₂, B.pauliY s₁ s₂)`.
 -/
 
 @[expose] public section
@@ -38,15 +37,6 @@ theorem gns_inner_star_mul (ω : A →ₚ[ℂ] ℂ) (a b : A) :
   change ⟪gnsCyclicVector ω, (ω.gnsStarAlgHom (star a) * ω.gnsStarAlgHom b) (gnsCyclicVector ω)⟫_ℂ =
     ω (star a * b)
   rw [← map_mul, gns_expectation]
-
-/-- Any positive linear functional `ω : A →ₚ[ℂ] ℂ` commutes with `star`. -/
-theorem posMap_star (ω : A →ₚ[ℂ] ℂ) (a : A) : ω (star a) = star (ω a) := by
-  have h := gns_inner_star_mul ω a 1
-  rw [mul_one, map_one] at h
-  have h1 : (1 : ω.GNS →L[ℂ] ω.GNS) (gnsCyclicVector ω) = gnsCyclicVector ω := rfl
-  rw [h1] at h
-  rw [← h, ← inner_conj_symm, gns_expectation]
-  rfl
 
 /-- Norm squared of `π_ω(a) Ω_ω` in `ω.GNS` equals `(ω (star a * a)).re`. -/
 theorem gns_norm_sq (ω : A →ₚ[ℂ] ℂ) (a : A) :
@@ -147,116 +137,165 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Robertson–Heisenberg uncertainty relation for `B.pauliX` and `B.pauliY` in `B.vacuum`. -/
-theorem pauliX_pauliY_vacuum_uncertainty :
-    ‖B.vacuum (adOp B.pauliX B.pauliY)‖ ^ 2 ≤
-      4 * stateVariance B.vacuum B.pauliX * stateVariance B.vacuum B.pauliY :=
-  robertson_heisenberg_uncertainty B.vacuum B.isSelfAdjoint_pauliX B.isSelfAdjoint_pauliY
+section SplittingUncertainty
 
-theorem vacuum_variance_pauliX : stateVariance B.vacuum B.pauliX = 1 := by
+variable {B} {s₁ s₂ : B.Alg}
+
+/-- Robertson–Heisenberg uncertainty relation for `B.pauliX s₁ s₂` and `B.pauliY s₁ s₂` in
+`splittingVacuum hs`. -/
+theorem pauliX_pauliY_splittingVacuum_uncertainty (hs : B.IsRecursiveSplitting s₁ s₂) :
+    ‖splittingVacuum hs (adOp (B.pauliX s₁ s₂) (B.pauliY s₁ s₂))‖ ^ 2 ≤
+      4 * stateVariance (splittingVacuum hs) (B.pauliX s₁ s₂) *
+        stateVariance (splittingVacuum hs) (B.pauliY s₁ s₂) :=
+  robertson_heisenberg_uncertainty (splittingVacuum hs)
+    (isSelfAdjoint_pauliX s₁ s₂) (isSelfAdjoint_pauliY s₁ s₂)
+
+theorem splittingVacuum_variance_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
+    stateVariance (splittingVacuum hs) (B.pauliX s₁ s₂) = 1 := by
   unfold stateVariance
-  rw [B.vacuum_pauliX, zero_smul, sub_zero, B.isSelfAdjoint_pauliX.star_eq, B.pauliX_mul_self,
-    B.vacuum_one, Complex.one_re]
+  rw [splittingVacuum_pauliX hs, zero_smul, sub_zero, (isSelfAdjoint_pauliX s₁ s₂).star_eq,
+    pauliX_mul_self hs, splittingVacuum_one hs, Complex.one_re]
 
-theorem vacuum_variance_pauliY : stateVariance B.vacuum B.pauliY = 1 := by
+theorem splittingVacuum_variance_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
+    stateVariance (splittingVacuum hs) (B.pauliY s₁ s₂) = 1 := by
   unfold stateVariance
-  rw [B.vacuum_pauliY, zero_smul, sub_zero, B.isSelfAdjoint_pauliY.star_eq, B.pauliY_mul_self,
-    B.vacuum_one, Complex.one_re]
+  rw [splittingVacuum_pauliY hs, zero_smul, sub_zero, (isSelfAdjoint_pauliY s₁ s₂).star_eq,
+    pauliY_mul_self hs, splittingVacuum_one hs, Complex.one_re]
 
-theorem vacuum_variance_pauliZ : stateVariance B.vacuum B.pauliZ = 1 := by
+theorem splittingVacuum_variance_pauliZ (hs : B.IsRecursiveSplitting s₁ s₂) :
+    stateVariance (splittingVacuum hs) (B.pauliZ s₁ s₂) = 1 := by
   unfold stateVariance
-  rw [B.vacuum_pauliZ, zero_smul, sub_zero, B.isSelfAdjoint_pauliZ.star_eq, B.pauliZ_mul_self,
-    B.vacuum_one, Complex.one_re]
+  rw [splittingVacuum_pauliZ hs, zero_smul, sub_zero, (isSelfAdjoint_pauliZ s₁ s₂).star_eq,
+    pauliZ_mul_self hs, splittingVacuum_one hs, Complex.one_re]
 
-/-- Normalized half-system state `x ↦ 2 * B.vacuum ((s₁ s₁*) * x * (s₁ s₁*))` supported on the left
-recursive splitting sector. -/
-noncomputable def splitLeftState : B.Alg →ₚ[ℂ] ℂ where
+/-- Normalized half-system state `x ↦ 2 * splittingVacuum hs ((s₁ s₁*) * x * (s₁ s₁*))` supported
+on the left sector of a recursive splitting `(s₁, s₂)`. -/
+noncomputable def splitLeftState (hs : B.IsRecursiveSplitting s₁ s₂) : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
     { toFun := fun x ↦
-        (2 : ℂ) * B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft))
+        (2 : ℂ) * splittingVacuum hs ((s₁ * star s₁) * x * (s₁ * star s₁))
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
         ring }
   monotone' := monotone_of_nonneg_star_mul_self
     { toFun := fun x ↦
-        (2 : ℂ) * B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft))
+        (2 : ℂ) * splittingVacuum hs ((s₁ * star s₁) * x * (s₁ * star s₁))
       map_add' := fun x y ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c x ↦ by
         rw [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, smul_eq_mul, RingHom.id_apply]
         ring }
     fun s ↦ by
       dsimp only [LinearMap.coe_mk, AddHom.coe_mk]
-      have hP := B.isRecursiveSplitting_split.isProjection_left
-      have heq : (B.splitLeft * star B.splitLeft) * (star s * s) *
-          (B.splitLeft * star B.splitLeft) =
-          star (s * (B.splitLeft * star B.splitLeft)) *
-            (s * (B.splitLeft * star B.splitLeft)) := by
+      have hP := hs.isProjection_left
+      have heq : (s₁ * star s₁) * (star s * s) * (s₁ * star s₁) =
+          star (s * (s₁ * star s₁)) * (s * (s₁ * star s₁)) := by
         rw [star_mul, hP.2.star_eq]
         simp only [mul_assoc]
       rw [heq]
-      exact mul_nonneg (by norm_num : (0 : ℂ) ≤ 2) (B.vacuum_nonneg (star_mul_self_nonneg _))
+      exact mul_nonneg (by norm_num : (0 : ℂ) ≤ 2)
+        (posMap_nonneg (splittingVacuum hs) (star_mul_self_nonneg _))
 
 @[simp]
-theorem splitLeftState_apply (x : B.Alg) :
-    B.splitLeftState x =
-      (2 : ℂ) *
-        B.vacuum ((B.splitLeft * star B.splitLeft) * x * (B.splitLeft * star B.splitLeft)) :=
+theorem splitLeftState_apply (hs : B.IsRecursiveSplitting s₁ s₂) (x : B.Alg) :
+    splitLeftState hs x = (2 : ℂ) * splittingVacuum hs ((s₁ * star s₁) * x * (s₁ * star s₁)) :=
   rfl
 
 @[simp]
-theorem splitLeftState_one : B.splitLeftState 1 = 1 := by
-  have hP := B.isRecursiveSplitting_split.isProjection_left
+theorem splitLeftState_one (hs : B.IsRecursiveSplitting s₁ s₂) :
+    splitLeftState hs 1 = 1 := by
+  have hP := hs.isProjection_left
   rw [splitLeftState_apply, mul_one, hP.1]
-  have hv : B.vacuum (B.splitLeft * star B.splitLeft) = (2 : ℂ)⁻¹ := by
-    simpa [mul_one, B.vacuum_one] using B.vacuum_left_conj 1
+  have hv : splittingVacuum hs (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have h := kFold_conj hs.isCuntzTuple (splittingVacuum_coarseMap hs)
+      (i := 0) (j := 0) (by omega) (by omega) 1
+    simpa [pairTuple, splittingVacuum_one hs] using h
   rw [hv]
   norm_num
 
-/-- Saturation of the Robertson–Heisenberg uncertainty relation for `(B.pauliX, B.pauliY)` in
-`B.splitLeftState` on every `BoundedSystem`. -/
-theorem pauliX_pauliY_splitLeftState_uncertainty_eq :
-    ‖B.splitLeftState (adOp B.pauliX B.pauliY)‖ ^ 2 =
-      4 * stateVariance B.splitLeftState B.pauliX * stateVariance B.splitLeftState B.pauliY := by
-  have hs := B.isRecursiveSplitting_split
-  let P1 : B.Alg := B.splitLeft * star B.splitLeft
-  have hP1e : P1 * (B.splitLeft * star B.splitRight) * P1 = 0 := by
+/-- Saturation of the Robertson–Heisenberg uncertainty relation for
+`(B.pauliX s₁ s₂, B.pauliY s₁ s₂)` in `splitLeftState hs`. -/
+theorem pauliX_pauliY_splitLeftState_uncertainty_eq (hs : B.IsRecursiveSplitting s₁ s₂) :
+    ‖splitLeftState hs (adOp (B.pauliX s₁ s₂) (B.pauliY s₁ s₂))‖ ^ 2 =
+      4 * stateVariance (splitLeftState hs) (B.pauliX s₁ s₂) *
+        stateVariance (splitLeftState hs) (B.pauliY s₁ s₂) := by
+  let P1 : B.Alg := s₁ * star s₁
+  have hP1e : P1 * (s₁ * star s₂) * P1 = 0 := by
     calc
-      P1 * (B.splitLeft * star B.splitRight) * P1
-        = P1 * B.splitLeft * (star B.splitRight * B.splitLeft) * star B.splitLeft := by
-            simp only [P1, mul_assoc]
+      P1 * (s₁ * star s₂) * P1 = P1 * s₁ * (star s₂ * s₁) * star s₁ := by simp only [P1, mul_assoc]
       _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  have hP1es : P1 * star (B.splitLeft * star B.splitRight) * P1 = 0 := by
+  have hP1es : P1 * star (s₁ * star s₂) * P1 = 0 := by
     calc
-      P1 * star (B.splitLeft * star B.splitRight) * P1
-        = B.splitLeft * (star B.splitLeft * B.splitRight) * star B.splitLeft * P1 := by
-            simp only [P1, star_mul, star_star, mul_assoc]
+      P1 * star (s₁ * star s₂) * P1 = s₁ * (star s₁ * s₂) * star s₁ * P1 := by
+        simp only [P1, star_mul, star_star, mul_assoc]
       _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul, zero_mul]
-  have hx0 : B.splitLeftState B.pauliX = 0 := by
+  have hx0 : splitLeftState hs (B.pauliX s₁ s₂) = 0 := by
     rw [splitLeftState_apply, pauliX, symGenOf, mul_add, add_mul, hP1e, hP1es, add_zero, map_zero,
       mul_zero]
-  have hy0 : B.splitLeftState B.pauliY = 0 := by
+  have hy0 : splitLeftState hs (B.pauliY s₁ s₂) = 0 := by
     rw [splitLeftState_apply, pauliY, fluxGenOf, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul,
       hP1e, hP1es, sub_zero, smul_zero, map_zero, mul_zero]
-  have hP1Z : P1 * B.pauliZ * P1 = P1 := by
-    have h12 : P1 * (B.splitRight * star B.splitRight) = 0 := by
+  have hP1Z : P1 * B.pauliZ s₁ s₂ * P1 = P1 := by
+    have h12 : P1 * (s₂ * star s₂) = 0 := by
       calc
-        P1 * (B.splitRight * star B.splitRight)
-          = B.splitLeft * (star B.splitLeft * B.splitRight) * star B.splitRight := by
-              simp only [P1, mul_assoc]
+        P1 * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [P1, mul_assoc]
         _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul]
     rw [pauliZ, mul_sub, hs.isProjection_left.1, h12, sub_zero, hs.isProjection_left.1]
-  have hZ1 : B.splitLeftState B.pauliZ = 1 := by
-    rw [splitLeftState_apply, show B.splitLeft * star B.splitLeft = P1 from rfl, hP1Z]
-    have hv : B.vacuum P1 = (2 : ℂ)⁻¹ := by
-      simpa [P1, mul_one, B.vacuum_one] using B.vacuum_left_conj 1
+  have hZ1 : splitLeftState hs (B.pauliZ s₁ s₂) = 1 := by
+    rw [splitLeftState_apply, show s₁ * star s₁ = P1 from rfl, hP1Z]
+    have hv : splittingVacuum hs P1 = (2 : ℂ)⁻¹ := by
+      have h := kFold_conj hs.isCuntzTuple (splittingVacuum_coarseMap hs)
+        (i := 0) (j := 0) (by omega) (by omega) 1
+      simpa [P1, pairTuple, splittingVacuum_one hs] using h
     rw [hv]
     norm_num
-  have hxy : ‖B.splitLeftState (B.pauliX * B.pauliY)‖ = 1 ^ 2 := by
-    rw [B.pauliX_mul_pauliY, map_smul, hZ1, smul_eq_mul, mul_one, norm_neg, Complex.norm_I, one_pow]
+  have hxy : ‖splitLeftState hs (B.pauliX s₁ s₂ * B.pauliY s₁ s₂)‖ = 1 ^ 2 := by
+    rw [pauliX_mul_pauliY hs, map_smul, hZ1, smul_eq_mul, mul_one, norm_neg, Complex.norm_I,
+      one_pow]
   rw [adOp_apply]
-  exact robertson_heisenberg_uncertainty_eq_of_anticommute B.splitLeftState B.splitLeftState_one
-    B.isSelfAdjoint_pauliX B.isSelfAdjoint_pauliY hx0 hy0
-    (by simpa using B.pauliX_sq) (by simpa using B.pauliY_sq) B.pauliX_anticommute_pauliY hxy
+  exact robertson_heisenberg_uncertainty_eq_of_anticommute (splitLeftState hs)
+    (splitLeftState_one hs) (isSelfAdjoint_pauliX s₁ s₂) (isSelfAdjoint_pauliY s₁ s₂) hx0 hy0
+    (by simpa using pauliX_sq hs) (by simpa using pauliY_sq hs)
+    (pauliX_anticommute_pauliY hs) hxy
+
+end SplittingUncertainty
+
+/-- Every `BoundedSystem` admits a normalized state and two non-commuting self-adjoint observables
+saturating the Robertson–Heisenberg uncertainty bound with nonzero commutator expectation. -/
+theorem exists_uncertainty_saturation :
+    ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧
+      ∃ X Y : B.Alg, IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+        ‖ω (adOp X Y)‖ ^ 2 = 4 * stateVariance ω X * stateVariance ω Y ∧
+        ω (adOp X Y) ≠ 0 := by
+  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  refine ⟨splitLeftState hs, splitLeftState_one hs, B.pauliX s₁ s₂, B.pauliY s₁ s₂,
+    isSelfAdjoint_pauliX s₁ s₂, isSelfAdjoint_pauliY s₁ s₂,
+    pauliX_pauliY_splitLeftState_uncertainty_eq hs, ?_⟩
+  intro h0
+  have hsat := pauliX_pauliY_splitLeftState_uncertainty_eq hs
+  rw [h0, norm_zero, zero_pow (by norm_num)] at hsat
+  have hxy : ‖splitLeftState hs (B.pauliX s₁ s₂ * B.pauliY s₁ s₂ -
+      B.pauliY s₁ s₂ * B.pauliX s₁ s₂)‖ = 2 := by
+    rw [pauliX_comm_pauliY hs, map_smul, smul_eq_mul]
+    have hP1Z : (s₁ * star s₁) * B.pauliZ s₁ s₂ * (s₁ * star s₁) = s₁ * star s₁ := by
+      have h12 : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
+        calc
+          (s₁ * star s₁) * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul]
+      rw [pauliZ, mul_sub, hs.isProjection_left.1, h12, sub_zero, hs.isProjection_left.1]
+    have hZ1 : splitLeftState hs (B.pauliZ s₁ s₂) = 1 := by
+      rw [splitLeftState_apply, hP1Z]
+      have hv : splittingVacuum hs (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+        have h := kFold_conj hs.isCuntzTuple (splittingVacuum_coarseMap hs)
+          (i := 0) (j := 0) (by omega) (by omega) 1
+        simpa [pairTuple, splittingVacuum_one hs] using h
+      rw [hv]
+      norm_num
+    rw [hZ1, mul_one, norm_mul, norm_neg, Complex.norm_I]
+    norm_num
+  rw [adOp_apply] at h0
+  rw [h0, norm_zero] at hxy
+  norm_num at hxy
 
 end BoundedSystem

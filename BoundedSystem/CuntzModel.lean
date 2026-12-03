@@ -1142,82 +1142,21 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
       _ = cuntzK * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzK := by
           rw [neg_mul, mul_neg, neg_mul, neg_neg]
           simp only [mul_assoc]
-  trivial_center := fun z hz ↦ by
-    have h1 : Commute (z : CuntzOp) cuntzS1 := congrArg Subtype.val (hz cuntzS1Alg).eq
-    have h2 : Commute (z : CuntzOp) cuntzS2 := congrArg Subtype.val (hz cuntzS2Alg).eq
-    rcases cuntzOp_scalar_of_commute (z : CuntzOp) h1 h2 with ⟨c, hc⟩
-    exact ⟨c, Subtype.ext hc⟩
-  generated := by
+  acyclic := fun x hx hpos ↦
+    cuntzAlg_eq_zero_of_nonneg_of_diag_zero hpos (cuntzDir_inner_diag_eq_zero hx)
+  dir_recursive := by
+    refine ⟨cuntzS1Alg, cuntzS2Alg, cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, cuntzAlg_range_add,
+      Subtype.ext cuntzJ_conj_cuntzS1, Subtype.ext cuntzK_conj_cuntzS1,
+      Subtype.ext cuntzK_conj_cuntzS2, ?_, cuntzDir_mem_iff, cuntzDir_le⟩
     apply top_unique
     intro x _
     let T : StarSubalgebra ℂ CuntzAlg :=
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (cuntzDir : Set CuntzAlg))
-    have hS1 : cuntzS1Alg ∈ T := by
-      have ha : cuntzS1Alg * cuntzS1Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _
-          (StarAlgebra.subset_adjoin ℂ _ (cuntzDir_cross_mem cuntzS1Alg))
-      have hb_dir : cuntzS1Alg * star cuntzS2Alg ∈ (cuntzDir : Set CuntzAlg) := by
-        simpa using cuntzDir_cross_mem 1
-      have hb : cuntzS1Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin ℂ _ hb_dir)
-      have hc : cuntzS1Alg * cuntzS2Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _
-          (StarAlgebra.subset_adjoin ℂ _ (cuntzDir_cross_mem cuntzS2Alg))
-      have hterm1 : cuntzS1Alg * cuntzS1Alg * star cuntzS1Alg ∈ T := by
-        have hmul : (cuntzS1Alg * cuntzS1Alg * star cuntzS2Alg) *
-            star (cuntzS1Alg * star cuntzS2Alg) =
-            cuntzS1Alg * cuntzS1Alg * star cuntzS1Alg := by
-          rw [star_mul, star_star]
-          calc
-            cuntzS1Alg * cuntzS1Alg * star cuntzS2Alg * (cuntzS2Alg * star cuntzS1Alg)
-              = cuntzS1Alg * cuntzS1Alg * (star cuntzS2Alg * cuntzS2Alg) * star cuntzS1Alg := by
-                  simp only [mul_assoc]
-            _ = cuntzS1Alg * cuntzS1Alg * star cuntzS1Alg := by
-                  rw [cuntzS2Alg_star_mul, mul_one]
-        rw [← hmul]
-        have hb' : star (cuntzS1Alg * star cuntzS2Alg) ∈ T := star_mem hb
-        exact T.mul_mem ha hb'
-      have hsum : cuntzS1Alg * cuntzS1Alg * star cuntzS1Alg +
-          cuntzS1Alg * cuntzS2Alg * star cuntzS2Alg = cuntzS1Alg := by
-        calc
-          cuntzS1Alg * cuntzS1Alg * star cuntzS1Alg + cuntzS1Alg * cuntzS2Alg * star cuntzS2Alg
-            = cuntzS1Alg * (cuntzS1Alg * star cuntzS1Alg + cuntzS2Alg * star cuntzS2Alg) := by
-                simp only [mul_add, mul_assoc]
-          _ = cuntzS1Alg := by rw [cuntzAlg_range_add, mul_one]
-      rw [← hsum]
-      exact T.add_mem hterm1 hc
-    have hS2 : cuntzS2Alg ∈ T := by
-      have ha : cuntzS1Alg * star cuntzS2Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _
-          (StarAlgebra.subset_adjoin ℂ _ (cuntzDir_cross_mem (star cuntzS2Alg)))
-      have hb_dir : cuntzS1Alg * star cuntzS2Alg ∈ (cuntzDir : Set CuntzAlg) := by
-        simpa using cuntzDir_cross_mem 1
-      have hb : cuntzS1Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin ℂ _ hb_dir)
-      have hc : cuntzS1Alg * star cuntzS1Alg * star cuntzS2Alg ∈ T :=
-        StarSubalgebra.le_topologicalClosure _
-          (StarAlgebra.subset_adjoin ℂ _ (cuntzDir_cross_mem (star cuntzS1Alg)))
-      have hstar_s2 : star cuntzS2Alg ∈ T := by
-        have hterm2 : cuntzS2Alg * star cuntzS2Alg * star cuntzS2Alg ∈ T := by
-          have hmul : star (cuntzS1Alg * star cuntzS2Alg) *
-              (cuntzS1Alg * star cuntzS2Alg * star cuntzS2Alg) =
-              cuntzS2Alg * star cuntzS2Alg * star cuntzS2Alg := by
-            rw [star_mul, star_star]
-            calc
-              cuntzS2Alg * star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * star cuntzS2Alg)
-                = cuntzS2Alg * (star cuntzS1Alg * cuntzS1Alg) * star cuntzS2Alg * star cuntzS2Alg :=
-                    by simp only [mul_assoc]
-              _ = cuntzS2Alg * star cuntzS2Alg * star cuntzS2Alg := by
-                    rw [cuntzS1Alg_star_mul, mul_one]
-          rw [← hmul]
-          have hb' : star (cuntzS1Alg * star cuntzS2Alg) ∈ T := star_mem hb
-          exact T.mul_mem hb' ha
-        have hsum : cuntzS1Alg * star cuntzS1Alg * star cuntzS2Alg +
-            cuntzS2Alg * star cuntzS2Alg * star cuntzS2Alg = star cuntzS2Alg := by
-          rw [← add_mul, cuntzAlg_range_add, one_mul]
-        rw [← hsum]
-        exact T.add_mem hc hterm2
-      simpa using star_mem hstar_s2
+      StarSubalgebra.topologicalClosure
+        (StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg))
+    have hS1 : cuntzS1Alg ∈ T :=
+      StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin ℂ _ (by simp))
+    have hS2 : cuntzS2Alg ∈ T :=
+      StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin ℂ _ (by simp))
     let U : StarSubalgebra ℂ CuntzOp :=
       { carrier := { y : CuntzOp | ∃ hy : y ∈ cuntzSubalg, (⟨y, hy⟩ : CuntzAlg) ∈ T }
         mul_mem' := fun {a b} ⟨ha, haT⟩ ⟨hb, hbT⟩ ↦
@@ -1230,8 +1169,7 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
         star_mem' := fun {a} ⟨ha, haT⟩ ↦ ⟨star_mem ha, star_mem haT⟩ }
     have hU_closed : IsClosed (U : Set CuntzOp) := by
       have hT_closed : IsClosed (T : Set CuntzAlg) :=
-        StarSubalgebra.isClosed_topologicalClosure
-          (StarAlgebra.adjoin ℂ (cuntzDir : Set CuntzAlg))
+        StarSubalgebra.isClosed_topologicalClosure _
       have heq : (U : Set CuntzOp) = Subtype.val '' (T : Set CuntzAlg) := by
         ext y
         constructor
@@ -1249,11 +1187,5 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
     have hle : cuntzSubalg ≤ U := StarSubalgebra.topologicalClosure_minimal hadj hU_closed
     rcases hle x.2 with ⟨_, hxT⟩
     exact hxT
-  acyclic := fun x hx hpos ↦
-    cuntzAlg_eq_zero_of_nonneg_of_diag_zero hpos (cuntzDir_inner_diag_eq_zero hx)
-  dir_recursive :=
-    ⟨cuntzS1Alg, cuntzS2Alg, cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, cuntzAlg_range_add,
-      Subtype.ext cuntzJ_conj_cuntzS1, Subtype.ext cuntzK_conj_cuntzS1,
-      Subtype.ext cuntzK_conj_cuntzS2, cuntzDir_mem_iff, cuntzDir_le⟩
 
 end BoundedSystem

@@ -5,15 +5,17 @@ public import BoundedSystem.LocalNet
 public import BoundedSystem.CausalGrowth
 
 /-!
-This module proves algebraic causal cutoffs, causal-horizon locality, and causal step-distance
-inside a `BoundedSystem` `B`:
+This module proves algebraic causal cutoffs, orthogonal-projection locality, and `k`-ary chart
+step-distance:
 
 - Adjoint commutator operator `adOp H X = H * X - X * H`, iterated norm bounds, Klein-4 symmetry of
-  `adOp`, and commutator cutoff `(adOp (B.dyadicChain k) ^ (2 * 2 ^ k - 1)) X = 0`.
-- Disjointly localized observables on `B.dyadicNet k` commute and remain invariant under localized
-  Heisenberg dynamics.
-- Scale-`k` causal coupling `B.dyadicCausallyCoupled k m I J`, causal step-distance
-  `B.dyadicCausalDist k I J ≤ 2 ^ k`, and signal-cone vanishing for corner observables.
+  `adOp`, nilpotent commutator cutoff `(adOp x ^ (2 * d - 1)) y = 0`, and its `kAryChain k t m`
+  specialization.
+- Observables localized on orthogonal projections (`P * Q = 0`), and in particular disjoint regions
+  of `kAryNet ht m`, commute and remain invariant under localized Heisenberg dynamics.
+- Level-`m` `k`-ary chart coupling `kAryCausallyCoupled k t m r I J`, minimal step-distance
+  `kAryCausalDist ht m I J ≤ k ^ m` via `uniqueChoose`, and signal-cone vanishing for corner
+  observables.
 -/
 
 @[expose] public section
@@ -107,6 +109,156 @@ theorem adOp_pow_eq_zero_of_pow_eq_zero {x : A} {d : ℕ} (hd : x ^ d = 0) (y : 
 
 end AdjointDerivationBounds
 
+section GeneralCausalCutoff
+
+variable {A : Type*} [CStarAlgebra A]
+
+/-- Observables localized on orthogonal projections (`P * Q = 0`) have vanishing commutators at all
+orders. -/
+theorem adOp_pow_eq_zero_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+    (horth : P * Q = 0) {H X : A} (hH : H ∈ localizedSubalgebra P hP)
+    (hX : X ∈ localizedSubalgebra Q hQ) (n : ℕ) :
+    (adOp H ^ (n + 1)) X = 0 :=
+  adOp_pow_eq_zero_of_commute (localizedSubalgebra_subset_algComplement hP hQ horth hH X hX).symm n
+
+/-- Any self-adjoint Hamiltonian localized in `localizedSubalgebra P hP` leaves every observable in
+an orthogonal `localizedSubalgebra Q hQ` (`P * Q = 0`) invariant. -/
+theorem heisenbergEvol_eq_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+    (horth : P * Q = 0) {H X : A} (hH : IsSelfAdjoint H) (hHmem : H ∈ localizedSubalgebra P hP)
+    (hXmem : X ∈ localizedSubalgebra Q hQ) (s : ℝ) :
+    heisenbergEvol H hH s X = X :=
+  heisenbergEvol_eq_of_commute hH
+    (localizedSubalgebra_subset_algComplement hP hQ horth hHmem X hXmem).symm s
+
+/-- Observables localized on disjoint cell sets in `kAryNet ht m` have vanishing commutators at all
+orders. -/
+theorem adOp_pow_eq_zero_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
+    {I J : Finset ℕ} (hdisj : Disjoint I J)
+    {H X : A} (hH : H ∈ (kAryNet ht m).region I) (hX : X ∈ (kAryNet ht m).region J) (n : ℕ) :
+    (adOp H ^ (n + 1)) X = 0 :=
+  adOp_pow_eq_zero_of_orthogonal_proj (isProjection_kAryRegionProj ht m I)
+    (isProjection_kAryRegionProj ht m J) (kAryRegionProj_mul_of_disjoint ht m hdisj) hH hX n
+
+/-- Any self-adjoint Hamiltonian localized in `(kAryNet ht m).region I` leaves every observable in
+a disjoint region `J` invariant. -/
+theorem heisenbergEvol_eq_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
+    {I J : Finset ℕ} (hdisj : Disjoint I J)
+    {H X : A} (hH : IsSelfAdjoint H) (hHmem : H ∈ (kAryNet ht m).region I)
+    (hXmem : X ∈ (kAryNet ht m).region J) (s : ℝ) :
+    heisenbergEvol H hH s X = X :=
+  heisenbergEvol_eq_of_orthogonal_proj (isProjection_kAryRegionProj ht m I)
+    (isProjection_kAryRegionProj ht m J) (kAryRegionProj_mul_of_disjoint ht m hdisj) hH hHmem
+    hXmem s
+
+/-- Level-`m` `k`-ary commutator cutoff `(adOp (kAryChain k t m))^(2 * k^m - 1) = 0`. -/
+theorem adOp_kAryChain_pow_nilpotent {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (X : A) :
+    (adOp (kAryChain k t m) ^ (2 * k ^ m - 1)) X = 0 :=
+  adOp_pow_eq_zero_of_pow_eq_zero (kAryChain_pow_nilpotent ht m) X
+
+/-- Region `J` is causally coupled to region `I` in `r` steps along `kAryChain k t m` if
+`P_{m,I} * (kAryChain k t m ^ r) * P_{m,J} ≠ 0`. -/
+def kAryCausallyCoupled (k : ℕ) (t : ℕ → A) (m r : ℕ) (I J : Finset ℕ) : Prop :=
+  kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J ≠ 0
+
+theorem not_kAryCausallyCoupled_of_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m r : ℕ}
+    (hr : k ^ m ≤ r) (I J : Finset ℕ) :
+    ¬ kAryCausallyCoupled k t m r I J := by
+  intro h
+  apply h
+  have hpow : kAryChain k t m ^ r = 0 := by
+    rw [← Nat.add_sub_of_le hr, pow_add, kAryChain_pow_nilpotent ht, zero_mul]
+  rw [hpow, mul_zero, zero_mul]
+
+theorem kAryCausallyCoupled_zero_iff {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
+    (I J : Finset ℕ) :
+    kAryCausallyCoupled k t m 0 I J ↔ kAryRegionProj k t m (I ∩ J) ≠ 0 := by
+  rw [kAryCausallyCoupled, pow_zero, mul_one, kAryRegionProj_mul ht]
+
+theorem not_kAryCausallyCoupled_zero_of_disjoint {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
+    (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
+    ¬ kAryCausallyCoupled k t m 0 I J := by
+  rw [kAryCausallyCoupled_zero_iff ht, Finset.disjoint_iff_inter_eq_empty.mp hdisj,
+    kAryRegionProj_empty]
+  exact not_not.mpr rfl
+
+theorem existsUnique_kAryCausalDist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
+    (m : ℕ) (I J : Finset ℕ) :
+    ∃! d : ℕ,
+      (d = k ^ m ∧ ∀ r : ℕ, ¬ kAryCausallyCoupled k t m r I J) ∨
+      (d < k ^ m ∧ kAryCausallyCoupled k t m d I J ∧
+        ∀ r < d, ¬ kAryCausallyCoupled k t m r I J) := by
+  classical
+  by_cases h : ∃ r : ℕ, kAryCausallyCoupled k t m r I J
+  · let d : ℕ := Nat.find h
+    have hd_spec : kAryCausallyCoupled k t m d I J := Nat.find_spec h
+    have hd_min : ∀ r < d, ¬ kAryCausallyCoupled k t m r I J := fun r hr ↦ Nat.find_min h hr
+    have hd_lt : d < k ^ m := by
+      by_contra hge
+      exact not_kAryCausallyCoupled_of_le ht (by omega) I J hd_spec
+    refine ⟨d, Or.inr ⟨hd_lt, hd_spec, hd_min⟩, ?_⟩
+    rintro d' (⟨_, hnone⟩ | ⟨_, hd', hmin'⟩)
+    · exact absurd hd_spec (hnone d)
+    · by_contra hne
+      rcases lt_or_gt_of_ne hne with hlt | hgt
+      · exact hd_min d' hlt hd'
+      · exact hmin' d hgt hd_spec
+  · refine ⟨k ^ m, Or.inl ⟨rfl, fun r hr ↦ h ⟨r, hr⟩⟩, ?_⟩
+    rintro d' (⟨rfl, _⟩ | ⟨_, hd', _⟩)
+    · rfl
+    · exact absurd ⟨d', hd'⟩ h
+
+/-- Level-`m` `k`-ary causal step-distance from region `J` to region `I`, the unique minimal `r`
+with `kAryCausallyCoupled k t m r I J`, or `k ^ m` if uncoupled at all steps. -/
+noncomputable def kAryCausalDist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
+    (m : ℕ) (I J : Finset ℕ) : ℕ :=
+  BoundedSystem.uniqueChoose (existsUnique_kAryCausalDist ht m I J)
+
+theorem kAryCausalDist_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I J : Finset ℕ) :
+    kAryCausalDist ht m I J ≤ k ^ m := by
+  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
+    ⟨heq, _⟩ | ⟨hlt, _, _⟩
+  · exact heq.le
+  · exact hlt.le
+
+theorem not_kAryCausallyCoupled_of_lt_dist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
+    {I J : Finset ℕ} {r : ℕ} (hr : r < kAryCausalDist ht m I J) :
+    ¬ kAryCausallyCoupled k t m r I J := by
+  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
+    ⟨_, hnone⟩ | ⟨_, _, hmin⟩
+  · exact hnone r
+  · exact hmin r hr
+
+theorem one_le_kAryCausalDist_of_disjoint [Nontrivial A] {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
+    1 ≤ kAryCausalDist ht m I J := by
+  have hkm : 1 ≤ k ^ m := Nat.one_le_pow m k ht.one_le
+  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
+    ⟨heq, _⟩ | ⟨_, hspec, _⟩
+  · change 1 ≤ BoundedSystem.uniqueChoose (existsUnique_kAryCausalDist ht m I J)
+    omega
+  · by_contra hlt
+    have h0 : kAryCausalDist ht m I J = 0 := by omega
+    have hc : kAryCausallyCoupled k t m 0 I J := h0 ▸ hspec
+    exact not_kAryCausallyCoupled_zero_of_disjoint ht m hdisj hc
+
+/-- Whenever `¬ kAryCausallyCoupled k t m r I J`, every corner observable on `I` has zero `r`-step
+coupling to every corner observable on `J`. -/
+theorem corner_mul_kAryChain_pow_mul_eq_zero_of_not_coupled (k : ℕ) (t : ℕ → A) (m r : ℕ)
+    {I J : Finset ℕ} (hnc : ¬ kAryCausallyCoupled k t m r I J) (x y : A) :
+    (kAryRegionProj k t m I * x * kAryRegionProj k t m I) * kAryChain k t m ^ r *
+      (kAryRegionProj k t m J * y * kAryRegionProj k t m J) = 0 := by
+  have h0 : kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J = 0 :=
+    not_not.mp hnc
+  calc
+    (kAryRegionProj k t m I * x * kAryRegionProj k t m I) * kAryChain k t m ^ r *
+        (kAryRegionProj k t m J * y * kAryRegionProj k t m J)
+      = (kAryRegionProj k t m I * x) *
+          (kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J) *
+          (y * kAryRegionProj k t m J) := by simp only [mul_assoc]
+    _ = 0 := by rw [h0, mul_zero, zero_mul]
+
+end GeneralCausalCutoff
+
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
@@ -118,142 +270,5 @@ theorem flipAut_adOp (H X : B.Alg) :
 theorem signAut_adOp (H X : B.Alg) :
     B.signAut (adOp H X) = adOp (B.signAut H) (B.signAut X) := by
   simp only [adOp_apply, map_sub, map_mul]
-
-/-- Observables localized on disjoint cell sets in `B.dyadicNet k` have vanishing commutators at all
-orders. -/
-theorem adOp_pow_eq_zero_of_disjoint_dyadicNet (k : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H X : B.Alg} (hH : H ∈ (B.dyadicNet k).region I) (hX : X ∈ (B.dyadicNet k).region J)
-    (n : ℕ) : (adOp H ^ (n + 1)) X = 0 :=
-  adOp_pow_eq_zero_of_commute (B.dyadicNet_isEinsteinLocal k hdisj hH X hX).symm n
-
-/-- Any self-adjoint Hamiltonian localized in `(B.dyadicNet k).region I` leaves every observable in
-a disjoint region `J` invariant for all `t : ℝ`. -/
-theorem heisenbergEvol_eq_of_disjoint_dyadicNet (k : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H X : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ (B.dyadicNet k).region I)
-    (hXmem : X ∈ (B.dyadicNet k).region J) (t : ℝ) :
-    B.heisenbergEvol H hH t X = X :=
-  B.heisenbergEvol_eq_of_commute hH (B.dyadicNet_isEinsteinLocal k hdisj hHmem X hXmem).symm t
-
-theorem norm_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
-    ‖B.heisenbergEvol H hH t X‖ = ‖X‖ :=
-  StarAlgEquiv.norm_map (B.heisenbergEvol H hH t) X
-
-theorem norm_unitaryEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) :
-    ‖B.unitaryEvol H t‖ = 1 := by
-  have hsq : ‖B.unitaryEvol H t‖ * ‖B.unitaryEvol H t‖ = 1 := by
-    rw [← CStarRing.norm_star_mul_self, B.star_unitaryEvol_mul_self hH t, norm_one]
-  nlinarith [norm_nonneg (B.unitaryEvol H t)]
-
-theorem norm_heisenbergEvol_sub_eq_commutator (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ)
-    (X : B.Alg) :
-    ‖B.heisenbergEvol H hH t X - X‖ =
-      ‖B.unitaryEvol H t * X - X * B.unitaryEvol H t‖ := by
-  set U := B.unitaryEvol H t
-  have hU1 : U * star U = 1 := B.unitaryEvol_mul_star_self hH t
-  have hU2 : star U * U = 1 := B.star_unitaryEvol_mul_self hH t
-  have hnormU : ‖U‖ = 1 := B.norm_unitaryEvol H hH t
-  have hnormUs : ‖star U‖ = 1 := by rw [norm_star, hnormU]
-  have heq : B.heisenbergEvol H hH t X - X = (U * X - X * U) * star U := by
-    rw [B.heisenbergEvol_apply, ← B.star_unitaryEvol hH t]
-    change U * X * star U - X = (U * X - X * U) * star U
-    rw [sub_mul, mul_assoc X U (star U), hU1, mul_one]
-  apply le_antisymm
-  · rw [heq]
-    calc
-      ‖(U * X - X * U) * star U‖ ≤ ‖U * X - X * U‖ * ‖star U‖ := norm_mul_le _ _
-      _ = ‖U * X - X * U‖ := by rw [hnormUs, mul_one]
-  · have hrev : U * X - X * U = (B.heisenbergEvol H hH t X - X) * U := by
-      rw [heq, mul_assoc, hU2, mul_one]
-    rw [hrev]
-    calc
-      ‖(B.heisenbergEvol H hH t X - X) * U‖ ≤ ‖B.heisenbergEvol H hH t X - X‖ * ‖U‖ :=
-        norm_mul_le _ _
-      _ = ‖B.heisenbergEvol H hH t X - X‖ := by rw [hnormU, mul_one]
-
-theorem norm_heisenbergEvol_sub_le (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
-    ‖B.heisenbergEvol H hH t X - X‖ ≤ 2 * ‖X‖ := by
-  calc
-    ‖B.heisenbergEvol H hH t X - X‖ ≤ ‖B.heisenbergEvol H hH t X‖ + ‖X‖ := norm_sub_le _ _
-    _ = ‖X‖ + ‖X‖ := by rw [B.norm_heisenbergEvol]
-    _ = 2 * ‖X‖ := by ring
-
-/-- Scale-`k` commutator cutoff `(adOp (B.dyadicChain k))^(2 * 2^k - 1) = 0`. -/
-theorem adOp_dyadicChain_pow_nilpotent (k : ℕ) (X : B.Alg) :
-    (adOp (B.dyadicChain k) ^ (2 * 2 ^ k - 1)) X = 0 :=
-  adOp_pow_eq_zero_of_pow_eq_zero (B.dyadicChain_pow_nilpotent k) X
-
-/-- Dyadic region `J` is causally coupled to region `I` in `m` steps along `B.dyadicChain k` if
-`P_{k,I} * (B.dyadicChain k ^ m) * P_{k,J} ≠ 0`. -/
-def dyadicCausallyCoupled (k m : ℕ) (I J : Finset ℕ) : Prop :=
-  B.dyadicRegionProj k I * B.dyadicChain k ^ m * B.dyadicRegionProj k J ≠ 0
-
-theorem not_dyadicCausallyCoupled_of_le {k m : ℕ} (hm : 2 ^ k ≤ m) (I J : Finset ℕ) :
-    ¬ B.dyadicCausallyCoupled k m I J := by
-  intro h
-  apply h
-  have hpow : B.dyadicChain k ^ m = 0 := by
-    rw [← Nat.add_sub_of_le hm, pow_add, B.dyadicChain_pow_nilpotent, zero_mul]
-  rw [hpow, mul_zero, zero_mul]
-
-theorem dyadicCausallyCoupled_zero_iff (k : ℕ) (I J : Finset ℕ) :
-    B.dyadicCausallyCoupled k 0 I J ↔ B.dyadicRegionProj k (I ∩ J) ≠ 0 := by
-  rw [dyadicCausallyCoupled, pow_zero, mul_one, B.dyadicRegionProj_mul]
-
-theorem not_dyadicCausallyCoupled_zero_of_disjoint (k : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
-    ¬ B.dyadicCausallyCoupled k 0 I J := by
-  rw [B.dyadicCausallyCoupled_zero_iff, Finset.disjoint_iff_inter_eq_empty.mp hdisj,
-    B.dyadicRegionProj_empty]
-  exact not_not.mpr rfl
-
-/-- Scale-`k` causal step-distance from region `J` to region `I`, the minimal `m : ℕ` with
-`B.dyadicCausallyCoupled k m I J`, or `2 ^ k` if uncoupled at all steps. -/
-noncomputable def dyadicCausalDist (k : ℕ) (I J : Finset ℕ) : ℕ := by
-  classical
-  exact if h : ∃ m : ℕ, B.dyadicCausallyCoupled k m I J then Nat.find h else 2 ^ k
-
-theorem dyadicCausalDist_le (k : ℕ) (I J : Finset ℕ) : B.dyadicCausalDist k I J ≤ 2 ^ k := by
-  classical
-  unfold dyadicCausalDist
-  split_ifs with h
-  · by_contra hgt
-    have hle : 2 ^ k ≤ Nat.find h := by omega
-    exact B.not_dyadicCausallyCoupled_of_le hle I J (Nat.find_spec h)
-  · exact le_rfl
-
-theorem not_dyadicCausallyCoupled_of_lt_dist (k : ℕ) {I J : Finset ℕ} {m : ℕ}
-    (hm : m < B.dyadicCausalDist k I J) : ¬ B.dyadicCausallyCoupled k m I J := by
-  classical
-  unfold dyadicCausalDist at hm
-  split_ifs at hm with h
-  · exact Nat.find_min h hm
-  · intro hc
-    exact h ⟨m, hc⟩
-
-theorem one_le_dyadicCausalDist_of_disjoint (k : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
-    1 ≤ B.dyadicCausalDist k I J := by
-  classical
-  unfold dyadicCausalDist
-  split_ifs with h
-  · by_contra hlt
-    have h0 : Nat.find h = 0 := by omega
-    have hc : B.dyadicCausallyCoupled k 0 I J := h0 ▸ Nat.find_spec h
-    exact B.not_dyadicCausallyCoupled_zero_of_disjoint k hdisj hc
-  · exact Nat.one_le_two_pow
-
-/-- Whenever `¬ B.dyadicCausallyCoupled k m I J`, every corner observable on `I` has zero `m`-step
-coupling to every corner observable on `J`. -/
-theorem corner_mul_dyadicChain_pow_mul_eq_zero_of_not_coupled (k m : ℕ) {I J : Finset ℕ}
-    (hnc : ¬ B.dyadicCausallyCoupled k m I J) (x y : B.Alg) :
-    (B.dyadicRegionProj k I * x * B.dyadicRegionProj k I) * B.dyadicChain k ^ m *
-      (B.dyadicRegionProj k J * y * B.dyadicRegionProj k J) = 0 := by
-  have h0 : B.dyadicRegionProj k I * B.dyadicChain k ^ m * B.dyadicRegionProj k J = 0 :=
-    not_not.mp hnc
-  calc
-    (B.dyadicRegionProj k I * x * B.dyadicRegionProj k I) * B.dyadicChain k ^ m *
-        (B.dyadicRegionProj k J * y * B.dyadicRegionProj k J)
-      = (B.dyadicRegionProj k I * x) *
-          (B.dyadicRegionProj k I * B.dyadicChain k ^ m * B.dyadicRegionProj k J) *
-          (y * B.dyadicRegionProj k J) := by simp only [mul_assoc]
-    _ = 0 := by rw [h0, mul_zero, zero_mul]
 
 end BoundedSystem

@@ -9,9 +9,10 @@ This module gives concrete witnesses demonstrating the necessity of the structur
 - No finite-dimensional nontrivial C⋆-algebra over `ℂ` (in particular `ℂ`) admits a recursive
   splitting `(s₁, s₂)` with `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and
   `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that `dir_recursive` forces infinite dimensionality.
-- The direct product `CuntzAlg × CuntzAlg` carries a diagonal splitting and commuting Klein-4
-  automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing the necessity of
-  `trivial_center`.
+- The direct product `CuntzAlg × CuntzAlg` carries a diagonal non-generating splitting and commuting
+  Klein-4 automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing why internal
+  generation by the recursive splitting is necessary to rule out disconnected islands and hidden
+  multiplicity.
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
   contains the nonzero positive unit `1`, showing the necessity of `acyclic`.
@@ -59,8 +60,8 @@ theorem complex_not_exists_cuntz_splitting :
 noncomputable def prodSplitProj : CuntzAlg × CuntzAlg :=
   (1, 0)
 
-/-- The product algebra `CuntzAlg × CuntzAlg` carries a diagonal recursive splitting yet violates
-`trivial_center` via `prodSplitProj`. -/
+/-- The product algebra `CuntzAlg × CuntzAlg` carries a non-generating diagonal splitting yet
+violates `trivial_center` via `prodSplitProj`. -/
 theorem prodSplitProj_violates_trivial_center :
     (∀ x : CuntzAlg × CuntzAlg, Commute prodSplitProj x) ∧
     (∀ c : ℂ, prodSplitProj ≠ c • (1 : CuntzAlg × CuntzAlg)) := by

@@ -7,18 +7,19 @@ public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module develops binary Shannon entropy, Hilbert–Schmidt purity, continuum-dense dyadic horizon
-volume, half-system `log 2` entropy, and measurement purity decrease on a `BoundedSystem`:
+This module develops binary Shannon entropy, Hilbert–Schmidt purity, `k`-ary horizon volume,
+automorphism-complementary `log 2` entropy, and measurement purity decrease:
 
-- Binary Shannon entropy `binaryShannonEntropy`, projection entropy `B.projectionEntropy`,
-  Hilbert–Schmidt distance `B.hsDistSq`, and purity `B.purity ρ ≥ 1` evaluated in `B.vacuum`.
-- Cumulative dyadic horizon volume `B.horizonVolume k j = j / 2 ^ k` (`j ≤ 2 ^ k`), dense in
-  `[0, 1]` inside a single `BoundedSystem` (`exists_horizonVolume_approx`).
-- `flipAut`-complementary half-weight and `Real.log 2` entropy laws, realized on the splitting
-  projection `B.splitLeft * star B.splitLeft`.
-- Pythagorean purity-drop identity under `B.dyadicPinch k`, showing scale-`k` measurement never
-  increases purity and strictly lowers purity on `B.symGenOf (B.dyadicChain k)` and
-  `B.fluxGenOf (B.dyadicChain k)` for every `k ≥ 1`.
+- Binary Shannon entropy `binaryShannonEntropy`, projection entropy `projectionEntropy ω P`,
+  Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and purity `purity ω ρ ≥ 1`.
+- Cumulative `k`-ary horizon volume `kAryHorizonVolume ω k t m j = j / k ^ m` (`j ≤ k ^ m`), dense
+  in `[0, 1]` for `k ≥ 2` (`exists_kAryHorizonVolume_approx`,
+  `BoundedSystem.exists_kFold_continuum_horizonVolume`).
+- Half-weight and `Real.log 2` entropy laws for a `ω`-preserving involution `Φ` with `P + Φ P = 1`,
+  realized by `exists_flipAut_complement_proj`.
+- Pythagorean purity-drop identity under `kAryPinch k t m` when the level-`m` slices lie in
+  `stateCentralizer ω`, with strict drop on `kAryChain k t m + star (kAryChain k t m)` for `k ≥ 2`
+  and `m ≥ 1`.
 -/
 
 @[expose] public section
@@ -100,211 +101,227 @@ theorem binaryShannonEntropy_le_log_two {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1
 
 end BinaryShannonEntropy
 
-namespace BoundedSystem
+section GeneralEntropy
 
-variable (B : BoundedSystem.{u})
+variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
 
-/-- Hilbert–Schmidt purity `B.vacuum (star ρ * ρ).re` relative to the vacuum state. -/
-noncomputable def purity (ρ : B.Alg) : ℝ :=
-  (B.vacuum (star ρ * ρ)).re
+/-- Hilbert–Schmidt purity `(ω (star ρ * ρ)).re` relative to any positive functional `ω`. -/
+noncomputable def purity (ω : A →ₚ[ℂ] ℂ) (ρ : A) : ℝ :=
+  (ω (star ρ * ρ)).re
 
-/-- Squared Hilbert–Schmidt distance `B.vacuum (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂)).re`. -/
-noncomputable def hsDistSq (ρ₁ ρ₂ : B.Alg) : ℝ :=
-  (B.vacuum (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re
+/-- Squared Hilbert–Schmidt distance `(ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re` relative to `ω`. -/
+noncomputable def hsDistSq (ω : A →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : A) : ℝ :=
+  (ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re
 
-theorem purity_nonneg (ρ : B.Alg) : 0 ≤ B.purity ρ := by
-  have h := B.vacuum_nonneg (star_mul_self_nonneg ρ)
+theorem purity_nonneg (ω : A →ₚ[ℂ] ℂ) (ρ : A) : 0 ≤ purity ω ρ := by
+  have h := posMap_nonneg ω (star_mul_self_nonneg ρ)
   exact (Complex.le_def.mp h).1
 
-theorem purity_le_norm_sq (ρ : B.Alg) : B.purity ρ ≤ ‖ρ‖ ^ 2 := by
+theorem purity_le_norm_sq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : A) :
+    purity ω ρ ≤ ‖ρ‖ ^ 2 := by
   unfold purity
   calc
-    (B.vacuum (star ρ * ρ)).re ≤ ‖B.vacuum (star ρ * ρ)‖ := Complex.re_le_norm _
-    _ ≤ ‖star ρ * ρ‖ := B.norm_vacuum_le _
+    (ω (star ρ * ρ)).re ≤ ‖ω (star ρ * ρ)‖ := Complex.re_le_norm _
+    _ ≤ ‖star ρ * ρ‖ := norm_posMap_le_of_state h1 _
     _ = ‖ρ‖ ^ 2 := by rw [CStarRing.norm_star_mul_self, sq]
 
-theorem hsDistSq_nonneg (ρ₁ ρ₂ : B.Alg) : 0 ≤ B.hsDistSq ρ₁ ρ₂ := by
-  have h := B.vacuum_nonneg (star_mul_self_nonneg (ρ₁ - ρ₂))
+theorem hsDistSq_nonneg (ω : A →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : A) : 0 ≤ hsDistSq ω ρ₁ ρ₂ := by
+  have h := posMap_nonneg ω (star_mul_self_nonneg (ρ₁ - ρ₂))
   exact (Complex.le_def.mp h).1
 
-theorem purity_sub_one_eq_hsDistSq {ρ : B.Alg}
-    (hsa : IsSelfAdjoint ρ) (hvac : B.vacuum ρ = 1) :
-    B.purity ρ - 1 = B.hsDistSq ρ 1 := by
+omit [StarOrderedRing A] in
+theorem purity_sub_one_eq_hsDistSq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : A}
+    (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
+    purity ω ρ - 1 = hsDistSq ω ρ 1 := by
   unfold purity hsDistSq
   have hexp : star (ρ - 1) * (ρ - 1) = star ρ * ρ - (2 : ℂ) • ρ + 1 := by
     rw [star_sub, star_one, hsa.star_eq]
     have h2 : (2 : ℂ) • ρ = ρ + ρ := two_smul ℂ ρ
     rw [h2]
     noncomm_ring
-  rw [hexp, map_add, map_sub, map_smul, hvac, B.vacuum_one]
+  rw [hexp, map_add, map_sub, map_smul, hωρ, h1]
   simp
   ring
 
-theorem one_le_purity {ρ : B.Alg} (hsa : IsSelfAdjoint ρ) (hvac : B.vacuum ρ = 1) :
-    1 ≤ B.purity ρ := by
-  have h := B.purity_sub_one_eq_hsDistSq hsa hvac
-  linarith [B.hsDistSq_nonneg ρ 1]
+theorem one_le_purity {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : A}
+    (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
+    1 ≤ purity ω ρ := by
+  have h := purity_sub_one_eq_hsDistSq h1 hsa hωρ
+  linarith [hsDistSq_nonneg ω ρ 1]
 
-theorem purity_heisenbergEvol_of_mem_dyadicCore {H : B.Alg} (hH_core : H ∈ B.dyadicCore)
-    (hH : IsSelfAdjoint H) (t : ℝ) (ρ : B.Alg) :
-    B.purity (B.heisenbergEvol H hH t ρ) = B.purity ρ := by
+theorem purity_heisenbergEvol_of_mem_stateCentralizer {ω : A →ₚ[ℂ] ℂ} {H : A}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ : A) :
+    purity ω (heisenbergEvol H hH t ρ) = purity ω ρ := by
   unfold purity
-  rw [← map_star, ← map_mul, B.vacuum_heisenbergEvol_of_mem_dyadicCore hH_core]
+  rw [← map_star, ← map_mul, posMap_heisenbergEvol_of_mem_stateCentralizer hH_cent]
 
-@[simp]
-theorem purity_flipAut (ρ : B.Alg) : B.purity (B.flipAut ρ) = B.purity ρ := by
+omit [StarOrderedRing A] in
+theorem purity_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (ρ : A) :
+    purity ω (Φ ρ) = purity ω ρ := by
   unfold purity
-  rw [← map_star, ← map_mul, B.vacuum_flipAut]
+  rw [← map_star, ← map_mul, hinv]
 
-@[simp]
-theorem purity_signAut (ρ : B.Alg) : B.purity (B.signAut ρ) = B.purity ρ := by
-  unfold purity
-  rw [← map_star, ← map_mul, B.vacuum_signAut]
+/-- Binary projection entropy `H(Re (ω P))` relative to any positive functional `ω`. -/
+noncomputable def projectionEntropy (ω : A →ₚ[ℂ] ℂ) (P : A) : ℝ :=
+  binaryShannonEntropy (ω P).re
 
-/-- Binary projection entropy `H(Re (B.vacuum P))` of an observable `P : B.Alg`. -/
-noncomputable def projectionEntropy (P : B.Alg) : ℝ :=
-  binaryShannonEntropy (B.vacuum P).re
-
-theorem projectionEntropy_heisenbergEvol_of_commute
-    {H P : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
-    B.projectionEntropy (B.heisenbergEvol H hH t P) = B.projectionEntropy P := by
+omit [StarOrderedRing A] in
+theorem projectionEntropy_heisenbergEvol_of_commute (ω : A →ₚ[ℂ] ℂ)
+    {H P : A} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
+    projectionEntropy ω (heisenbergEvol H hH t P) = projectionEntropy ω P := by
   unfold projectionEntropy
-  rw [B.heisenbergEvol_eq_of_commute hH hcomm t]
+  rw [heisenbergEvol_eq_of_commute hH hcomm t]
 
-theorem vacuum_proj_re_nonneg {P : B.Alg} (hP : IsProjection P) :
-    0 ≤ (B.vacuum P).re := by
+theorem posMap_proj_re_nonneg (ω : A →ₚ[ℂ] ℂ) {P : A} (hP : IsProjection P) :
+    0 ≤ (ω P).re := by
   have hmul : star P * P = P := by rw [hP.2.star_eq, hP.1]
-  have hpos : (0 : ℂ) ≤ B.vacuum P := by
-    simpa [hmul] using B.vacuum_nonneg (star_mul_self_nonneg P)
+  have hpos : (0 : ℂ) ≤ ω P := by
+    simpa [hmul] using posMap_nonneg ω (star_mul_self_nonneg P)
   exact (Complex.le_def.mp hpos).1
 
-theorem vacuum_proj_re_le_one {P : B.Alg} (hP : IsProjection P) :
-    (B.vacuum P).re ≤ 1 := by
-  have hc := B.vacuum_proj_re_nonneg hP.complement
-  rw [map_sub, B.vacuum_one, Complex.sub_re, Complex.one_re] at hc
+theorem posMap_proj_re_le_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {P : A} (hP : IsProjection P) :
+    (ω P).re ≤ 1 := by
+  have hc := posMap_proj_re_nonneg ω hP.complement
+  rw [map_sub, h1, Complex.sub_re, Complex.one_re] at hc
   linarith
 
-/-- Cumulative vacuum volume of the first `j` dyadic cells at resolution scale `k`. -/
-noncomputable def horizonVolume (k j : ℕ) : ℝ :=
-  (B.vacuum (B.dyadicRegionProj k (Finset.range j))).re
+theorem projectionEntropy_proj_nonneg {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {P : A} (hP : IsProjection P) :
+    0 ≤ projectionEntropy ω P :=
+  binaryShannonEntropy_nonneg (posMap_proj_re_nonneg ω hP) (posMap_proj_re_le_one h1 hP)
 
-@[simp]
-theorem horizonVolume_zero (k : ℕ) : B.horizonVolume k 0 = 0 := by
-  simp [horizonVolume]
+theorem projectionEntropy_proj_le_log_two {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {P : A} (hP : IsProjection P) :
+    projectionEntropy ω P ≤ Real.log 2 :=
+  binaryShannonEntropy_le_log_two (posMap_proj_re_nonneg ω hP) (posMap_proj_re_le_one h1 hP)
 
-@[simp]
-theorem horizonVolume_top (k : ℕ) : B.horizonVolume k (2 ^ k) = 1 := by
-  rw [horizonVolume, B.dyadicRegionProj_range, B.vacuum_one, Complex.one_re]
-
-theorem horizonVolume_eq {k j : ℕ} (hj : j ≤ 2 ^ k) :
-    B.horizonVolume k j = (j : ℝ) / ((2 : ℝ) ^ k) := by
-  unfold horizonVolume
-  rw [B.vacuum_dyadicRegionProj, Finset.inter_eq_left.mpr (Finset.range_mono hj), Finset.card_range]
-  have hcast : ((j : ℂ) * ((2 : ℂ) ^ k)⁻¹) = (((j : ℝ) / ((2 : ℝ) ^ k) : ℝ) : ℂ) := by
-    push_cast
-    rw [div_eq_mul_inv]
-  rw [hcast, Complex.ofReal_re]
-
-theorem horizonVolume_mono (k : ℕ) : Monotone (B.horizonVolume k) := by
-  intro j₁ j₂ hle
-  by_cases h2 : j₂ ≤ 2 ^ k
-  · rw [B.horizonVolume_eq (hle.trans h2), B.horizonVolume_eq h2]
-    exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hle) (by positivity)
-  · have hmax : ∀ j, 2 ^ k ≤ j → B.horizonVolume k j = 1 := fun j hj ↦ by
-      unfold horizonVolume
-      rw [B.vacuum_dyadicRegionProj, Finset.inter_eq_right.mpr (Finset.range_mono hj),
-        Finset.card_range, Nat.cast_pow, Nat.cast_ofNat,
-        mul_inv_cancel₀ (pow_ne_zero k (by norm_num)), Complex.one_re]
-    rw [hmax j₂ (by omega)]
-    exact B.vacuum_proj_re_le_one (B.isProjection_dyadicRegionProj k _)
-
-/-- Every target volume `x ∈ [0, 1]` is approximated within any `ε > 0` by `B.horizonVolume k j` at
-a finite scale `k` inside a single `BoundedSystem`. -/
-theorem exists_horizonVolume_approx {x ε : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) (hε : 0 < ε) :
-    ∃ k j : ℕ, j ≤ 2 ^ k ∧ |B.horizonVolume k j - x| < ε := by
-  obtain ⟨k, hk⟩ : ∃ k : ℕ, (1 : ℝ) / ((2 : ℝ) ^ k) < ε := by
-    obtain ⟨n, hn⟩ := exists_nat_gt (1 / ε)
-    refine ⟨n, ?_⟩
-    have hpow : (n : ℝ) < (2 : ℝ) ^ n := by exact_mod_cast Nat.lt_two_pow_self
-    have hpos : (0 : ℝ) < (2 : ℝ) ^ n := by positivity
-    rw [div_lt_iff₀ hpos]
-    have h1 : 1 / ε < (2 : ℝ) ^ n := hn.trans hpow
-    rwa [div_lt_iff₀ hε, mul_comm] at h1
-  let j : ℕ := Nat.floor (x * (2 : ℝ) ^ k)
-  have hj_le : j ≤ 2 ^ k := by
-    refine Nat.floor_le_of_le ?_
-    have hmul : x * (2 : ℝ) ^ k ≤ 1 * (2 : ℝ) ^ k :=
-      mul_le_mul_of_nonneg_right hx1 (by positivity)
-    simpa using hmul
-  have h2pos : (0 : ℝ) < (2 : ℝ) ^ k := by positivity
-  have hj1 : (j : ℝ) ≤ x * (2 : ℝ) ^ k := Nat.floor_le (mul_nonneg hx0 h2pos.le)
-  have hj2 : x * (2 : ℝ) ^ k < (j : ℝ) + 1 := Nat.lt_floor_add_one _
-  refine ⟨k, j, hj_le, ?_⟩
-  rw [B.horizonVolume_eq hj_le]
-  have hsub1 : (j : ℝ) / (2 : ℝ) ^ k ≤ x := (div_le_iff₀ h2pos).mpr hj1
-  have hsub2 : x - (j : ℝ) / (2 : ℝ) ^ k < 1 / (2 : ℝ) ^ k := by
-    rw [sub_lt_iff_lt_add, ← add_div, lt_div_iff₀ h2pos]
-    linarith
-  rw [abs_of_nonpos (sub_nonpos.mpr hsub1), neg_sub]
-  exact hsub2.trans hk
-
-theorem projectionEntropy_dyadicRegionProj_nonneg (k : ℕ) (I : Finset ℕ) :
-    0 ≤ B.projectionEntropy (B.dyadicRegionProj k I) :=
-  binaryShannonEntropy_nonneg
-    (B.vacuum_proj_re_nonneg (B.isProjection_dyadicRegionProj k I))
-    (B.vacuum_proj_re_le_one (B.isProjection_dyadicRegionProj k I))
-
-theorem projectionEntropy_dyadicRegionProj_le_log_two (k : ℕ) (I : Finset ℕ) :
-    B.projectionEntropy (B.dyadicRegionProj k I) ≤ Real.log 2 :=
-  binaryShannonEntropy_le_log_two
-    (B.vacuum_proj_re_nonneg (B.isProjection_dyadicRegionProj k I))
-    (B.vacuum_proj_re_le_one (B.isProjection_dyadicRegionProj k I))
-
-/-- Any observable `P : B.Alg` summing with its causal reversal to `1` (`P + B.flipAut P = 1`)
-carries vacuum weight `1 / 2`. -/
-theorem vacuum_eq_half_of_add_flipAut_eq_one {P : B.Alg} (hsum : P + B.flipAut P = 1) :
-    B.vacuum P = (2 : ℂ)⁻¹ := by
-  have hvac : B.vacuum P + B.vacuum (B.flipAut P) = 1 := by
-    rw [← map_add, hsum, B.vacuum_one]
-  rw [B.vacuum_flipAut, ← two_mul] at hvac
+omit [StarOrderedRing A] in
+/-- Any observable `P` summing with its `Φ`-image to `1` (`P + Φ P = 1`) carries weight `1 / 2` in
+every `Φ`-invariant normalized state `ω`. -/
+theorem posMap_eq_half_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) {P : A} (hsum : P + Φ P = 1) :
+    ω P = (2 : ℂ)⁻¹ := by
+  have hvac : ω P + ω (Φ P) = 1 := by
+    rw [← map_add, hsum, h1]
+  rw [hinv, ← two_mul] at hvac
   have hmul := congrArg ((2 : ℂ)⁻¹ * ·) hvac
   rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at hmul
   exact hmul
 
-/-- Any observable `P : B.Alg` summing with its causal reversal to `1` carries projection entropy
-`Real.log 2`. -/
-theorem projectionEntropy_eq_log_two_of_add_flipAut_eq_one {P : B.Alg}
-    (hsum : P + B.flipAut P = 1) :
-    B.projectionEntropy P = Real.log 2 := by
+omit [StarOrderedRing A] in
+/-- Any observable `P` summing with its `Φ`-image to `1` carries projection entropy `Real.log 2` in
+every `Φ`-invariant normalized state `ω`. -/
+theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {Φ : A ≃⋆ₐ[ℂ] A} (hinv : ∀ x : A, ω (Φ x) = ω x) {P : A} (hsum : P + Φ P = 1) :
+    projectionEntropy ω P = Real.log 2 := by
   unfold projectionEntropy
-  rw [B.vacuum_eq_half_of_add_flipAut_eq_one hsum]
+  rw [posMap_eq_half_of_add_aut_eq_one h1 hinv hsum]
   have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
   rw [hre, binaryShannonEntropy_half]
 
-/-- The half-system splitting projection `B.splitLeft * star B.splitLeft` carries entropy
-`Real.log 2`. -/
-theorem projectionEntropy_splitLeft_proj :
-    B.projectionEntropy (B.splitLeft * star B.splitLeft) = Real.log 2 := by
-  have hs := B.isRecursiveSplitting_split
-  apply B.projectionEntropy_eq_log_two_of_add_flipAut_eq_one
-  rw [hs.flipAut_left_proj, hs.range_add]
+/-- Cumulative `k`-ary horizon volume of the first `j` cells at level `m` in a state `ω`. -/
+noncomputable def kAryHorizonVolume (ω : A →ₚ[ℂ] ℂ) (k : ℕ) (t : ℕ → A) (m j : ℕ) : ℝ :=
+  (ω (kAryRegionProj k t m (Finset.range j))).re
 
-/-- Pythagorean purity-drop identity under scale-`k` dyadic pinching. -/
-theorem purity_dyadicPinch_add_hsDistSq {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) (k : ℕ) :
-    B.purity (B.dyadicPinch k ρ) + B.hsDistSq ρ (B.dyadicPinch k ρ) = B.purity ρ := by
-  have hEρ : IsSelfAdjoint (B.dyadicPinch k ρ) := B.isSelfAdjoint_dyadicPinch hρ
-  have hcross1 : B.vacuum (ρ * B.dyadicPinch k ρ) =
-      B.vacuum (B.dyadicPinch k ρ * B.dyadicPinch k ρ) := by
-    have h2 := B.vacuum_star_mul_dyadicPinch k ρ (B.dyadicPinch k ρ)
-    rw [hρ.star_eq, hEρ.star_eq, B.dyadicPinch_idem] at h2
+omit [StarOrderedRing A] in
+@[simp]
+theorem kAryHorizonVolume_zero (ω : A →ₚ[ℂ] ℂ) (k : ℕ) (t : ℕ → A) (m : ℕ) :
+    kAryHorizonVolume ω k t m 0 = 0 := by
+  simp [kAryHorizonVolume]
+
+omit [StarOrderedRing A] in
+theorem kAryHorizonVolume_top {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (m : ℕ) :
+    kAryHorizonVolume ω k t m (k ^ m) = 1 := by
+  rw [kAryHorizonVolume, kAryRegionProj_range ht, h1, Complex.one_re]
+
+omit [StarOrderedRing A] in
+theorem kAryHorizonVolume_eq {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
+    {m j : ℕ} (hj : j ≤ k ^ m) :
+    kAryHorizonVolume ω k t m j = (j : ℝ) / ((k : ℝ) ^ m) := by
+  unfold kAryHorizonVolume
+  rw [kFold_kAryRegionProj ht h1 hω, Finset.inter_eq_left.mpr (Finset.range_mono hj),
+    Finset.card_range]
+  have hcast : ((j : ℂ) * ((k : ℂ) ^ m)⁻¹) = (((j : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
+    push_cast
+    rw [div_eq_mul_inv]
+  rw [hcast, Complex.ofReal_re]
+
+theorem kAryHorizonVolume_mono {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
+    (m : ℕ) : Monotone (kAryHorizonVolume ω k t m) := by
+  have hnt : Nontrivial A := ⟨⟨1, 0, fun h10 ↦ by
+    have h0 : ω 1 = 0 := by rw [h10, map_zero]
+    rw [h1] at h0
+    exact one_ne_zero h0⟩⟩
+  have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := ht.one_le; omega)
+  intro j₁ j₂ hle
+  by_cases h2 : j₂ ≤ k ^ m
+  · rw [kAryHorizonVolume_eq ht h1 hω (hle.trans h2), kAryHorizonVolume_eq ht h1 hω h2]
+    exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hle) (by positivity)
+  · have hmax : ∀ j, k ^ m ≤ j → kAryHorizonVolume ω k t m j = 1 := fun j hj ↦ by
+      unfold kAryHorizonVolume
+      rw [kFold_kAryRegionProj ht h1 hω, Finset.inter_eq_right.mpr (Finset.range_mono hj),
+        Finset.card_range, Nat.cast_pow, mul_inv_cancel₀ (pow_ne_zero m hk_ne), Complex.one_re]
+    rw [hmax j₂ (by omega)]
+    exact posMap_proj_re_le_one h1 (isProjection_kAryRegionProj ht m _)
+
+omit [StarOrderedRing A] in
+/-- For `k ≥ 2`, `k`-ary horizon volumes approximate every `x ∈ [0, 1]` within any `ε > 0`. -/
+theorem exists_kAryHorizonVolume_approx {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
+    {x ε : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) (hε : 0 < ε) :
+    ∃ m j : ℕ, j ≤ k ^ m ∧ |kAryHorizonVolume ω k t m j - x| < ε := by
+  have hk_pos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
+  obtain ⟨m, hm⟩ : ∃ m : ℕ, (1 : ℝ) / ((k : ℝ) ^ m) < ε := by
+    obtain ⟨n, hn⟩ := exists_nat_gt (1 / ε)
+    refine ⟨n, ?_⟩
+    have hpow_nat : n < k ^ n := (Nat.lt_two_pow_self (n := n)).trans_le (Nat.pow_le_pow_left hk2 n)
+    have hpow : (n : ℝ) < (k : ℝ) ^ n := by exact_mod_cast hpow_nat
+    have hpos : (0 : ℝ) < (k : ℝ) ^ n := pow_pos hk_pos n
+    rw [div_lt_iff₀ hpos]
+    have h1' : 1 / ε < (k : ℝ) ^ n := hn.trans hpow
+    rwa [div_lt_iff₀ hε, mul_comm] at h1'
+  let j : ℕ := Nat.floor (x * (k : ℝ) ^ m)
+  have hj_le : j ≤ k ^ m := by
+    refine Nat.floor_le_of_le ?_
+    have hmul : x * (k : ℝ) ^ m ≤ 1 * (k : ℝ) ^ m :=
+      mul_le_mul_of_nonneg_right hx1 (pow_nonneg hk_pos.le m)
+    simpa using hmul
+  have hkmp : (0 : ℝ) < (k : ℝ) ^ m := pow_pos hk_pos m
+  have hj1 : (j : ℝ) ≤ x * (k : ℝ) ^ m := Nat.floor_le (mul_nonneg hx0 hkmp.le)
+  have hj2 : x * (k : ℝ) ^ m < (j : ℝ) + 1 := Nat.lt_floor_add_one _
+  refine ⟨m, j, hj_le, ?_⟩
+  rw [kAryHorizonVolume_eq ht h1 hω hj_le]
+  have hsub1 : (j : ℝ) / (k : ℝ) ^ m ≤ x := (div_le_iff₀ hkmp).mpr hj1
+  have hsub2 : x - (j : ℝ) / (k : ℝ) ^ m < 1 / (k : ℝ) ^ m := by
+    rw [sub_lt_iff_lt_add, ← add_div, lt_div_iff₀ hkmp]
+    linarith
+  rw [abs_of_nonpos (sub_nonpos.mpr hsub1), neg_sub]
+  exact hsub2.trans hm
+
+/-- Pythagorean purity-drop identity under level-`m` `k`-ary pinching for any state `ω` whose
+centralizer contains the level-`m` slices. -/
+theorem purity_kAryPinch_add_hsDistSq {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (m : ℕ)
+    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω)
+    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    purity ω (kAryPinch k t m ρ) + hsDistSq ω ρ (kAryPinch k t m ρ) = purity ω ρ := by
+  have hEρ : IsSelfAdjoint (kAryPinch k t m ρ) := isSelfAdjoint_kAryPinch ht hρ
+  have hcross1 : ω (ρ * kAryPinch k t m ρ) =
+      ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
+    have h2 := posMap_star_mul_kAryPinch ht m hcent ρ (kAryPinch k t m ρ)
+    rw [hρ.star_eq, hEρ.star_eq, kAryPinch_idem ht] at h2
     exact h2
-  have hcross2 : B.vacuum (B.dyadicPinch k ρ * ρ) =
-      B.vacuum (B.dyadicPinch k ρ * B.dyadicPinch k ρ) := by
+  have hcross2 : ω (kAryPinch k t m ρ * ρ) =
+      ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
     have h2 := congrArg star hcross1
-    rw [← B.vacuum_star, ← B.vacuum_star, star_mul, star_mul, hρ.star_eq, hEρ.star_eq] at h2
+    rw [← posMap_star ω, ← posMap_star ω, star_mul, star_mul, hρ.star_eq, hEρ.star_eq] at h2
     exact h2
-  have hdiff : B.vacuum (star (ρ - B.dyadicPinch k ρ) * (ρ - B.dyadicPinch k ρ)) =
-      B.vacuum (ρ * ρ) - B.vacuum (B.dyadicPinch k ρ * B.dyadicPinch k ρ) := by
+  have hdiff : ω (star (ρ - kAryPinch k t m ρ) * (ρ - kAryPinch k t m ρ)) =
+      ω (ρ * ρ) - ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
     rw [star_sub, hρ.star_eq, hEρ.star_eq, sub_mul, mul_sub, mul_sub,
       map_sub, map_sub, map_sub, hcross1, hcross2]
     ring
@@ -312,71 +329,128 @@ theorem purity_dyadicPinch_add_hsDistSq {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) (k
   rw [hdiff, hρ.star_eq, hEρ.star_eq, Complex.sub_re]
   ring
 
-/-- Scale-`k` projective measurement never increases Hilbert–Schmidt purity. -/
-theorem purity_dyadicPinch_le {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) (k : ℕ) :
-    B.purity (B.dyadicPinch k ρ) ≤ B.purity ρ := by
-  linarith [B.purity_dyadicPinch_add_hsDistSq hρ k, B.hsDistSq_nonneg ρ (B.dyadicPinch k ρ)]
+/-- Level-`m` `k`-ary projective measurement never increases Hilbert–Schmidt purity. -/
+theorem purity_kAryPinch_le {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (m : ℕ)
+    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω)
+    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    purity ω (kAryPinch k t m ρ) ≤ purity ω ρ := by
+  linarith [purity_kAryPinch_add_hsDistSq ht m hcent hρ, hsDistSq_nonneg ω ρ (kAryPinch k t m ρ)]
 
-/-- Measuring at scale `k ≥ 1` strictly lowers the purity of `B.symGenOf (B.dyadicChain k)`. -/
-theorem purity_dyadicPinch_symGenOf_dyadicChain_lt {k : ℕ} (hk : 1 ≤ k) :
-    B.purity (B.dyadicPinch k (B.symGenOf (B.dyadicChain k))) <
-      B.purity (B.symGenOf (B.dyadicChain k)) := by
-  rw [B.dyadicPinch_symGenOf_dyadicChain, show B.purity 0 = 0 by simp [purity]]
-  have h2k : 2 ≤ 2 ^ k := by
-    have : 2 ^ 1 ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) hk
-    simpa using this
-  let c : B.Alg := B.dyadicChain k
-  have hc_dir : c ∈ B.Dir := B.dyadicChain_mem_dir k
-  have hc2_vac : B.vacuum (c * c) = 0 := B.vacuum_eq_zero_of_mem_dir (B.dir_mul_mem hc_dir hc_dir)
-  have hcs2_vac : B.vacuum (star c * star c) = 0 := by
-    have h : star (star c * star c) = c * c := by rw [star_mul, star_star]
-    exact B.vacuum_eq_zero_of_star_mem_dir (h ▸ B.dir_mul_mem hc_dir hc_dir)
-  have hsc : star c * c = ∑ i ∈ Finset.range (2 ^ k - 1), B.dyadicProj k (i + 1) := by
-    have h1 := B.dyadicChain_pow k 1 le_rfl (by omega)
-    rw [pow_one] at h1
-    change star c * c = _
-    rw [show c = ∑ i ∈ Finset.range (2 ^ k - 1),
-        B.dyadicIsom k i * star (B.dyadicIsom k (i + 1)) from rfl, star_sum, Finset.sum_mul]
+/-- For `k ≥ 2` and `m ≥ 1`, pinching strictly lowers the purity of
+`kAryChain k t m + star (kAryChain k t m)` in a normalized `k`-fold invariant state `ω`. -/
+theorem purity_kAryPinch_sym_kAryChain_lt {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
+    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
+    {m : ℕ} (hm : 1 ≤ m) :
+    purity ω (kAryPinch k t m (kAryChain k t m + star (kAryChain k t m))) <
+      purity ω (kAryChain k t m + star (kAryChain k t m)) := by
+  have hkm : 2 ≤ k ^ m := by
+    calc
+      2 ≤ k := hk2
+      _ = k ^ 1 := (pow_one k).symm
+      _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
+  let c : A := kAryChain k t m
+  have hpinch0 : kAryPinch k t m (c + star c) = 0 := by
+    rw [kAryPinch_add, kAryPinch_star ht, kAryPinch_kAryChain ht, star_zero, add_zero]
+  rw [hpinch0, show purity ω 0 = 0 by simp [purity]]
+  have hc2_vac : ω (c * c) = 0 := by
+    by_cases h2lt : 2 < k ^ m
+    · rw [← sq, kAryChain_pow ht m 2 (by omega) h2lt, map_sum]
+      refine Finset.sum_eq_zero fun i hi ↦ ?_
+      have hi' := Finset.mem_range.mp hi
+      rw [kFold_kAryUnit ht h1 hω m i (i + 2) (by omega) (by omega), ite_eq_right (by omega)]
+    · have hkm2 : k ^ m = 2 := by omega
+      rw [← sq, ← hkm2, kAryChain_pow_nilpotent ht, map_zero]
+  have hcs2_vac : ω (star c * star c) = 0 := by
+    have h := congrArg star hc2_vac
+    rw [← posMap_star ω, star_mul, star_zero] at h
+    exact h
+  have hsc : star c * c = ∑ i ∈ Finset.range (k ^ m - 1), kAryProj k t m (i + 1) := by
+    change star (kAryChain k t m) * kAryChain k t m = _
+    unfold kAryChain
+    rw [star_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     have hi' := Finset.mem_range.mp hi
     rw [star_mul, star_star, Finset.mul_sum, Finset.sum_eq_single i]
     · calc
-        B.dyadicIsom k (i + 1) * star (B.dyadicIsom k i) *
-            (B.dyadicIsom k i * star (B.dyadicIsom k (i + 1)))
-          = B.dyadicIsom k (i + 1) * (star (B.dyadicIsom k i) * B.dyadicIsom k i) *
-              star (B.dyadicIsom k (i + 1)) := by simp only [mul_assoc]
-        _ = B.dyadicProj k (i + 1) := by rw [B.dyadicIsom_star_mul, mul_one, dyadicProj]
+        kAryIsom k t m (i + 1) * star (kAryIsom k t m i) *
+            (kAryIsom k t m i * star (kAryIsom k t m (i + 1)))
+          = kAryIsom k t m (i + 1) * (star (kAryIsom k t m i) * kAryIsom k t m i) *
+              star (kAryIsom k t m (i + 1)) := by simp only [mul_assoc]
+        _ = kAryProj k t m (i + 1) := by
+              rw [kAryIsom_star_mul ht m i (by omega), mul_one, kAryProj]
     · intro j hj hne
       have hj' := Finset.mem_range.mp hj
       calc
-        B.dyadicIsom k (i + 1) * star (B.dyadicIsom k i) *
-            (B.dyadicIsom k j * star (B.dyadicIsom k (j + 1)))
-          = B.dyadicIsom k (i + 1) * (star (B.dyadicIsom k i) * B.dyadicIsom k j) *
-              star (B.dyadicIsom k (j + 1)) := by simp only [mul_assoc]
+        kAryIsom k t m (i + 1) * star (kAryIsom k t m i) *
+            (kAryIsom k t m j * star (kAryIsom k t m (j + 1)))
+          = kAryIsom k t m (i + 1) * (star (kAryIsom k t m i) * kAryIsom k t m j) *
+              star (kAryIsom k t m (j + 1)) := by simp only [mul_assoc]
         _ = 0 := by
-              rw [B.dyadicIsom_star_mul_of_ne k i j (by omega) (by omega) hne.symm,
+              rw [kAryIsom_star_mul_of_ne ht m i j (by omega) (by omega) hne.symm,
                 mul_zero, zero_mul]
     · intro hnot
       exact absurd hi hnot
-  have hvac_sc : (B.vacuum (star c * c)).re = ((2 ^ k - 1 : ℕ) : ℝ) / ((2 : ℝ) ^ k) := by
+  have hvac_sc : (ω (star c * c)).re = ((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) := by
     rw [hsc, map_sum]
-    have hterm : ∀ i ∈ Finset.range (2 ^ k - 1),
-        B.vacuum (B.dyadicProj k (i + 1)) = ((2 : ℂ) ^ k)⁻¹ := fun i hi ↦
-      B.vacuum_dyadicProj k (i + 1) (by have := Finset.mem_range.mp hi; omega)
+    have hterm : ∀ i ∈ Finset.range (k ^ m - 1),
+        ω (kAryProj k t m (i + 1)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦
+      kFold_kAryProj ht h1 hω m (i + 1) (by have := Finset.mem_range.mp hi; omega)
     rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-    have hcast : ((2 ^ k - 1 : ℕ) : ℂ) * ((2 : ℂ) ^ k)⁻¹ =
-        ((((2 ^ k - 1 : ℕ) : ℝ) / ((2 : ℝ) ^ k) : ℝ) : ℂ) := by
+    have hcast : ((k ^ m - 1 : ℕ) : ℂ) * ((k : ℂ) ^ m)⁻¹ =
+        ((((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
       push_cast; rw [div_eq_mul_inv]
     rw [hcast, Complex.ofReal_re]
-  have hvac_cs : B.vacuum (c * star c) = B.vacuum (star c * c) :=
-    B.vacuum_mul_comm_of_mem_dyadicCore (B.dyadicChain_mem_dyadicCore k) (star c)
+  have hvac_cs : ω (c * star c) = ω (star c * c) :=
+    (kAryCore_le_stateCentralizer ht hω (kAryChain_mem_kAryCore k t m)) (star c)
+  have hsa : star (c + star c) = c + star c := by rw [star_add, star_star, add_comm]
   unfold purity
-  rw [(B.isSelfAdjoint_symGenOf c).star_eq, symGenOf, add_mul, mul_add, mul_add,
-    map_add, map_add, map_add, hc2_vac, hcs2_vac, hvac_cs, zero_add, add_zero, Complex.add_re,
-    hvac_sc]
-  have hnum_pos : (0 : ℝ) < ((2 ^ k - 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (by omega)
-  have hden_pos : (0 : ℝ) < (2 : ℝ) ^ k := by positivity
-  have hq : 0 < ((2 ^ k - 1 : ℕ) : ℝ) / (2 : ℝ) ^ k := div_pos hnum_pos hden_pos
+  rw [hsa, add_mul, mul_add, mul_add, map_add, map_add, map_add, hc2_vac, hcs2_vac, hvac_cs,
+    zero_add, add_zero, Complex.add_re, hvac_sc]
+  have hnum_pos : (0 : ℝ) < ((k ^ m - 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (by omega)
+  have hden_pos : (0 : ℝ) < (k : ℝ) ^ m := pow_pos (by exact_mod_cast (show 0 < k by omega)) m
+  have hq : 0 < ((k ^ m - 1 : ℕ) : ℝ) / (k : ℝ) ^ m := div_pos hnum_pos hden_pos
   linarith
+
+end GeneralEntropy
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+/-- Every `BoundedSystem` contains a projection `P` summing with its causal reversal `B.flipAut P`
+to `1`, without fixing any distinguished splitting. -/
+theorem exists_flipAut_complement_proj :
+    ∃ P : B.Alg, IsProjection P ∧ P + B.flipAut P = 1 := by
+  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  refine ⟨s₁ * star s₁, ?_, ?_⟩
+  · refine ⟨?_, ?_⟩
+    · calc
+        (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [hs.star_left_mul_left, mul_one]
+    · change star (s₁ * star s₁) = s₁ * star s₁
+      rw [star_mul, star_star]
+  · rw [map_mul, map_star, hs.flipAut_left, hs.range_add]
+
+/-- In any recursive splitting `(s₁, s₂)`, the left projection carries `Real.log 2` entropy in its
+unique splitting vacuum state. -/
+theorem projectionEntropy_left_proj_of_splitting {s₁ s₂ : B.Alg}
+    (hs : B.IsRecursiveSplitting s₁ s₂) :
+    projectionEntropy (splittingVacuum hs) (s₁ * star s₁) = Real.log 2 := by
+  apply projectionEntropy_eq_log_two_of_add_aut_eq_one (splittingVacuum_one hs)
+    (splittingVacuum_flipAut hs)
+  rw [map_mul, map_star, hs.flipAut_left, hs.range_add]
+
+/-- For `k ≥ 2`, `B` admits a `k`-fold `Dir`-splitting `t` and a normalized `k`-fold invariant
+state `ω` whose horizon volumes are dense in `[0, 1]`. -/
+theorem exists_kFold_continuum_horizonVolume (k : ℕ) (hk : 2 ≤ k) :
+    ∃ t : ℕ → B.Alg, B.IsRecursiveKSplitting k t ∧
+      ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ (∀ x : B.Alg, ω (kFoldCoarseMap k t x) = ω x) ∧
+        ∀ x ε : ℝ, 0 ≤ x → x ≤ 1 → 0 < ε →
+          ∃ m j : ℕ, j ≤ k ^ m ∧ |kAryHorizonVolume ω k t m j - x| < ε := by
+  rcases B.exists_cuntz_dir_splitting k (by omega) with ⟨t, ht⟩
+  rcases exists_kFoldState ht.1 with ⟨ω, hω1, hωinv⟩
+  exact ⟨t, ht, ω, hω1, hωinv, fun x ε hx0 hx1 hε ↦
+    exists_kAryHorizonVolume_approx hk ht.1 hω1 hωinv hx0 hx1 hε⟩
 
 end BoundedSystem
