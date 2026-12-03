@@ -3,7 +3,7 @@ import Lean
 
 open Lean
 
-/-- Foundational axioms considered acceptable (the standard Lean universe). -/
+/-- Foundational axioms considered acceptable. -/
 def auditWhitelist : NameSet :=
   {``propext, ``Classical.choice, ``Quot.sound}
 
@@ -24,8 +24,7 @@ def auditAxioms (root : Name) : CoreM Unit := do
         unless bad.isEmpty do
           violations := violations.push (n, bad)
   if violations.isEmpty then
-    logInfo m!"axiom audit `{root}`: {checked} declarations checked; \
-      only propext / Classical.choice / Quot.sound used"
+    logInfo m!"axiom audit `{root}`: {checked} declarations checked, nothing flagged!"
   else
     let listing := String.intercalate "\n"
       (violations.toList.map fun (n, axs) => s!"  {n} → {axs}")

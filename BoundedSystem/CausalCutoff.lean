@@ -5,17 +5,17 @@ public import BoundedSystem.LocalNet
 public import BoundedSystem.CausalGrowth
 
 /-!
-This module proves algebraic causal cutoffs, orthogonal-projection locality, and `k`-ary chart
-step-distance:
+This module proves algebraic causal cutoffs, orthogonal-projection locality, and signal-cone
+vanishing:
 
-- Adjoint commutator operator `adOp H X = H * X - X * H`, iterated norm bounds, Klein-4 symmetry of
-  `adOp`, nilpotent commutator cutoff `(adOp x ^ (2 * d - 1)) y = 0`, and its `kAryChain k t m`
-  specialization.
-- Observables localized on orthogonal projections (`P * Q = 0`), and in particular disjoint regions
-  of `kAryNet ht m`, commute and remain invariant under localized Heisenberg dynamics.
-- Level-`m` `k`-ary chart coupling `kAryCausallyCoupled k t m r I J`, minimal step-distance
-  `kAryCausalDist ht m I J ≤ k ^ m` via `uniqueChoose`, and signal-cone vanishing for corner
-  observables.
+- Adjoint commutator operator `adOp H X = H * X - X * H`, iterated norm bounds, automorphism
+  covariance (`aut_adOp`), and nilpotent commutator cutoff `(adOp x ^ (2 * d - 1)) y = 0`.
+- Observables localized on orthogonal projections (`P * Q = 0`) have vanishing commutators at all
+  orders and remain invariant under localized Heisenberg dynamics.
+- Signal-cone vanishing for corner observables and truncated propagators when `P * c ^ r * Q = 0`,
+  together with unique minimal causal coupling step (`existsUnique_min_causal_step`) for any
+  nilpotent operator `c ^ d = 0`.
+- Existence of `n`-step directed causal-cutoff chains on every `BoundedSystem`.
 -/
 
 @[expose] public section
@@ -113,6 +113,11 @@ section GeneralCausalCutoff
 
 variable {A : Type*} [CStarAlgebra A]
 
+/-- Automorphism covariance of `adOp`. -/
+theorem aut_adOp (Φ : A ≃⋆ₐ[ℂ] A) (H X : A) :
+    Φ (adOp H X) = adOp (Φ H) (Φ X) := by
+  simp only [adOp_apply, map_sub, map_mul]
+
 /-- Observables localized on orthogonal projections (`P * Q = 0`) have vanishing commutators at all
 orders. -/
 theorem adOp_pow_eq_zero_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
@@ -130,132 +135,54 @@ theorem heisenbergEvol_eq_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ
   heisenbergEvol_eq_of_commute hH
     (localizedSubalgebra_subset_algComplement hP hQ horth hHmem X hXmem).symm s
 
-/-- Observables localized on disjoint cell sets in `kAryNet ht m` have vanishing commutators at all
-orders. -/
-theorem adOp_pow_eq_zero_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H X : A} (hH : H ∈ (kAryNet ht m).region I) (hX : X ∈ (kAryNet ht m).region J) (n : ℕ) :
-    (adOp H ^ (n + 1)) X = 0 :=
-  adOp_pow_eq_zero_of_orthogonal_proj (isProjection_kAryRegionProj ht m I)
-    (isProjection_kAryRegionProj ht m J) (kAryRegionProj_mul_of_disjoint ht m hdisj) hH hX n
+/-- Whenever `P * c ^ r * Q = 0`, every corner observable on `P` has zero `r`-step coupling to every
+corner observable on `Q`. -/
+theorem corner_mul_pow_mul_eq_zero_of_uncoupled {P Q c : A} {r : ℕ}
+    (h0 : P * c ^ r * Q = 0) (x y : A) :
+    (P * x * P) * c ^ r * (Q * y * Q) = 0 := by
+  calc
+    (P * x * P) * c ^ r * (Q * y * Q)
+      = (P * x) * (P * c ^ r * Q) * (y * Q) := by simp only [mul_assoc]
+    _ = 0 := by rw [h0, mul_zero, zero_mul]
 
-/-- Any self-adjoint Hamiltonian localized in `(kAryNet ht m).region I` leaves every observable in
-a disjoint region `J` invariant. -/
-theorem heisenbergEvol_eq_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H X : A} (hH : IsSelfAdjoint H) (hHmem : H ∈ (kAryNet ht m).region I)
-    (hXmem : X ∈ (kAryNet ht m).region J) (s : ℝ) :
-    heisenbergEvol H hH s X = X :=
-  heisenbergEvol_eq_of_orthogonal_proj (isProjection_kAryRegionProj ht m I)
-    (isProjection_kAryRegionProj ht m J) (kAryRegionProj_mul_of_disjoint ht m hdisj) hH hHmem
-    hXmem s
+/-- Whenever `P * c ^ r * Q = 0` for all `r < N`, the truncated propagator `dirPropagator c N z`
+decouples `P` from `Q`. -/
+theorem proj_mul_dirPropagator_eq_zero_of_uncoupled {P Q c : A} {N : ℕ}
+    (h0 : ∀ r < N, P * c ^ r * Q = 0) (z : ℂ) :
+    P * dirPropagator c N z * Q = 0 := by
+  rw [dirPropagator_eq_sum, Finset.mul_sum, Finset.sum_mul]
+  refine Finset.sum_eq_zero fun r hr ↦ ?_
+  rw [mul_smul_comm, smul_mul_assoc, h0 r (Finset.mem_range.mp hr), smul_zero]
 
-/-- Level-`m` `k`-ary commutator cutoff `(adOp (kAryChain k t m))^(2 * k^m - 1) = 0`. -/
-theorem adOp_kAryChain_pow_nilpotent {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (X : A) :
-    (adOp (kAryChain k t m) ^ (2 * k ^ m - 1)) X = 0 :=
-  adOp_pow_eq_zero_of_pow_eq_zero (kAryChain_pow_nilpotent ht m) X
-
-/-- Region `J` is causally coupled to region `I` in `r` steps along `kAryChain k t m` if
-`P_{m,I} * (kAryChain k t m ^ r) * P_{m,J} ≠ 0`. -/
-def kAryCausallyCoupled (k : ℕ) (t : ℕ → A) (m r : ℕ) (I J : Finset ℕ) : Prop :=
-  kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J ≠ 0
-
-theorem not_kAryCausallyCoupled_of_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m r : ℕ}
-    (hr : k ^ m ≤ r) (I J : Finset ℕ) :
-    ¬ kAryCausallyCoupled k t m r I J := by
-  intro h
-  apply h
-  have hpow : kAryChain k t m ^ r = 0 := by
-    rw [← Nat.add_sub_of_le hr, pow_add, kAryChain_pow_nilpotent ht, zero_mul]
-  rw [hpow, mul_zero, zero_mul]
-
-theorem kAryCausallyCoupled_zero_iff {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    (I J : Finset ℕ) :
-    kAryCausallyCoupled k t m 0 I J ↔ kAryRegionProj k t m (I ∩ J) ≠ 0 := by
-  rw [kAryCausallyCoupled, pow_zero, mul_one, kAryRegionProj_mul ht]
-
-theorem not_kAryCausallyCoupled_zero_of_disjoint {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
-    ¬ kAryCausallyCoupled k t m 0 I J := by
-  rw [kAryCausallyCoupled_zero_iff ht, Finset.disjoint_iff_inter_eq_empty.mp hdisj,
-    kAryRegionProj_empty]
-  exact not_not.mpr rfl
-
-theorem existsUnique_kAryCausalDist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) (I J : Finset ℕ) :
-    ∃! d : ℕ,
-      (d = k ^ m ∧ ∀ r : ℕ, ¬ kAryCausallyCoupled k t m r I J) ∨
-      (d < k ^ m ∧ kAryCausallyCoupled k t m d I J ∧
-        ∀ r < d, ¬ kAryCausallyCoupled k t m r I J) := by
+/-- For any nilpotent operator `c ^ d = 0` and projections `P, Q`, there is a unique minimal causal
+step `s ≤ d` coupling `Q` to `P` (with `s = d` when `P * c ^ r * Q = 0` for all `r`). -/
+theorem existsUnique_min_causal_step {P Q c : A} {d : ℕ} (hc : c ^ d = 0) :
+    ∃! s : ℕ,
+      (s = d ∧ ∀ r : ℕ, P * c ^ r * Q = 0) ∨
+      (s < d ∧ P * c ^ s * Q ≠ 0 ∧ ∀ r < s, P * c ^ r * Q = 0) := by
   classical
-  by_cases h : ∃ r : ℕ, kAryCausallyCoupled k t m r I J
-  · let d : ℕ := Nat.find h
-    have hd_spec : kAryCausallyCoupled k t m d I J := Nat.find_spec h
-    have hd_min : ∀ r < d, ¬ kAryCausallyCoupled k t m r I J := fun r hr ↦ Nat.find_min h hr
-    have hd_lt : d < k ^ m := by
+  have hge0 : ∀ r : ℕ, d ≤ r → P * c ^ r * Q = 0 := fun r hr ↦ by
+    have hpow : c ^ r = 0 := by
+      rw [← Nat.add_sub_of_le hr, pow_add, hc, zero_mul]
+    rw [hpow, mul_zero, zero_mul]
+  by_cases h : ∃ r : ℕ, P * c ^ r * Q ≠ 0
+  · let s : ℕ := Nat.find h
+    have hs_spec : P * c ^ s * Q ≠ 0 := Nat.find_spec h
+    have hs_min : ∀ r < s, P * c ^ r * Q = 0 := fun r hr ↦ not_not.mp (Nat.find_min h hr)
+    have hs_lt : s < d := by
       by_contra hge
-      exact not_kAryCausallyCoupled_of_le ht (by omega) I J hd_spec
-    refine ⟨d, Or.inr ⟨hd_lt, hd_spec, hd_min⟩, ?_⟩
-    rintro d' (⟨_, hnone⟩ | ⟨_, hd', hmin'⟩)
-    · exact absurd hd_spec (hnone d)
+      exact hs_spec (hge0 s (by omega))
+    refine ⟨s, Or.inr ⟨hs_lt, hs_spec, hs_min⟩, ?_⟩
+    rintro s' (⟨_, hnone⟩ | ⟨_, hs', hmin'⟩)
+    · exact absurd (hnone s) hs_spec
     · by_contra hne
       rcases lt_or_gt_of_ne hne with hlt | hgt
-      · exact hd_min d' hlt hd'
-      · exact hmin' d hgt hd_spec
-  · refine ⟨k ^ m, Or.inl ⟨rfl, fun r hr ↦ h ⟨r, hr⟩⟩, ?_⟩
-    rintro d' (⟨rfl, _⟩ | ⟨_, hd', _⟩)
+      · exact hs' (hs_min s' hlt)
+      · exact hs_spec (hmin' s hgt)
+  · refine ⟨d, Or.inl ⟨rfl, fun r ↦ not_not.mp fun hr ↦ h ⟨r, hr⟩⟩, ?_⟩
+    rintro s' (⟨rfl, _⟩ | ⟨_, hs', _⟩)
     · rfl
-    · exact absurd ⟨d', hd'⟩ h
-
-/-- Level-`m` `k`-ary causal step-distance from region `J` to region `I`, the unique minimal `r`
-with `kAryCausallyCoupled k t m r I J`, or `k ^ m` if uncoupled at all steps. -/
-noncomputable def kAryCausalDist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) (I J : Finset ℕ) : ℕ :=
-  BoundedSystem.uniqueChoose (existsUnique_kAryCausalDist ht m I J)
-
-theorem kAryCausalDist_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I J : Finset ℕ) :
-    kAryCausalDist ht m I J ≤ k ^ m := by
-  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
-    ⟨heq, _⟩ | ⟨hlt, _, _⟩
-  · exact heq.le
-  · exact hlt.le
-
-theorem not_kAryCausallyCoupled_of_lt_dist {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I J : Finset ℕ} {r : ℕ} (hr : r < kAryCausalDist ht m I J) :
-    ¬ kAryCausallyCoupled k t m r I J := by
-  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
-    ⟨_, hnone⟩ | ⟨_, _, hmin⟩
-  · exact hnone r
-  · exact hmin r hr
-
-theorem one_le_kAryCausalDist_of_disjoint [Nontrivial A] {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) :
-    1 ≤ kAryCausalDist ht m I J := by
-  have hkm : 1 ≤ k ^ m := Nat.one_le_pow m k ht.one_le
-  rcases BoundedSystem.uniqueChoose_spec (existsUnique_kAryCausalDist ht m I J) with
-    ⟨heq, _⟩ | ⟨_, hspec, _⟩
-  · change 1 ≤ BoundedSystem.uniqueChoose (existsUnique_kAryCausalDist ht m I J)
-    omega
-  · by_contra hlt
-    have h0 : kAryCausalDist ht m I J = 0 := by omega
-    have hc : kAryCausallyCoupled k t m 0 I J := h0 ▸ hspec
-    exact not_kAryCausallyCoupled_zero_of_disjoint ht m hdisj hc
-
-/-- Whenever `¬ kAryCausallyCoupled k t m r I J`, every corner observable on `I` has zero `r`-step
-coupling to every corner observable on `J`. -/
-theorem corner_mul_kAryChain_pow_mul_eq_zero_of_not_coupled (k : ℕ) (t : ℕ → A) (m r : ℕ)
-    {I J : Finset ℕ} (hnc : ¬ kAryCausallyCoupled k t m r I J) (x y : A) :
-    (kAryRegionProj k t m I * x * kAryRegionProj k t m I) * kAryChain k t m ^ r *
-      (kAryRegionProj k t m J * y * kAryRegionProj k t m J) = 0 := by
-  have h0 : kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J = 0 :=
-    not_not.mp hnc
-  calc
-    (kAryRegionProj k t m I * x * kAryRegionProj k t m I) * kAryChain k t m ^ r *
-        (kAryRegionProj k t m J * y * kAryRegionProj k t m J)
-      = (kAryRegionProj k t m I * x) *
-          (kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J) *
-          (y * kAryRegionProj k t m J) := by simp only [mul_assoc]
-    _ = 0 := by rw [h0, mul_zero, zero_mul]
+    · exact absurd ⟨s', hs'⟩ h
 
 end GeneralCausalCutoff
 
@@ -263,12 +190,79 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-theorem flipAut_adOp (H X : B.Alg) :
-    B.flipAut (adOp H X) = adOp (B.flipAut H) (B.flipAut X) := by
-  simp only [adOp_apply, map_sub, map_mul]
-
-theorem signAut_adOp (H X : B.Alg) :
-    B.signAut (adOp H X) = adOp (B.signAut H) (B.signAut X) := by
-  simp only [adOp_apply, map_sub, map_mul]
+/-- For every `n ≥ 1`, `B` admits an orthogonal projection partition `P` of size `n` and a directed
+nilpotent chain `C ∈ B.Dir` with commutator cutoff `(adOp C ^ (2 * n - 1)) X = 0` that couples cell
+`i + r` to cell `i` at step `r` and vanishes on all off-step pairs. -/
+theorem exists_causal_cutoff_chain (n : ℕ) (hn : 1 ≤ n) :
+    ∃ (P : ℕ → B.Alg) (C : B.Alg),
+      (∀ i < n, IsProjection (P i)) ∧
+      (∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range n, P i = 1 ∧
+      C ∈ B.Dir ∧ C ^ n = 0 ∧
+      (∀ X : B.Alg, (adOp C ^ (2 * n - 1)) X = 0) ∧
+      (∀ i < n, ∀ j < n, ∀ r : ℕ, 1 ≤ r → j ≠ i + r → P i * C ^ r * P j = 0) ∧
+      (∀ i < n, ∀ r : ℕ, 1 ≤ r → i + r < n → P i * C ^ r * P (i + r) ≠ 0) := by
+  rcases B.exists_k_fold_hierarchy n hn with ⟨_, V, _, hV1, hV2, hVsum, _, hdir, _⟩
+  let v : ℕ → B.Alg := V 1
+  have hv1 : ∀ i < n, star (v i) * v i = 1 := fun i hi ↦ hV1 1 i (by simpa using hi)
+  have hv2 : ∀ i < n, ∀ j < n, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 1 i (by simpa using hi) j (by simpa using hj) hne
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  let C : B.Alg := nilpotentChain v n
+  have hP : ∀ i < n, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hv2 i hi j hj hne, mul_zero, zero_mul]
+  have hsum : ∑ i ∈ Finset.range n, P i = 1 := by
+    have h := hVsum 1
+    simpa [P, v] using h
+  have hC_dir : C ∈ B.Dir :=
+    B.Dir.sum_mem fun i hi ↦
+      hdir 1 i (by have := Finset.mem_range.mp hi; simpa using (by omega : i < n)) (i + 1)
+        (by have := Finset.mem_range.mp hi; simpa using (by omega : i + 1 < n))
+        (Nat.lt_succ_self i)
+  have hC_nil : C ^ n = 0 := nilpotentChain_pow_nilpotent hn hv1 hv2
+  refine ⟨P, C, hP, horth, hsum, hC_dir, hC_nil,
+    fun X ↦ adOp_pow_eq_zero_of_pow_eq_zero hC_nil X,
+    fun i hi j hj r hr hne ↦ proj_mul_nilpotentChain_pow_mul_proj_eq_zero hv1 hv2 hi hj hr hne, ?_⟩
+  intro i hi r hr hir h0
+  have hpow := nilpotentChain_pow hv1 hv2 hr (by omega)
+  have hstep : P i * C ^ r * P (i + r) = v i * star (v (i + r)) := by
+    change (v i * star (v i)) * (nilpotentChain v n ^ r) * (v (i + r) * star (v (i + r))) = _
+    rw [hpow, Finset.mul_sum, Finset.sum_mul, Finset.sum_eq_single i]
+    · calc
+        v i * star (v i) * (v i * star (v (i + r))) * (v (i + r) * star (v (i + r)))
+          = v i * (star (v i) * v i) * (star (v (i + r)) * v (i + r)) * star (v (i + r)) := by
+              simp only [mul_assoc]
+        _ = v i * star (v (i + r)) := by rw [hv1 i hi, hv1 (i + r) hir, mul_one, mul_one]
+    · intro l hl hli
+      have hl_lt : l < n - r := Finset.mem_range.mp hl
+      calc
+        v i * star (v i) * (v l * star (v (l + r))) * (v (i + r) * star (v (i + r)))
+          = v i * (star (v i) * v l) * star (v (l + r)) * (v (i + r) * star (v (i + r))) := by
+              simp only [mul_assoc]
+        _ = 0 := by rw [hv2 i hi l (by omega) hli.symm, mul_zero, zero_mul, zero_mul]
+    · intro hnot
+      exact absurd (Finset.mem_range.mpr (by omega)) hnot
+  rw [hstep] at h0
+  have h1 := congrArg (fun u : B.Alg ↦ star (v i) * u * v (i + r)) h0
+  simp only [mul_zero, zero_mul] at h1
+  have hl : star (v i) * (v i * star (v (i + r))) * v (i + r) = 1 := by
+    calc
+      star (v i) * (v i * star (v (i + r))) * v (i + r)
+        = (star (v i) * v i) * (star (v (i + r)) * v (i + r)) := by simp only [mul_assoc]
+      _ = 1 := by rw [hv1 i hi, hv1 (i + r) hir, mul_one]
+  rw [hl] at h1
+  exact one_ne_zero h1
 
 end BoundedSystem

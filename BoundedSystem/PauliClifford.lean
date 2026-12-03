@@ -5,18 +5,15 @@ public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 
 /-!
-This module develops closed-form involution dynamics and internal Pauli/Clifford triples for
-recursive splittings on `BoundedSystem`:
+This module develops closed-form involution dynamics, Pauli/Clifford algebraic relations, and
+internal Pauli triples on `BoundedSystem`:
 
-- Euler formula `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S` for an involution `S * S = 1`, and
-  Heisenberg Rabi oscillations for anticommuting involutions and scaled involutions.
-- Pauli triple inside `kAryCore 2 (pairTuple s₁ s₂)`:
-  `B.pauliX s₁ s₂ = B.symGenOf (s₁ * star s₂)`,
-  `B.pauliY s₁ s₂ = B.fluxGenOf (s₁ * star s₂)`, and
-  `B.pauliZ s₁ s₂ = s₁ * star s₁ - s₂ * star s₂`.
-- Involution identities, Clifford anticommutation relations, Pauli products and commutators,
-  Klein-4 transformation laws, vanishing expectations in `splittingVacuum hs`, and Pauli Rabi
-  oscillations.
+- Euler formula `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S` for any involution `S * S = 1`,
+  and Heisenberg Rabi oscillations for anticommuting involutions and scaled involutions.
+- Clifford anticommutation, commutator, and Rabi oscillation identities for any self-adjoint
+  Pauli triple satisfying `X * Y = (-i) • Z`.
+- Existence of an internal centralizer Pauli triple `(X, Y, Z)` with vanishing expectations and
+  Klein-4 parities on every `BoundedSystem` (`exists_pauli_triple`).
 -/
 
 @[expose] public section
@@ -30,8 +27,7 @@ section GeneralInvolutionDynamics
 
 variable {A : Type*} [CStarAlgebra A]
 
-/-- Euler formula for any involution `S * S = 1`,
-`unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S`. -/
+/-- For any involution `S * S = 1`, `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S`. -/
 theorem unitaryEvol_of_mul_self_eq_one {S : A} (hS : S * S = 1) (θ : ℝ) :
     unitaryEvol S θ =
       ((Real.cos θ : ℝ) : ℂ) • (1 : A) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
@@ -137,8 +133,8 @@ theorem unitaryEvol_of_mul_self_eq_one {S : A} (hS : S * S = 1) (θ : ℝ) :
     _ = ((Real.cos θ : ℝ) : ℂ) • (1 : A) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
         rw [hcos, hsin]
 
-/-- Heisenberg Rabi oscillation for any self-adjoint involution `S * S = 1` anticommuting with `T`
-(`S * T + T * S = 0`), `heisenbergEvol S hS θ T = cos(2θ) • T + (i * sin(2θ)) • (S * T)`. -/
+/-- For any self-adjoint involution `S * S = 1` anticommuting with `T`,
+`heisenbergEvol S hS θ T = cos(2θ) • T + (i * sin(2θ)) • (S * T)`. -/
 theorem heisenbergEvol_of_anticommute {S T : A} (hS_sa : IsSelfAdjoint S) (hS : S * S = 1)
     (hanti : S * T + T * S = 0) (θ : ℝ) :
     heisenbergEvol S hS_sa θ T =
@@ -228,305 +224,195 @@ theorem heisenbergEvol_of_sq_eq_smul_one_of_anticommute {H T : A} {r : ℝ}
   rw [hheis, heisenbergEvol_of_anticommute hS_sa hS hSanti (t * r)]
   simp only [S, smul_mul_assoc, smul_smul, Complex.ofReal_mul, mul_assoc]
 
-end GeneralInvolutionDynamics
-
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
-
-/-- Pauli-X observable `s₁ * s₂* + s₂ * s₁*` attached to a splitting `(s₁, s₂)`. -/
-def pauliX (s₁ s₂ : B.Alg) : B.Alg :=
-  B.symGenOf (s₁ * star s₂)
-
-/-- Pauli-Y observable `i • (s₁ * s₂* - s₂ * s₁*)` attached to a splitting `(s₁, s₂)`. -/
-def pauliY (s₁ s₂ : B.Alg) : B.Alg :=
-  B.fluxGenOf (s₁ * star s₂)
-
-/-- Pauli-Z observable `s₁ * s₁* - s₂ * s₂*` attached to a splitting `(s₁, s₂)`. -/
-def pauliZ (s₁ s₂ : B.Alg) : B.Alg :=
-  s₁ * star s₁ - s₂ * star s₂
-
-section SplittingPauli
-
-variable {B} {s₁ s₂ : B.Alg}
-
-private theorem splitCross_mem_kAryCore (s₁ s₂ : B.Alg) :
-    s₁ * star s₂ ∈ kAryCore 2 (pairTuple s₁ s₂) := by
-  have h := kAryUnit_mem_kAryCore 2 (pairTuple s₁ s₂) 1 0 1 (by norm_num) (by norm_num)
-  simpa [kAryIsom, pairTuple] using h
-
-private theorem splitLeft_proj_mem_kAryCore (s₁ s₂ : B.Alg) :
-    s₁ * star s₁ ∈ kAryCore 2 (pairTuple s₁ s₂) := by
-  have h := kAryProj_mem_kAryCore 2 (pairTuple s₁ s₂) 1 0 (by norm_num)
-  simpa [kAryProj, kAryIsom, pairTuple] using h
-
-private theorem splitRight_proj_mem_kAryCore (s₁ s₂ : B.Alg) :
-    s₂ * star s₂ ∈ kAryCore 2 (pairTuple s₁ s₂) := by
-  have h := kAryProj_mem_kAryCore 2 (pairTuple s₁ s₂) 1 1 (by norm_num)
-  simpa [kAryProj, kAryIsom, pairTuple] using h
-
-theorem pauliX_mem_kAryCore (s₁ s₂ : B.Alg) : B.pauliX s₁ s₂ ∈ kAryCore 2 (pairTuple s₁ s₂) :=
-  add_mem (splitCross_mem_kAryCore s₁ s₂) (star_mem (splitCross_mem_kAryCore s₁ s₂))
-
-theorem pauliY_mem_kAryCore (s₁ s₂ : B.Alg) : B.pauliY s₁ s₂ ∈ kAryCore 2 (pairTuple s₁ s₂) :=
-  SMulMemClass.smul_mem _
-    (sub_mem (splitCross_mem_kAryCore s₁ s₂) (star_mem (splitCross_mem_kAryCore s₁ s₂)))
-
-theorem pauliZ_mem_kAryCore (s₁ s₂ : B.Alg) : B.pauliZ s₁ s₂ ∈ kAryCore 2 (pairTuple s₁ s₂) :=
-  sub_mem (splitLeft_proj_mem_kAryCore s₁ s₂) (splitRight_proj_mem_kAryCore s₁ s₂)
-
-theorem isSelfAdjoint_pauliX (s₁ s₂ : B.Alg) : IsSelfAdjoint (B.pauliX s₁ s₂) :=
-  B.isSelfAdjoint_symGenOf _
-
-theorem isSelfAdjoint_pauliY (s₁ s₂ : B.Alg) : IsSelfAdjoint (B.pauliY s₁ s₂) :=
-  B.isSelfAdjoint_fluxGenOf _
-
-theorem isSelfAdjoint_pauliZ (s₁ s₂ : B.Alg) : IsSelfAdjoint (B.pauliZ s₁ s₂) := by
-  change star (s₁ * star s₁ - s₂ * star s₂) = s₁ * star s₁ - s₂ * star s₂
-  rw [star_sub, star_mul, star_mul, star_star, star_star]
-
-theorem flipAut_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.flipAut (B.pauliX s₁ s₂) = B.pauliX s₁ s₂ := by
-  rw [pauliX, symGenOf, map_add, map_star, map_mul, map_star, hs.flipAut_left, hs.flipAut_right,
-    star_mul, star_star, star_mul, star_star, add_comm]
-
-theorem flipAut_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.flipAut (B.pauliY s₁ s₂) = -B.pauliY s₁ s₂ := by
-  rw [pauliY, fluxGenOf, map_smul, map_sub, map_star, map_mul, map_star, hs.flipAut_left,
-    hs.flipAut_right, star_mul, star_star, star_mul, star_star, ← smul_neg, neg_sub]
-
-theorem flipAut_pauliZ (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.flipAut (B.pauliZ s₁ s₂) = -B.pauliZ s₁ s₂ := by
-  rw [pauliZ, map_sub, map_mul, map_mul, map_star, map_star, hs.flipAut_left, hs.flipAut_right,
-    neg_sub]
-
-theorem signAut_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.signAut (B.pauliX s₁ s₂) = B.pauliX s₁ s₂ :=
-  signAut_eq_self_of_mem_kAryCore_pairTuple hs (pauliX_mem_kAryCore s₁ s₂)
-
-theorem signAut_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.signAut (B.pauliY s₁ s₂) = B.pauliY s₁ s₂ :=
-  signAut_eq_self_of_mem_kAryCore_pairTuple hs (pauliY_mem_kAryCore s₁ s₂)
-
-theorem signAut_pauliZ (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.signAut (B.pauliZ s₁ s₂) = B.pauliZ s₁ s₂ :=
-  signAut_eq_self_of_mem_kAryCore_pairTuple hs (pauliZ_mem_kAryCore s₁ s₂)
-
-theorem splittingVacuum_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    splittingVacuum hs (B.pauliX s₁ s₂) = 0 := by
-  rw [pauliX, symGenOf, map_add,
-    splittingVacuum_eq_zero_of_mem_dir hs (by simpa using hs.cross_mem_dir 1),
-    splittingVacuum_eq_zero_of_star_mem_dir hs (by simpa [star_star] using hs.cross_mem_dir 1),
-    add_zero]
-
-theorem splittingVacuum_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    splittingVacuum hs (B.pauliY s₁ s₂) = 0 :=
-  posMap_eq_zero_of_aut_odd (splittingVacuum_flipAut hs) (flipAut_pauliY hs)
-
-theorem splittingVacuum_pauliZ (hs : B.IsRecursiveSplitting s₁ s₂) :
-    splittingVacuum hs (B.pauliZ s₁ s₂) = 0 :=
-  posMap_eq_zero_of_aut_odd (splittingVacuum_flipAut hs) (flipAut_pauliZ hs)
-
-theorem pauliX_mul_self (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliX s₁ s₂ * B.pauliX s₁ s₂ = 1 := by
-  let e : B.Alg := s₁ * star s₂
-  have he2 : e * e = 0 := by
-    calc
-      e * e = s₁ * (star s₂ * s₁) * star s₂ := by simp only [e, mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  have hes2 : star e * star e = 0 := by
-    have h := congrArg star he2
-    simpa [star_mul] using h
-  have hes : e * star e = s₁ * star s₁ := by
-    calc
-      e * star e = s₁ * (star s₂ * s₂) * star s₁ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₁ * star s₁ := by rw [hs.star_right_mul_right, mul_one]
-  have hse : star e * e = s₂ * star s₂ := by
-    calc
-      star e * e = s₂ * (star s₁ * s₁) * star s₂ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₂ * star s₂ := by rw [hs.star_left_mul_left, mul_one]
-  change (e + star e) * (e + star e) = 1
-  rw [add_mul, mul_add, mul_add, he2, hes2, hes, hse, zero_add, add_zero, hs.range_add]
-
-theorem pauliY_mul_self (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliY s₁ s₂ * B.pauliY s₁ s₂ = 1 := by
-  let e : B.Alg := s₁ * star s₂
-  have he2 : e * e = 0 := by
-    calc
-      e * e = s₁ * (star s₂ * s₁) * star s₂ := by simp only [e, mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  have hes2 : star e * star e = 0 := by
-    have h := congrArg star he2
-    simpa [star_mul] using h
-  have hes : e * star e = s₁ * star s₁ := by
-    calc
-      e * star e = s₁ * (star s₂ * s₂) * star s₁ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₁ * star s₁ := by rw [hs.star_right_mul_right, mul_one]
-  have hse : star e * e = s₂ * star s₂ := by
-    calc
-      star e * e = s₂ * (star s₁ * s₁) * star s₂ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₂ * star s₂ := by rw [hs.star_left_mul_left, mul_one]
-  change (Complex.I • (e - star e)) * (Complex.I • (e - star e)) = 1
-  rw [smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul, sub_mul, mul_sub, mul_sub, he2, hes2,
-    hes, hse, zero_sub, sub_zero]
-  calc
-    -(-(s₁ * star s₁) - s₂ * star s₂) = s₁ * star s₁ + s₂ * star s₂ := by abel
-    _ = 1 := hs.range_add
-
-theorem pauliZ_mul_self (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliZ s₁ s₂ * B.pauliZ s₁ s₂ = 1 := by
-  have hp1 := hs.isProjection_left.1
-  have hp2 := hs.isProjection_right.1
-  have h12 : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
-    calc
-      (s₁ * star s₁) * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul]
-  have h21 : (s₂ * star s₂) * (s₁ * star s₁) = 0 := by
-    calc
-      (s₂ * star s₂) * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  rw [pauliZ, sub_mul, mul_sub, mul_sub, hp1, hp2, h12, h21, sub_zero, zero_sub, sub_neg_eq_add,
-    hs.range_add]
-
-theorem pauliX_sq (hs : B.IsRecursiveSplitting s₁ s₂) : B.pauliX s₁ s₂ ^ 2 = 1 := by
-  rw [sq, pauliX_mul_self hs]
-
-theorem pauliY_sq (hs : B.IsRecursiveSplitting s₁ s₂) : B.pauliY s₁ s₂ ^ 2 = 1 := by
-  rw [sq, pauliY_mul_self hs]
-
-theorem pauliZ_sq (hs : B.IsRecursiveSplitting s₁ s₂) : B.pauliZ s₁ s₂ ^ 2 = 1 := by
-  rw [sq, pauliZ_mul_self hs]
-
-theorem pauliX_mul_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliX s₁ s₂ * B.pauliY s₁ s₂ = (-Complex.I) • B.pauliZ s₁ s₂ := by
-  let e : B.Alg := s₁ * star s₂
-  have he2 : e * e = 0 := by
-    calc
-      e * e = s₁ * (star s₂ * s₁) * star s₂ := by simp only [e, mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  have hes2 : star e * star e = 0 := by
-    have h := congrArg star he2
-    simpa [star_mul] using h
-  have hes : e * star e = s₁ * star s₁ := by
-    calc
-      e * star e = s₁ * (star s₂ * s₂) * star s₁ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₁ * star s₁ := by rw [hs.star_right_mul_right, mul_one]
-  have hse : star e * e = s₂ * star s₂ := by
-    calc
-      star e * e = s₂ * (star s₁ * s₁) * star s₂ := by
-        simp only [e, star_mul, star_star, mul_assoc]
-      _ = s₂ * star s₂ := by rw [hs.star_left_mul_left, mul_one]
-  change (e + star e) * (Complex.I • (e - star e)) = (-Complex.I) • B.pauliZ s₁ s₂
-  rw [mul_smul_comm, add_mul, mul_sub, mul_sub, he2, hes2, hes, hse, zero_sub, sub_zero,
-    neg_smul, ← smul_neg, pauliZ]
-  congr 1
-  abel
-
-theorem pauliX_anticommute_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliX s₁ s₂ * B.pauliY s₁ s₂ + B.pauliY s₁ s₂ * B.pauliX s₁ s₂ = 0 := by
-  have hxy := pauliX_mul_pauliY hs
-  have hyx : B.pauliY s₁ s₂ * B.pauliX s₁ s₂ = Complex.I • B.pauliZ s₁ s₂ := by
-    have h := congrArg star hxy
-    rw [star_mul, (isSelfAdjoint_pauliX s₁ s₂).star_eq, (isSelfAdjoint_pauliY s₁ s₂).star_eq,
-      star_smul, (isSelfAdjoint_pauliZ s₁ s₂).star_eq, star_neg, Complex.star_def,
+/-- Self-adjoint elements satisfying `X * Y = (-i) • Z` automatically anticommute. -/
+theorem pauli_anticommute_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+    (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
+    X * Y + Y * X = 0 := by
+  have hYX : Y * X = Complex.I • Z := by
+    have h := congrArg star hXY
+    rw [star_mul, hX.star_eq, hY.star_eq, star_smul, hZ.star_eq, star_neg, Complex.star_def,
       Complex.conj_I, neg_neg] at h
     exact h
-  rw [hxy, hyx, neg_smul, neg_add_cancel]
+  rw [hXY, hYX, neg_smul, neg_add_cancel]
 
-theorem pauliZ_mul_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliZ s₁ s₂ * B.pauliX s₁ s₂ = (-Complex.I) • B.pauliY s₁ s₂ := by
-  let e : B.Alg := s₁ * star s₂
-  have h1e : (s₁ * star s₁) * e = e := by
-    calc
-      (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = e := by rw [hs.star_left_mul_left, mul_one]
-  have h2e : (s₂ * star s₂) * e = 0 := by
-    calc
-      (s₂ * star s₂) * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero, zero_mul]
-  have hes_eq : star e = s₂ * star s₁ := by simp only [e, star_mul, star_star]
-  have h1es : (s₁ * star s₁) * star e = 0 := by
-    rw [hes_eq]
-    calc
-      (s₁ * star s₁) * (s₂ * star s₁) = s₁ * (star s₁ * s₂) * star s₁ := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_left_mul_right, mul_zero, zero_mul]
-  have h2es : (s₂ * star s₂) * star e = star e := by
-    rw [hes_eq]
-    calc
-      (s₂ * star s₂) * (s₂ * star s₁) = s₂ * (star s₂ * s₂) * star s₁ := by simp only [mul_assoc]
-      _ = s₂ * star s₁ := by rw [hs.star_right_mul_right, mul_one]
-  change (s₁ * star s₁ - s₂ * star s₂) * (e + star e) = (-Complex.I) • (Complex.I • (e - star e))
-  rw [smul_smul, neg_mul, Complex.I_mul_I, neg_neg, one_smul, sub_mul, mul_add, mul_add,
-    h1e, h1es, h2e, h2es, add_zero, zero_add]
-
-theorem pauliZ_anticommute_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliZ s₁ s₂ * B.pauliX s₁ s₂ + B.pauliX s₁ s₂ * B.pauliZ s₁ s₂ = 0 := by
-  have hzx := pauliZ_mul_pauliX hs
-  have hxz : B.pauliX s₁ s₂ * B.pauliZ s₁ s₂ = Complex.I • B.pauliY s₁ s₂ := by
-    have h := congrArg star hzx
-    rw [star_mul, (isSelfAdjoint_pauliZ s₁ s₂).star_eq, (isSelfAdjoint_pauliX s₁ s₂).star_eq,
-      star_smul, (isSelfAdjoint_pauliY s₁ s₂).star_eq, star_neg, Complex.star_def,
+/-- Self-adjoint elements satisfying `X * Y = (-i) • Z` obey `X * Y - Y * X = (-2i) • Z`. -/
+theorem pauli_comm_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+    (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
+    X * Y - Y * X = ((-2 : ℂ) * Complex.I) • Z := by
+  have hYX : Y * X = Complex.I • Z := by
+    have h := congrArg star hXY
+    rw [star_mul, hX.star_eq, hY.star_eq, star_smul, hZ.star_eq, star_neg, Complex.star_def,
       Complex.conj_I, neg_neg] at h
     exact h
-  rw [hzx, hxz, neg_smul, neg_add_cancel]
-
-theorem pauliX_comm_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.pauliX s₁ s₂ * B.pauliY s₁ s₂ - B.pauliY s₁ s₂ * B.pauliX s₁ s₂ =
-      ((-2 : ℂ) * Complex.I) • B.pauliZ s₁ s₂ := by
-  have hxy := pauliX_mul_pauliY hs
-  have hyx : B.pauliY s₁ s₂ * B.pauliX s₁ s₂ = Complex.I • B.pauliZ s₁ s₂ := by
-    have h := congrArg star hxy
-    rw [star_mul, (isSelfAdjoint_pauliX s₁ s₂).star_eq, (isSelfAdjoint_pauliY s₁ s₂).star_eq,
-      star_smul, (isSelfAdjoint_pauliZ s₁ s₂).star_eq, star_neg, Complex.star_def,
-      Complex.conj_I, neg_neg] at h
-    exact h
-  rw [hxy, hyx, ← sub_smul]
+  rw [hXY, hYX, ← sub_smul]
   congr 1
   ring
 
-theorem unitaryEvol_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) (θ : ℝ) :
-    unitaryEvol (B.pauliX s₁ s₂) θ =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) +
-        (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • B.pauliX s₁ s₂ :=
-  unitaryEvol_of_mul_self_eq_one (pauliX_mul_self hs) θ
-
-theorem unitaryEvol_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) (θ : ℝ) :
-    unitaryEvol (B.pauliY s₁ s₂) θ =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) +
-        (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • B.pauliY s₁ s₂ :=
-  unitaryEvol_of_mul_self_eq_one (pauliY_mul_self hs) θ
-
-/-- Rabi oscillation of `B.pauliY s₁ s₂` under `B.pauliX s₁ s₂` evolution. -/
-theorem heisenbergEvol_pauliX_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) (θ : ℝ) :
-    heisenbergEvol (B.pauliX s₁ s₂) (isSelfAdjoint_pauliX s₁ s₂) θ (B.pauliY s₁ s₂) =
-      ((Real.cos (2 * θ) : ℝ) : ℂ) • B.pauliY s₁ s₂ +
-        ((Real.sin (2 * θ) : ℝ) : ℂ) • B.pauliZ s₁ s₂ := by
-  rw [heisenbergEvol_of_anticommute (isSelfAdjoint_pauliX s₁ s₂) (pauliX_mul_self hs)
-    (pauliX_anticommute_pauliY hs) θ, pauliX_mul_pauliY hs, smul_smul]
+/-- Rabi oscillation of `Y` under `X` for any self-adjoint Pauli triple `X * Y = (-i) • Z` with
+`X * X = 1`. -/
+theorem heisenbergEvol_pauli_rabi {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+    (hZ : IsSelfAdjoint Z) (hXsq : X * X = 1) (hXY : X * Y = (-Complex.I) • Z) (θ : ℝ) :
+    heisenbergEvol X hX θ Y =
+      ((Real.cos (2 * θ) : ℝ) : ℂ) • Y + ((Real.sin (2 * θ) : ℝ) : ℂ) • Z := by
+  rw [heisenbergEvol_of_anticommute hX hXsq (pauli_anticommute_of_mul hX hY hZ hXY) θ, hXY,
+    smul_smul]
   congr 2
   calc
     Complex.I * ((Real.sin (2 * θ) : ℝ) : ℂ) * -Complex.I
       = -(Complex.I * Complex.I) * ((Real.sin (2 * θ) : ℝ) : ℂ) := by ring
     _ = ((Real.sin (2 * θ) : ℝ) : ℂ) := by rw [Complex.I_mul_I, neg_neg, one_mul]
 
-end SplittingPauli
+end GeneralInvolutionDynamics
 
-/-- Every `BoundedSystem` contains an internal self-adjoint Pauli triple `(X, Y, Z)` obeying the
-Clifford anticommutation and product relations. -/
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
+
+/-- Every `BoundedSystem` contains a Klein-4-invariant normalized state `ω`, derived Klein-4
+symmetries `(flipAut, signAut)`, and a centralizer self-adjoint Pauli triple `(X, Y, Z)`
+satisfying the Clifford anticommutation, product, Klein-4 parity, and vanishing-expectation
+identities. -/
 theorem exists_pauli_triple :
-    ∃ X Y Z : B.Alg,
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg) (X Y Z : B.Alg),
+      ω 1 = 1 ∧
+      (∀ a : B.Alg, ω (flipAut a) = ω a) ∧
+      (∀ a : B.Alg, ω (signAut a) = ω a) ∧
+      X ∈ stateCentralizer ω ∧ Y ∈ stateCentralizer ω ∧ Z ∈ stateCentralizer ω ∧
       IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint Z ∧
       X * X = 1 ∧ Y * Y = 1 ∧ Z * Z = 1 ∧
-      X * Y = (-Complex.I) • Z ∧ X * Y + Y * X = 0 ∧ Z * X + X * Z = 0 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  exact ⟨B.pauliX s₁ s₂, B.pauliY s₁ s₂, B.pauliZ s₁ s₂,
-    isSelfAdjoint_pauliX s₁ s₂, isSelfAdjoint_pauliY s₁ s₂, isSelfAdjoint_pauliZ s₁ s₂,
-    pauliX_mul_self hs, pauliY_mul_self hs, pauliZ_mul_self hs,
-    pauliX_mul_pauliY hs, pauliX_anticommute_pauliY hs, pauliZ_anticommute_pauliX hs⟩
+      X * Y = (-Complex.I) • Z ∧ Z * X = (-Complex.I) • Y ∧
+      X * Y + Y * X = 0 ∧ Z * X + X * Z = 0 ∧
+      flipAut X = X ∧ flipAut Y = -Y ∧ flipAut Z = -Z ∧
+      signAut X = X ∧ signAut Y = Y ∧ signAut Z = Z ∧
+      ω X = 0 ∧ ω Y = 0 ∧ ω Z = 0 := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω, s₁, s₂, flipAut, signAut, hω1, _, hflip_inv, _, _, _, _, hωflip, hωsign, _, h1, h2, h12,
+      h21, hsum, hflip1, hsign1, hsign2, _, hc11, hc22, hc12, _, _, hω12⟩
+  have hflip2 : flipAut s₂ = s₁ := by
+    rw [← hflip1, hflip_inv]
+  let e : B.Alg := s₁ * star s₂
+  let X : B.Alg := symGenOf e
+  let Y : B.Alg := fluxGenOf e
+  let Z : B.Alg := s₁ * star s₁ - s₂ * star s₂
+  have hX_sa : IsSelfAdjoint X := isSelfAdjoint_symGenOf e
+  have hY_sa : IsSelfAdjoint Y := isSelfAdjoint_fluxGenOf e
+  have hZ_sa : IsSelfAdjoint Z := by
+    change star (s₁ * star s₁ - s₂ * star s₂) = s₁ * star s₁ - s₂ * star s₂
+    rw [star_sub, star_mul, star_mul, star_star, star_star]
+  have he2 : e * e = 0 := by
+    calc
+      e * e = s₁ * (star s₂ * s₁) * star s₂ := by simp only [e, mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hes2 : star e * star e = 0 := by
+    have h := congrArg star he2
+    simpa [star_mul] using h
+  have hes : e * star e = s₁ * star s₁ := by
+    calc
+      e * star e = s₁ * (star s₂ * s₂) * star s₁ := by
+        simp only [e, star_mul, star_star, mul_assoc]
+      _ = s₁ * star s₁ := by rw [h2, mul_one]
+  have hse : star e * e = s₂ * star s₂ := by
+    calc
+      star e * e = s₂ * (star s₁ * s₁) * star s₂ := by
+        simp only [e, star_mul, star_star, mul_assoc]
+      _ = s₂ * star s₂ := by rw [h1, mul_one]
+  have hX_sq : X * X = 1 := by
+    change (e + star e) * (e + star e) = 1
+    rw [add_mul, mul_add, mul_add, he2, hes2, hes, hse, zero_add, add_zero, hsum]
+  have hY_sq : Y * Y = 1 := by
+    change (Complex.I • (e - star e)) * (Complex.I • (e - star e)) = 1
+    rw [smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul, sub_mul, mul_sub, mul_sub, he2, hes2,
+      hes, hse, zero_sub, sub_zero]
+    calc
+      -(-(s₁ * star s₁) - s₂ * star s₂) = s₁ * star s₁ + s₂ * star s₂ := by abel
+      _ = 1 := hsum
+  have hp1 : (s₁ * star s₁) * (s₁ * star s₁) = s₁ * star s₁ := by
+    calc
+      (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * star s₁ := by rw [h1, mul_one]
+  have hp2 : (s₂ * star s₂) * (s₂ * star s₂) = s₂ * star s₂ := by
+    calc
+      (s₂ * star s₂) * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = s₂ * star s₂ := by rw [h2, mul_one]
+  have hp12 : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
+    calc
+      (s₁ * star s₁) * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have hp21 : (s₂ * star s₂) * (s₁ * star s₁) = 0 := by
+    calc
+      (s₂ * star s₂) * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hZ_sq : Z * Z = 1 := by
+    rw [show Z = s₁ * star s₁ - s₂ * star s₂ from rfl, sub_mul, mul_sub, mul_sub, hp1, hp2, hp12,
+      hp21, sub_zero, zero_sub, sub_neg_eq_add, hsum]
+  have hXY : X * Y = (-Complex.I) • Z := by
+    change (e + star e) * (Complex.I • (e - star e)) = (-Complex.I) • Z
+    rw [mul_smul_comm, add_mul, mul_sub, mul_sub, he2, hes2, hes, hse, zero_sub, sub_zero,
+      neg_smul, ← smul_neg]
+    congr 1
+    dsimp only [Z]
+    abel
+  have hZX : Z * X = (-Complex.I) • Y := by
+    have h1e : (s₁ * star s₁) * e = e := by
+      calc
+        (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
+        _ = e := by rw [h1, mul_one]
+    have h2e : (s₂ * star s₂) * e = 0 := by
+      calc
+        (s₂ * star s₂) * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    have hes_eq : star e = s₂ * star s₁ := by simp only [e, star_mul, star_star]
+    have h1es : (s₁ * star s₁) * star e = 0 := by
+      rw [hes_eq]
+      calc
+        (s₁ * star s₁) * (s₂ * star s₁) = s₁ * (star s₁ * s₂) * star s₁ := by simp only [mul_assoc]
+        _ = 0 := by rw [h12, mul_zero, zero_mul]
+    have h2es : (s₂ * star s₂) * star e = star e := by
+      rw [hes_eq]
+      calc
+        (s₂ * star s₂) * (s₂ * star s₁) = s₂ * (star s₂ * s₂) * star s₁ := by simp only [mul_assoc]
+        _ = s₂ * star s₁ := by rw [h2, mul_one]
+    change (s₁ * star s₁ - s₂ * star s₂) * (e + star e) = (-Complex.I) • (Complex.I • (e - star e))
+    rw [smul_smul, neg_mul, Complex.I_mul_I, neg_neg, one_smul, sub_mul, mul_add, mul_add,
+      h1e, h1es, h2e, h2es, add_zero, zero_add]
+  have hflipX : flipAut X = X := by
+    change flipAut (e + star e) = e + star e
+    rw [map_add, map_star, show flipAut e = star e by
+      simp only [e, map_mul, map_star, hflip1, hflip2, star_mul, star_star], star_star, add_comm]
+  have hflipY : flipAut Y = -Y := by
+    change flipAut (Complex.I • (e - star e)) = -(Complex.I • (e - star e))
+    rw [map_smul, map_sub, map_star, show flipAut e = star e by
+      simp only [e, map_mul, map_star, hflip1, hflip2, star_mul, star_star], star_star, ← smul_neg,
+      neg_sub]
+  have hflipZ : flipAut Z = -Z := by
+    change flipAut (s₁ * star s₁ - s₂ * star s₂) = -(s₁ * star s₁ - s₂ * star s₂)
+    rw [map_sub, map_mul, map_mul, map_star, map_star, hflip1, hflip2, neg_sub]
+  have hsign_e : signAut e = e := by
+    simp only [e, map_mul, map_star, hsign1, hsign2, star_neg, neg_mul, mul_neg, neg_neg]
+  have hsignX : signAut X = X := by
+    change signAut (e + star e) = e + star e
+    rw [map_add, map_star, hsign_e]
+  have hsignY : signAut Y = Y := by
+    change signAut (Complex.I • (e - star e)) = Complex.I • (e - star e)
+    rw [map_smul, map_sub, map_star, hsign_e]
+  have hsignZ : signAut Z = Z := by
+    change signAut (s₁ * star s₁ - s₂ * star s₂) = s₁ * star s₁ - s₂ * star s₂
+    simp only [map_sub, map_mul, map_star, hsign1, hsign2, star_neg, neg_mul, mul_neg, neg_neg]
+  have hωX : ω X = 0 := by
+    change ω (e + star e) = 0
+    have hωes : ω (star e) = 0 := by
+      have h := congrArg star hω12
+      rwa [← posMap_star ω, star_zero] at h
+    rw [map_add, hω12, hωes, add_zero]
+  have hωY : ω Y = 0 := posMap_eq_zero_of_aut_odd hωflip hflipY
+  have hωZ : ω Z = 0 := posMap_eq_zero_of_aut_odd hωflip hflipZ
+  have hX_cent : X ∈ stateCentralizer ω := add_mem hc12 (star_mem hc12)
+  have hY_cent : Y ∈ stateCentralizer ω :=
+    SMulMemClass.smul_mem _ (sub_mem hc12 (star_mem hc12))
+  have hZ_cent : Z ∈ stateCentralizer ω := sub_mem hc11 hc22
+  exact ⟨ω, flipAut, signAut, X, Y, Z, hω1, hωflip, hωsign, hX_cent, hY_cent, hZ_cent, hX_sa,
+    hY_sa, hZ_sa, hX_sq, hY_sq, hZ_sq, hXY, hZX, pauli_anticommute_of_mul hX_sa hY_sa hZ_sa hXY,
+    pauli_anticommute_of_mul hZ_sa hX_sa hY_sa hZX, hflipX, hflipY, hflipZ,
+    hsignX, hsignY, hsignZ, hωX, hωY, hωZ⟩
 
 end BoundedSystem

@@ -5,15 +5,15 @@ public import BoundedSystem.LocalNet
 
 /-!
 This module develops compressed Heisenberg channels, two-Kraus decompositions, decoherence defects,
-and `k`-ary pinching channels:
+and projection-partition pinching channels:
 
 - Compressed Heisenberg map `compressedHeisenberg P U X = P * (star U * X * U) * P`, its two-Kraus
-  decomposition for observables commuting with `P`, and positive decoherence defect.
-- Specialization to `kAryNet ht m` observables.
-- Unital, positive, idempotent level-`m` pinching channel
-  `kAryPinch k t m x = ∑ i < k^m, P_{m,i} * x * P_{m,i}` fixing the commutant of the level-`m`
-  slices, preserving states whose centralizer contains those slices, annihilating positive powers
-  of `kAryChain k t m`, and collapsing `nilpotentPropagator (z • kAryChain k t m) N` to `1`.
+  decomposition for observables commuting with `P` (including `localizedSubalgebra P hP`), and
+  positive decoherence defect.
+- Unital, positive, idempotent pinching channel `projPinch P n x = ∑ i < n, P i * x * P i` for any
+  orthogonal projection partition `P : ℕ → A` of `1` of size `n`, fixing the commutant of the
+  partition, preserving states whose centralizer contains the partition, annihilating positive
+  powers of `nilpotentChain V n`, and collapsing off-diagonal nilpotent propagators to `1`.
 -/
 
 @[expose] public section
@@ -98,309 +98,249 @@ theorem compressedHeisenberg_decoherence_zero_of_commute {P U X : A}
       _ = 0 := by rw [hP.complement_mul, mul_zero]
   rw [hD, star_zero, zero_mul]
 
-theorem monotone_of_nonneg_star_mul_self_end {A : Type*} [Ring A] [StarRing A] [PartialOrder A]
-    [StarOrderedRing A] [Module ℂ A] (f : A →ₗ[ℂ] A)
-    (hpos : ∀ s : A, (0 : A) ≤ f (star s * s)) : Monotone f := by
-  intro x y hxy
-  rw [StarOrderedRing.le_iff] at hxy
-  rcases hxy with ⟨p, hp, rfl⟩
-  rw [map_add]
-  have hfp : (0 : A) ≤ f p := by
-    have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : A ↦ star s * s),
-        (0 : A) ≤ f z := by
-      intro z hz
-      induction hz using AddSubmonoid.closure_induction with
-      | mem _ hs =>
-        rcases hs with ⟨s, rfl⟩
-        exact hpos s
-      | zero =>
-        rw [map_zero]
-      | add _ _ _ _ ha hb =>
-        rw [map_add]
-        exact add_nonneg ha hb
-    exact hmem p hp
-  exact le_add_of_nonneg_right hfp
-
-theorem commute_of_mem_localizedSubalgebra [Algebra ℂ A] [StarModule ℂ A]
-    {P : A} (hP : IsProjection P) {x : A} (hx : x ∈ localizedSubalgebra P hP) :
-    Commute P x := by
-  rcases hx with ⟨c, hla, hra⟩
-  have hl : x - P * x = c • (1 - P) := by rw [← hla, sub_mul, one_mul]
-  have hr : x - x * P = c • (1 - P) := by rw [← hra, mul_sub, mul_one]
-  exact sub_right_inj.mp (hl.trans hr.symm)
+/-- Any observable in `localizedSubalgebra P hP` admits the two-Kraus compression formula. -/
+theorem localizedSubalgebra_two_kraus [Algebra ℂ A] [StarModule ℂ A]
+    {P U X : A} (hP : IsProjection P) (hX : X ∈ localizedSubalgebra P hP) :
+    compressedHeisenberg P U X =
+      star (P * U * P) * X * (P * U * P) +
+        star ((1 - P) * U * P) * X * ((1 - P) * U * P) :=
+  compressedHeisenberg_two_kraus hP (commute_of_mem_localizedSubalgebra hP hX).symm
 
 end KrausAndDecoherence
 
-section KAryPinching
+section ProjPinchingRing
 
-variable {A : Type*} [CStarAlgebra A]
+variable {A : Type*} [Ring A]
 
-theorem kAryRegion_two_kraus {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I : Finset ℕ)
-    (U : A) {X : A} (hX : X ∈ (kAryNet ht m).region I) :
-    compressedHeisenberg (kAryRegionProj k t m I) U X =
-      star (kAryRegionProj k t m I * U * kAryRegionProj k t m I) * X *
-          (kAryRegionProj k t m I * U * kAryRegionProj k t m I) +
-        star ((1 - kAryRegionProj k t m I) * U * kAryRegionProj k t m I) * X *
-          ((1 - kAryRegionProj k t m I) * U * kAryRegionProj k t m I) :=
-  compressedHeisenberg_two_kraus (isProjection_kAryRegionProj ht m I)
-    (commute_of_mem_localizedSubalgebra (isProjection_kAryRegionProj ht m I) hX)
-
-/-- Level-`m` `k`-ary pinching channel `E_m(x) = ∑ i < k^m, P_{m,i} * x * P_{m,i}`. -/
-def kAryPinch (k : ℕ) (t : ℕ → A) (m : ℕ) (x : A) : A :=
-  ∑ i ∈ Finset.range (k ^ m), kAryProj k t m i * x * kAryProj k t m i
+/-- Pinching channel `x ↦ ∑ i < n, P i * x * P i` associated with a partition `P` of size `n`. -/
+def projPinch (P : ℕ → A) (n : ℕ) (x : A) : A :=
+  ∑ i ∈ Finset.range n, P i * x * P i
 
 @[simp]
-theorem kAryPinch_zero (k : ℕ) (t : ℕ → A) (m : ℕ) : kAryPinch k t m 0 = 0 := by
-  simp [kAryPinch]
+theorem projPinch_zero (P : ℕ → A) (n : ℕ) : projPinch P n 0 = 0 := by
+  simp [projPinch]
 
-theorem kAryPinch_one {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryPinch k t m 1 = 1 := by
-  unfold kAryPinch
-  have hterm : ∀ i ∈ Finset.range (k ^ m),
-      kAryProj k t m i * (1 : A) * kAryProj k t m i = kAryProj k t m i := fun i hi ↦ by
-    rw [mul_one, (isProjection_kAryProj ht m i (Finset.mem_range.mp hi)).1]
-  rw [Finset.sum_congr rfl hterm, kAryProj_sum ht]
-
-theorem kAryPinch_add (k : ℕ) (t : ℕ → A) (m : ℕ) (x y : A) :
-    kAryPinch k t m (x + y) = kAryPinch k t m x + kAryPinch k t m y := by
-  unfold kAryPinch
+theorem projPinch_add (P : ℕ → A) (n : ℕ) (x y : A) :
+    projPinch P n (x + y) = projPinch P n x + projPinch P n y := by
+  unfold projPinch
   rw [← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_add, add_mul]
 
-theorem kAryPinch_smul (k : ℕ) (t : ℕ → A) (m : ℕ) (c : ℂ) (x : A) :
-    kAryPinch k t m (c • x) = c • kAryPinch k t m x := by
-  unfold kAryPinch
+theorem projPinch_smul [Algebra ℂ A] (P : ℕ → A) (n : ℕ) (c : ℂ) (x : A) :
+    projPinch P n (c • x) = c • projPinch P n x := by
+  unfold projPinch
   rw [Finset.smul_sum]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [mul_smul_comm, smul_mul_assoc]
 
-theorem kAryPinch_star {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (x : A) :
-    kAryPinch k t m (star x) = star (kAryPinch k t m x) := by
-  unfold kAryPinch
+end ProjPinchingRing
+
+section ProjPinchingStar
+
+variable {A : Type*} [Ring A] [StarRing A]
+
+theorem projPinch_one {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (hsum : ∑ i ∈ Finset.range n, P i = 1) :
+    projPinch P n 1 = 1 := by
+  unfold projPinch
+  have hterm : ∀ i ∈ Finset.range n, P i * (1 : A) * P i = P i := fun i hi ↦ by
+    rw [mul_one, (hP i (Finset.mem_range.mp hi)).1]
+  rw [Finset.sum_congr rfl hterm, hsum]
+
+theorem projPinch_star {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i)) (x : A) :
+    projPinch P n (star x) = star (projPinch P n x) := by
+  unfold projPinch
   rw [star_sum]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
-  rw [star_mul, star_mul,
-    (isProjection_kAryProj ht m i (Finset.mem_range.mp hi)).2.star_eq, mul_assoc]
+  rw [star_mul, star_mul, (hP i (Finset.mem_range.mp hi)).2.star_eq, mul_assoc]
 
-theorem isSelfAdjoint_kAryPinch {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m : ℕ} {x : A}
-    (hx : IsSelfAdjoint x) : IsSelfAdjoint (kAryPinch k t m x) := by
-  change star (kAryPinch k t m x) = kAryPinch k t m x
-  rw [← kAryPinch_star ht, hx.star_eq]
+theorem isSelfAdjoint_projPinch {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i)) {x : A} (hx : IsSelfAdjoint x) :
+    IsSelfAdjoint (projPinch P n x) := by
+  change star (projPinch P n x) = projPinch P n x
+  rw [← projPinch_star hP, hx.star_eq]
 
-theorem kAryPinch_mem_kAryCore {k m : ℕ} {t : ℕ → A} {x : A} (hx : x ∈ kAryCore k t) :
-    kAryPinch k t m x ∈ kAryCore k t :=
-  sum_mem fun i hi ↦
-    mul_mem (mul_mem (kAryProj_mem_kAryCore k t m i (Finset.mem_range.mp hi)) hx)
-      (kAryProj_mem_kAryCore k t m i (Finset.mem_range.mp hi))
-
-theorem kAryProj_mul_kAryPinch {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m i : ℕ}
-    (hi : i < k ^ m) (x : A) :
-    kAryProj k t m i * kAryPinch k t m x = kAryProj k t m i * x * kAryProj k t m i := by
-  unfold kAryPinch
+theorem proj_mul_projPinch {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    {i : ℕ} (hi : i < n) (x : A) :
+    P i * projPinch P n x = P i * x * P i := by
+  unfold projPinch
   rw [Finset.mul_sum, Finset.sum_eq_single i]
-  · rw [← mul_assoc, ← mul_assoc, (isProjection_kAryProj ht m i hi).1]
+  · rw [← mul_assoc, ← mul_assoc, (hP i hi).1]
   · intro j hj hne
-    rw [← mul_assoc, ← mul_assoc,
-      kAryProj_mul_of_ne ht hi (Finset.mem_range.mp hj) hne.symm, zero_mul, zero_mul]
+    rw [← mul_assoc, ← mul_assoc, horth i hi j (Finset.mem_range.mp hj) hne.symm,
+      zero_mul, zero_mul]
   · intro hnot
     exact absurd (Finset.mem_range.mpr hi) hnot
 
-theorem kAryPinch_mul_kAryProj {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m i : ℕ}
-    (hi : i < k ^ m) (x : A) :
-    kAryPinch k t m x * kAryProj k t m i = kAryProj k t m i * x * kAryProj k t m i := by
-  unfold kAryPinch
+theorem projPinch_mul_proj {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    {i : ℕ} (hi : i < n) (x : A) :
+    projPinch P n x * P i = P i * x * P i := by
+  unfold projPinch
   rw [Finset.sum_mul, Finset.sum_eq_single i]
-  · rw [mul_assoc, (isProjection_kAryProj ht m i hi).1]
+  · rw [mul_assoc, (hP i hi).1]
   · intro j hj hne
-    rw [mul_assoc, kAryProj_mul_of_ne ht (Finset.mem_range.mp hj) hi hne, mul_zero]
+    rw [mul_assoc, horth j (Finset.mem_range.mp hj) i hi hne, mul_zero]
   · intro hnot
     exact absurd (Finset.mem_range.mpr hi) hnot
 
-theorem commute_kAryProj_kAryPinch {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {m i : ℕ}
-    (hi : i < k ^ m) (x : A) :
-    Commute (kAryProj k t m i) (kAryPinch k t m x) := by
-  rw [Commute, SemiconjBy, kAryProj_mul_kAryPinch ht hi, kAryPinch_mul_kAryProj ht hi]
+theorem commute_proj_projPinch {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    {i : ℕ} (hi : i < n) (x : A) :
+    Commute (P i) (projPinch P n x) := by
+  rw [Commute, SemiconjBy, proj_mul_projPinch hP horth hi, projPinch_mul_proj hP horth hi]
 
-theorem kAryPinch_idem {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (x : A) :
-    kAryPinch k t m (kAryPinch k t m x) = kAryPinch k t m x := by
-  change ∑ i ∈ Finset.range (k ^ m), kAryProj k t m i * kAryPinch k t m x * kAryProj k t m i =
-    ∑ i ∈ Finset.range (k ^ m), kAryProj k t m i * x * kAryProj k t m i
+theorem projPinch_idem {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (x : A) :
+    projPinch P n (projPinch P n x) = projPinch P n x := by
+  change ∑ i ∈ Finset.range n, P i * projPinch P n x * P i =
+    ∑ i ∈ Finset.range n, P i * x * P i
   refine Finset.sum_congr rfl fun i hi ↦ ?_
   have hi' := Finset.mem_range.mp hi
-  rw [kAryProj_mul_kAryPinch ht hi', mul_assoc, (isProjection_kAryProj ht m i hi').1]
+  rw [proj_mul_projPinch hP horth hi', mul_assoc, (hP i hi').1]
 
-theorem kAryPinch_eq_self_iff_commute {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (x : A) :
-    kAryPinch k t m x = x ↔ ∀ i < k ^ m, Commute (kAryProj k t m i) x := by
+theorem projPinch_eq_self_iff_commute {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    (hsum : ∑ i ∈ Finset.range n, P i = 1) (x : A) :
+    projPinch P n x = x ↔ ∀ i < n, Commute (P i) x := by
   constructor
   · intro h i hi
     rw [← h]
-    exact commute_kAryProj_kAryPinch ht hi x
+    exact commute_proj_projPinch hP horth hi x
   · intro hcomm
-    unfold kAryPinch
-    have hterm : ∀ i ∈ Finset.range (k ^ m),
-        kAryProj k t m i * x * kAryProj k t m i = kAryProj k t m i * x := fun i hi ↦ by
+    unfold projPinch
+    have hterm : ∀ i ∈ Finset.range n, P i * x * P i = P i * x := fun i hi ↦ by
       have hi' := Finset.mem_range.mp hi
-      rw [mul_assoc, ← (hcomm i hi').eq, ← mul_assoc, (isProjection_kAryProj ht m i hi').1]
-    rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, kAryProj_sum ht, one_mul]
+      rw [mul_assoc, ← (hcomm i hi').eq, ← mul_assoc, (hP i hi').1]
+    rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, hsum, one_mul]
 
-/-- Level-`m` `k`-ary pinching annihilates every positive power of `kAryChain k t m`. -/
-theorem kAryPinch_kAryChain_pow_succ {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m n : ℕ) :
-    kAryPinch k t m (kAryChain k t m ^ (n + 1)) = 0 := by
-  by_cases hlt : n + 1 < k ^ m
-  · rw [kAryChain_pow ht m (n + 1) (Nat.succ_pos n) hlt]
-    unfold kAryPinch
-    refine Finset.sum_eq_zero fun r hr ↦ ?_
-    have hr' := Finset.mem_range.mp hr
-    rw [Finset.mul_sum, Finset.sum_mul]
-    refine Finset.sum_eq_zero fun i hi ↦ ?_
-    have hi' := Finset.mem_range.mp hi
-    by_cases hri : r = i
-    · subst hri
-      calc
-        kAryProj k t m r * (kAryIsom k t m r * star (kAryIsom k t m (r + (n + 1)))) *
-            kAryProj k t m r
-          = kAryProj k t m r * kAryIsom k t m r *
-              (star (kAryIsom k t m (r + (n + 1))) * kAryIsom k t m r) *
-              star (kAryIsom k t m r) := by simp only [kAryProj, mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht m (r + (n + 1)) r (by omega) hr' (by omega),
-                mul_zero, zero_mul]
-    · calc
-        kAryProj k t m r * (kAryIsom k t m i * star (kAryIsom k t m (i + (n + 1)))) *
-            kAryProj k t m r
-          = kAryIsom k t m r * (star (kAryIsom k t m r) * kAryIsom k t m i) *
-              star (kAryIsom k t m (i + (n + 1))) * kAryProj k t m r := by
-                simp only [kAryProj, mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht m r i hr' (by omega) hri, mul_zero, zero_mul,
-                zero_mul]
-  · have hge : k ^ m ≤ n + 1 := by omega
-    have hpow : kAryChain k t m ^ (n + 1) = 0 := by
-      rw [← Nat.add_sub_of_le hge, pow_add, kAryChain_pow_nilpotent ht, zero_mul]
-    rw [hpow, kAryPinch_zero]
+/-- Pinching annihilates every positive power of `nilpotentChain V n` relative to its cell
+projections `P i = V i * star (V i)`. -/
+theorem projPinch_nilpotentChain_pow_succ {V : ℕ → A} {n : ℕ}
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0) (r : ℕ) :
+    projPinch (fun i ↦ V i * star (V i)) n (nilpotentChain V n ^ (r + 1)) = 0 := by
+  unfold projPinch
+  refine Finset.sum_eq_zero fun i hi ↦ ?_
+  have hi' := Finset.mem_range.mp hi
+  exact proj_mul_nilpotentChain_pow_mul_proj_eq_zero h1 h2 hi' hi' (Nat.succ_pos r) (by omega)
 
-theorem kAryPinch_kAryChain {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryPinch k t m (kAryChain k t m) = 0 := by
-  simpa [pow_one] using kAryPinch_kAryChain_pow_succ ht m 0
-
-/-- Level-`m` `k`-ary pinching collapses the directed chain propagator to `1` for every `N ≥ 1`. -/
-theorem kAryPinch_nilpotentPropagator_kAryChain {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
-    kAryPinch k t m (nilpotentPropagator (z • kAryChain k t m) N) = 1 := by
+/-- Any operator `c` whose positive powers vanish under `projPinch P n` has its nilpotent
+propagator collapsed to `1` for every `N ≥ 1`. -/
+theorem projPinch_nilpotentPropagator_eq_one [Algebra ℂ A] {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (hsum : ∑ i ∈ Finset.range n, P i = 1)
+    {c : A} (hoff : ∀ r : ℕ, 1 ≤ r → projPinch P n (c ^ r) = 0)
+    {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
+    projPinch P n (nilpotentPropagator (z • c) N) = 1 := by
   have hlin : ∀ (s : Finset ℕ) (f : ℕ → A),
-      kAryPinch k t m (∑ r ∈ s, f r) = ∑ r ∈ s, kAryPinch k t m (f r) := by
+      projPinch P n (∑ r ∈ s, f r) = ∑ r ∈ s, projPinch P n (f r) := by
     intro s f
     induction s using Finset.cons_induction with
-    | empty => simp [kAryPinch_zero]
-    | cons a s ha ih => rw [Finset.sum_cons, Finset.sum_cons, kAryPinch_add, ih]
+    | empty => simp [projPinch_zero]
+    | cons a s ha ih => rw [Finset.sum_cons, Finset.sum_cons, projPinch_add, ih]
   rw [nilpotentPropagator, hlin, Finset.sum_eq_single 0]
-  · rw [pow_zero, kAryPinch_one ht]
+  · rw [pow_zero, projPinch_one hP hsum]
   · intro r _ hr0
-    rcases Nat.exists_eq_succ_of_ne_zero hr0 with ⟨n, rfl⟩
-    rw [smul_pow, kAryPinch_smul, kAryPinch_kAryChain_pow_succ ht, smul_zero]
+    rw [smul_pow, projPinch_smul, hoff r (Nat.pos_of_ne_zero hr0), smul_zero]
   · intro hnot
     exact absurd (Finset.mem_range.mpr (by omega)) hnot
 
-end KAryPinching
+/-- Automorphism covariance of `projPinch P n` when `Φ` fixes each projection in the partition. -/
+theorem aut_projPinch_of_fixed [Algebra ℂ A] (Φ : A ≃⋆ₐ[ℂ] A) {P : ℕ → A} {n : ℕ}
+    (hfix : ∀ i < n, Φ (P i) = P i) (x : A) :
+    Φ (projPinch P n x) = projPinch P n (Φ x) := by
+  unfold projPinch
+  rw [map_sum]
+  refine Finset.sum_congr rfl fun i hi ↦ ?_
+  rw [map_mul, map_mul, hfix i (Finset.mem_range.mp hi)]
 
-section KAryPinchingStates
+end ProjPinchingStar
+
+section ProjPinchingStates
 
 variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
 
-/-- `kAryPinch k t m` bundled as a positive linear map `A →ₚ[ℂ] A`. -/
-def kAryPinchPosMap {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) : A →ₚ[ℂ] A where
+/-- `projPinch P n` bundled as a positive linear map `A →ₚ[ℂ] A`. -/
+def projPinchPosMap {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) : A →ₚ[ℂ] A where
   toLinearMap :=
-    { toFun := kAryPinch k t m
-      map_add' := kAryPinch_add k t m
-      map_smul' := fun c x ↦ kAryPinch_smul k t m c x }
-  monotone' := monotone_of_nonneg_star_mul_self_end
-    { toFun := kAryPinch k t m
-      map_add' := kAryPinch_add k t m
-      map_smul' := fun c x ↦ kAryPinch_smul k t m c x }
-    fun s ↦ by
-      change (0 : A) ≤ kAryPinch k t m (star s * s)
-      unfold kAryPinch
-      refine Finset.sum_nonneg fun i hi ↦ ?_
-      have heq : kAryProj k t m i * (star s * s) * kAryProj k t m i =
-          star (s * kAryProj k t m i) * (s * kAryProj k t m i) := by
-        rw [star_mul, (isProjection_kAryProj ht m i (Finset.mem_range.mp hi)).2.star_eq]
-        simp only [mul_assoc]
-      rw [heq]
-      exact star_mul_self_nonneg (s * kAryProj k t m i)
+    { toFun := projPinch P n
+      map_add' := projPinch_add P n
+      map_smul' := fun c x ↦ projPinch_smul P n c x }
+  monotone' := by
+    intro x y hxy
+    rw [StarOrderedRing.le_iff] at hxy
+    rcases hxy with ⟨p, hp, rfl⟩
+    change projPinch P n x ≤ projPinch P n (x + p)
+    rw [projPinch_add]
+    have hfp : (0 : A) ≤ projPinch P n p := by
+      have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : A ↦ star s * s),
+          (0 : A) ≤ projPinch P n z := by
+        intro z hz
+        induction hz using AddSubmonoid.closure_induction with
+        | mem _ hs =>
+          rcases hs with ⟨s, rfl⟩
+          unfold projPinch
+          refine Finset.sum_nonneg fun i hi ↦ ?_
+          have heq : P i * (star s * s) * P i = star (s * P i) * (s * P i) := by
+            rw [star_mul, (hP i (Finset.mem_range.mp hi)).2.star_eq]
+            simp only [mul_assoc]
+          rw [heq]
+          exact star_mul_self_nonneg (s * P i)
+        | zero =>
+          rw [projPinch_zero]
+        | add _ _ _ _ ha hb =>
+          rw [projPinch_add]
+          exact add_nonneg ha hb
+      exact hmem p hp
+    exact le_add_of_nonneg_right hfp
 
 @[simp]
-theorem kAryPinchPosMap_apply {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (x : A) :
-    kAryPinchPosMap ht m x = kAryPinch k t m x :=
+theorem projPinchPosMap_apply {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) (x : A) :
+    projPinchPosMap hP x = projPinch P n x :=
   rfl
 
-/-- `kAryPinch k t m` preserves every state `ω` whose centralizer contains the level-`m` slices. -/
-theorem posMap_kAryPinch {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (m : ℕ)
-    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω) (x : A) :
-    ω (kAryPinch k t m x) = ω x := by
-  unfold kAryPinch
+/-- `projPinch P n` preserves every state `ω` whose centralizer contains the partition. -/
+theorem posMap_projPinch {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (hsum : ∑ i ∈ Finset.range n, P i = 1)
+    (hcent : ∀ i < n, P i ∈ stateCentralizer ω) (x : A) :
+    ω (projPinch P n x) = ω x := by
+  unfold projPinch
   rw [map_sum]
-  have hterm : ∀ i ∈ Finset.range (k ^ m),
-      ω (kAryProj k t m i * x * kAryProj k t m i) = ω (kAryProj k t m i * x) := by
+  have hterm : ∀ i ∈ Finset.range n, ω (P i * x * P i) = ω (P i * x) := by
     intro i hi
     have hi' := Finset.mem_range.mp hi
-    rw [← (hcent i hi') _, ← mul_assoc, (isProjection_kAryProj ht m i hi').1]
-  rw [Finset.sum_congr rfl hterm, ← map_sum, ← Finset.sum_mul, kAryProj_sum ht, one_mul]
+    rw [← (hcent i hi') _, ← mul_assoc, (hP i hi').1]
+  rw [Finset.sum_congr rfl hterm, ← map_sum, ← Finset.sum_mul, hsum, one_mul]
 
-/-- Hilbert–Schmidt self-adjointness of `kAryPinch k t m` in every state `ω` whose centralizer
-contains the level-`m` slices. -/
-theorem posMap_star_mul_kAryPinch {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (m : ℕ)
-    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω) (x y : A) :
-    ω (star x * kAryPinch k t m y) = ω (star (kAryPinch k t m x) * y) := by
-  unfold kAryPinch
+/-- Hilbert–Schmidt self-adjointness of `projPinch P n` in every state `ω` whose centralizer
+contains the partition. -/
+theorem posMap_star_mul_projPinch {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (hcent : ∀ i < n, P i ∈ stateCentralizer ω) (x y : A) :
+    ω (star x * projPinch P n y) = ω (star (projPinch P n x) * y) := by
+  unfold projPinch
   rw [Finset.mul_sum, star_sum, Finset.sum_mul, map_sum, map_sum]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
   have hi' := Finset.mem_range.mp hi
-  have hP := hcent i hi'
-  have hPs : star (kAryProj k t m i) = kAryProj k t m i :=
-    (isProjection_kAryProj ht m i hi').2.star_eq
+  have hPi := hcent i hi'
+  have hPs : star (P i) = P i := (hP i hi').2.star_eq
   calc
-    ω (star x * (kAryProj k t m i * y * kAryProj k t m i))
-      = ω ((star x * kAryProj k t m i * y) * kAryProj k t m i) := by simp only [mul_assoc]
-    _ = ω (kAryProj k t m i * (star x * kAryProj k t m i * y)) := (hP _).symm
-    _ = ω (star (kAryProj k t m i * x * kAryProj k t m i) * y) := by
+    ω (star x * (P i * y * P i))
+      = ω ((star x * P i * y) * P i) := by simp only [mul_assoc]
+    _ = ω (P i * (star x * P i * y)) := (hPi _).symm
+    _ = ω (star (P i * x * P i) * y) := by
         rw [star_mul, star_mul, hPs]
         simp only [mul_assoc]
 
-end KAryPinchingStates
-
-namespace BoundedSystem
-
-variable {B : BoundedSystem.{u}} {s₁ s₂ : B.Alg}
-
-theorem flipAut_kAryPinch_pairTuple (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (x : B.Alg) :
-    B.flipAut (kAryPinch 2 (pairTuple s₁ s₂) m x) =
-      kAryPinch 2 (pairTuple s₁ s₂) m (B.flipAut x) := by
-  unfold kAryPinch
-  rw [map_sum]
-  refine Finset.sum_bij (fun i _ ↦ 2 ^ m - 1 - i) ?_ ?_ ?_ ?_
-  · intro i hi
-    have hi' := Finset.mem_range.mp hi
-    exact Finset.mem_range.mpr (by omega)
-  · intro i₁ hi₁ i₂ hi₂ heq
-    have h1 := Finset.mem_range.mp hi₁
-    have h2 := Finset.mem_range.mp hi₂
-    omega
-  · intro j hj
-    have hj' := Finset.mem_range.mp hj
-    exact ⟨2 ^ m - 1 - j, Finset.mem_range.mpr (by omega), by omega⟩
-  · intro i hi
-    have hi' := Finset.mem_range.mp hi
-    rw [map_mul, map_mul, flipAut_kAryProj_pairTuple hs m i hi']
-
-theorem signAut_kAryPinch_pairTuple (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (x : B.Alg) :
-    B.signAut (kAryPinch 2 (pairTuple s₁ s₂) m x) =
-      kAryPinch 2 (pairTuple s₁ s₂) m (B.signAut x) := by
-  unfold kAryPinch
-  rw [map_sum]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  rw [map_mul, map_mul, signAut_kAryProj_pairTuple hs]
-
-end BoundedSystem
+end ProjPinchingStates

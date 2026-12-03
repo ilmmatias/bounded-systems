@@ -15,10 +15,8 @@ holographic horizon capacity bounds, and linearized purity thermodynamics:
   automorphisms fixing `D`, assigning infinite distance across disconnected commutant sectors, and
   separating splitting slices by at least `1` in normalized states.
 - The causal focusing defect `causalFocusingDefect f j r` is non-negative whenever
-  `f ^ (j + r) ≠ 0`, vanishes on `kAryChain k t m`, and is strictly positive on a directed mode
-  `f ∈ B.Dir`, while `k`-ary slab volumes
-  `kAryHorizonVolume ω k t m l - kAryHorizonVolume ω k t m j` equal
-  `(ω (kAryRegionProj k t m (Finset.Ico j l))).re`.
+  `f ^ (j + r) ≠ 0`, vanishes on unit-norm partial-isometry powers, and is strictly positive on a
+  directed mode `f ∈ B.Dir`.
 - Normalized self-adjoint states `ρ` supported inside a projection `P` with positive weight satisfy
   `1 ≤ (ω P).re * purity ω ρ`, with equality if and only if `hsDistSq ω ρ ((ω P).re⁻¹ • P) = 0`.
 - The quadratic expansion and first-order variation of `purity ω` around self-adjoint `ρ₀` equal
@@ -107,8 +105,8 @@ theorem lipNorm_aut (Φ : A ≃⋆ₐ[ℂ] A) (D a : A) : lipNorm (Φ D) (Φ a) 
   rw [lipNorm, had, StarAlgEquiv.norm_map, lipNorm]
 
 /-- Incremental causal focusing defect
-`branchingRate f (j + r) - (branchingRate f j + branchingRate f r)` measuring non-abelian
-causal curvature between consecutive causal steps along `f : A`. -/
+`branchingRate f (j + r) - (branchingRate f j + branchingRate f r)` measuring non-abelian causal
+curvature between consecutive causal steps along `f : A`. -/
 noncomputable def causalFocusingDefect (f : A) (j r : ℕ) : ℝ :=
   branchingRate f (j + r) - (branchingRate f j + branchingRate f r)
 
@@ -117,13 +115,36 @@ theorem causalFocusingDefect_nonneg [Nontrivial A] {f : A} {j r : ℕ} (hne : f 
     0 ≤ causalFocusingDefect f j r :=
   sub_nonneg.mpr (branchingRate_superadditive hne)
 
-/-- On `kAryChain k t m`, the causal focusing defect vanishes inside the horizon `j + r < k ^ m`. -/
-theorem kAryChain_causalFocusingDefect_eq_zero [Nontrivial A] {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) {m j r : ℕ} (hjr : j + r < k ^ m) :
-    causalFocusingDefect (kAryChain k t m) j r = 0 := by
-  rw [causalFocusingDefect, kAryChain_branchingRate ht hjr,
-    kAryChain_branchingRate ht (by omega), kAryChain_branchingRate ht (by omega), add_zero,
-    sub_self]
+/-- Any unit-norm operator whose powers at `j`, `r`, and `j + r` all have unit norm has zero causal
+focusing defect. -/
+theorem causalFocusingDefect_eq_zero_of_norm_pow_eq_one {f : A} {j r : ℕ}
+    (h1 : ‖f‖ = 1) (hj : ‖f ^ j‖ = 1) (hr : ‖f ^ r‖ = 1) (hjr : ‖f ^ (j + r)‖ = 1) :
+    causalFocusingDefect f j r = 0 := by
+  rw [causalFocusingDefect, branchingRate_eq_zero_of_norm_pow_eq_one h1 hjr,
+    branchingRate_eq_zero_of_norm_pow_eq_one h1 hj, branchingRate_eq_zero_of_norm_pow_eq_one h1 hr,
+    add_zero, sub_self]
+
+/-- For any self-adjoint Pauli triple satisfying `Z * X = (-i) • Y` and `Y * Y = 1` in a nontrivial
+C⋆-algebra, `lipNorm X Z = 2`. -/
+theorem lipNorm_pauli_eq_two [Nontrivial A] {X Y Z : A} (hX : IsSelfAdjoint X)
+    (hY : IsSelfAdjoint Y) (hZ : IsSelfAdjoint Z) (hYsq : Y * Y = 1)
+    (hZX : Z * X = (-Complex.I) • Y) :
+    lipNorm X Z = 2 := by
+  have hXZ : X * Z = Complex.I • Y := by
+    have h := congrArg star hZX
+    rw [star_mul, hZ.star_eq, hX.star_eq, star_smul, hY.star_eq, star_neg, Complex.star_def,
+      Complex.conj_I, neg_neg] at h
+    exact h
+  have hcomm : adOp X Z = ((2 : ℂ) * Complex.I) • Y := by
+    rw [adOp_apply, hXZ, hZX, neg_smul, sub_neg_eq_add, ← add_smul]
+    congr 1
+    ring
+  have hnormY : ‖Y‖ = 1 := by
+    have hsq : ‖Y‖ * ‖Y‖ = 1 := by
+      rw [← CStarRing.norm_star_mul_self, hY.star_eq, hYsq, norm_one]
+    nlinarith [norm_nonneg Y]
+  rw [lipNorm, hcomm, norm_smul, norm_mul, Complex.norm_ofNat, Complex.norm_I, mul_one, hnormY,
+    mul_one]
 
 end GeneralAlgebraicGeometry
 
@@ -346,61 +367,6 @@ theorem one_le_spectralDist_of_involution_diff {ω : A →ₚ[ℂ] ℂ} (h1 : ω
   rw [hω, hlip, Complex.norm_ofNat, div_self (by norm_num : (2 : ℝ) ≠ 0), ENNReal.ofReal_one] at hlb
   exact hlb
 
-theorem kAryHorizonVolume_nonneg (ω : A →ₚ[ℂ] ℂ) {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m j : ℕ) : 0 ≤ kAryHorizonVolume ω k t m j :=
-  posMap_proj_re_nonneg ω (isProjection_kAryRegionProj ht m (Finset.range j))
-
-theorem kAryHorizonVolume_le_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m j : ℕ) : kAryHorizonVolume ω k t m j ≤ 1 :=
-  posMap_proj_re_le_one h1 (isProjection_kAryRegionProj ht m (Finset.range j))
-
-omit [StarOrderedRing A] in
-/-- The causal volume of a `k`-ary slab `[j, l)` at level `m` equals the state measure of the slab
-projection `kAryRegionProj k t m (Finset.Ico j l)`. -/
-theorem kAryHorizonVolume_sub_eq_posMap_kAryRegionProj (ω : A →ₚ[ℂ] ℂ) (k : ℕ) (t : ℕ → A)
-    (m : ℕ) {j l : ℕ} (hjl : j ≤ l) :
-    kAryHorizonVolume ω k t m l - kAryHorizonVolume ω k t m j =
-      (ω (kAryRegionProj k t m (Finset.Ico j l))).re := by
-  have hdisj : Disjoint (Finset.range j ∩ Finset.range (k ^ m))
-      (Finset.Ico j l ∩ Finset.range (k ^ m)) := by
-    rw [Finset.disjoint_left]
-    intro a ha hb
-    have h1 := Finset.mem_range.mp (Finset.mem_inter.mp ha).1
-    have h2 := (Finset.mem_Ico.mp (Finset.mem_inter.mp hb).1).1
-    omega
-  have hunion : Finset.range l ∩ Finset.range (k ^ m) =
-      (Finset.range j ∩ Finset.range (k ^ m)) ∪ (Finset.Ico j l ∩ Finset.range (k ^ m)) := by
-    ext a
-    simp only [Finset.mem_inter, Finset.mem_range, Finset.mem_union, Finset.mem_Ico]
-    omega
-  have hadd : kAryRegionProj k t m (Finset.range l) =
-      kAryRegionProj k t m (Finset.range j) + kAryRegionProj k t m (Finset.Ico j l) := by
-    unfold kAryRegionProj
-    rw [hunion, Finset.sum_union hdisj]
-  unfold kAryHorizonVolume
-  rw [hadd, map_add, Complex.add_re]
-  ring
-
-omit [StarOrderedRing A] in
-/-- In a normalized `k`-fold invariant state `ω`, any region `I` meeting `Finset.range (k ^ m)` has
-strictly positive weight. -/
-theorem kFold_kAryRegionProj_re_pos {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    (m : ℕ) {I : Finset ℕ} (hne : (I ∩ Finset.range (k ^ m)).Nonempty) :
-    0 < (ω (kAryRegionProj k t m I)).re := by
-  rw [kFold_kAryRegionProj ht h1 hω]
-  have hnt : Nontrivial A := ⟨⟨1, 0, fun h10 ↦ by
-    have h0 : ω 1 = 0 := by rw [h10, map_zero]
-    rw [h1] at h0
-    exact one_ne_zero h0⟩⟩
-  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr ht.one_le
-  have hcast : ((I ∩ Finset.range (k ^ m)).card : ℂ) * ((k : ℂ) ^ m)⁻¹ =
-      ((((I ∩ Finset.range (k ^ m)).card : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
-    push_cast
-    rw [div_eq_mul_inv]
-  rw [hcast, Complex.ofReal_re]
-  exact div_pos (Nat.cast_pos.mpr hne.card_pos) (pow_pos hk_pos m)
-
 private theorem hsDistSq_uniform_horizon_eq {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
     (hP : IsProjection P) (hP_pos : 0 < (ω P).re) (hρ_sa : IsSelfAdjoint ρ)
     (hρ_ω : ω ρ = 1) (hsupp : P * ρ = ρ) :
@@ -561,45 +527,6 @@ theorem exists_dir_causalFocusingDefect_pos :
   rw [causalFocusingDefect, hr1, add_zero, sub_zero]
   exact hrate
 
-/-- `B.flipAut` is an isometry of the `B.pauliX s₁ s₂` spectral geometry in `splittingVacuum hs`. -/
-theorem spectralDist_flipAut_pauliX {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂)
-    (ρ₁ ρ₂ : B.Alg) :
-    spectralDist (splittingVacuum hs) (B.pauliX s₁ s₂) (B.flipAut ρ₁) (B.flipAut ρ₂) =
-      spectralDist (splittingVacuum hs) (B.pauliX s₁ s₂) ρ₁ ρ₂ :=
-  spectralDist_aut_of_invariant (splittingVacuum_flipAut hs) (flipAut_pauliX hs) ρ₁ ρ₂
-
-/-- Commutator Lipschitz norm of `B.pauliZ s₁ s₂` with respect to `B.pauliX s₁ s₂` equals `2`. -/
-theorem lipNorm_pauliX_pauliZ {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    lipNorm (B.pauliX s₁ s₂) (B.pauliZ s₁ s₂) = 2 := by
-  have hcomm : adOp (B.pauliX s₁ s₂) (B.pauliZ s₁ s₂) = ((2 : ℂ) * Complex.I) • B.pauliY s₁ s₂ := by
-    have hzx := pauliZ_mul_pauliX hs
-    have hxz : B.pauliX s₁ s₂ * B.pauliZ s₁ s₂ = Complex.I • B.pauliY s₁ s₂ := by
-      have h := congrArg star hzx
-      rw [star_mul, (isSelfAdjoint_pauliZ s₁ s₂).star_eq, (isSelfAdjoint_pauliX s₁ s₂).star_eq,
-        star_smul, (isSelfAdjoint_pauliY s₁ s₂).star_eq, star_neg, Complex.star_def,
-        Complex.conj_I, neg_neg] at h
-      exact h
-    rw [adOp_apply, hxz, hzx, neg_smul, sub_neg_eq_add, ← add_smul]
-    congr 1
-    ring
-  have hnormY : ‖B.pauliY s₁ s₂‖ = 1 := by
-    have hsq : ‖B.pauliY s₁ s₂‖ * ‖B.pauliY s₁ s₂‖ = 1 := by
-      rw [← CStarRing.norm_star_mul_self, (isSelfAdjoint_pauliY s₁ s₂).star_eq,
-        pauliY_mul_self hs, norm_one]
-    nlinarith [norm_nonneg (B.pauliY s₁ s₂)]
-  rw [lipNorm, hcomm, norm_smul, norm_mul, Complex.norm_ofNat, Complex.norm_I, mul_one, hnormY,
-    mul_one]
-
-/-- The two splitting density slices have `B.pauliX s₁ s₂` spectral distance at least `1` in
-`splittingVacuum hs`. -/
-theorem one_le_spectralDist_pauliX_splitSlices {s₁ s₂ : B.Alg}
-    (hs : B.IsRecursiveSplitting s₁ s₂) :
-    (1 : ENNReal) ≤
-      spectralDist (splittingVacuum hs) (B.pauliX s₁ s₂)
-        ((2 : ℂ) • (s₁ * star s₁)) ((2 : ℂ) • (s₂ * star s₂)) :=
-  one_le_spectralDist_of_involution_diff (splittingVacuum_one hs) (pauliZ_mul_self hs)
-    (by rw [← smul_sub, pauliZ]) (B.lipNorm_pauliX_pauliZ hs)
-
 /-- Every `BoundedSystem` contains a self-adjoint Dirac operator `D` and two orthogonal projections
 whose scaled slices are separated by Connes spectral distance at least `1` in every normalized
 state `ω : B.Alg →ₚ[ℂ] ℂ`. -/
@@ -608,10 +535,42 @@ theorem exists_unit_spectralDist_separation :
       IsSelfAdjoint D ∧ IsProjection P₁ ∧ IsProjection P₂ ∧ P₁ + P₂ = 1 ∧
         ∀ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 →
           (1 : ENNReal) ≤ spectralDist ω D ((2 : ℂ) • P₁) ((2 : ℂ) • P₂) := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  refine ⟨B.pauliX s₁ s₂, s₁ * star s₁, s₂ * star s₂, isSelfAdjoint_pauliX s₁ s₂,
-    hs.isProjection_left, hs.isProjection_right, hs.range_add, fun ω h1 ↦ ?_⟩
-  exact one_le_spectralDist_of_involution_diff h1 (pauliZ_mul_self hs)
-    (by rw [← smul_sub, pauliZ]) (B.lipNorm_pauliX_pauliZ hs)
+  rcases B.exists_pauli_triple with
+    ⟨_, _, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, _, hYsq, hZsq, _, hZX, _⟩
+  let P₁ : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
+  let P₂ : B.Alg := ((2 : ℂ)⁻¹) • (1 - Z)
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  have hP₁ : IsProjection P₁ :=
+    ⟨by
+      simp only [P₁, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) + Z) * ((1 : B.Alg) + Z) = (2 : ℂ) • ((1 : B.Alg) + Z) := by
+        simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)
+      rw [star_smul, h2s, star_add, star_one, hZ.star_eq]⟩
+  have hP₂ : IsProjection P₂ :=
+    ⟨by
+      simp only [P₂, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) - Z) * ((1 : B.Alg) - Z) = (2 : ℂ) • ((1 : B.Alg) - Z) := by
+        simp only [sub_mul, mul_sub, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) - Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) - Z)
+      rw [star_smul, h2s, star_sub, star_one, hZ.star_eq]⟩
+  have hadd : P₁ + P₂ = 1 := by
+    simp only [P₁, P₂, ← smul_add]
+    have h : ((1 : B.Alg) + Z) + ((1 : B.Alg) - Z) = (2 : ℂ) • (1 : B.Alg) := by
+      rw [two_smul]; abel
+    rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
+  have hdiff : (2 : ℂ) • P₁ - (2 : ℂ) • P₂ = (2 : ℂ) • Z := by
+    simp only [P₁, P₂, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
+    rw [two_smul]
+    abel
+  refine ⟨X, P₁, P₂, hX, hP₁, hP₂, hadd, fun ω h1 ↦ ?_⟩
+  exact one_le_spectralDist_of_involution_diff h1 hZsq hdiff
+    (lipNorm_pauli_eq_two hX hY hZ hYsq hZX)
 
 end BoundedSystem

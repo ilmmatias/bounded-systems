@@ -3,22 +3,13 @@ import Lean
 
 open Lean Meta
 
-/-- Sole audited wrapper permitted to call `Classical.choose`, verified to demand `ExistsUnique`. -/
-def allowedUniqueChoiceDef : Name :=
-  `BoundedSystem.uniqueChoose
-
-/-- Canonical axiom-level non-propositional definitions allowed to depend on `B` without explicit
-internal `B.Alg` arguments. -/
-def allowedSystemOnlyDataDefs : NameSet :=
-  { `BoundedSystem.ctAut }
-
 /-- Whitelist of system-dependent non-propositional data heads allowed in `B`-theorems. -/
 def allowedDependentDataHeads : NameSet :=
   { `BoundedSystem.Alg }
 
 /-- Whitelist of non-system-dependent data heads allowed in `B`-theorems. -/
 def allowedExternalDataHeads : NameSet :=
-  { ``Nat, ``Real, ``Complex, ``Finset }
+  { ``Nat }
 
 /-- Whitelist of impossibility theorems that quantify over arbitrary external `Type*`. -/
 def allowedExternalTypeTheorems : NameSet :=
@@ -28,107 +19,108 @@ def allowedExternalTypeTheorems : NameSet :=
 def allowedDependentFuncTheorems : NameSet :=
   ∅
 
-/-- Whitelist of algebraic, order, norm, topological, and C⋆-algebra typeclasses permitted in
-framework theorem/definition hypotheses and predicate bodies. -/
-def allowedHypClasses : NameSet :=
-  { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne,
-    `Algebra, `BoundedOrder, `CStarAlgebra, `CStarRing, `CommCStarAlgebra, `CommSemiring,
-    `CompleteLattice, `DFunLike, `DenselyNormedField, `Distrib, `DivInvMonoid, `HAdd, `HDiv,
-    `HMul, `HPow, `HSMul, `HSub, `Insert, `InvolutiveStar, `IsClosed, `LE, `LT, `Lattice,
-    `Membership, `Min, `Module, `Monoid, `Mul, `MulZeroClass, `NatCast, `Neg, `NegZeroClass,
-    `NonAssocRing, `NonAssocSemiring, `NonUnitalCStarAlgebra, `NonUnitalCommCStarAlgebra,
-    `NonUnitalCommRing, `NonUnitalNonAssocCommRing, `NonUnitalNonAssocSemiring,
-    `NonUnitalNormedRing, `NonUnitalRing, `NonUnitalSeminormedCommRing, `NonUnitalSeminormedRing,
-    `NonUnitalSemiring, `Nontrivial, `NontriviallyNormedField, `Norm, `NormedAlgebra, `NormedField,
-    `NormedRing, `NormedSpace, `OfNat, `One, `OrderBot, `OrderTop, `PartialOrder, `Pow, `Preorder,
-    `PseudoMetricSpace, `Ring, `Semifield, `SemilatticeSup, `SeminormedAddCommGroup,
-    `SeminormedCommRing, `SeminormedRing, `Semiring, `SetLike, `Singleton, `Star, `StarAddMonoid,
+/-- Lean/Mathlib typeclasses forced in top-level hypotheses of `BoundedSystem` theorems. -/
+def allowedSystemHypClasses : NameSet :=
+  { `AddCommMonoid, `AddGroupWithOne, `AddMonoidWithOne, `CStarAlgebra, `CommSemiring, `Distrib,
+    `HMul, `InvolutiveStar, `LE, `MulZeroClass, `NonAssocRing, `NonUnitalNonAssocSemiring,
+    `Nontrivial, `NormedRing, `OfNat, `Ring, `Star, `StarAddMonoid, `StarRing }
+
+/-- Non-class constants forced in top-level hypotheses of `BoundedSystem` theorems. -/
+def allowedSystemHypConstants : NameSet :=
+  { `BoundedSystem, `BoundedSystem.Alg, `Eq, `Nat, `Ne }
+
+/-- Lean/Mathlib typeclasses forced in nested `∀`-binders inside `BoundedSystem` conclusions. -/
+def allowedSystemNestedClasses : NameSet :=
+  { `Add, `AddCommMonoid, `AddGroupWithOne, `AddMonoidWithOne, `Algebra, `CStarAlgebra,
+    `CommSemiring, `DFunLike, `Distrib, `HAdd, `HMul, `HPow, `InvolutiveStar, `IsClosed, `LE, `LT,
+    `Membership, `Module, `Monoid, `Mul, `NatCast, `NonAssocRing, `NonUnitalCStarAlgebra,
+    `NonUnitalNonAssocSemiring, `NonUnitalSeminormedRing, `Norm, `NormedAlgebra, `NormedField,
+    `NormedRing, `NormedSpace, `OfNat, `One, `PartialOrder, `Pow, `PseudoMetricSpace, `Ring,
+    `Semifield, `SeminormedAddCommGroup, `SeminormedRing, `Semiring, `SetLike, `Star,
+    `StarAddMonoid, `StarRing, `UniformSpace, `Zero }
+
+/-- Non-class constants forced in nested `∀`-binders inside `BoundedSystem` conclusions. -/
+def allowedSystemNestedConstants : NameSet :=
+  { `BoundedSystem.Alg, `Complex, `Eq, `Nat, `Ne, `PositiveLinearMap,
+    `PositiveLinearMap.instFunLike, `Real, `StarAlgEquiv, `StarAlgEquiv.instFunLike,
+    `StarSubalgebra }
+
+/-- Lean/Mathlib typeclasses forced in `{A : Type*}` theorem/def hypotheses and predicates. -/
+def allowedExternalHypClasses : NameSet :=
+  { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne, `Algebra,
+    `CStarAlgebra, `CStarRing, `CommSemiring, `DFunLike, `Distrib, `DivInvMonoid, `HAdd, `HDiv,
+    `HMul, `HPow, `HSMul, `HSub, `Inv, `InvolutiveStar, `IsClosed, `LE, `LT, `Membership, `Module,
+    `Monoid, `Mul, `MulZeroClass, `NatCast, `Neg, `NegZeroClass, `NonAssocRing,
+    `NonUnitalCStarAlgebra, `NonUnitalCommRing, `NonUnitalNonAssocCommRing,
+    `NonUnitalNonAssocSemiring, `NonUnitalNormedRing, `NonUnitalRing, `NonUnitalSeminormedRing,
+    `NonUnitalSemiring, `Nontrivial, `Norm, `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace,
+    `OfNat, `One, `PartialOrder, `Pow, `Preorder, `PseudoMetricSpace, `Ring, `Semifield,
+    `SeminormedAddCommGroup, `SeminormedRing, `Semiring, `SetLike, `Star, `StarAddMonoid,
     `StarModule, `StarOrderedRing, `StarRing, `SubNegMonoid, `SubNegZeroMonoid,
-    `SubtractionCommMonoid, `Top, `UniformSpace, `Zero }
+    `SubtractionCommMonoid, `UniformSpace, `Zero }
 
-/-- Whitelist of non-class, non-proof constants permitted in framework theorem/definition hypotheses
-and predicate bodies. -/
-def allowedHypConstants : NameSet :=
-  { `And, `BoundedSystem, `BoundedSystem.Alg, `BoundedSystem.Dir,
-    `BoundedSystem.IsRecursiveSplitting, `BoundedSystem.flipAut, `BoundedSystem.pairTuple,
-    `BoundedSystem.signAut, `Commute, `Complex, `Complex.ofReal, `Complex.re,
-    `ContinuousLinearMap, `ContinuousLinearMap.funLike, `Disjoint, `Eq, `ExistsUnique,
-    `Finset, `Finset.Nonempty, `Finset.range, `Finset.sum, `Iff, `IsCuntzTuple, `IsDensityState,
-    `IsDirKSplitting, `IsFaithful, `IsProjection, `IsSelfAdjoint, `LinearMap,
-    `LinearMap.instFunLike, `List, `LocalNet, `LocalNet.region, `Nat, `Nat.cast, `Ne, `Not,
-    `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
-    `PositiveLinearMap.instFunLike, `Real, `Real.exp, `RingHom.id, `Set, `StarAlgEquiv,
-    `StarAlgEquiv.instFunLike, `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgebra.adjoin,
-    `StarSubalgebra, `StarSubalgebra.topologicalClosure, `StrongDual, `Submodule,
-    `ValidCuntzWord, `algComplement, `algCompletion, `bornProb, `branchingRate, `cuntzSubalgebra,
-    `fieldStrength, `instDecidableEqNat, `kAryCausalDist, `kAryCausallyCoupled, `kAryChain,
-    `kAryCore, `kAryNet, `kAryProj, `kAryRegionProj, `kFoldCoarseMap, `lipNorm,
-    `localizedSubalgebra, `pullbackPosMap, `stateCentralizer, `ymCurrent }
+/-- Lean/Mathlib non-class constants forced in `{A : Type*}` theorem/def hypotheses and
+predicates. -/
+def allowedExternalHypConstants : NameSet :=
+  { `And, `Commute, `Complex, `Complex.I, `Complex.ofReal, `Complex.re, `Eq, `Finset.range,
+    `Finset.sum, `IsSelfAdjoint, `Nat, `Nat.cast, `Ne, `Not, `PositiveLinearMap,
+    `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS, `PositiveLinearMap.instFunLike, `Real,
+    `Real.exp, `Set, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.toStarAlgHom,
+    `StarAlgHom, `StarAlgHom.instFunLike, `StarSubalgebra }
 
-/-- Whitelist of typeclasses permitted inside framework data definition bodies. -/
-def allowedDefClasses : NameSet :=
-  allowedHypClasses.union
-    { `AddCommMagma, `AddCommSemigroup, `CompleteLinearOrder, `ConditionallyCompleteLinearOrder,
-      `ConditionallyCompleteLinearOrderBot, `ConditionallyCompletePartialOrder,
-      `ConditionallyCompletePartialOrderSup, `Decidable, `DistribSMul, `EquivLike,
-      `InnerProductSpace, `Inv, `MulOne, `MulOneClass, `MulZeroOneClass, `NonUnitalNonAssocRing,
-      `NormedAddCommGroup, `RCLike, `SMul, `Sub, `TopologicalSpace }
+/-- Lean/Mathlib typeclasses forced inside framework data definition bodies. -/
+def allowedDefClassesExtra : NameSet :=
+  { `AddCommMagma, `AddCommSemigroup, `CommCStarAlgebra, `CompleteLinearOrder,
+    `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
+    `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `Decidable,
+    `EquivLike, `InnerProductSpace, `MulOne, `MulOneClass, `MulZeroOneClass, `NonAssocSemiring,
+    `NonUnitalSeminormedCommRing, `NormedAddCommGroup, `RCLike, `SMul, `SeminormedCommRing, `Sub }
 
-/-- Whitelist of external non-class, non-proof constants permitted inside framework data definition
-bodies (notably excluding `Classical.choose` and all other choice primitives). -/
+/-- Lean/Mathlib non-class constants forced inside framework data definition bodies. -/
 def allowedDefExternalConstants : NameSet :=
   { `AddHom.mk, `AlgHom.toLinearMap, `And, `Complex, `Complex.I, `Complex.ofReal, `Complex.re,
-    `ContinuousLinearMap, `ContinuousLinearMap.comp, `ContinuousLinearMap.completion,
-    `ContinuousLinearMap.flip, `ContinuousLinearMap.funLike, `ContinuousLinearMap.mul,
-    `ContinuousLinearMap.toLinearMap, `ENNReal, `ENNReal.ofReal, `Eq, `Equiv.mk,
-    `EquivLike.toFunLike, `Exists, `ExistsUnique, `Finset, `Finset.filter, `Finset.image,
-    `Finset.range, `Finset.sum, `IsSelfAdjoint, `LinearEquiv, `LinearEquiv.mk,
-    `LinearEquiv.toLinearMap, `LinearIsometry.mk, `LinearIsometry.toContinuousLinearMap,
-    `LinearIsometryEquiv.mk, `LinearMap, `LinearMap.comp, `LinearMap.instFunLike, `LinearMap.mk,
-    `LinearMap.mkContinuous, `List, `List.brecOn, `Nat, `Nat.brecOn, `Nat.cast, `Ne,
-    `NormedSpace.exp, `Not, `Or, `PositiveLinearMap, `PositiveLinearMap.GNS,
-    `PositiveLinearMap.PreGNS, `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike,
-    `PositiveLinearMap.mk, `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap,
-    `PositiveLinearMap.toPreGNS, `Real, `Real.log, `RingEquiv.mk, `RingHom.id, `Set, `Set.Iio,
-    `Set.centralizer, `Set.image, `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike,
-    `StarAlgEquiv.mk, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgEquiv.trans,
-    `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom, `StarAlgebra.adjoin,
-    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.map, `StarSubalgebra.mk,
-    `StarSubalgebra.topologicalClosure, `StrongDual, `Subalgebra.mk, `Submonoid.mk,
+    `ContinuousLinearMap, `ContinuousLinearMap.completion, `ContinuousLinearMap.funLike, `ENNReal,
+    `ENNReal.ofReal, `Eq, `Equiv.mk, `EquivLike.toFunLike, `Exists, `Finset.filter, `Finset.range,
+    `Finset.sum, `IsSelfAdjoint, `LinearEquiv, `LinearEquiv.mk, `LinearEquiv.toLinearMap,
+    `LinearIsometry.mk, `LinearIsometry.toContinuousLinearMap, `LinearIsometryEquiv.mk, `LinearMap,
+    `LinearMap.comp, `LinearMap.instFunLike, `LinearMap.mk, `LinearMap.mkContinuous, `Nat,
+    `NormedSpace.exp, `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
+    `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
+    `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS,
+    `Real, `Real.log, `RingEquiv.mk, `RingHom.id, `Set, `Set.centralizer, `Set.ofPred,
+    `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgEquiv.symm,
+    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom,
+    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `Subalgebra.mk, `Submonoid.mk,
     `Subsemigroup.mk, `Subsemiring.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe',
-    `iSup, `instDecidableEqNat, `ite }
+    `iSup }
 
 /-- Concrete model and counterexample modules allowed to reference `ℓ²` witness constructors. -/
 def witnessModules : NameSet :=
   { `BoundedSystem.CuntzModel, `BoundedSystem.AxiomNecessity }
 
-/-- Additional classes permitted inside concrete witness / counterexample modules. -/
-def allowedWitnessClasses : NameSet :=
+/-- Mathlib classes forced inside concrete witness / counterexample modules. -/
+def allowedWitnessClassesExtra : NameSet :=
   { `AddCommMonoidWithOne, `AddMonoid, `AddSubmonoidClass, `AddZero, `AddZeroClass, `BEq,
-    `CommRing, `DistribSMul, `DivisionRing, `Field, `HMod, `InfSet, `Inner, `InnerProductSpace,
-    `IsTopologicalAddGroup, `Mod, `NormedAddCommGroup, `NormedCommRing, `RCLike, `SMul,
-    `SMulZeroClass, `SubsemiringClass, `TopologicalSpace }
+    `CommRing, `DenselyNormedField, `DistribSMul, `DivisionRing, `HMod, `InfSet, `Inner, `Insert,
+    `IsTopologicalAddGroup, `Mod, `NonUnitalCommCStarAlgebra, `NormedCommRing, `SMulZeroClass,
+    `Singleton, `SubsemiringClass, `TopologicalSpace }
 
-/-- Additional constants permitted in concrete witness / counterexample hypotheses and defs
-(still excluding all choice primitives). -/
-def allowedWitnessConstants : NameSet :=
-  { `AddSubgroup, `Bool, `Bool.false, `Bool.not, `Bool.true, `Bool.xor, `BoundedSystem.CuntzAlg,
-    `BoundedSystem.CuntzHilb, `BoundedSystem.CuntzIdx, `BoundedSystem.CuntzOp,
-    `BoundedSystem.cuntzBasis, `BoundedSystem.cuntzDir, `BoundedSystem.cuntzRoot,
-    `BoundedSystem.cuntzS1, `BoundedSystem.cuntzS1Alg, `BoundedSystem.cuntzS2,
-    `BoundedSystem.cuntzS2Alg, `BoundedSystem.cuntzSubalg, `BoundedSystem.cuntzUpper, `ENNReal,
-    `Function.Injective, `LinearIsometry, `List.cons, `List.foldr, `List.getLast?, `List.length,
-    `List.map, `List.nil, `Option, `Option.some, `OrthogonalFamily,
-    `OrthogonalFamily.linearIsometry, `PreLp, `Prod, `Prod.fst, `Prod.mk, `Prod.snd, `Submodule,
-    `Subtype, `Subtype.instDecidableEq, `Subtype.mk, `Subtype.val, `Unit, `dite, `id,
-    `inferInstance, `instDecidableEqBool, `instDecidableEqList, `instDecidableEqProd, `lp,
-    `lp.single }
+/-- Mathlib constants forced in concrete witness / counterexample hypotheses and defs. -/
+def allowedWitnessConstantsExtra : NameSet :=
+  { `AddSubgroup, `Bool, `Bool.false, `Bool.not, `Bool.true, `Bool.xor, `Function.Injective,
+    `LinearIsometry, `List, `List.cons, `List.foldr, `List.getLast?, `List.length, `List.map,
+    `List.nil, `Option, `Option.some, `OrthogonalFamily, `OrthogonalFamily.linearIsometry, `PreLp,
+    `Prod, `Prod.fst, `Prod.mk, `Prod.snd, `StarAlgebra.adjoin, `StarSubalgebra.topologicalClosure,
+    `Submodule, `Subtype, `Subtype.instDecidableEq, `Subtype.mk, `Subtype.val, `Unit, `dite, `id,
+    `inferInstance, `instDecidableEqBool, `instDecidableEqList, `instDecidableEqNat,
+    `instDecidableEqProd, `ite, `lp, `lp.single }
 
-/-- Explicit finite-dimensional counterexample and matrix-contrast theorems permitted to mention
-`FiniteDimensional` or finite `Matrix` types in their hypotheses. -/
-def allowedFiniteContrastExtra (declName : Name) : NameSet × NameSet :=
-  if declName == `BoundedSystem.not_exists_cuntz_splitting_of_finiteDimensional then
-    ({}, { `FiniteDimensional })
+/-- Explicit per-theorem extras for impossibility / finite-dimensional contrast theorems. -/
+def allowedSpecialExtra (declName : Name) : NameSet × NameSet :=
+  if declName == `BoundedSystem.not_nonempty_starAlgEquiv_prod then
+    ({ `Algebra }, { `Complex })
+  else if declName == `BoundedSystem.not_exists_cuntz_splitting_of_finiteDimensional then
+    ({ `Field }, { `FiniteDimensional })
   else if declName == `eq_of_unitary_transfer ||
       declName == `not_exists_unitary_transfer_of_ne then
     ({ `Fintype }, { `Fin, `Matrix, `Matrix.conjTranspose, `instDecidableEqFin })
@@ -186,25 +178,89 @@ private def classifyConst (env : Environment) (c : Name) : MetaM (String × Opti
         return ("instance", some th)
     return ("other", none)
 
-/-- Collect constants in `e` outside `(okClasses, okConsts)`, skipping proof terms and (when
-`skipLocal` is set) declarations local to `root` (and outside `witnessModules` unless
-`allowWitness` is true). -/
-private def findDisallowedConsts (env : Environment) (root : Name) (skipLocal allowWitness : Bool)
-    (okClasses okConsts : NameSet) (e : Expr) : MetaM (List Name) := do
+/-- Recursively check whether a local constant depends on `BoundedSystem` in its type or body. -/
+private partial def localConstMentionsSystem (env : Environment) (root : Name)
+    (visited : NameSet) (c : Name) : Bool × NameSet :=
+  if c == `BoundedSystem || (`BoundedSystem).isPrefixOf c then
+    (true, visited)
+  else if visited.contains c then
+    (false, visited)
+  else
+    let visited := visited.insert c
+    if !isLocalTo env root true c then
+      (false, visited)
+    else
+      match env.find? c with
+      | none => (false, visited)
+      | some info =>
+        let used := info.type.getUsedConstants ++
+          match info with
+          | .defnInfo d => d.value.getUsedConstants
+          | _ => #[]
+        used.foldl (init := (false, visited)) fun (hit, vis) u =>
+          if hit then (true, vis)
+          else localConstMentionsSystem env root vis u
+
+/-- Meta-audit verifying every whitelist contains zero `Classical.*` constants and zero local
+library constants (except `BoundedSystem` and `BoundedSystem.Alg` in system-theorem whitelists). -/
+private def auditWhitelistSelf (env : Environment) (root : Name) : MetaM Unit := do
+  let mut bad : Array (String × Name × String) := #[]
+  let checkPure (label : String) (s : NameSet) (allowSys : Bool) :
+      Array (String × Name × String) :=
+    s.toList.foldl (init := #[]) fun acc c =>
+      if !env.contains c then
+        acc.push (label, c, "unknown constant in environment")
+      else if c.getRoot == `Classical then
+        acc.push (label, c, "choice/classical constant forbidden")
+      else if allowSys && (c == `BoundedSystem || c == `BoundedSystem.Alg) then
+        acc
+      else if (`BoundedSystem).isPrefixOf c || isLocalTo env root true c then
+        acc.push (label, c, "local constant forbidden in whitelist")
+      else
+        acc
+  bad := bad ++ checkPure "allowedSystemHypConstants" allowedSystemHypConstants true
+  bad := bad ++ checkPure "allowedSystemNestedConstants" allowedSystemNestedConstants true
+  bad := bad ++ checkPure "allowedExternalHypConstants" allowedExternalHypConstants false
+  bad := bad ++ checkPure "allowedDefExternalConstants" allowedDefExternalConstants false
+  bad := bad ++ checkPure "allowedWitnessConstantsExtra" allowedWitnessConstantsExtra false
+  bad := bad ++ checkPure "allowedSystemHypClasses" allowedSystemHypClasses false
+  bad := bad ++ checkPure "allowedSystemNestedClasses" allowedSystemNestedClasses false
+  bad := bad ++ checkPure "allowedExternalHypClasses" allowedExternalHypClasses false
+  bad := bad ++ checkPure "allowedDefClassesExtra" allowedDefClassesExtra false
+  bad := bad ++ checkPure "allowedWitnessClassesExtra" allowedWitnessClassesExtra false
+  unless bad.isEmpty do
+    let listing := String.intercalate "\n"
+      (bad.toList.map fun (lbl, c, msg) => s!"  [{lbl}] {c}: {msg}")
+    throwError m!"hypothesis audit `{root}`: whitelist meta-audit failed:\n{listing}"
+
+/-- Collect constants in `e` outside `(okClasses, okConsts)`, recording used whitelisted classes
+and constants. When `skipPureLocal` is true, local constants are skipped only if they have zero
+recursive dependence on `BoundedSystem`. -/
+private def inspectConsts (env : Environment) (root : Name)
+    (skipPureLocal allowWitness : Bool) (okClasses okConsts : NameSet) (e : Expr) :
+    MetaM (List Name × NameSet × NameSet) := do
   let mut bad : Array Name := #[]
+  let mut usedCls : NameSet := ∅
+  let mut usedCst : NameSet := ∅
   for c in e.getUsedConstants do
-    if skipLocal && isLocalTo env root allowWitness c then
+    if skipPureLocal && isLocalTo env root allowWitness c then
+      if !allowWitness && (localConstMentionsSystem env root ∅ c).1 then
+        bad := bad.push c
       continue
     let (kind, cls?) ← classifyConst env c
     match kind, cls? with
     | "proof", _ => pure ()
     | "class", some cl | "classProj", some cl | "instance", some cl =>
-      unless okClasses.contains cl do
+      if okClasses.contains cl then
+        usedCls := usedCls.insert cl
+      else
         bad := bad.push cl
     | _, _ =>
-      unless okConsts.contains c do
+      if okConsts.contains c then
+        usedCst := usedCst.insert c
+      else
         bad := bad.push c
-  pure bad.toList.eraseDups
+  pure (bad.toList.eraseDups, usedCls, usedCst)
 
 /-- Split top-level conjunctions `p ∧ q` so system-only constraints cannot hide inside `And`. -/
 private partial def splitConjuncts (e : Expr) : List Expr :=
@@ -216,21 +272,23 @@ private partial def splitConjuncts (e : Expr) : List Expr :=
 /-- Recursively check nested `And`, `Exists`, and `∀` conclusions for disallowed hypothesis
 constants and system-only side constraints. -/
 private partial def auditNestedBody (env : Environment) (root modName declName : Name)
-    (okClasses okConsts : NameSet) (systemIds otherIds : Array FVarId) (e : Expr) :
+    (skipPureLocal allowWitness : Bool) (okClasses okConsts : NameSet)
+    (systemIds otherIds : Array FVarId) (e : Expr) :
     MetaM (Array (Name × Name × Name × List Name × String) ×
-      Array (Name × Name × Name × String)) := do
+      Array (Name × Name × Name × String) × NameSet × NameSet) := do
   if e.isAppOfArity ``And 2 then
-    let (b1, s1) ← auditNestedBody env root modName declName okClasses okConsts systemIds otherIds
-      (e.getArg! 0)
-    let (b2, s2) ← auditNestedBody env root modName declName okClasses okConsts systemIds otherIds
-      (e.getArg! 1)
-    pure (b1 ++ b2, s1 ++ s2)
+    let (b1, s1, uc1, uk1) ← auditNestedBody env root modName declName skipPureLocal allowWitness
+      okClasses okConsts systemIds otherIds (e.getArg! 0)
+    let (b2, s2, uc2, uk2) ← auditNestedBody env root modName declName skipPureLocal allowWitness
+      okClasses okConsts systemIds otherIds (e.getArg! 1)
+    pure (b1 ++ b2, s1 ++ s2, uc1.union uc2, uk1.union uk2)
   else if e.isAppOfArity ``Exists 2 then
     lambdaTelescope (e.getArg! 1) fun fvars body => do
       let mut oIds := otherIds
       for fv in fvars do
         oIds := oIds.push fv.fvarId!
-      auditNestedBody env root modName declName okClasses okConsts systemIds oIds body
+      auditNestedBody env root modName declName skipPureLocal allowWitness okClasses okConsts
+        systemIds oIds body
   else if e.isForall then
     forallTelescope e fun fvars body => do
       let mut hypCount := fvars.size
@@ -246,12 +304,16 @@ private partial def auditNestedBody (env : Environment) (root modName declName :
           oIds := oIds.push fv.fvarId!
       let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
       let mut sideAcc : Array (Name × Name × Name × String) := #[]
+      let mut uCls : NameSet := ∅
+      let mut uCst : NameSet := ∅
       for i in [:hypCount] do
         let fv := fvars[i]!
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
         let isPropHyp ← isProp ty
-        let bad ← findDisallowedConsts env root false false okClasses okConsts ty
+        let (bad, c1, k1) ← inspectConsts env root skipPureLocal allowWitness okClasses okConsts ty
+        uCls := uCls.union c1
+        uCst := uCst.union k1
         if !bad.isEmpty then
           let rendered ← ppExpr ty
           badAcc := badAcc.push (modName, declName, decl.userName, bad, s!"{rendered}")
@@ -260,11 +322,11 @@ private partial def auditNestedBody (env : Environment) (root modName declName :
             if dependsOnAny c systemIds && !dependsOnAny c oIds && bad.isEmpty then
               let rendered ← ppExpr c
               sideAcc := sideAcc.push (modName, declName, decl.userName, s!"{rendered}")
-      let (bTail, sTail) ← auditNestedBody env root modName declName okClasses okConsts
-        systemIds oIds body
-      pure (badAcc ++ bTail, sideAcc ++ sTail)
+      let (bTail, sTail, cTail, kTail) ← auditNestedBody env root modName declName skipPureLocal
+        allowWitness okClasses okConsts systemIds oIds body
+      pure (badAcc ++ bTail, sideAcc ++ sTail, uCls.union cTail, uCst.union kTail)
   else
-    pure (#[], #[])
+    pure (#[], #[], ∅, ∅)
 
 private def isAllowedAtomHead (allowDep : Bool) (ty : Expr) : Bool :=
   match typeHeadName? ty with
@@ -304,11 +366,14 @@ private def isAllowedExternalData (declName : Name) (ty : Expr) : MetaM Bool := 
     | some n => pure (allowedExternalDataHeads.contains n)
     | none => pure false
 
-/-- Whitelist audit over every theorem and definition in modules prefixed by `root`. -/
+/-- Whitelist audit over every theorem and definition in modules prefixed by `root`, including a
+dead-entry check ensuring every entry in every whitelist is strictly forced by Lean. -/
 def auditHypotheses (root : Name) : MetaM Unit := do
   let env ← getEnv
+  auditWhitelistSelf env root
   let mods := env.header.moduleNames
-  let mut checkedThms : Nat := 0
+  let mut checkedSysThms : Nat := 0
+  let mut checkedExtThms : Nat := 0
   let mut checkedDefs : Nat := 0
   let mut checkedPreds : Nat := 0
   let mut multiSystemHits : Array (Name × Name × Nat) := #[]
@@ -320,23 +385,29 @@ def auditHypotheses (root : Name) : MetaM Unit := do
   let mut externalData : Array (Name × Name × Name × String) := #[]
   let mut chosenSystemDataHits : Array (Name × Name × String) := #[]
 
+  let mut usedSysTopCls : NameSet := ∅
+  let mut usedSysTopCst : NameSet := ∅
+  let mut usedSysNestCls : NameSet := ∅
+  let mut usedSysNestCst : NameSet := ∅
+  let mut usedExtHypCls : NameSet := ∅
+  let mut usedExtHypCst : NameSet := ∅
+  let mut usedDefCls : NameSet := ∅
+  let mut usedDefCst : NameSet := ∅
+  let mut usedWitCls : NameSet := ∅
+  let mut usedWitCst : NameSet := ∅
+
+  let defClasses := allowedExternalHypClasses.union allowedDefClassesExtra
+  let witClasses := defClasses.union allowedWitnessClassesExtra
+  let witConsts :=
+    (allowedSystemHypConstants.union allowedExternalHypConstants).union
+      (allowedDefExternalConstants.union allowedWitnessConstantsExtra)
+
   for (declName, idx) in env.const2ModIdx.toList do
     if h : idx.toNat < mods.size then
       let modName := mods[idx]
       if root.isPrefixOf modName && !isAutoGenerated env declName then
         let isWitness := witnessModules.contains modName
-        let (extraCls, extraConsts) := allowedFiniteContrastExtra declName
-        let hypClasses :=
-          (if isWitness then allowedHypClasses.union allowedWitnessClasses else allowedHypClasses)
-            |>.union extraCls
-        let hypConsts :=
-          (if isWitness then allowedHypConstants.union allowedWitnessConstants
-            else allowedHypConstants).union extraConsts
-        let defClasses :=
-          if isWitness then allowedDefClasses.union allowedWitnessClasses else allowedDefClasses
-        let defConsts :=
-          if isWitness then allowedDefExternalConstants.union allowedWitnessConstants
-          else allowedDefExternalConstants
+        let (extraCls, extraConsts) := allowedSpecialExtra declName
 
         match env.find? declName with
         | some (.defnInfo info) =>
@@ -345,24 +416,27 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
           if isPredDef then
             checkedPreds := checkedPreds + 1
-            let badPred ← findDisallowedConsts env root false isWitness hypClasses hypConsts
-              info.value
+            let okC := (if isWitness then witClasses else allowedExternalHypClasses).union extraCls
+            let okK := (if isWitness then witConsts else allowedExternalHypConstants).union
+              extraConsts
+            let (badPred, uC, uK) ← inspectConsts env root true isWitness okC okK info.value
+            if isWitness then
+              usedWitCls := usedWitCls.union uC; usedWitCst := usedWitCst.union uK
+            else
+              usedExtHypCls := usedExtHypCls.union uC; usedExtHypCst := usedExtHypCst.union uK
             unless badPred.isEmpty do
               disallowedPredHits := disallowedPredHits.push (modName, declName, badPred)
 
           if isDataDef then
-            if declName == allowedUniqueChoiceDef then
-              unless info.type.getUsedConstants.contains ``ExistsUnique do
-                disallowedDefHits := disallowedDefHits.push (modName, declName, [``ExistsUnique])
-              let badChoiceBody ← findDisallowedConsts env root true isWitness defClasses
-                (defConsts.insert ``Classical.choose) info.value
-              unless badChoiceBody.isEmpty do
-                disallowedDefHits := disallowedDefHits.push (modName, declName, badChoiceBody)
+            let okC := if isWitness then witClasses else defClasses
+            let okK := if isWitness then witConsts else allowedDefExternalConstants
+            let (badDef, uC, uK) ← inspectConsts env root true isWitness okC okK info.value
+            if isWitness then
+              usedWitCls := usedWitCls.union uC; usedWitCst := usedWitCst.union uK
             else
-              let badDef ← findDisallowedConsts env root true isWitness defClasses defConsts
-                info.value
-              unless badDef.isEmpty do
-                disallowedDefHits := disallowedDefHits.push (modName, declName, badDef)
+              usedDefCls := usedDefCls.union uC; usedDefCst := usedDefCst.union uK
+            unless badDef.isEmpty do
+              disallowedDefHits := disallowedDefHits.push (modName, declName, badDef)
 
             let localChosenData ← forallTelescope info.type fun fvars body => do
               let mut systemIds : Array FVarId := #[]
@@ -373,8 +447,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                   systemIds := systemIds.push fv.fvarId!
                 else if !(← isProp ty) && dependsOnAny ty systemIds then
                   hasDepDataArg := true
-              if !systemIds.isEmpty && !hasDepDataArg &&
-                  !allowedSystemOnlyDataDefs.contains declName then
+              if !systemIds.isEmpty && !hasDepDataArg then
                 let rendered ← ppExpr body
                 pure #[(modName, declName, s!"{rendered}")]
               else
@@ -383,7 +456,10 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
           if !isPrivateName declName then
             checkedDefs := checkedDefs + 1
-            let (sysCount, localBad, localSide, localDep) ←
+            let okC := (if isWitness then witClasses else allowedExternalHypClasses).union extraCls
+            let okK := (if isWitness then witConsts else allowedExternalHypConstants).union
+              extraConsts
+            let (sysCount, localBad, localSide, localDep, uC, uK) ←
               forallTelescope info.type fun fvars _ => do
                 let mut systemIds : Array FVarId := #[]
                 let mut otherIds : Array FVarId := #[]
@@ -401,11 +477,14 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                       depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
                 let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
                 let mut sideAcc : Array (Name × Name × Name × String) := #[]
+                let mut accC : NameSet := ∅
+                let mut accK : NameSet := ∅
                 for fv in fvars do
                   let decl ← fv.fvarId!.getDecl
                   let ty ← inferType fv
                   let isPropHyp ← isProp ty
-                  let bad ← findDisallowedConsts env root false isWitness hypClasses hypConsts ty
+                  let (bad, c1, k1) ← inspectConsts env root true isWitness okC okK ty
+                  accC := accC.union c1; accK := accK.union k1
                   if !bad.isEmpty then
                     let rendered ← ppExpr ty
                     badAcc := badAcc.push (modName, declName, decl.userName, bad, s!"{rendered}")
@@ -414,7 +493,11 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                       if dependsOnAny c systemIds && !dependsOnAny c otherIds && bad.isEmpty then
                         let rendered ← ppExpr c
                         sideAcc := sideAcc.push (modName, declName, decl.userName, s!"{rendered}")
-                pure (systemIds.size, badAcc, sideAcc, depAcc)
+                pure (systemIds.size, badAcc, sideAcc, depAcc, accC, accK)
+            if isWitness then
+              usedWitCls := usedWitCls.union uC; usedWitCst := usedWitCst.union uK
+            else
+              usedExtHypCls := usedExtHypCls.union uC; usedExtHypCst := usedExtHypCst.union uK
             if sysCount > 1 then
               multiSystemHits := multiSystemHits.push (modName, declName, sysCount)
             disallowedHypHits := disallowedHypHits ++ localBad
@@ -423,8 +506,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
         | some (.thmInfo info) =>
           if !isPrivateName declName then
-            checkedThms := checkedThms + 1
-            let (sysCount, localBad, localSide, localDep, localExt) ←
+            let (sysCount, localBad, localSide, localDep, localExt, topC, topK, nestC, nestK) ←
               forallTelescope info.type fun fvars body => do
                 let mut hypCount := fvars.size
                 if body.isConstOf ``False && fvars.size > 0 then
@@ -450,10 +532,31 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                       let rendered ← ppExpr ty
                       depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
+                let isSysThm := !systemFVars.isEmpty
+                let skipLocal := isWitness || !isSysThm
+                let topOkC :=
+                  (if isWitness then witClasses
+                   else if isSysThm then allowedSystemHypClasses
+                   else allowedExternalHypClasses).union extraCls
+                let topOkK :=
+                  (if isWitness then witConsts
+                   else if isSysThm then allowedSystemHypConstants
+                   else allowedExternalHypConstants).union extraConsts
+                let nestOkC :=
+                  (if isWitness then witClasses
+                   else if isSysThm then allowedSystemNestedClasses
+                   else allowedExternalHypClasses).union extraCls
+                let nestOkK :=
+                  (if isWitness then witConsts
+                   else if isSysThm then allowedSystemNestedConstants
+                   else allowedExternalHypConstants).union extraConsts
+
                 let mut dependentIds := systemIds
                 let mut badAcc : Array (Name × Name × Name × List Name × String) := #[]
                 let mut sideAcc : Array (Name × Name × Name × String) := #[]
                 let mut extAcc : Array (Name × Name × Name × String) := #[]
+                let mut accTopC : NameSet := ∅
+                let mut accTopK : NameSet := ∅
 
                 for i in [:hypCount] do
                   let fv := fvars[i]!
@@ -462,7 +565,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                   let isSys := ty.isAppOf `BoundedSystem
                   let transitiveSystemDep := dependsOnAny ty dependentIds
                   let isPropHyp ← isProp ty
-                  let bad ← findDisallowedConsts env root false isWitness hypClasses hypConsts ty
+                  let (bad, c1, k1) ← inspectConsts env root skipLocal isWitness topOkC topOkK ty
+                  accTopC := accTopC.union c1; accTopK := accTopK.union k1
 
                   if !bad.isEmpty then
                     let rendered ← ppExpr ty
@@ -479,7 +583,7 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                       let rendered ← ppExpr ty
                       depAcc := depAcc.push (modName, declName, decl.userName, s!"{rendered}")
 
-                  if !systemFVars.isEmpty && !isSys &&
+                  if isSysThm && !isSys &&
                       !transitiveSystemDep && !isPropHyp && !decl.binderInfo.isInstImplicit then
                     if !(← isAllowedExternalData declName ty) then
                       let rendered ← ppExpr ty
@@ -488,10 +592,27 @@ def auditHypotheses (root : Name) : MetaM Unit := do
                   if transitiveSystemDep then
                     dependentIds := dependentIds.push fv.fvarId!
 
-                let (nestedBad, nestedSide) ← auditNestedBody env root modName declName
-                  hypClasses hypConsts systemIds otherIds body
+                let (nestedBad, nestedSide, accNestC, accNestK) ←
+                  auditNestedBody env root modName declName skipLocal isWitness nestOkC nestOkK
+                    systemIds otherIds body
 
-                pure (systemFVars.size, badAcc ++ nestedBad, sideAcc ++ nestedSide, depAcc, extAcc)
+                pure (systemFVars.size, badAcc ++ nestedBad, sideAcc ++ nestedSide, depAcc, extAcc,
+                  accTopC, accTopK, accNestC, accNestK)
+
+            if isWitness then
+              checkedExtThms := checkedExtThms + 1
+              usedWitCls := usedWitCls.union topC |>.union nestC
+              usedWitCst := usedWitCst.union topK |>.union nestK
+            else if sysCount > 0 then
+              checkedSysThms := checkedSysThms + 1
+              usedSysTopCls := usedSysTopCls.union topC
+              usedSysTopCst := usedSysTopCst.union topK
+              usedSysNestCls := usedSysNestCls.union nestC
+              usedSysNestCst := usedSysNestCst.union nestK
+            else
+              checkedExtThms := checkedExtThms + 1
+              usedExtHypCls := usedExtHypCls.union topC |>.union nestC
+              usedExtHypCst := usedExtHypCst.union topK |>.union nestK
 
             if sysCount > 1 then
               multiSystemHits := multiSystemHits.push (modName, declName, sysCount)
@@ -557,9 +678,29 @@ def auditHypotheses (root : Name) : MetaM Unit := do
     throwError m!"hypothesis audit `{root}`: {externalData.size} unclassified \
       external parameter(s) on BoundedSystem theorem(s):\n{listing}"
 
-  logInfo m!"whitelist audit `{root}`: {checkedThms} theorems, {checkedDefs} defs, & \
-    {checkedPreds} predicates checked; 0 non-whitelisted def/pred/hyp constants, \
-    0 system-only data defs, 0 multi-system decls, 0 system-only prop hyps, \
-    0 unclassified binders"
+  let deadChecks : List (String × NameSet × NameSet) :=
+    [ ("allowedSystemHypConstants", allowedSystemHypConstants, usedSysTopCst),
+      ("allowedSystemHypClasses", allowedSystemHypClasses, usedSysTopCls),
+      ("allowedSystemNestedConstants", allowedSystemNestedConstants, usedSysNestCst),
+      ("allowedSystemNestedClasses", allowedSystemNestedClasses, usedSysNestCls),
+      ("allowedExternalHypConstants", allowedExternalHypConstants, usedExtHypCst),
+      ("allowedExternalHypClasses", allowedExternalHypClasses, usedExtHypCls),
+      ("allowedDefExternalConstants", allowedDefExternalConstants, usedDefCst),
+      ("allowedDefClassesExtra", allowedDefClassesExtra, usedDefCls),
+      ("allowedWitnessConstantsExtra", allowedWitnessConstantsExtra, usedWitCst),
+      ("allowedWitnessClassesExtra", allowedWitnessClassesExtra, usedWitCls) ]
+  let mut deadHits : Array (String × List Name) := #[]
+  for (lbl, declared, used) in deadChecks do
+    let unused := declared.toList.filter (!used.contains ·)
+    unless unused.isEmpty do
+      deadHits := deadHits.push (lbl, unused)
+  unless deadHits.isEmpty do
+    let listing := String.intercalate "\n"
+      (deadHits.toList.map fun (lbl, xs) => s!"  [{lbl}] unused entries: {xs}")
+    throwError m!"hypothesis audit `{root}`: dead whitelist entries detected:\n{listing}"
+
+  logInfo m!"hypothesis audit `{root}`: {checkedSysThms} BoundedSystem theorems, \
+    {checkedExtThms} pure-C⋆ theorems, {checkedDefs} defs, {checkedPreds} predicates checked, \
+    nothing flagged!"
 
 #eval auditHypotheses `BoundedSystem

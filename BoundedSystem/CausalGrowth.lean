@@ -5,20 +5,17 @@ public import BoundedSystem.LocalNet
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module derives `k`-ary causal horizon growth, survival ratios, branching rates, finite-depth
-Fekete inequalities, and propagator mass-gap bounds:
+This module derives branching fractions, survival ratios, branching rates, finite-depth Fekete
+inequalities, and propagator mass-gap bounds:
 
-- Level-`m` `k`-ary causal-horizon filtration `kAryHorizon ht m j := (kAryNet ht m).region
-  (range j)`, monotone from `⊥` to `⊤`, with strict initial growth
-  `kAryHorizon ht m 0 < kAryHorizon ht m 1` when `k ≥ 2` and `m ≥ 1`.
 - 2-step branching fraction `branchingFraction f = 1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ∈ [0, 1]`, multi-step
   survival ratio `survivalRatio f m = ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m) ∈ [0, 1]` (submultiplicative),
   and cumulative branching rate `branchingRate f m = -log (σ_m(f)) ≥ 0` (superadditive whenever
   `f ^ (j + m) ≠ 0`).
 - Finite-depth Fekete lower bound and truncation-independent propagator mass-gap bounds whenever
   `0 < branchingRate f m`.
-- Zero-branching evaluation on `kAryChain k t m` (`σ_r = 1`, rate `0` for `r < k ^ m`) alongside an
-  explicit strictly branching directed operator inside `BoundedSystem`.
+- Zero-branching evaluation on unit-norm partial-isometry powers alongside an explicit strictly
+  branching directed operator inside `BoundedSystem`.
 -/
 
 @[expose] public section
@@ -34,67 +31,6 @@ theorem norm_pow_le_pow_norm [Nontrivial A] (f : A) (m : ℕ) : ‖f ^ m‖ ≤ 
   cases m with
   | zero => simp
   | succ m => exact norm_pow_le' f (Nat.succ_pos m)
-
-/-- Level-`m` `k`-ary causal horizon algebra accessible within the first `j` cells. -/
-noncomputable def kAryHorizon {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m j : ℕ) :
-    StarSubalgebra ℂ A :=
-  (kAryNet ht m).region (Finset.range j)
-
-theorem kAryHorizon_mono {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    Monotone (kAryHorizon ht m) :=
-  fun _ _ hle ↦ (kAryNet ht m).isotone (Finset.range_mono hle)
-
-@[simp]
-theorem kAryHorizon_zero {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryHorizon ht m 0 = ⊥ := by
-  rw [kAryHorizon, Finset.range_zero, kAryNet_empty]
-
-@[simp]
-theorem kAryHorizon_top {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryHorizon ht m (k ^ m) = ⊤ :=
-  kAryNet_range ht m
-
-/-- For `k ≥ 2` and `m ≥ 1`, the first `k`-ary horizon cell strictly enlarges the scalar algebra. -/
-theorem kAryHorizon_zero_lt_one [Nontrivial A] {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) {m : ℕ} (hm : 1 ≤ m) :
-    kAryHorizon ht m 0 < kAryHorizon ht m 1 := by
-  refine lt_of_le_of_ne (kAryHorizon_mono ht m (Nat.zero_le 1)) ?_
-  intro heq
-  have hkm : 2 ≤ k ^ m := by
-    calc
-      2 ≤ k := hk2
-      _ = k ^ 1 := (pow_one k).symm
-      _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
-  have hmem : kAryProj k t m 0 ∈ kAryHorizon ht m 1 := by
-    have hr : Finset.range 1 = {0} := by decide
-    rw [kAryHorizon, hr]
-    exact kAryProj_mem_kAryNet ht (by omega)
-  rw [← heq, kAryHorizon_zero] at hmem
-  rcases Algebra.mem_bot.mp hmem with ⟨c, hc⟩
-  rw [Algebra.algebraMap_eq_smul_one] at hc
-  have h0 := congrArg (fun u : A ↦ star (kAryIsom k t m 0) * u * kAryIsom k t m 0) hc
-  have h1 := congrArg (fun u : A ↦ star (kAryIsom k t m 1) * u * kAryIsom k t m 1) hc
-  have h0l : star (kAryIsom k t m 0) * (c • (1 : A)) * kAryIsom k t m 0 = c • (1 : A) := by
-    rw [mul_smul_comm, mul_one, smul_mul_assoc, kAryIsom_star_mul ht m 0 (by omega)]
-  have h0r : star (kAryIsom k t m 0) * kAryProj k t m 0 * kAryIsom k t m 0 = 1 := by
-    rw [kAryProj]
-    calc
-      star (kAryIsom k t m 0) * (kAryIsom k t m 0 * star (kAryIsom k t m 0)) * kAryIsom k t m 0
-        = (star (kAryIsom k t m 0) * kAryIsom k t m 0) *
-            (star (kAryIsom k t m 0) * kAryIsom k t m 0) := by simp only [mul_assoc]
-      _ = 1 := by rw [kAryIsom_star_mul ht m 0 (by omega), mul_one]
-  have h1l : star (kAryIsom k t m 1) * (c • (1 : A)) * kAryIsom k t m 1 = c • (1 : A) := by
-    rw [mul_smul_comm, mul_one, smul_mul_assoc, kAryIsom_star_mul ht m 1 (by omega)]
-  have h1r : star (kAryIsom k t m 1) * kAryProj k t m 0 * kAryIsom k t m 1 = 0 := by
-    rw [kAryProj]
-    calc
-      star (kAryIsom k t m 1) * (kAryIsom k t m 0 * star (kAryIsom k t m 0)) * kAryIsom k t m 1
-        = (star (kAryIsom k t m 1) * kAryIsom k t m 0) *
-            (star (kAryIsom k t m 0) * kAryIsom k t m 1) := by simp only [mul_assoc]
-      _ = 0 := by rw [kAryIsom_star_mul_of_ne ht m 1 0 (by omega) (by omega) (by omega), zero_mul]
-  rw [h0l, h0r] at h0
-  rw [h1l, h1r] at h1
-  exact one_ne_zero (h0.symm.trans h1)
 
 /-- 2-step branching fraction `1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ∈ [0, 1]` of `f : A`. -/
 noncomputable def branchingFraction (f : A) : ℝ :=
@@ -319,42 +255,30 @@ theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate [Nontrivial A] {f : A} {m : 
   have hzero : branchingRate f m / 2 + -branchingRate f m / 2 = 0 := by ring
   simpa [hzero] using hmul
 
-/-- `k`-ary chains have unit survival ratio and zero branching rate on all active steps
-`r < k ^ m`. -/
-theorem kAryChain_survivalRatio [Nontrivial A] {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    {m r : ℕ} (hrm : r < k ^ m) :
-    survivalRatio (kAryChain k t m) r = 1 := by
-  cases r with
-  | zero => exact survivalRatio_zero _
-  | succ r =>
-    unfold survivalRatio
-    have h1 : ‖kAryChain k t m‖ = 1 := by
-      simpa [pow_one] using norm_kAryChain_pow ht (m := m) (r := 1) (by omega)
-    have hr' : ‖kAryChain k t m ^ (r + 1)‖ = 1 := norm_kAryChain_pow ht hrm
-    rw [h1, hr']
-    norm_num
+/-- Any unit-norm operator whose `r`-th power also has unit norm carries unit survival ratio and
+zero branching rate at step `r`. -/
+theorem survivalRatio_eq_one_of_norm_pow_eq_one {f : A} {r : ℕ}
+    (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
+    survivalRatio f r = 1 := by
+  unfold survivalRatio
+  rw [h1, hr]
+  norm_num
 
-theorem kAryChain_branchingRate [Nontrivial A] {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    {m r : ℕ} (hrm : r < k ^ m) :
-    branchingRate (kAryChain k t m) r = 0 := by
-  rw [branchingRate, kAryChain_survivalRatio ht hrm, Real.log_one, neg_zero]
-
-end GeneralCausalGrowth
-
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
+theorem branchingRate_eq_zero_of_norm_pow_eq_one {f : A} {r : ℕ}
+    (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
+    branchingRate f r = 0 := by
+  rw [branchingRate, survivalRatio_eq_one_of_norm_pow_eq_one h1 hr, Real.log_one, neg_zero]
 
 /-- Propagator mass-gap bound in terms of `branchingRate f m`, uniform over all truncation block
 counts `Q`. -/
-theorem norm_dirPropagator_le_of_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m)
+theorem norm_dirPropagator_le_of_branchingRate [Nontrivial A] {f : A} {m : ℕ} (hm : 0 < m)
     (hne : f ^ m ≠ 0) (Q : ℕ) {z : ℂ}
     (hz : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ)))) :
-    ‖B.dirPropagator f (Q * m) z‖ ≤
+    ‖dirPropagator f (Q * m) z‖ ≤
       (∑ r ∈ Finset.range m, (‖z‖ * ‖f‖) ^ r) *
         (1 - (‖z‖ * ‖f‖) ^ m * Real.exp (-branchingRate f m / 2))⁻¹ := by
   have hlt := mul_norm_pow_lt_one_of_lt_exp_branchingRate hm hne hz
-  have hle := B.norm_dirPropagator_le_of_mul_norm_pow_lt_one f m Q hlt
+  have hle := norm_dirPropagator_le_of_mul_norm_pow_lt_one f m Q hlt
   have heq : ‖z‖ ^ m * ‖f ^ m‖ = (‖z‖ * ‖f‖) ^ m * Real.exp (-branchingRate f m / 2) := by
     rw [norm_pow_eq_mul_exp_branchingRate hne, ← mul_assoc, ← mul_pow]
   rw [heq] at hle hlt
@@ -365,90 +289,92 @@ theorem norm_dirPropagator_le_of_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m
     exact mul_le_mul_of_nonneg_left (norm_pow_le_pow_norm f r) (pow_nonneg (norm_nonneg z) r)
   exact hle.trans (mul_le_mul_of_nonneg_right hsum (inv_nonneg.mpr (sub_pos.mpr hlt).le))
 
-/-- Positive branching rate `0 < branchingRate f m` yields a finite uniform propagator bound at
-the critical coupling `‖z‖ * ‖f‖ = 1`. -/
-theorem norm_dirPropagator_critical_le_of_branchingRate_pos {f : B.Alg} {m : ℕ} (hm : 0 < m)
-    (hne : f ^ m ≠ 0) (hpos : 0 < branchingRate f m) (Q : ℕ) {z : ℂ}
+/-- Positive branching rate `0 < branchingRate f m` yields a finite uniform propagator bound at the
+critical coupling `‖z‖ * ‖f‖ = 1`. -/
+theorem norm_dirPropagator_critical_le_of_branchingRate_pos [Nontrivial A] {f : A} {m : ℕ}
+    (hm : 0 < m) (hne : f ^ m ≠ 0) (hpos : 0 < branchingRate f m) (Q : ℕ) {z : ℂ}
     (hz : ‖z‖ * ‖f‖ = 1) :
-    ‖B.dirPropagator f (Q * m) z‖ ≤ (m : ℝ) * (1 - Real.exp (-branchingRate f m / 2))⁻¹ := by
+    ‖dirPropagator f (Q * m) z‖ ≤ (m : ℝ) * (1 - Real.exp (-branchingRate f m / 2))⁻¹ := by
   have hlt : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ))) := by
     rw [hz]
     exact Real.one_lt_exp_iff.mpr (div_pos hpos (mul_pos two_pos (Nat.cast_pos.mpr hm)))
-  have h := B.norm_dirPropagator_le_of_branchingRate hm hne Q hlt
+  have h := norm_dirPropagator_le_of_branchingRate hm hne Q hlt
   simpa [hz] using h
+
+end GeneralCausalGrowth
+
+namespace BoundedSystem
+
+variable (B : BoundedSystem.{u})
 
 /-- Every `BoundedSystem` contains a directed element `f ∈ B.Dir` with `f ^ 2 ≠ 0` and strictly
 positive 2-step branching rate `0 < branchingRate f 2`. -/
 theorem exists_pos_branchingRate_in_dir :
     ∃ f : B.Alg, f ∈ B.Dir ∧ f ^ 2 ≠ 0 ∧ 0 < branchingRate f 2 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  let t := pairTuple s₁ s₂
-  have ht : IsDirKSplitting B.Dir 2 t := isRecursiveKSplitting_pairTuple hs
-  let e01 : B.Alg := kAryIsom 2 t 2 0 * star (kAryIsom 2 t 2 1)
-  let e12 : B.Alg := kAryIsom 2 t 2 1 * star (kAryIsom 2 t 2 2)
-  let e02 : B.Alg := kAryIsom 2 t 2 0 * star (kAryIsom 2 t 2 2)
+  rcases B.exists_k_fold_hierarchy 2 (by omega) with ⟨_, V, _, hV1, hV2, _, _, hdir, _⟩
+  let v : ℕ → B.Alg := V 2
+  have hv1 : ∀ i < 4, star (v i) * v i = 1 := fun i hi ↦ hV1 2 i (by omega)
+  have hv2 : ∀ i < 4, ∀ j < 4, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 2 i (by omega) j (by omega) hne
+  let e01 : B.Alg := v 0 * star (v 1)
+  let e12 : B.Alg := v 1 * star (v 2)
+  let e02 : B.Alg := v 0 * star (v 2)
   let f : B.Alg := e01 + ((2 : ℂ)⁻¹) • e12
   have hf_dir : f ∈ B.Dir :=
-    B.Dir.add_mem (ht.kAryUnit_mem 2 0 1 (by omega) (by norm_num))
-      (B.Dir.smul_mem _ (ht.kAryUnit_mem 2 1 2 (by omega) (by norm_num)))
+    B.Dir.add_mem (hdir 2 0 (by norm_num) 1 (by norm_num) (by omega))
+      (B.Dir.smul_mem _ (hdir 2 1 (by norm_num) 2 (by norm_num) (by omega)))
   have hf2 : f ^ 2 = ((2 : ℂ)⁻¹) • e02 := by
     have h01_01 : e01 * e01 = 0 := by
       calc
-        e01 * e01 = kAryIsom 2 t 2 0 * (star (kAryIsom 2 t 2 1) * kAryIsom 2 t 2 0) *
-            star (kAryIsom 2 t 2 1) := by simp only [e01, mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht.1 2 1 0 (by norm_num) (by norm_num) (by norm_num),
-                mul_zero, zero_mul]
+        e01 * e01 = v 0 * (star (v 1) * v 0) * star (v 1) := by simp only [e01, mul_assoc]
+        _ = 0 := by rw [hv2 1 (by omega) 0 (by omega) (by omega), mul_zero, zero_mul]
     have h12_12 : e12 * e12 = 0 := by
       calc
-        e12 * e12 = kAryIsom 2 t 2 1 * (star (kAryIsom 2 t 2 2) * kAryIsom 2 t 2 1) *
-            star (kAryIsom 2 t 2 2) := by simp only [e12, mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht.1 2 2 1 (by norm_num) (by norm_num) (by norm_num),
-                mul_zero, zero_mul]
+        e12 * e12 = v 1 * (star (v 2) * v 1) * star (v 2) := by simp only [e12, mul_assoc]
+        _ = 0 := by rw [hv2 2 (by omega) 1 (by omega) (by omega), mul_zero, zero_mul]
     have h12_01 : e12 * e01 = 0 := by
       calc
-        e12 * e01 = kAryIsom 2 t 2 1 * (star (kAryIsom 2 t 2 2) * kAryIsom 2 t 2 0) *
-            star (kAryIsom 2 t 2 1) := by simp only [e12, e01, mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht.1 2 2 0 (by norm_num) (by norm_num) (by norm_num),
-                mul_zero, zero_mul]
+        e12 * e01 = v 1 * (star (v 2) * v 0) * star (v 1) := by simp only [e12, e01, mul_assoc]
+        _ = 0 := by rw [hv2 2 (by omega) 0 (by omega) (by omega), mul_zero, zero_mul]
     have h01_12 : e01 * e12 = e02 := by
       calc
-        e01 * e12 = kAryIsom 2 t 2 0 * (star (kAryIsom 2 t 2 1) * kAryIsom 2 t 2 1) *
-            star (kAryIsom 2 t 2 2) := by simp only [e01, e12, mul_assoc]
-        _ = e02 := by rw [kAryIsom_star_mul ht.1 2 1 (by norm_num), mul_one]
+        e01 * e12 = v 0 * (star (v 1) * v 1) * star (v 2) := by simp only [e01, e12, mul_assoc]
+        _ = e02 := by rw [hv1 1 (by omega), mul_one]
     rw [sq, add_mul, mul_add, mul_add, h01_01, mul_smul_comm, h01_12, smul_mul_assoc, h12_01,
       smul_mul_smul_comm, h12_12, smul_zero, smul_zero, zero_add, add_zero, add_zero]
   have he02_norm : ‖e02‖ = 1 := by
     have hsq : ‖e02‖ * ‖e02‖ = 1 := by
       rw [← CStarRing.norm_star_mul_self]
-      have hs' : star e02 * e02 = kAryProj 2 t 2 2 := by
+      have hs' : star e02 * e02 = v 2 * star (v 2) := by
         calc
-          star e02 * e02 = kAryIsom 2 t 2 2 * (star (kAryIsom 2 t 2 0) * kAryIsom 2 t 2 0) *
-              star (kAryIsom 2 t 2 2) := by simp only [e02, star_mul, star_star, mul_assoc]
-          _ = kAryProj 2 t 2 2 := by
-                rw [kAryIsom_star_mul ht.1 2 0 (by norm_num), mul_one, kAryProj]
+          star e02 * e02 = v 2 * (star (v 0) * v 0) * star (v 2) := by
+            simp only [e02, star_mul, star_star, mul_assoc]
+          _ = v 2 * star (v 2) := by rw [hv1 0 (by omega), mul_one]
       rw [hs']
-      have hP := isProjection_kAryProj ht.1 2 2 (by norm_num)
-      have hne : kAryProj 2 t 2 2 ≠ 0 := by
-        intro h0
-        have h1 := congrArg (fun u : B.Alg ↦ star (kAryIsom 2 t 2 2) * u * kAryIsom 2 t 2 2) h0
-        simp only [mul_zero, zero_mul] at h1
-        have hl : star (kAryIsom 2 t 2 2) * kAryProj 2 t 2 2 * kAryIsom 2 t 2 2 = 1 := by
+      have hP : IsProjection (v 2 * star (v 2)) :=
+        ⟨by
           calc
-            star (kAryIsom 2 t 2 2) * (kAryIsom 2 t 2 2 * star (kAryIsom 2 t 2 2)) *
-                kAryIsom 2 t 2 2
-              = (star (kAryIsom 2 t 2 2) * kAryIsom 2 t 2 2) *
-                  (star (kAryIsom 2 t 2 2) * kAryIsom 2 t 2 2) := by simp only [mul_assoc]
-            _ = 1 := by rw [kAryIsom_star_mul ht.1 2 2 (by norm_num), mul_one]
+            (v 2 * star (v 2)) * (v 2 * star (v 2))
+              = v 2 * (star (v 2) * v 2) * star (v 2) := by simp only [mul_assoc]
+            _ = v 2 * star (v 2) := by rw [hv1 2 (by omega), mul_one],
+         by change star (v 2 * star (v 2)) = v 2 * star (v 2); rw [star_mul, star_star]⟩
+      have hne : v 2 * star (v 2) ≠ 0 := by
+        intro h0
+        have h1 := congrArg (fun u : B.Alg ↦ star (v 2) * u * v 2) h0
+        simp only [mul_zero, zero_mul] at h1
+        have hl : star (v 2) * (v 2 * star (v 2)) * v 2 = 1 := by
+          calc
+            star (v 2) * (v 2 * star (v 2)) * v 2
+              = (star (v 2) * v 2) * (star (v 2) * v 2) := by simp only [mul_assoc]
+            _ = 1 := by rw [hv1 2 (by omega), mul_one]
         rw [hl] at h1
         exact one_ne_zero h1
-      have hnp : ‖kAryProj 2 t 2 2‖ * ‖kAryProj 2 t 2 2‖ = ‖kAryProj 2 t 2 2‖ := by
+      have hnp : ‖v 2 * star (v 2)‖ * ‖v 2 * star (v 2)‖ = ‖v 2 * star (v 2)‖ := by
         calc
-          ‖kAryProj 2 t 2 2‖ * ‖kAryProj 2 t 2 2‖ = ‖star (kAryProj 2 t 2 2) * kAryProj 2 t 2 2‖ :=
+          ‖v 2 * star (v 2)‖ * ‖v 2 * star (v 2)‖ =
+              ‖star (v 2 * star (v 2)) * (v 2 * star (v 2))‖ :=
             (CStarRing.norm_star_mul_self).symm
-          _ = ‖kAryProj 2 t 2 2‖ := by rw [hP.2.star_eq, hP.1]
+          _ = ‖v 2 * star (v 2)‖ := by rw [hP.2.star_eq, hP.1]
       exact mul_left_cancel₀ (norm_ne_zero_iff.mpr hne) (by simpa [mul_one] using hnp)
     nlinarith [norm_nonneg e02]
   have hf2_norm : ‖f ^ 2‖ = 1 / 2 := by
@@ -459,40 +385,32 @@ theorem exists_pos_branchingRate_in_dir :
     rw [h0, norm_zero] at hf2_norm
     norm_num at hf2_norm
   have hf_norm_ge : 1 ≤ ‖f‖ := by
-    have hproj : star (kAryIsom 2 t 2 0) * f * kAryIsom 2 t 2 1 = 1 := by
-      have h1 : star (kAryIsom 2 t 2 0) * e01 * kAryIsom 2 t 2 1 = 1 := by
+    have hproj : star (v 0) * f * v 1 = 1 := by
+      have h1 : star (v 0) * e01 * v 1 = 1 := by
         calc
-          star (kAryIsom 2 t 2 0) * (kAryIsom 2 t 2 0 * star (kAryIsom 2 t 2 1)) *
-              kAryIsom 2 t 2 1
-            = (star (kAryIsom 2 t 2 0) * kAryIsom 2 t 2 0) *
-                (star (kAryIsom 2 t 2 1) * kAryIsom 2 t 2 1) := by simp only [mul_assoc]
-          _ = 1 := by
-                rw [kAryIsom_star_mul ht.1 2 0 (by norm_num),
-                  kAryIsom_star_mul ht.1 2 1 (by norm_num), mul_one]
-      have h2 : star (kAryIsom 2 t 2 0) * e12 * kAryIsom 2 t 2 1 = 0 := by
+          star (v 0) * (v 0 * star (v 1)) * v 1
+            = (star (v 0) * v 0) * (star (v 1) * v 1) := by simp only [mul_assoc]
+          _ = 1 := by rw [hv1 0 (by omega), hv1 1 (by omega), mul_one]
+      have h2 : star (v 0) * e12 * v 1 = 0 := by
         calc
-          star (kAryIsom 2 t 2 0) * (kAryIsom 2 t 2 1 * star (kAryIsom 2 t 2 2)) *
-              kAryIsom 2 t 2 1
-            = (star (kAryIsom 2 t 2 0) * kAryIsom 2 t 2 1) *
-                (star (kAryIsom 2 t 2 2) * kAryIsom 2 t 2 1) := by simp only [mul_assoc]
-          _ = 0 := by
-                rw [kAryIsom_star_mul_of_ne ht.1 2 0 1 (by norm_num) (by norm_num) (by norm_num),
-                  zero_mul]
+          star (v 0) * (v 1 * star (v 2)) * v 1
+            = (star (v 0) * v 1) * (star (v 2) * v 1) := by simp only [mul_assoc]
+          _ = 0 := by rw [hv2 0 (by omega) 1 (by omega) (by omega), zero_mul]
       rw [show f = e01 + ((2 : ℂ)⁻¹) • e12 from rfl, mul_add, add_mul, mul_smul_comm,
         smul_mul_assoc, h1, h2, smul_zero, add_zero]
-    have hnorm0 : ‖kAryIsom 2 t 2 0‖ = 1 := by
-      have hsq : ‖kAryIsom 2 t 2 0‖ * ‖kAryIsom 2 t 2 0‖ = 1 := by
-        rw [← CStarRing.norm_star_mul_self, kAryIsom_star_mul ht.1 2 0 (by norm_num), norm_one]
-      nlinarith [norm_nonneg (kAryIsom 2 t 2 0)]
-    have hnorm1 : ‖kAryIsom 2 t 2 1‖ = 1 := by
-      have hsq : ‖kAryIsom 2 t 2 1‖ * ‖kAryIsom 2 t 2 1‖ = 1 := by
-        rw [← CStarRing.norm_star_mul_self, kAryIsom_star_mul ht.1 2 1 (by norm_num), norm_one]
-      nlinarith [norm_nonneg (kAryIsom 2 t 2 1)]
+    have hnorm0 : ‖v 0‖ = 1 := by
+      have hsq : ‖v 0‖ * ‖v 0‖ = 1 := by
+        rw [← CStarRing.norm_star_mul_self, hv1 0 (by omega), norm_one]
+      nlinarith [norm_nonneg (v 0)]
+    have hnorm1 : ‖v 1‖ = 1 := by
+      have hsq : ‖v 1‖ * ‖v 1‖ = 1 := by
+        rw [← CStarRing.norm_star_mul_self, hv1 1 (by omega), norm_one]
+      nlinarith [norm_nonneg (v 1)]
     calc
       (1 : ℝ) = ‖(1 : B.Alg)‖ := norm_one.symm
-      _ = ‖star (kAryIsom 2 t 2 0) * f * kAryIsom 2 t 2 1‖ := by rw [hproj]
-      _ ≤ ‖star (kAryIsom 2 t 2 0) * f‖ * ‖kAryIsom 2 t 2 1‖ := norm_mul_le _ _
-      _ ≤ (‖star (kAryIsom 2 t 2 0)‖ * ‖f‖) * ‖kAryIsom 2 t 2 1‖ :=
+      _ = ‖star (v 0) * f * v 1‖ := by rw [hproj]
+      _ ≤ ‖star (v 0) * f‖ * ‖v 1‖ := norm_mul_le _ _
+      _ ≤ (‖star (v 0)‖ * ‖f‖) * ‖v 1‖ :=
           mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
       _ = ‖f‖ := by rw [norm_star, hnorm0, hnorm1, one_mul, mul_one]
   refine ⟨f, hf_dir, hf2_ne, ?_⟩

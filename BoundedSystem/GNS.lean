@@ -236,14 +236,14 @@ variable (B : BoundedSystem.{u})
 dispersion-free classical point evaluations. -/
 theorem isEmpty_starAlgHom_complex : IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ) := by
   refine ⟨fun χ ↦ ?_⟩
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  have h1 : χ (s₁ * star s₁) = 1 := by
-    rw [map_mul, mul_comm, ← map_mul, hs.star_left_mul_left, map_one]
-  have h2 : χ (s₂ * star s₂) = 1 := by
-    rw [map_mul, mul_comm, ← map_mul, hs.star_right_mul_right, map_one]
-  have hsum : χ (s₁ * star s₁) + χ (s₂ * star s₂) = 1 := by
-    rw [← map_add, hs.range_add, map_one]
-  rw [h1, h2] at hsum
-  norm_num at hsum
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, _, _⟩
+  have h1' : χ (s₁ * star s₁) = 1 := by
+    rw [map_mul, mul_comm, ← map_mul, h1, map_one]
+  have h2' : χ (s₂ * star s₂) = 1 := by
+    rw [map_mul, mul_comm, ← map_mul, h2, map_one]
+  have hadd : χ (s₁ * star s₁) + χ (s₂ * star s₂) = 1 := by
+    rw [← map_add, hsum, map_one]
+  rw [h1', h2'] at hadd
+  norm_num at hadd
 
 end BoundedSystem

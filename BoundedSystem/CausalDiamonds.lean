@@ -4,16 +4,14 @@ public import BoundedSystem.Projections
 public import BoundedSystem.CausalFiltration
 
 /-!
-This module develops algebraic causal complements (commutants), causal completions (bicommutants),
-`k`-ary region projections, and projection-localized `StarSubalgebra`s:
+This module develops algebraic causal complements, causal completions, and projection-localized
+`StarSubalgebra`s:
 
 - `algComplement S = Set.centralizer S` and `algCompletion S = (S')'`, with Galois closure
   properties and `*-automorphism` covariance.
-- Region projections `kAryRegionProj k t m I` for finite cell sets `I : Finset ℕ`, forming an
-  orthogonal Boolean algebra of projections inside `kAryCore k t` with weight
-  `(I ∩ range (k^m)).card * k⁻ᵐ` in `k`-fold invariant states.
 - Projection-localized causal-diamond subalgebras `localizedSubalgebra P hP`, with isotony,
-  orthogonality-implies-commutativity (`algComplement`), and `*-automorphism` covariance.
+  commutation with `P`, orthogonality-implies-commutativity (`algComplement`), and
+  `*-automorphism` covariance.
 -/
 
 @[expose] public section
@@ -120,6 +118,15 @@ theorem corner_mem_localizedSubalgebra {P : A} (hP : IsProjection P) (x : A) :
   refine ⟨0, ?_, ?_⟩
   · rw [zero_smul, ← mul_assoc, ← mul_assoc, hP.complement_mul, zero_mul, zero_mul]
   · rw [zero_smul, mul_assoc, hP.mul_complement, mul_zero]
+
+/-- Every observable in `localizedSubalgebra P hP` commutes with `P`. -/
+theorem commute_of_mem_localizedSubalgebra {P x : A} (hP : IsProjection P)
+    (hx : x ∈ localizedSubalgebra P hP) : Commute x P := by
+  rcases hx with ⟨c, hl, hr⟩
+  have hsub : (1 - P) * x = x * (1 - P) := hl.trans hr.symm
+  rw [sub_mul, one_mul, mul_sub, mul_one] at hsub
+  change x * P = P * x
+  exact (sub_right_inj.mp hsub).symm
 
 /-- Isotony of localized subalgebras under projection order `P * Q = P`. -/
 theorem localizedSubalgebra_mono {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
@@ -247,140 +254,3 @@ theorem localizedSubalgebra_map_equiv (Φ : A ≃⋆ₐ[ℂ] A) {P : A} (hP : Is
       simpa [map_mul, map_sub, map_one, map_smul, Φ.symm_apply_apply] using h
 
 end GeneralLocalizedSubalgebra
-
-section GeneralKAryRegions
-
-variable {A : Type*} [CStarAlgebra A]
-
-/-- Projection onto the `k`-ary cells `I ∩ range (k ^ m)` at resolution level `m`. -/
-def kAryRegionProj (k : ℕ) (t : ℕ → A) (m : ℕ) (I : Finset ℕ) : A :=
-  ∑ i ∈ I ∩ Finset.range (k ^ m), kAryProj k t m i
-
-/-- Reversed cell index set at level `m` under `i ↦ k ^ m - 1 - i`. -/
-def kAryFlipSet (k m : ℕ) (I : Finset ℕ) : Finset ℕ :=
-  (I ∩ Finset.range (k ^ m)).image (fun i ↦ k ^ m - 1 - i)
-
-@[simp]
-theorem kAryRegionProj_empty (k : ℕ) (t : ℕ → A) (m : ℕ) : kAryRegionProj k t m ∅ = 0 := by
-  simp [kAryRegionProj]
-
-theorem kAryRegionProj_singleton {k m i : ℕ} (t : ℕ → A) (hi : i < k ^ m) :
-    kAryRegionProj k t m {i} = kAryProj k t m i := by
-  unfold kAryRegionProj
-  have h : ({i} : Finset ℕ) ∩ Finset.range (k ^ m) = {i} := by
-    ext j
-    simp only [Finset.mem_inter, Finset.mem_singleton, Finset.mem_range]
-    constructor
-    · exact fun hj ↦ hj.1
-    · rintro rfl; exact ⟨rfl, hi⟩
-  rw [h, Finset.sum_singleton]
-
-theorem kAryRegionProj_range {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryRegionProj k t m (Finset.range (k ^ m)) = 1 := by
-  rw [kAryRegionProj, Finset.inter_self, kAryProj_sum ht]
-
-theorem kAryRegionProj_mem_kAryCore (k : ℕ) (t : ℕ → A) (m : ℕ) (I : Finset ℕ) :
-    kAryRegionProj k t m I ∈ kAryCore k t :=
-  sum_mem fun i hi ↦
-    kAryProj_mem_kAryCore k t m i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
-
-theorem star_kAryRegionProj {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I : Finset ℕ) :
-    star (kAryRegionProj k t m I) = kAryRegionProj k t m I := by
-  rw [kAryRegionProj, star_sum]
-  exact Finset.sum_congr rfl fun i hi ↦
-    (isProjection_kAryProj ht m i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)).2.star_eq
-
-theorem kAryRegionProj_mul {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I J : Finset ℕ) :
-    kAryRegionProj k t m I * kAryRegionProj k t m J = kAryRegionProj k t m (I ∩ J) := by
-  unfold kAryRegionProj
-  rw [Finset.sum_mul]
-  trans (∑ i ∈ I ∩ Finset.range (k ^ m), if i ∈ J then kAryProj k t m i else 0)
-  · refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi_lt : i < k ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hi).2
-    rw [Finset.mul_sum]
-    by_cases hiJ : i ∈ J
-    · rw [ite_eq_left hiJ, Finset.sum_eq_single i]
-      · exact (isProjection_kAryProj ht m i hi_lt).1
-      · intro j hj hne
-        have hj_lt : j < k ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hj).2
-        exact kAryProj_mul_of_ne ht hi_lt hj_lt hne.symm
-      · intro hnot
-        exact absurd (Finset.mem_inter.mpr ⟨hiJ, Finset.mem_range.mpr hi_lt⟩) hnot
-    · rw [ite_eq_right hiJ]
-      refine Finset.sum_eq_zero fun j hj ↦ ?_
-      have hj_lt : j < k ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hj).2
-      have hjJ : j ∈ J := (Finset.mem_inter.mp hj).1
-      exact kAryProj_mul_of_ne ht hi_lt hj_lt (fun h ↦ hiJ (h ▸ hjJ))
-  · rw [← Finset.sum_filter]
-    refine Finset.sum_congr ?_ fun _ _ ↦ rfl
-    ext i
-    simp only [Finset.mem_filter, Finset.mem_inter]
-    tauto
-
-theorem isProjection_kAryRegionProj {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) (I : Finset ℕ) : IsProjection (kAryRegionProj k t m I) :=
-  ⟨by rw [kAryRegionProj_mul ht, Finset.inter_self], star_kAryRegionProj ht m I⟩
-
-theorem kAryRegionProj_mul_of_subset {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {I J : Finset ℕ} (h : I ⊆ J) :
-    kAryRegionProj k t m I * kAryRegionProj k t m J = kAryRegionProj k t m I := by
-  rw [kAryRegionProj_mul ht, Finset.inter_eq_left.mpr h]
-
-theorem kAryRegionProj_mul_of_disjoint {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {I J : Finset ℕ} (h : Disjoint I J) :
-    kAryRegionProj k t m I * kAryRegionProj k t m J = 0 := by
-  rw [kAryRegionProj_mul ht, Finset.disjoint_iff_inter_eq_empty.mp h, kAryRegionProj_empty]
-
-end GeneralKAryRegions
-
-section KAryRegionStates
-
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
-
-omit [StarOrderedRing A] in
-/-- Expectation of a `k`-ary region projection in any `k`-fold invariant normalized state equals
-its normalized cell count. -/
-theorem kFold_kAryRegionProj {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    (m : ℕ) (I : Finset ℕ) :
-    ω (kAryRegionProj k t m I) = ((I ∩ Finset.range (k ^ m)).card : ℂ) * ((k : ℂ) ^ m)⁻¹ := by
-  rw [kAryRegionProj, map_sum]
-  have hterm : ∀ i ∈ I ∩ Finset.range (k ^ m), ω (kAryProj k t m i) = ((k : ℂ) ^ m)⁻¹ :=
-    fun i hi ↦ kFold_kAryProj ht h1 hω m i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
-  rw [Finset.sum_congr rfl hterm, Finset.sum_const, nsmul_eq_mul]
-
-end KAryRegionStates
-
-namespace BoundedSystem
-
-variable {B : BoundedSystem.{u}} {s₁ s₂ : B.Alg}
-
-theorem signAut_kAryRegionProj_pairTuple (hs : B.IsRecursiveSplitting s₁ s₂)
-    (m : ℕ) (I : Finset ℕ) :
-    B.signAut (kAryRegionProj 2 (pairTuple s₁ s₂) m I) =
-      kAryRegionProj 2 (pairTuple s₁ s₂) m I :=
-  signAut_eq_self_of_mem_kAryCore_pairTuple hs
-    (kAryRegionProj_mem_kAryCore 2 (pairTuple s₁ s₂) m I)
-
-theorem flipAut_kAryRegionProj_pairTuple (hs : B.IsRecursiveSplitting s₁ s₂)
-    (m : ℕ) (I : Finset ℕ) :
-    B.flipAut (kAryRegionProj 2 (pairTuple s₁ s₂) m I) =
-      kAryRegionProj 2 (pairTuple s₁ s₂) m (kAryFlipSet 2 m I) := by
-  unfold kAryRegionProj kAryFlipSet
-  have hsub : (I ∩ Finset.range (2 ^ m)).image (fun i ↦ 2 ^ m - 1 - i) ∩ Finset.range (2 ^ m) =
-      (I ∩ Finset.range (2 ^ m)).image (fun i ↦ 2 ^ m - 1 - i) := by
-    refine Finset.inter_eq_left.mpr ?_
-    intro j hj
-    rcases Finset.mem_image.mp hj with ⟨i, hi, rfl⟩
-    have hi_lt : i < 2 ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hi).2
-    exact Finset.mem_range.mpr (by omega)
-  rw [hsub, map_sum, Finset.sum_image]
-  · refine Finset.sum_congr rfl fun i hi ↦ ?_
-    exact flipAut_kAryProj_pairTuple hs m i (Finset.mem_range.mp (Finset.mem_inter.mp hi).2)
-  · intro i₁ hi₁ i₂ hi₂ heq
-    have h1 : i₁ < 2 ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hi₁).2
-    have h2 : i₂ < 2 ^ m := Finset.mem_range.mp (Finset.mem_inter.mp hi₂).2
-    dsimp only at heq
-    omega
-
-end BoundedSystem

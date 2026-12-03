@@ -7,19 +7,18 @@ public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module develops binary Shannon entropy, Hilbert–Schmidt purity, `k`-ary horizon volume,
-automorphism-complementary `log 2` entropy, and measurement purity decrease:
+This module develops binary Shannon entropy, Hilbert–Schmidt purity, automorphism-complementary
+`log 2` entropy, continuum projection weights, and measurement purity decrease:
 
 - Binary Shannon entropy `binaryShannonEntropy`, projection entropy `projectionEntropy ω P`,
   Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and purity `purity ω ρ ≥ 1`.
-- Cumulative `k`-ary horizon volume `kAryHorizonVolume ω k t m j = j / k ^ m` (`j ≤ k ^ m`), dense
-  in `[0, 1]` for `k ≥ 2` (`exists_kAryHorizonVolume_approx`,
-  `BoundedSystem.exists_kFold_continuum_horizonVolume`).
-- Half-weight and `Real.log 2` entropy laws for a `ω`-preserving involution `Φ` with `P + Φ P = 1`,
-  realized by `exists_flipAut_complement_proj`.
-- Pythagorean purity-drop identity under `kAryPinch k t m` when the level-`m` slices lie in
-  `stateCentralizer ω`, with strict drop on `kAryChain k t m + star (kAryChain k t m)` for `k ≥ 2`
-  and `m ≥ 1`.
+- Half-weight and `Real.log 2` entropy laws for any `ω`-preserving automorphism `Φ` with
+  `P + Φ P = 1`, realized on `BoundedSystem` (`exists_flipAut_complement_proj`,
+  `exists_log_two_projectionEntropy`).
+- Pythagorean purity-drop identity under `projPinch P n` when the partition lies in
+  `stateCentralizer ω`, with strict drop on `BoundedSystem` (`exists_strict_pinch_purity_drop`).
+- Density of centralizer projection weights in `[0, 1]` on `BoundedSystem`
+  (`exists_continuum_projection_weights`).
 -/
 
 @[expose] public section
@@ -220,65 +219,99 @@ theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} 
   have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
   rw [hre, binaryShannonEntropy_half]
 
-/-- Cumulative `k`-ary horizon volume of the first `j` cells at level `m` in a state `ω`. -/
-noncomputable def kAryHorizonVolume (ω : A →ₚ[ℂ] ℂ) (k : ℕ) (t : ℕ → A) (m j : ℕ) : ℝ :=
-  (ω (kAryRegionProj k t m (Finset.range j))).re
+/-- Pythagorean purity-drop identity under `projPinch P n` for any state `ω` whose centralizer
+contains the orthogonal projection partition `P`. -/
+theorem purity_projPinch_add_hsDistSq {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
+    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    purity ω (projPinch P n ρ) + hsDistSq ω ρ (projPinch P n ρ) = purity ω ρ := by
+  have hEρ : IsSelfAdjoint (projPinch P n ρ) := isSelfAdjoint_projPinch hP hρ
+  have hcross1 : ω (ρ * projPinch P n ρ) = ω (projPinch P n ρ * projPinch P n ρ) := by
+    have h2 := posMap_star_mul_projPinch hP hcent ρ (projPinch P n ρ)
+    rw [hρ.star_eq, hEρ.star_eq, projPinch_idem hP horth] at h2
+    exact h2
+  have hcross2 : ω (projPinch P n ρ * ρ) = ω (projPinch P n ρ * projPinch P n ρ) := by
+    have h2 := congrArg star hcross1
+    rw [← posMap_star ω, ← posMap_star ω, star_mul, star_mul, hρ.star_eq, hEρ.star_eq] at h2
+    exact h2
+  have hdiff : ω (star (ρ - projPinch P n ρ) * (ρ - projPinch P n ρ)) =
+      ω (ρ * ρ) - ω (projPinch P n ρ * projPinch P n ρ) := by
+    rw [star_sub, hρ.star_eq, hEρ.star_eq, sub_mul, mul_sub, mul_sub,
+      map_sub, map_sub, map_sub, hcross1, hcross2]
+    ring
+  unfold purity hsDistSq
+  rw [hdiff, hρ.star_eq, hEρ.star_eq, Complex.sub_re]
+  ring
 
-omit [StarOrderedRing A] in
-@[simp]
-theorem kAryHorizonVolume_zero (ω : A →ₚ[ℂ] ℂ) (k : ℕ) (t : ℕ → A) (m : ℕ) :
-    kAryHorizonVolume ω k t m 0 = 0 := by
-  simp [kAryHorizonVolume]
+/-- Projective measurement `projPinch P n` never increases Hilbert–Schmidt purity. -/
+theorem purity_projPinch_le {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
+    (hP : ∀ i < n, IsProjection (P i))
+    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
+    (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
+    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    purity ω (projPinch P n ρ) ≤ purity ω ρ := by
+  linarith [purity_projPinch_add_hsDistSq hP horth hcent hρ, hsDistSq_nonneg ω ρ (projPinch P n ρ)]
 
-omit [StarOrderedRing A] in
-theorem kAryHorizonVolume_top {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m : ℕ) :
-    kAryHorizonVolume ω k t m (k ^ m) = 1 := by
-  rw [kAryHorizonVolume, kAryRegionProj_range ht, h1, Complex.one_re]
+end GeneralEntropy
 
-omit [StarOrderedRing A] in
-theorem kAryHorizonVolume_eq {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {m j : ℕ} (hj : j ≤ k ^ m) :
-    kAryHorizonVolume ω k t m j = (j : ℝ) / ((k : ℝ) ^ m) := by
-  unfold kAryHorizonVolume
-  rw [kFold_kAryRegionProj ht h1 hω, Finset.inter_eq_left.mpr (Finset.range_mono hj),
-    Finset.card_range]
-  have hcast : ((j : ℂ) * ((k : ℂ) ^ m)⁻¹) = (((j : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
-    push_cast
-    rw [div_eq_mul_inv]
-  rw [hcast, Complex.ofReal_re]
+namespace BoundedSystem
 
-theorem kAryHorizonVolume_mono {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    (m : ℕ) : Monotone (kAryHorizonVolume ω k t m) := by
-  have hnt : Nontrivial A := ⟨⟨1, 0, fun h10 ↦ by
-    have h0 : ω 1 = 0 := by rw [h10, map_zero]
-    rw [h1] at h0
-    exact one_ne_zero h0⟩⟩
-  have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := ht.one_le; omega)
-  intro j₁ j₂ hle
-  by_cases h2 : j₂ ≤ k ^ m
-  · rw [kAryHorizonVolume_eq ht h1 hω (hle.trans h2), kAryHorizonVolume_eq ht h1 hω h2]
-    exact div_le_div_of_nonneg_right (Nat.cast_le.mpr hle) (by positivity)
-  · have hmax : ∀ j, k ^ m ≤ j → kAryHorizonVolume ω k t m j = 1 := fun j hj ↦ by
-      unfold kAryHorizonVolume
-      rw [kFold_kAryRegionProj ht h1 hω, Finset.inter_eq_right.mpr (Finset.range_mono hj),
-        Finset.card_range, Nat.cast_pow, mul_inv_cancel₀ (pow_ne_zero m hk_ne), Complex.one_re]
-    rw [hmax j₂ (by omega)]
-    exact posMap_proj_re_le_one h1 (isProjection_kAryRegionProj ht m _)
+variable (B : BoundedSystem.{u})
 
-omit [StarOrderedRing A] in
-/-- For `k ≥ 2`, `k`-ary horizon volumes approximate every `x ∈ [0, 1]` within any `ε > 0`. -/
-theorem exists_kAryHorizonVolume_approx {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {x ε : ℝ} (hx0 : 0 ≤ x) (hx1 : x ≤ 1) (hε : 0 < ε) :
-    ∃ m j : ℕ, j ≤ k ^ m ∧ |kAryHorizonVolume ω k t m j - x| < ε := by
+/-- Every `BoundedSystem` contains a projection `P` summing with its derived causal reversal `Φ P`
+to `1`. -/
+theorem exists_flipAut_complement_proj :
+    ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
+      (∀ x : B.Alg, Φ (Φ x) = x) ∧ (∀ x : B.Alg, x ∈ B.Dir ↔ star (Φ x) ∈ B.Dir) ∧
+      IsProjection P ∧ P + Φ P = 1 := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨_, s₁, s₂, flipAut, _, _, _, hflip_inv, _, _, hflip_dir, _, _, _, _, h1, _, _, _, hsum,
+      hflip, _⟩
+  refine ⟨flipAut, s₁ * star s₁, hflip_inv, hflip_dir, ?_, ?_⟩
+  · refine ⟨?_, ?_⟩
+    · calc
+        (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one]
+    · change star (s₁ * star s₁) = s₁ * star s₁
+      rw [star_mul, star_star]
+  · rw [map_mul, map_star, hflip, hsum]
+
+/-- Every `BoundedSystem` admits a causal-reversal-invariant normalized state `ω` and a projection
+`P` carrying maximal binary projection entropy `Real.log 2`. -/
+theorem exists_log_two_projectionEntropy :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
+      ω 1 = 1 ∧ (∀ x : B.Alg, Φ (Φ x) = x) ∧ (∀ x : B.Alg, x ∈ B.Dir ↔ star (Φ x) ∈ B.Dir) ∧
+      (∀ x : B.Alg, ω (Φ x) = ω x) ∧
+      IsProjection P ∧ P + Φ P = 1 ∧ projectionEntropy ω P = Real.log 2 := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω, s₁, s₂, flipAut, _, hω1, _, hflip_inv, _, _, hflip_dir, _, hωflip, _, _, h1, _, _, _,
+      hsum, hflip, _⟩
+  have hP : IsProjection (s₁ * star s₁) :=
+    ⟨by
+      calc
+        (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hadd : s₁ * star s₁ + flipAut (s₁ * star s₁) = 1 := by
+    rw [map_mul, map_star, hflip, hsum]
+  exact ⟨ω, flipAut, s₁ * star s₁, hω1, hflip_inv, hflip_dir, hωflip, hP, hadd,
+    projectionEntropy_eq_log_two_of_add_aut_eq_one hω1 hωflip hadd⟩
+
+/-- For every `k ≥ 2`, `B` admits a normalized state `ω` whose centralizer projections have weights
+dense in `[0, 1]`. -/
+theorem exists_continuum_projection_weights (k : ℕ) (hk : 2 ≤ k) :
+    ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧
+      ∀ x ε : ℝ, 0 ≤ x → x ≤ 1 → 0 < ε →
+        ∃ P : B.Alg, IsProjection P ∧ P ∈ stateCentralizer ω ∧ |(ω P).re - x| < ε := by
+  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, _, hunit, _, _⟩
+  refine ⟨ω, hω1, fun x ε hx0 hx1 hε ↦ ?_⟩
   have hk_pos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
   obtain ⟨m, hm⟩ : ∃ m : ℕ, (1 : ℝ) / ((k : ℝ) ^ m) < ε := by
     obtain ⟨n, hn⟩ := exists_nat_gt (1 / ε)
     refine ⟨n, ?_⟩
-    have hpow_nat : n < k ^ n := (Nat.lt_two_pow_self (n := n)).trans_le (Nat.pow_le_pow_left hk2 n)
+    have hpow_nat : n < k ^ n := (Nat.lt_two_pow_self (n := n)).trans_le (Nat.pow_le_pow_left hk n)
     have hpow : (n : ℝ) < (k : ℝ) ^ n := by exact_mod_cast hpow_nat
     have hpos : (0 : ℝ) < (k : ℝ) ^ n := pow_pos hk_pos n
     rw [div_lt_iff₀ hpos]
@@ -290,11 +323,52 @@ theorem exists_kAryHorizonVolume_approx {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 
     have hmul : x * (k : ℝ) ^ m ≤ 1 * (k : ℝ) ^ m :=
       mul_le_mul_of_nonneg_right hx1 (pow_nonneg hk_pos.le m)
     simpa using hmul
+  let P : B.Alg := ∑ i ∈ Finset.range j, V m i * star (V m i)
+  have hP : IsProjection P := by
+    refine ⟨?_, ?_⟩
+    · change (∑ i ∈ Finset.range j, V m i * star (V m i)) *
+          (∑ i ∈ Finset.range j, V m i * star (V m i)) =
+        ∑ i ∈ Finset.range j, V m i * star (V m i)
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl fun i hi ↦ ?_
+      have hi_lt : i < j := Finset.mem_range.mp hi
+      rw [Finset.mul_sum, Finset.sum_eq_single i]
+      · calc
+          (V m i * star (V m i)) * (V m i * star (V m i))
+            = V m i * (star (V m i) * V m i) * star (V m i) := by simp only [mul_assoc]
+          _ = V m i * star (V m i) := by rw [hV1 m i (by omega), mul_one]
+      · intro r hr hne
+        have hr_lt : r < j := Finset.mem_range.mp hr
+        calc
+          (V m i * star (V m i)) * (V m r * star (V m r))
+            = V m i * (star (V m i) * V m r) * star (V m r) := by simp only [mul_assoc]
+          _ = 0 := by rw [hV2 m i (by omega) r (by omega) hne.symm, mul_zero, zero_mul]
+      · intro hnot; exact absurd hi hnot
+    · change star (∑ i ∈ Finset.range j, V m i * star (V m i)) =
+        ∑ i ∈ Finset.range j, V m i * star (V m i)
+      rw [star_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      rw [star_mul, star_star]
+  have hP_cent : P ∈ stateCentralizer ω :=
+    sum_mem fun i hi ↦
+      (hunit m i (by have := Finset.mem_range.mp hi; omega) i
+        (by have := Finset.mem_range.mp hi; omega)).1
+  have hωP : (ω P).re = (j : ℝ) / ((k : ℝ) ^ m) := by
+    change (ω (∑ i ∈ Finset.range j, V m i * star (V m i))).re = _
+    rw [map_sum]
+    have hterm : ∀ i ∈ Finset.range j, ω (V m i * star (V m i)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦ by
+      have hi' : i < k ^ m := by have := Finset.mem_range.mp hi; omega
+      simpa using (hunit m i hi' i hi').2
+    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    have hcast : ((j : ℂ) * ((k : ℂ) ^ m)⁻¹) = (((j : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
+      push_cast
+      rw [div_eq_mul_inv]
+    rw [hcast, Complex.ofReal_re]
   have hkmp : (0 : ℝ) < (k : ℝ) ^ m := pow_pos hk_pos m
   have hj1 : (j : ℝ) ≤ x * (k : ℝ) ^ m := Nat.floor_le (mul_nonneg hx0 hkmp.le)
   have hj2 : x * (k : ℝ) ^ m < (j : ℝ) + 1 := Nat.lt_floor_add_one _
-  refine ⟨m, j, hj_le, ?_⟩
-  rw [kAryHorizonVolume_eq ht h1 hω hj_le]
+  refine ⟨P, hP, hP_cent, ?_⟩
+  rw [hωP]
   have hsub1 : (j : ℝ) / (k : ℝ) ^ m ≤ x := (div_le_iff₀ hkmp).mpr hj1
   have hsub2 : x - (j : ℝ) / (k : ℝ) ^ m < 1 / (k : ℝ) ^ m := by
     rw [sub_lt_iff_lt_add, ← add_div, lt_div_iff₀ hkmp]
@@ -302,155 +376,106 @@ theorem exists_kAryHorizonVolume_approx {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 
   rw [abs_of_nonpos (sub_nonpos.mpr hsub1), neg_sub]
   exact hsub2.trans hm
 
-/-- Pythagorean purity-drop identity under level-`m` `k`-ary pinching for any state `ω` whose
-centralizer contains the level-`m` slices. -/
-theorem purity_kAryPinch_add_hsDistSq {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m : ℕ)
-    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω)
-    {ρ : A} (hρ : IsSelfAdjoint ρ) :
-    purity ω (kAryPinch k t m ρ) + hsDistSq ω ρ (kAryPinch k t m ρ) = purity ω ρ := by
-  have hEρ : IsSelfAdjoint (kAryPinch k t m ρ) := isSelfAdjoint_kAryPinch ht hρ
-  have hcross1 : ω (ρ * kAryPinch k t m ρ) =
-      ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
-    have h2 := posMap_star_mul_kAryPinch ht m hcent ρ (kAryPinch k t m ρ)
-    rw [hρ.star_eq, hEρ.star_eq, kAryPinch_idem ht] at h2
-    exact h2
-  have hcross2 : ω (kAryPinch k t m ρ * ρ) =
-      ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
-    have h2 := congrArg star hcross1
-    rw [← posMap_star ω, ← posMap_star ω, star_mul, star_mul, hρ.star_eq, hEρ.star_eq] at h2
-    exact h2
-  have hdiff : ω (star (ρ - kAryPinch k t m ρ) * (ρ - kAryPinch k t m ρ)) =
-      ω (ρ * ρ) - ω (kAryPinch k t m ρ * kAryPinch k t m ρ) := by
-    rw [star_sub, hρ.star_eq, hEρ.star_eq, sub_mul, mul_sub, mul_sub,
-      map_sub, map_sub, map_sub, hcross1, hcross2]
-    ring
-  unfold purity hsDistSq
-  rw [hdiff, hρ.star_eq, hEρ.star_eq, Complex.sub_re]
-  ring
-
-/-- Level-`m` `k`-ary projective measurement never increases Hilbert–Schmidt purity. -/
-theorem purity_kAryPinch_le {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m : ℕ)
-    (hcent : ∀ i < k ^ m, kAryProj k t m i ∈ stateCentralizer ω)
-    {ρ : A} (hρ : IsSelfAdjoint ρ) :
-    purity ω (kAryPinch k t m ρ) ≤ purity ω ρ := by
-  linarith [purity_kAryPinch_add_hsDistSq ht m hcent hρ, hsDistSq_nonneg ω ρ (kAryPinch k t m ρ)]
-
-/-- For `k ≥ 2` and `m ≥ 1`, pinching strictly lowers the purity of
-`kAryChain k t m + star (kAryChain k t m)` in a normalized `k`-fold invariant state `ω`. -/
-theorem purity_kAryPinch_sym_kAryChain_lt {ω : A →ₚ[ℂ] ℂ} {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {m : ℕ} (hm : 1 ≤ m) :
-    purity ω (kAryPinch k t m (kAryChain k t m + star (kAryChain k t m))) <
-      purity ω (kAryChain k t m + star (kAryChain k t m)) := by
+/-- For every `k ≥ 2` and `m ≥ 1`, `B` admits a normalized state `ω`, an orthogonal centralizer
+partition `P` of size `k ^ m`, and a self-adjoint observable `ρ` whose Hilbert–Schmidt purity
+strictly drops under `projPinch P (k ^ m)`. -/
+theorem exists_strict_pinch_purity_drop (k m : ℕ) (hk : 2 ≤ k) (hm : 1 ≤ m) :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P : ℕ → B.Alg) (ρ : B.Alg),
+      ω 1 = 1 ∧
+      (∀ i < k ^ m, IsProjection (P i)) ∧
+      (∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range (k ^ m), P i = 1 ∧
+      (∀ i < k ^ m, P i ∈ stateCentralizer ω) ∧
+      IsSelfAdjoint ρ ∧
+      purity ω (projPinch P (k ^ m) ρ) < purity ω ρ := by
+  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, _, _⟩
   have hkm : 2 ≤ k ^ m := by
     calc
-      2 ≤ k := hk2
+      2 ≤ k := hk
       _ = k ^ 1 := (pow_one k).symm
       _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
-  let c : A := kAryChain k t m
-  have hpinch0 : kAryPinch k t m (c + star c) = 0 := by
-    rw [kAryPinch_add, kAryPinch_star ht, kAryPinch_kAryChain ht, star_zero, add_zero]
-  rw [hpinch0, show purity ω 0 = 0 by simp [purity]]
+  let v : ℕ → B.Alg := V m
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  let c : B.Alg := nilpotentChain v (k ^ m)
+  let ρ : B.Alg := c + star c
+  have hP : ∀ i < k ^ m, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hV1 m i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have horth : ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hV2 m i hi j hj hne, mul_zero, zero_mul]
+  have hcent : ∀ i < k ^ m, P i ∈ stateCentralizer ω := fun i hi ↦ (hunit m i hi i hi).1
+  have hsa : IsSelfAdjoint ρ := by
+    change star (c + star c) = c + star c
+    rw [star_add, star_star, add_comm]
+  have hpinch0 : projPinch P (k ^ m) ρ = 0 := by
+    have hc0 : projPinch P (k ^ m) c = 0 := by
+      simpa [pow_one] using projPinch_nilpotentChain_pow_succ (hV1 m) (hV2 m) 0
+    rw [show ρ = c + star c from rfl, projPinch_add, projPinch_star hP, hc0, star_zero, add_zero]
   have hc2_vac : ω (c * c) = 0 := by
     by_cases h2lt : 2 < k ^ m
-    · rw [← sq, kAryChain_pow ht m 2 (by omega) h2lt, map_sum]
+    · rw [← sq, nilpotentChain_pow (hV1 m) (hV2 m) (by omega) h2lt, map_sum]
       refine Finset.sum_eq_zero fun i hi ↦ ?_
       have hi' := Finset.mem_range.mp hi
-      rw [kFold_kAryUnit ht h1 hω m i (i + 2) (by omega) (by omega), ite_eq_right (by omega)]
+      have hu := (hunit m i (by omega) (i + 2) (by omega)).2
+      rw [ite_eq_right (by omega)] at hu
+      exact hu
     · have hkm2 : k ^ m = 2 := by omega
-      rw [← sq, ← hkm2, kAryChain_pow_nilpotent ht, map_zero]
+      rw [← sq, ← hkm2, nilpotentChain_pow_nilpotent (by omega) (hV1 m) (hV2 m), map_zero]
   have hcs2_vac : ω (star c * star c) = 0 := by
     have h := congrArg star hc2_vac
     rw [← posMap_star ω, star_mul, star_zero] at h
     exact h
-  have hsc : star c * c = ∑ i ∈ Finset.range (k ^ m - 1), kAryProj k t m (i + 1) := by
-    change star (kAryChain k t m) * kAryChain k t m = _
-    unfold kAryChain
+  have hsc : star c * c = ∑ i ∈ Finset.range (k ^ m - 1), P (i + 1) := by
+    change star (nilpotentChain v (k ^ m)) * nilpotentChain v (k ^ m) = _
+    unfold nilpotentChain
     rw [star_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     have hi' := Finset.mem_range.mp hi
     rw [star_mul, star_star, Finset.mul_sum, Finset.sum_eq_single i]
     · calc
-        kAryIsom k t m (i + 1) * star (kAryIsom k t m i) *
-            (kAryIsom k t m i * star (kAryIsom k t m (i + 1)))
-          = kAryIsom k t m (i + 1) * (star (kAryIsom k t m i) * kAryIsom k t m i) *
-              star (kAryIsom k t m (i + 1)) := by simp only [mul_assoc]
-        _ = kAryProj k t m (i + 1) := by
-              rw [kAryIsom_star_mul ht m i (by omega), mul_one, kAryProj]
+        v (i + 1) * star (v i) * (v i * star (v (i + 1)))
+          = v (i + 1) * (star (v i) * v i) * star (v (i + 1)) := by simp only [mul_assoc]
+        _ = P (i + 1) := by rw [hV1 m i (by omega), mul_one]
     · intro j hj hne
       have hj' := Finset.mem_range.mp hj
       calc
-        kAryIsom k t m (i + 1) * star (kAryIsom k t m i) *
-            (kAryIsom k t m j * star (kAryIsom k t m (j + 1)))
-          = kAryIsom k t m (i + 1) * (star (kAryIsom k t m i) * kAryIsom k t m j) *
-              star (kAryIsom k t m (j + 1)) := by simp only [mul_assoc]
-        _ = 0 := by
-              rw [kAryIsom_star_mul_of_ne ht m i j (by omega) (by omega) hne.symm,
-                mul_zero, zero_mul]
+        v (i + 1) * star (v i) * (v j * star (v (j + 1)))
+          = v (i + 1) * (star (v i) * v j) * star (v (j + 1)) := by simp only [mul_assoc]
+        _ = 0 := by rw [hV2 m i (by omega) j (by omega) hne.symm, mul_zero, zero_mul]
     · intro hnot
       exact absurd hi hnot
   have hvac_sc : (ω (star c * c)).re = ((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) := by
     rw [hsc, map_sum]
-    have hterm : ∀ i ∈ Finset.range (k ^ m - 1),
-        ω (kAryProj k t m (i + 1)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦
-      kFold_kAryProj ht h1 hω m (i + 1) (by have := Finset.mem_range.mp hi; omega)
+    have hterm : ∀ i ∈ Finset.range (k ^ m - 1), ω (P (i + 1)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦ by
+      have hi' : i + 1 < k ^ m := by have := Finset.mem_range.mp hi; omega
+      simpa [P] using (hunit m (i + 1) hi' (i + 1) hi').2
     rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
     have hcast : ((k ^ m - 1 : ℕ) : ℂ) * ((k : ℂ) ^ m)⁻¹ =
         ((((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
       push_cast; rw [div_eq_mul_inv]
     rw [hcast, Complex.ofReal_re]
-  have hvac_cs : ω (c * star c) = ω (star c * c) :=
-    (kAryCore_le_stateCentralizer ht hω (kAryChain_mem_kAryCore k t m)) (star c)
-  have hsa : star (c + star c) = c + star c := by rw [star_add, star_star, add_comm]
+  have hc_cent : c ∈ stateCentralizer ω :=
+    sum_mem fun i hi ↦
+      (hunit m i (by have := Finset.mem_range.mp hi; omega) (i + 1)
+        (by have := Finset.mem_range.mp hi; omega)).1
+  have hvac_cs : ω (c * star c) = ω (star c * c) := hc_cent (star c)
+  refine ⟨ω, P, ρ, hω1, hP, horth, hVsum m, hcent, hsa, ?_⟩
+  rw [hpinch0, show purity ω 0 = 0 by simp [purity]]
   unfold purity
-  rw [hsa, add_mul, mul_add, mul_add, map_add, map_add, map_add, hc2_vac, hcs2_vac, hvac_cs,
-    zero_add, add_zero, Complex.add_re, hvac_sc]
+  rw [hsa.star_eq, show ρ = c + star c from rfl, add_mul, mul_add, mul_add, map_add, map_add,
+    map_add, hc2_vac, hcs2_vac, hvac_cs, zero_add, add_zero, Complex.add_re, hvac_sc]
   have hnum_pos : (0 : ℝ) < ((k ^ m - 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (by omega)
   have hden_pos : (0 : ℝ) < (k : ℝ) ^ m := pow_pos (by exact_mod_cast (show 0 < k by omega)) m
   have hq : 0 < ((k ^ m - 1 : ℕ) : ℝ) / (k : ℝ) ^ m := div_pos hnum_pos hden_pos
   linarith
-
-end GeneralEntropy
-
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
-
-/-- Every `BoundedSystem` contains a projection `P` summing with its causal reversal `B.flipAut P`
-to `1`, without fixing any distinguished splitting. -/
-theorem exists_flipAut_complement_proj :
-    ∃ P : B.Alg, IsProjection P ∧ P + B.flipAut P = 1 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  refine ⟨s₁ * star s₁, ?_, ?_⟩
-  · refine ⟨?_, ?_⟩
-    · calc
-        (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
-        _ = s₁ * star s₁ := by rw [hs.star_left_mul_left, mul_one]
-    · change star (s₁ * star s₁) = s₁ * star s₁
-      rw [star_mul, star_star]
-  · rw [map_mul, map_star, hs.flipAut_left, hs.range_add]
-
-/-- In any recursive splitting `(s₁, s₂)`, the left projection carries `Real.log 2` entropy in its
-unique splitting vacuum state. -/
-theorem projectionEntropy_left_proj_of_splitting {s₁ s₂ : B.Alg}
-    (hs : B.IsRecursiveSplitting s₁ s₂) :
-    projectionEntropy (splittingVacuum hs) (s₁ * star s₁) = Real.log 2 := by
-  apply projectionEntropy_eq_log_two_of_add_aut_eq_one (splittingVacuum_one hs)
-    (splittingVacuum_flipAut hs)
-  rw [map_mul, map_star, hs.flipAut_left, hs.range_add]
-
-/-- For `k ≥ 2`, `B` admits a `k`-fold `Dir`-splitting `t` and a normalized `k`-fold invariant
-state `ω` whose horizon volumes are dense in `[0, 1]`. -/
-theorem exists_kFold_continuum_horizonVolume (k : ℕ) (hk : 2 ≤ k) :
-    ∃ t : ℕ → B.Alg, B.IsRecursiveKSplitting k t ∧
-      ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ (∀ x : B.Alg, ω (kFoldCoarseMap k t x) = ω x) ∧
-        ∀ x ε : ℝ, 0 ≤ x → x ≤ 1 → 0 < ε →
-          ∃ m j : ℕ, j ≤ k ^ m ∧ |kAryHorizonVolume ω k t m j - x| < ε := by
-  rcases B.exists_cuntz_dir_splitting k (by omega) with ⟨t, ht⟩
-  rcases exists_kFoldState ht.1 with ⟨ω, hω1, hωinv⟩
-  exact ⟨t, ht, ω, hω1, hωinv, fun x ε hx0 hx1 hε ↦
-    exists_kAryHorizonVolume_approx hk ht.1 hω1 hωinv hx0 hx1 hε⟩
 
 end BoundedSystem

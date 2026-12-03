@@ -148,6 +148,16 @@ theorem ymCurrent_unitary_conj {U : A} (hU : star U * U = 1) (X Y : A) :
   rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
   noncomm_ring
 
+/-- Self-adjoint Pauli operators with `X * Y = (-i) • Z` carry field strength `(2 : ℂ) • Z`. -/
+theorem fieldStrength_pauli {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+    (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
+    fieldStrength X Y = (2 : ℂ) • Z := by
+  rw [fieldStrength, adOp_apply, pauli_comm_of_mul hX hY hZ hXY, smul_smul]
+  congr 1
+  calc
+    Complex.I * ((-2 : ℂ) * Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
+    _ = 2 := by rw [Complex.I_mul_I]; ring
+
 end GeneralYangMillsAlgebra
 
 section StateCovariantYangMills
@@ -315,47 +325,22 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- The Pauli pair `(B.pauliX s₁ s₂, B.pauliY s₁ s₂)` has field strength `(2 : ℂ) • B.pauliZ s₁ s₂`.
--/
-theorem fieldStrength_pauliX_pauliY {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    fieldStrength (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = (2 : ℂ) • B.pauliZ s₁ s₂ := by
-  rw [fieldStrength, adOp_apply, pauliX_comm_pauliY hs, smul_smul]
-  congr 1
-  calc
-    Complex.I * ((-2 : ℂ) * Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
-    _ = 2 := by rw [Complex.I_mul_I]; ring
-
-/-- The Pauli pair `(B.pauliX s₁ s₂, B.pauliY s₁ s₂)` carries non-zero field strength. -/
-theorem fieldStrength_pauliX_pauliY_ne_zero {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    fieldStrength (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) ≠ 0 := by
-  rw [B.fieldStrength_pauliX_pauliY hs]
-  intro h0
-  have hz : B.pauliZ s₁ s₂ = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
-  have h1 : B.pauliZ s₁ s₂ * B.pauliZ s₁ s₂ = 0 := by rw [hz, zero_mul]
-  rw [pauliZ_mul_self hs] at h1
-  exact one_ne_zero h1
-
-/-- Yang–Mills action on `(B.pauliX s₁ s₂, B.pauliY s₁ s₂)` equals `2` in `splittingVacuum hs`. -/
-theorem ymAction_pauliX_pauliY {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    ymAction (splittingVacuum hs) (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = 2 :=
-  ymAction_eq_two_of_fieldStrength_eq_two_smul (splittingVacuum_one hs)
-    (isSelfAdjoint_pauliZ s₁ s₂) (pauliZ_mul_self hs) (B.fieldStrength_pauliX_pauliY hs)
-
-/-- `splittingVacuum hs` carries strictly positive Yang–Mills action on the Pauli pair. -/
-theorem ymAction_pauliX_pauliY_pos {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    0 < ymAction (splittingVacuum hs) (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) := by
-  rw [B.ymAction_pauliX_pauliY hs]
-  norm_num
-
 /-- Every `BoundedSystem` contains self-adjoint operators `X, Y` with non-zero non-abelian field
 strength whose Yang–Mills action equals `2` in every normalized state `ω : B.Alg →ₚ[ℂ] ℂ`. -/
 theorem exists_nonzero_fieldStrength :
     ∃ X Y : B.Alg, IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ fieldStrength X Y ≠ 0 ∧
       ∀ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 → ymAction ω X Y = 2 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  exact ⟨B.pauliX s₁ s₂, B.pauliY s₁ s₂, isSelfAdjoint_pauliX s₁ s₂, isSelfAdjoint_pauliY s₁ s₂,
-    B.fieldStrength_pauliX_pauliY_ne_zero hs, fun ω h1 ↦
-      ymAction_eq_two_of_fieldStrength_eq_two_smul h1 (isSelfAdjoint_pauliZ s₁ s₂)
-        (pauliZ_mul_self hs) (B.fieldStrength_pauliX_pauliY hs)⟩
+  rcases B.exists_pauli_triple with
+    ⟨_, _, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, _, _, hZsq, hXY, _⟩
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := fieldStrength_pauli hX hY hZ hXY
+  have hF_ne : fieldStrength X Y ≠ 0 := by
+    rw [hF]
+    intro h0
+    have hz : Z = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
+    have h1 : Z * Z = 0 := by rw [hz, zero_mul]
+    rw [hZsq] at h1
+    exact one_ne_zero h1
+  exact ⟨X, Y, hX, hY, hF_ne, fun ω h1 ↦
+    ymAction_eq_two_of_fieldStrength_eq_two_smul h1 hZ hZsq hF⟩
 
 end BoundedSystem

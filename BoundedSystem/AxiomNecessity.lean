@@ -6,16 +6,17 @@ public import BoundedSystem.CuntzModel
 This module gives concrete witnesses demonstrating the necessity of the structural axioms of
 `BoundedSystem`:
 
-- No finite-dimensional nontrivial C⋆-algebra over `ℂ` (in particular `ℂ`) admits a recursive
-  splitting `(s₁, s₂)` with `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and
-  `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that `dir_recursive` forces infinite dimensionality.
+- No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits a recursive splitting `(s₁, s₂)` with
+  `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that
+  `dir_recursive` forces infinite dimensionality.
 - The direct product `CuntzAlg × CuntzAlg` carries a diagonal non-generating splitting and commuting
   Klein-4 automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing why internal
   generation by the recursive splitting is necessary to rule out disconnected islands and hidden
   multiplicity.
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
-  contains the nonzero positive unit `1`, showing the necessity of `acyclic`.
+  contains the nonzero positive unit `1`, showing why the least-fixed-point minimality clause in
+  `dir_recursive` is necessary for derived acyclicity.
 - Concrete instantiations of the general theorems on `cuntzModel`.
 -/
 
@@ -128,7 +129,7 @@ theorem cuntzUpper_cross_mem (a : CuntzAlg) :
   exact hS.2.2.2.2 a
 
 /-- `cuntzUpper` satisfies the same recursive block-splitting equivalence as `cuntzDir`, yet
-contains the positive unit `1` and therefore violates `acyclic`. -/
+contains the positive unit `1`, violating derived acyclicity when minimality is dropped. -/
 theorem cuntzUpper_mem_iff_and_not_acyclic :
     (∀ x : CuntzAlg,
       x ∈ cuntzUpper ↔

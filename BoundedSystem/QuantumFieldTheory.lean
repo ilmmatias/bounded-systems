@@ -5,17 +5,18 @@ public import BoundedSystem.SpectralSymmetry
 public import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
-This module derives algebraic quantum field theory on `k`-ary local nets and on `BoundedSystem`:
+This module derives algebraic quantum field theory on projection-localized subalgebras and on
+`BoundedSystem`:
 
-- Local unitary and Heisenberg dynamics preserving `localizedSubalgebra P hP` and
-  `(kAryNet ht m).region I`, commuting across disjoint regions, with strict non-additivity of
-  single-cell subalgebras when `k ≥ 2` and `m ≥ 1`.
-- Two-point Schwinger–Dyson equations, loop vanishing for `Dir`-vanishing states, and Pauli–Jordan
-  vanishing of `B.causalDirPropagator` between mutually uncoupled regions.
-- Locality of `B.signAut`, covariance of `B.ctAut` on `kAryNet`, and Furry vanishing of odd
-  correlators in `signAut`-invariant states.
-- 2-point susceptibility on `kAryChain k t m`: diverging as `(k ^ m + 1) / 2 → +∞` at `z = 1` and
-  converging to `(1 - ‖z‖ ^ 2)⁻¹` for `‖z‖ < 1` (`k ≥ 2`), contrasted with finite critical
+- Local unitary and Heisenberg dynamics preserving `localizedSubalgebra P hP` and commuting across
+  orthogonal projections (`P * Q = 0`).
+- Two-point Schwinger–Dyson equations, loop vanishing for states annihilating positive powers, and
+  Pauli–Jordan vanishing of `causalPropagator Φ c N z` between mutually uncoupled projections.
+- Furry vanishing of odd correlators in automorphism-invariant states, witnessed on `BoundedSystem`
+  by a nonzero `signAut`-odd directed mode (`exists_odd_aut_furry_witness`).
+- 2-point susceptibility on `nilpotentChain V n` in equal-weight states: diverging as
+  `(k ^ m + 1) / 2 → +∞` at `z = 1` and converging to `(1 - ‖z‖ ^ 2)⁻¹` for `‖z‖ < 1` (`k ≥ 2`) on
+  `BoundedSystem` (`exists_continuum_susceptibility`), contrasted with finite critical
   susceptibility bounds for directed modes with positive branching rate.
 -/
 
@@ -82,13 +83,6 @@ theorem unitaryEvol_mem_localizedSubalgebra {P H : A} (hP : IsProjection P)
       rw [smul_mul_assoc, hrpow n, smul_smul]
     exact hR.unique hS
 
-/-- Unitary evolution generated inside `(kAryNet ht m).region I` stays inside
-`(kAryNet ht m).region I`. -/
-theorem unitaryEvol_mem_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ) (I : Finset ℕ)
-    {H : A} (hH : H ∈ (kAryNet ht m).region I) (s : ℝ) :
-    unitaryEvol H s ∈ (kAryNet ht m).region I :=
-  unitaryEvol_mem_localizedSubalgebra (isProjection_kAryRegionProj ht m I) hH s
-
 /-- Local Heisenberg evolution generated inside `localizedSubalgebra P hP` leaves the subalgebra
 invariant. -/
 theorem heisenbergEvol_mem_localizedSubalgebra {P H X : A} (hP : IsProjection P)
@@ -99,35 +93,30 @@ theorem heisenbergEvol_mem_localizedSubalgebra {P H X : A} (hP : IsProjection P)
   exact mul_mem (mul_mem (unitaryEvol_mem_localizedSubalgebra hP hH t) hX)
     (unitaryEvol_mem_localizedSubalgebra hP hH (-t))
 
-/-- Local Heisenberg evolution generated inside `(kAryNet ht m).region I` leaves the local algebra
-invariant. -/
-theorem heisenbergEvol_mem_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    (I : Finset ℕ) {H X : A} (hH_sa : IsSelfAdjoint H) (hH : H ∈ (kAryNet ht m).region I)
-    (hX : X ∈ (kAryNet ht m).region I) (s : ℝ) :
-    heisenbergEvol H hH_sa s X ∈ (kAryNet ht m).region I :=
-  heisenbergEvol_mem_localizedSubalgebra (isProjection_kAryRegionProj ht m I) hH_sa hH hX s
-
-/-- Unitary propagators generated inside disjoint `k`-ary regions commute at all times. -/
-theorem commute_unitaryEvol_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H₁ H₂ : A} (hH₁ : H₁ ∈ (kAryNet ht m).region I) (hH₂ : H₂ ∈ (kAryNet ht m).region J)
+/-- Unitary propagators generated inside orthogonal localized subalgebras (`P * Q = 0`) commute at
+all times. -/
+theorem commute_unitaryEvol_of_orthogonal_proj {P Q H₁ H₂ : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hH₁ : H₁ ∈ localizedSubalgebra P hP) (hH₂ : H₂ ∈ localizedSubalgebra Q hQ)
     (t₁ t₂ : ℝ) :
     Commute (unitaryEvol H₁ t₁) (unitaryEvol H₂ t₂) :=
-  (kAryNet_isEinsteinLocal ht m hdisj (unitaryEvol_mem_kAryNet ht m I hH₁ t₁)
-    (unitaryEvol H₂ t₂) (unitaryEvol_mem_kAryNet ht m J hH₂ t₂)).symm
+  (localizedSubalgebra_subset_algComplement hP hQ horth
+    (unitaryEvol_mem_localizedSubalgebra hP hH₁ t₁) (unitaryEvol H₂ t₂)
+    (unitaryEvol_mem_localizedSubalgebra hQ hH₂ t₂)).symm
 
-/-- Heisenberg evolutions generated inside disjoint `k`-ary regions commute as `*-automorphisms`. -/
-theorem heisenbergEvol_comm_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I J : Finset ℕ} (hdisj : Disjoint I J)
-    {H₁ H₂ : A} (hH₁_sa : IsSelfAdjoint H₁) (hH₂_sa : IsSelfAdjoint H₂)
-    (hH₁ : H₁ ∈ (kAryNet ht m).region I) (hH₂ : H₂ ∈ (kAryNet ht m).region J)
+/-- Heisenberg evolutions generated inside orthogonal localized subalgebras (`P * Q = 0`) commute as
+`*-automorphisms`. -/
+theorem heisenbergEvol_comm_of_orthogonal_proj {P Q H₁ H₂ : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hH₁_sa : IsSelfAdjoint H₁) (hH₂_sa : IsSelfAdjoint H₂)
+    (hH₁ : H₁ ∈ localizedSubalgebra P hP) (hH₂ : H₂ ∈ localizedSubalgebra Q hQ)
     (t₁ t₂ : ℝ) (X : A) :
     heisenbergEvol H₁ hH₁_sa t₁ (heisenbergEvol H₂ hH₂_sa t₂ X) =
       heisenbergEvol H₂ hH₂_sa t₂ (heisenbergEvol H₁ hH₁_sa t₁ X) := by
   have hc1 : Commute (unitaryEvol H₁ t₁) (unitaryEvol H₂ t₂) :=
-    commute_unitaryEvol_of_disjoint_kAryNet ht m hdisj hH₁ hH₂ t₁ t₂
+    commute_unitaryEvol_of_orthogonal_proj hP hQ horth hH₁ hH₂ t₁ t₂
   have hc2 : Commute (unitaryEvol H₁ (-t₁)) (unitaryEvol H₂ (-t₂)) :=
-    commute_unitaryEvol_of_disjoint_kAryNet ht m hdisj hH₁ hH₂ (-t₁) (-t₂)
+    commute_unitaryEvol_of_orthogonal_proj hP hQ horth hH₁ hH₂ (-t₁) (-t₂)
   rw [heisenbergEvol_apply, heisenbergEvol_apply, heisenbergEvol_apply, heisenbergEvol_apply]
   calc
     unitaryEvol H₁ t₁ * (unitaryEvol H₂ t₂ * X * unitaryEvol H₂ (-t₂)) * unitaryEvol H₁ (-t₁)
@@ -138,58 +127,41 @@ theorem heisenbergEvol_comm_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : 
     _ = unitaryEvol H₂ t₂ * (unitaryEvol H₁ t₁ * X * unitaryEvol H₁ (-t₁)) *
           unitaryEvol H₂ (-t₂) := by simp only [mul_assoc]
 
-/-- For `k ≥ 2` and `m ≥ 1`, the algebra generated by all single-cell local subalgebras
-`(kAryNet ht m).region {i}` is strictly smaller than `A`. -/
-theorem iSup_singleton_kAryNet_ne_top [Nontrivial A] {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) {m : ℕ} (hm : 1 ≤ m) :
-    (⨆ i ∈ Finset.range (k ^ m), (kAryNet ht m).region {i}) ≠ ⊤ := by
-  let C : StarSubalgebra ℂ A :=
-    { carrier := { x : A | ∀ j < k ^ m, Commute (kAryProj k t m j) x }
-      mul_mem' := fun hx hy j hj ↦ (hx j hj).mul_right (hy j hj)
-      one_mem' := fun _ _ ↦ Commute.one_right _
-      add_mem' := fun hx hy j hj ↦ (hx j hj).add_right (hy j hj)
-      zero_mem' := fun _ _ ↦ Commute.zero_right _
-      algebraMap_mem' := fun c j _ ↦ (Algebra.commutes c (kAryProj k t m j)).symm
-      star_mem' := fun hx j hj ↦ by
-        have h := congrArg star (hx j hj).eq
-        rw [star_mul, star_mul, (isProjection_kAryProj ht m j hj).2.star_eq] at h
-        exact h.symm }
-  have hle : (⨆ i ∈ Finset.range (k ^ m), (kAryNet ht m).region {i}) ≤ C := by
-    refine iSup₂_le fun i hi x hx j hj ↦ ?_
-    have hi' : i < k ^ m := Finset.mem_range.mp hi
-    by_cases hij : i = j
-    · subst hij
-      have hcomm := commute_of_mem_localizedSubalgebra (isProjection_kAryRegionProj ht m {i}) hx
-      rwa [kAryRegionProj_singleton t hi'] at hcomm
-    · have hdisj : Disjoint ({j} : Finset ℕ) {i} := Finset.disjoint_singleton.mpr (Ne.symm hij)
-      exact (kAryNet_isEinsteinLocal ht m hdisj (kAryProj_mem_kAryNet ht hj) x hx).symm
-  intro htop
-  have hc_mem : kAryChain k t m ∈ C := hle (by rw [htop]; trivial)
-  have hfix : kAryPinch k t m (kAryChain k t m) = kAryChain k t m :=
-    (kAryPinch_eq_self_iff_commute ht m (kAryChain k t m)).mpr hc_mem
-  rw [kAryPinch_kAryChain ht] at hfix
-  have hkm : 1 < k ^ m := by
-    have h2 : 2 ≤ k ^ m := by
-      calc
-        2 ≤ k := hk2
-        _ = k ^ 1 := (pow_one k).symm
-        _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
-    omega
-  have hnorm : ‖kAryChain k t m‖ = 1 := by
-    simpa [pow_one] using norm_kAryChain_pow ht hkm
-  rw [← hfix, norm_zero] at hnorm
-  norm_num at hnorm
+/-- Vanishing of the backward propagator between projections uncoupled in reverse. -/
+theorem proj_mul_bwdPropagator_eq_zero_of_uncoupled (Φ : A ≃⋆ₐ[ℂ] A) {P Q c : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (hΦ : Φ c = star c)
+    {N : ℕ} (hnc : ∀ r < N, Q * c ^ r * P = 0) (z : ℂ) :
+    P * bwdPropagator Φ c N z * Q = 0 := by
+  have hst : bwdPropagator Φ c N z = star (dirPropagator c N (star z)) := by
+    have h := star_dirPropagator_of_aut_eq_star hΦ N (star z)
+    rw [star_star] at h
+    exact h.symm
+  have h0 := proj_mul_dirPropagator_eq_zero_of_uncoupled hnc (star z)
+  have hstar := congrArg star h0
+  rw [star_mul, star_mul, hP.2.star_eq, hQ.2.star_eq, star_zero, ← mul_assoc] at hstar
+  rwa [hst]
 
-/-- Vanishing of the forward `k`-ary chain propagator between regions uncoupled at every step. -/
-theorem kAryRegionProj_mul_nilpotentPropagator_eq_zero_of_not_coupled (k : ℕ) (t : ℕ → A) (m : ℕ)
-    {I J : Finset ℕ} (hnc : ∀ r : ℕ, ¬ kAryCausallyCoupled k t m r I J) (N : ℕ) (z : ℂ) :
-    kAryRegionProj k t m I * nilpotentPropagator (z • kAryChain k t m) N *
-      kAryRegionProj k t m J = 0 := by
-  rw [nilpotentPropagator, Finset.mul_sum, Finset.sum_mul]
-  refine Finset.sum_eq_zero fun r _ ↦ ?_
-  have h0 : kAryRegionProj k t m I * kAryChain k t m ^ r * kAryRegionProj k t m J = 0 :=
-    not_not.mp (hnc r)
-  rw [smul_pow, mul_smul_comm, smul_mul_assoc, h0, smul_zero]
+/-- Pauli–Jordan causal propagator vanishing between mutually uncoupled projections. -/
+theorem proj_mul_causalPropagator_eq_zero_of_mutually_uncoupled (Φ : A ≃⋆ₐ[ℂ] A) {P Q c : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (hΦ : Φ c = star c)
+    {N : ℕ} (hPQ : ∀ r < N, P * c ^ r * Q = 0) (hQP : ∀ r < N, Q * c ^ r * P = 0) (z : ℂ) :
+    P * causalPropagator Φ c N z * Q = 0 := by
+  rw [causalPropagator, mul_sub, sub_mul,
+    proj_mul_dirPropagator_eq_zero_of_uncoupled hPQ z,
+    proj_mul_bwdPropagator_eq_zero_of_uncoupled Φ hP hQ hΦ hQP z, sub_self]
+
+/-- Pauli–Jordan vanishing for arbitrary corner observables supported on mutually uncoupled
+projections. -/
+theorem corner_mul_causalPropagator_eq_zero_of_mutually_uncoupled (Φ : A ≃⋆ₐ[ℂ] A) {P Q c : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (hΦ : Φ c = star c)
+    {N : ℕ} (hPQ : ∀ r < N, P * c ^ r * Q = 0) (hQP : ∀ r < N, Q * c ^ r * P = 0)
+    (z : ℂ) (x y : A) :
+    (P * x * P) * causalPropagator Φ c N z * (Q * y * Q) = 0 := by
+  have h0 := proj_mul_causalPropagator_eq_zero_of_mutually_uncoupled Φ hP hQ hΦ hPQ hQP z
+  calc
+    (P * x * P) * causalPropagator Φ c N z * (Q * y * Q)
+      = (P * x) * (P * causalPropagator Φ c N z * Q) * (y * Q) := by simp only [mul_assoc]
+    _ = 0 := by rw [h0, mul_zero, zero_mul]
 
 end GeneralLocalAlgebraicDynamics
 
@@ -236,6 +208,19 @@ theorem twoPointFwd_schwinger_dyson_right (ω : A →ₚ[ℂ] ℂ) {f : A} {N : 
   simp only [mul_assoc]
 
 omit [StarOrderedRing A] in
+/-- If `ω` annihilates every positive power `c ^ r` (`1 ≤ r`), then `ω (dirPropagator c N z) = 1`
+for every `N ≥ 1`. -/
+theorem posMap_dirPropagator_eq_one_of_vanish {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {c : A}
+    (hoff : ∀ r : ℕ, 1 ≤ r → ω (c ^ r) = 0) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
+    ω (dirPropagator c N z) = 1 := by
+  rw [dirPropagator_eq_sum, map_sum, Finset.sum_eq_single 0]
+  · rw [pow_zero, pow_zero, one_smul, h1]
+  · intro r _ hr0
+    rw [map_smul, hoff r (Nat.pos_of_ne_zero hr0), smul_zero]
+  · intro hnot
+    exact absurd (Finset.mem_range.mpr (by omega)) hnot
+
+omit [StarOrderedRing A] in
 /-- Odd-power vanishing for any observable odd under a `ω`-preserving `*-algebra` automorphism. -/
 theorem posMap_odd_pow_of_aut_odd {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
     (hinv : ∀ x : A, ω (Φ x) = ω x) {x : A} (hx : Φ x = -x) (m : ℕ) :
@@ -255,327 +240,175 @@ theorem posMap_three_point_eq_zero_of_aut_odd {ω : A →ₚ[ℂ] ℂ} {Φ : A �
   simp only [neg_mul, mul_neg, neg_neg]
 
 omit [PartialOrder A] [StarOrderedRing A] in
-private theorem star_kAryChain_pow_mul_self {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m r : ℕ) (hr : 1 ≤ r) (hrm : r < k ^ m) :
-    star (kAryChain k t m ^ r) * kAryChain k t m ^ r =
-      ∑ i ∈ Finset.range (k ^ m - r), kAryProj k t m (i + r) := by
-  rw [kAryChain_pow ht m r hr hrm, star_sum, Finset.sum_mul]
+private theorem star_nilpotentChain_pow_mul_self {V : ℕ → A} {n : ℕ}
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    {r : ℕ} (hr : 1 ≤ r) (hrn : r < n) :
+    star (nilpotentChain V n ^ r) * nilpotentChain V n ^ r =
+      ∑ i ∈ Finset.range (n - r), V (i + r) * star (V (i + r)) := by
+  rw [nilpotentChain_pow h1 h2 hr hrn, star_sum, Finset.sum_mul]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
-  have hi_lt : i < k ^ m - r := Finset.mem_range.mp hi
+  have hi_lt : i < n - r := Finset.mem_range.mp hi
   rw [star_mul, star_star, Finset.mul_sum, Finset.sum_eq_single i]
   · calc
-      kAryIsom k t m (i + r) * star (kAryIsom k t m i) *
-          (kAryIsom k t m i * star (kAryIsom k t m (i + r)))
-        = kAryIsom k t m (i + r) * (star (kAryIsom k t m i) * kAryIsom k t m i) *
-            star (kAryIsom k t m (i + r)) := by simp only [mul_assoc]
-      _ = kAryProj k t m (i + r) := by rw [kAryIsom_star_mul ht m i (by omega), mul_one, kAryProj]
+      V (i + r) * star (V i) * (V i * star (V (i + r)))
+        = V (i + r) * (star (V i) * V i) * star (V (i + r)) := by simp only [mul_assoc]
+      _ = V (i + r) * star (V (i + r)) := by rw [h1 i (by omega), mul_one]
   · intro j hj hne
-    have hj_lt : j < k ^ m - r := Finset.mem_range.mp hj
+    have hj_lt : j < n - r := Finset.mem_range.mp hj
     calc
-      kAryIsom k t m (i + r) * star (kAryIsom k t m i) *
-          (kAryIsom k t m j * star (kAryIsom k t m (j + r)))
-        = kAryIsom k t m (i + r) * (star (kAryIsom k t m i) * kAryIsom k t m j) *
-            star (kAryIsom k t m (j + r)) := by simp only [mul_assoc]
-      _ = 0 := by
-            rw [kAryIsom_star_mul_of_ne ht m i j (by omega) (by omega) hne.symm,
-              mul_zero, zero_mul]
+      V (i + r) * star (V i) * (V j * star (V (j + r)))
+        = V (i + r) * (star (V i) * V j) * star (V (j + r)) := by simp only [mul_assoc]
+      _ = 0 := by rw [h2 i (by omega) j (by omega) hne.symm, mul_zero, zero_mul]
   · intro hnot
     exact absurd hi hnot
 
 omit [StarOrderedRing A] in
-private theorem kFold_star_kAryChain_pow_mul_of_lt {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {m r₁ r₂ : ℕ} (hlt : r₁ < r₂) (hr₂ : r₂ < k ^ m) :
-    ω (star (kAryChain k t m ^ r₁) * kAryChain k t m ^ r₂) = 0 := by
+private theorem posMap_star_nilpotentChain_pow_mul_of_lt {V : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    (hoff : ∀ i < n, ∀ j < n, i ≠ j → ω (V i * star (V j)) = 0)
+    {r₁ r₂ : ℕ} (hlt : r₁ < r₂) (hr₂ : r₂ < n) :
+    ω (star (nilpotentChain V n ^ r₁) * nilpotentChain V n ^ r₂) = 0 := by
   cases r₁ with
   | zero =>
-    rw [pow_zero, star_one, one_mul, kAryChain_pow ht m r₂ (by omega) hr₂, map_sum]
+    rw [pow_zero, star_one, one_mul, nilpotentChain_pow h1 h2 (by omega) hr₂, map_sum]
     refine Finset.sum_eq_zero fun i hi ↦ ?_
     have hi' := Finset.mem_range.mp hi
-    rw [kFold_kAryUnit ht h1 hω m i (i + r₂) (by omega) (by omega), ite_eq_right (by omega)]
+    exact hoff i (by omega) (i + r₂) (by omega) (by omega)
   | succ r₁ =>
-    have hp1 := kAryChain_pow ht m (r₁ + 1) (Nat.succ_pos r₁) (by omega)
-    have hp2 := kAryChain_pow ht m r₂ (by omega) hr₂
+    have hp1 := nilpotentChain_pow h1 h2 (Nat.succ_pos r₁) (by omega)
+    have hp2 := nilpotentChain_pow h1 h2 (by omega) hr₂
     rw [hp1, hp2, star_sum, Finset.sum_mul, map_sum]
     refine Finset.sum_eq_zero fun i hi ↦ ?_
-    have hi_lt : i < k ^ m - (r₁ + 1) := Finset.mem_range.mp hi
+    have hi_lt : i < n - (r₁ + 1) := Finset.mem_range.mp hi
     rw [star_mul, star_star, Finset.mul_sum, map_sum]
     refine Finset.sum_eq_zero fun j hj ↦ ?_
-    have hj_lt : j < k ^ m - r₂ := Finset.mem_range.mp hj
+    have hj_lt : j < n - r₂ := Finset.mem_range.mp hj
     by_cases hij : i = j
     · subst hij
       have hterm :
-          kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m i) *
-              (kAryIsom k t m i * star (kAryIsom k t m (i + r₂))) =
-            kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m (i + r₂)) := by
+          V (i + (r₁ + 1)) * star (V i) * (V i * star (V (i + r₂))) =
+            V (i + (r₁ + 1)) * star (V (i + r₂)) := by
         calc
-          kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m i) *
-              (kAryIsom k t m i * star (kAryIsom k t m (i + r₂)))
-            = kAryIsom k t m (i + (r₁ + 1)) * (star (kAryIsom k t m i) * kAryIsom k t m i) *
-                star (kAryIsom k t m (i + r₂)) := by simp only [mul_assoc]
-          _ = kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m (i + r₂)) := by
-                rw [kAryIsom_star_mul ht m i (by omega), mul_one]
-      rw [hterm, kFold_kAryUnit ht h1 hω m (i + (r₁ + 1)) (i + r₂) (by omega) (by omega),
-        ite_eq_right (by omega)]
-    · have h0 :
-          kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m i) *
-              (kAryIsom k t m j * star (kAryIsom k t m (j + r₂))) = 0 := by
+          V (i + (r₁ + 1)) * star (V i) * (V i * star (V (i + r₂)))
+            = V (i + (r₁ + 1)) * (star (V i) * V i) * star (V (i + r₂)) := by
+                simp only [mul_assoc]
+          _ = V (i + (r₁ + 1)) * star (V (i + r₂)) := by rw [h1 i (by omega), mul_one]
+      rw [hterm]
+      exact hoff (i + (r₁ + 1)) (by omega) (i + r₂) (by omega) (by omega)
+    · have h0 : V (i + (r₁ + 1)) * star (V i) * (V j * star (V (j + r₂))) = 0 := by
         calc
-          kAryIsom k t m (i + (r₁ + 1)) * star (kAryIsom k t m i) *
-              (kAryIsom k t m j * star (kAryIsom k t m (j + r₂)))
-            = kAryIsom k t m (i + (r₁ + 1)) * (star (kAryIsom k t m i) * kAryIsom k t m j) *
-                star (kAryIsom k t m (j + r₂)) := by simp only [mul_assoc]
-          _ = 0 := by
-                rw [kAryIsom_star_mul_of_ne ht m i j (by omega) (by omega) hij,
-                  mul_zero, zero_mul]
+          V (i + (r₁ + 1)) * star (V i) * (V j * star (V (j + r₂)))
+            = V (i + (r₁ + 1)) * (star (V i) * V j) * star (V (j + r₂)) := by
+                simp only [mul_assoc]
+          _ = 0 := by rw [h2 i (by omega) j (by omega) hij, mul_zero, zero_mul]
       rw [h0, map_zero]
 
-private theorem kFold_star_kAryChain_pow_mul_of_ne {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {m r₁ r₂ : ℕ} (hr₁ : r₁ < k ^ m) (hr₂ : r₂ < k ^ m) (hne : r₁ ≠ r₂) :
-    ω (star (kAryChain k t m ^ r₁) * kAryChain k t m ^ r₂) = 0 := by
+private theorem posMap_star_nilpotentChain_pow_mul_of_ne {V : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    (hoff : ∀ i < n, ∀ j < n, i ≠ j → ω (V i * star (V j)) = 0)
+    {r₁ r₂ : ℕ} (hr₁ : r₁ < n) (hr₂ : r₂ < n) (hne : r₁ ≠ r₂) :
+    ω (star (nilpotentChain V n ^ r₁) * nilpotentChain V n ^ r₂) = 0 := by
   rcases lt_or_gt_of_ne hne with hlt | hgt
-  · exact kFold_star_kAryChain_pow_mul_of_lt ht h1 hω hlt hr₂
-  · have h := kFold_star_kAryChain_pow_mul_of_lt ht h1 hω hgt hr₁
-    have hst : star (star (kAryChain k t m ^ r₂) * kAryChain k t m ^ r₁) =
-        star (kAryChain k t m ^ r₁) * kAryChain k t m ^ r₂ := by
+  · exact posMap_star_nilpotentChain_pow_mul_of_lt h1 h2 hoff hlt hr₂
+  · have h := posMap_star_nilpotentChain_pow_mul_of_lt h1 h2 hoff hgt hr₁
+    have hst : star (star (nilpotentChain V n ^ r₂) * nilpotentChain V n ^ r₁) =
+        star (nilpotentChain V n ^ r₁) * nilpotentChain V n ^ r₂ := by
       rw [star_mul, star_star]
     rw [← hst, posMap_star, h, star_zero]
 
 omit [StarOrderedRing A] in
-private theorem kFold_star_kAryChain_pow_mul_self {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    {m r : ℕ} (hr : r < k ^ m) :
-    ω (star (kAryChain k t m ^ r) * kAryChain k t m ^ r) =
-      (((1 - (r : ℝ) / ((k : ℝ) ^ m)) : ℝ) : ℂ) := by
+private theorem posMap_star_nilpotentChain_pow_mul_self {V : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (hn : 1 ≤ n) (hω1 : ω 1 = 1)
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    (hdiag : ∀ i < n, (n : ℂ) * ω (V i * star (V i)) = 1)
+    {r : ℕ} (hr : r < n) :
+    ω (star (nilpotentChain V n ^ r) * nilpotentChain V n ^ r) =
+      (((1 - (r : ℝ) / (n : ℝ)) : ℝ) : ℂ) := by
   cases r with
   | zero =>
-    simp [h1]
+    simp [hω1]
   | succ r =>
-    rw [star_kAryChain_pow_mul_self ht m (r + 1) (Nat.succ_pos r) hr, map_sum]
-    have hterm : ∀ i ∈ Finset.range (k ^ m - (r + 1)),
-        ω (kAryProj k t m (i + (r + 1))) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦
-      kFold_kAryProj ht h1 hω m (i + (r + 1)) (by have := Finset.mem_range.mp hi; omega)
+    have hnC : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+    have hnR : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+    rw [star_nilpotentChain_pow_mul_self h1 h2 (Nat.succ_pos r) hr, map_sum]
+    have hterm : ∀ i ∈ Finset.range (n - (r + 1)),
+        ω (V (i + (r + 1)) * star (V (i + (r + 1)))) = (n : ℂ)⁻¹ := by
+      intro i hi
+      have hi' : i + (r + 1) < n := by have := Finset.mem_range.mp hi; omega
+      have h := congrArg ((n : ℂ)⁻¹ * ·) (hdiag (i + (r + 1)) hi')
+      rwa [← mul_assoc, inv_mul_cancel₀ hnC, one_mul, mul_one] at h
     rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-    have hnt : Nontrivial A := ⟨⟨1, 0, fun h10 ↦ by
-      have h0 : ω 1 = 0 := by rw [h10, map_zero]
-      rw [h1] at h0
-      exact one_ne_zero h0⟩⟩
-    have hkm_ne : ((k : ℝ) ^ m) ≠ 0 :=
-      pow_ne_zero m (Nat.cast_ne_zero.mpr (by have := ht.one_le; omega))
-    have hsub : ((k ^ m - (r + 1) : ℕ) : ℝ) = (k : ℝ) ^ m - ((r + 1 : ℕ) : ℝ) := by
+    have hsub : ((n - (r + 1) : ℕ) : ℝ) = (n : ℝ) - ((r + 1 : ℕ) : ℝ) := by
       rw [Nat.cast_sub (le_of_lt hr)]
-      push_cast
-      rfl
-    have hreal : ((k ^ m - (r + 1) : ℕ) : ℝ) * ((k : ℝ) ^ m)⁻¹ =
-        1 - ((r + 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) := by
-      rw [hsub, sub_mul, mul_inv_cancel₀ hkm_ne, div_eq_mul_inv]
+    have hreal : ((n - (r + 1) : ℕ) : ℝ) * (n : ℝ)⁻¹ = 1 - ((r + 1 : ℕ) : ℝ) / (n : ℝ) := by
+      rw [hsub, sub_mul, mul_inv_cancel₀ hnR, div_eq_mul_inv]
     rw [← hreal]
     push_cast
     rfl
 
-/-- Level-`m` 2-point susceptibility of the `k`-ary directed chain propagator in a normalized
-`k`-fold invariant state `ω`. -/
-theorem kAryChain_propagator_susceptibility {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    (m : ℕ) (z : ℂ) :
-    (ω (star (nilpotentPropagator (z • kAryChain k t m) (k ^ m)) *
-      nilpotentPropagator (z • kAryChain k t m) (k ^ m))).re =
-      ∑ r ∈ Finset.range (k ^ m), (1 - (r : ℝ) / ((k : ℝ) ^ m)) * (‖z‖ ^ 2) ^ r := by
-  have hprop : nilpotentPropagator (z • kAryChain k t m) (k ^ m) =
-      ∑ r ∈ Finset.range (k ^ m), z ^ r • kAryChain k t m ^ r := by
-    simp [nilpotentPropagator, smul_pow]
+/-- 2-point susceptibility of the `n`-step nilpotent shift-chain propagator in an equal-weight state
+`ω`. -/
+theorem nilpotentChain_propagator_susceptibility {V : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (hn : 1 ≤ n) (hω1 : ω 1 = 1)
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    (hdiag : ∀ i < n, (n : ℂ) * ω (V i * star (V i)) = 1)
+    (hoff : ∀ i < n, ∀ j < n, i ≠ j → ω (V i * star (V j)) = 0)
+    (z : ℂ) :
+    (ω (star (dirPropagator (nilpotentChain V n) n z) *
+      dirPropagator (nilpotentChain V n) n z)).re =
+      ∑ r ∈ Finset.range n, (1 - (r : ℝ) / (n : ℝ)) * (‖z‖ ^ 2) ^ r := by
+  have hprop : dirPropagator (nilpotentChain V n) n z =
+      ∑ r ∈ Finset.range n, z ^ r • nilpotentChain V n ^ r :=
+    dirPropagator_eq_sum (nilpotentChain V n) n z
   rw [hprop, star_sum, Finset.sum_mul, map_sum, Complex.re_sum]
   refine Finset.sum_congr rfl fun r hr ↦ ?_
-  have hr_lt : r < k ^ m := Finset.mem_range.mp hr
+  have hr_lt : r < n := Finset.mem_range.mp hr
   rw [Finset.mul_sum, map_sum, Finset.sum_eq_single r]
   · rw [star_smul, smul_mul_smul_comm, map_smul, smul_eq_mul,
-      kFold_star_kAryChain_pow_mul_self ht h1 hω hr_lt]
+      posMap_star_nilpotentChain_pow_mul_self hn hω1 h1 h2 hdiag hr_lt]
     have hzz : star (z ^ r) * z ^ r = (((‖z‖ ^ 2) ^ r : ℝ) : ℂ) := by
       rw [star_pow, ← mul_pow, Complex.star_def, Complex.conj_mul']
       push_cast
       rfl
     rw [hzz, ← Complex.ofReal_mul, Complex.ofReal_re, mul_comm]
-  · intro n hn hne
-    have hn_lt : n < k ^ m := Finset.mem_range.mp hn
+  · intro m hm hne
+    have hm_lt : m < n := Finset.mem_range.mp hm
     rw [star_smul, smul_mul_smul_comm, map_smul,
-      kFold_star_kAryChain_pow_mul_of_ne ht h1 hω hr_lt hn_lt hne.symm, smul_zero]
+      posMap_star_nilpotentChain_pow_mul_of_ne h1 h2 hoff hr_lt hm_lt hne.symm, smul_zero]
   · intro hnot
     exact absurd hr hnot
 
-/-- At critical coupling `z = 1`, the level-`m` `k`-ary chain propagator susceptibility equals
-`((k : ℝ) ^ m + 1) / 2`. -/
-theorem kAryChain_propagator_susceptibility_at_one {k : ℕ} {t : ℕ → A} {ω : A →ₚ[ℂ] ℂ}
-    (ht : IsCuntzTuple k t) (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x)
-    (m : ℕ) :
-    (ω (star (nilpotentPropagator ((1 : ℂ) • kAryChain k t m) (k ^ m)) *
-      nilpotentPropagator ((1 : ℂ) • kAryChain k t m) (k ^ m))).re =
-      ((k : ℝ) ^ m + 1) / 2 := by
-  have hnt : Nontrivial A := ⟨⟨1, 0, fun h10 ↦ by
-    have h0 : ω 1 = 0 := by rw [h10, map_zero]
-    rw [h1] at h0
-    exact one_ne_zero h0⟩⟩
-  have hk_pos : 0 < k := ht.one_le
-  rw [kAryChain_propagator_susceptibility ht h1 hω m 1]
+/-- At critical coupling `z = 1`, the `n`-step nilpotent shift-chain susceptibility equals
+`((n : ℝ) + 1) / 2`. -/
+theorem nilpotentChain_propagator_susceptibility_at_one {V : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+    (hn : 1 ≤ n) (hω1 : ω 1 = 1)
+    (h1 : ∀ i < n, star (V i) * V i = 1)
+    (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
+    (hdiag : ∀ i < n, (n : ℂ) * ω (V i * star (V i)) = 1)
+    (hoff : ∀ i < n, ∀ j < n, i ≠ j → ω (V i * star (V j)) = 0) :
+    (ω (star (dirPropagator (nilpotentChain V n) n 1) *
+      dirPropagator (nilpotentChain V n) n 1)).re = ((n : ℝ) + 1) / 2 := by
+  rw [nilpotentChain_propagator_susceptibility hn hω1 h1 h2 hdiag hoff 1]
   simp only [norm_one, one_pow, mul_one, Finset.sum_sub_distrib, Finset.sum_const,
     Finset.card_range, nsmul_eq_mul, mul_one, ← Finset.sum_div]
-  have hsum : (∑ r ∈ Finset.range (k ^ m), (r : ℝ)) =
-      ((k : ℝ) ^ m) * (((k : ℝ) ^ m) - 1) / 2 := by
-    have hnat : 2 * ∑ r ∈ Finset.range (k ^ m), r = k ^ m * (k ^ m - 1) := by
-      simpa [mul_comm] using Finset.sum_range_id_mul_two (k ^ m)
-    have hcast : (2 : ℝ) * ∑ r ∈ Finset.range (k ^ m), (r : ℝ) =
-        ((k : ℝ) ^ m) * (((k : ℝ) ^ m) - 1) := by
-      have h1' : ((2 * ∑ r ∈ Finset.range (k ^ m), r : ℕ) : ℝ) =
-          ((k ^ m * (k ^ m - 1) : ℕ) : ℝ) := congrArg Nat.cast hnat
-      have hle : 1 ≤ k ^ m := Nat.one_le_pow m k hk_pos
-      rw [Nat.cast_mul, Nat.cast_sum, Nat.cast_mul, Nat.cast_sub hle] at h1'
+  have hsum : (∑ r ∈ Finset.range n, (r : ℝ)) = (n : ℝ) * ((n : ℝ) - 1) / 2 := by
+    have hnat : 2 * ∑ r ∈ Finset.range n, r = n * (n - 1) := by
+      simpa [mul_comm] using Finset.sum_range_id_mul_two n
+    have hcast : (2 : ℝ) * ∑ r ∈ Finset.range n, (r : ℝ) = (n : ℝ) * ((n : ℝ) - 1) := by
+      have h1' : ((2 * ∑ r ∈ Finset.range n, r : ℕ) : ℝ) = ((n * (n - 1) : ℕ) : ℝ) :=
+        congrArg Nat.cast hnat
+      rw [Nat.cast_mul, Nat.cast_sum, Nat.cast_mul, Nat.cast_sub hn] at h1'
       simpa using h1'
     linarith
-  have hkm_ne : (k : ℝ) ^ m ≠ 0 := pow_ne_zero m (Nat.cast_ne_zero.mpr hk_pos.ne')
+  have hnR : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   rw [hsum]
-  push_cast
-  field_simp [hkm_ne]
+  field_simp [hnR]
   ring
-
-/-- For `k ≥ 2`, the critical `k`-ary chain propagator susceptibility diverges to `+∞` as `m → ∞`.
--/
-theorem kAryChain_propagator_critical_tendsto_atTop {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    {ω : A →ₚ[ℂ] ℂ} (ht : IsCuntzTuple k t) (h1 : ω 1 = 1)
-    (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x) :
-    Tendsto
-      (fun m : ℕ ↦
-        (ω (star (nilpotentPropagator ((1 : ℂ) • kAryChain k t m) (k ^ m)) *
-          nilpotentPropagator ((1 : ℂ) • kAryChain k t m) (k ^ m))).re)
-      atTop atTop := by
-  simp_rw [kAryChain_propagator_susceptibility_at_one ht h1 hω]
-  refine tendsto_atTop_mono (fun m : ℕ ↦ ?_)
-    (tendsto_natCast_atTop_atTop.atTop_div_const (by norm_num : (0 : ℝ) < 2))
-  have hnat : m ≤ k ^ m := (Nat.lt_two_pow_self.le).trans (Nat.pow_le_pow_left hk2 m)
-  have hlt : (m : ℝ) ≤ (k : ℝ) ^ m := by exact_mod_cast hnat
-  linarith
-
-/-- For `k ≥ 2` and `‖z‖ < 1`, the `k`-ary chain propagator susceptibility converges to
-`(1 - ‖z‖ ^ 2)⁻¹` as `m → ∞`. -/
-theorem kAryChain_propagator_susceptibility_tendsto {k : ℕ} (hk2 : 2 ≤ k) {t : ℕ → A}
-    {ω : A →ₚ[ℂ] ℂ} (ht : IsCuntzTuple k t) (h1 : ω 1 = 1)
-    (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x) {z : ℂ} (hz : ‖z‖ < 1) :
-    Tendsto
-      (fun m : ℕ ↦
-        (ω (star (nilpotentPropagator (z • kAryChain k t m) (k ^ m)) *
-          nilpotentPropagator (z • kAryChain k t m) (k ^ m))).re)
-      atTop (nhds ((1 - ‖z‖ ^ 2)⁻¹)) := by
-  have hk_gt1 : (1 : ℝ) < (k : ℝ) := by exact_mod_cast (show 1 < k by omega)
-  let r : ℝ := ‖z‖ ^ 2
-  have hr0 : 0 ≤ r := sq_nonneg ‖z‖
-  have hr1 : r < 1 := by
-    have : ‖z‖ ^ 2 < 1 ^ 2 := pow_lt_pow_left₀ hz (norm_nonneg z) (by norm_num)
-    simpa [r] using this
-  have h1mr : 0 < 1 - r := sub_pos.mpr hr1
-  have hgeom_sum : ∀ N : ℕ, (1 - r) * ∑ j ∈ Finset.range N, r ^ j = 1 - r ^ N := fun N ↦ by
-    have h := mul_neg_geom_sum r N
-    linarith
-  have htail_le : ∀ N : ℕ, ∑ m ∈ Finset.range N, (m : ℝ) * r ^ m ≤ (1 - r)⁻¹ ^ 2 := by
-    intro N
-    cases N with
-    | zero =>
-      rw [Finset.range_zero, Finset.sum_empty]
-      positivity
-    | succ n =>
-      have hshift :
-          (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
-            r * (∑ j ∈ Finset.range n, r ^ j) - (n : ℝ) * r ^ (n + 1) := by
-        have h1' :
-            ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
-              ∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) := by
-          rw [Finset.sum_range_succ']
-          simp [Nat.cast_add, Nat.cast_one]
-        have h2 :
-            r * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
-              ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1) + (n : ℝ) * r ^ (n + 1) := by
-          rw [Finset.sum_range_succ, mul_add, Finset.mul_sum]
-          congr 1
-          · refine Finset.sum_congr rfl fun j _ ↦ ?_
-            rw [pow_succ]; ring
-          · rw [pow_succ]; ring
-        have h3 :
-            ∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) -
-              ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1) =
-              r * ∑ j ∈ Finset.range n, r ^ j := by
-          rw [← Finset.sum_sub_distrib, Finset.mul_sum]
-          refine Finset.sum_congr rfl fun j _ ↦ ?_
-          rw [pow_succ]; ring
-        calc
-          (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m
-            = ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m -
-                r * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m := by ring
-          _ = (∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) -
-                ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1)) - (n : ℝ) * r ^ (n + 1) := by
-                rw [h2, h1']; ring
-          _ = r * (∑ j ∈ Finset.range n, r ^ j) - (n : ℝ) * r ^ (n + 1) := by rw [h3]
-      have h1' : (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m ≤
-          r * ∑ j ∈ Finset.range n, r ^ j := by
-        rw [hshift]
-        have hnn : 0 ≤ (n : ℝ) * r ^ (n + 1) :=
-          mul_nonneg (Nat.cast_nonneg n) (pow_nonneg hr0 (n + 1))
-        linarith
-      have h2 : (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j) ≤ 1 := by
-        have hg : (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j) = r * (1 - r ^ n) := by
-          calc
-            (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j)
-              = r * ((1 - r) * ∑ j ∈ Finset.range n, r ^ j) := by ring
-            _ = r * (1 - r ^ n) := by rw [hgeom_sum n]
-        rw [hg]
-        have hpow_nn : 0 ≤ r ^ n := pow_nonneg hr0 n
-        nlinarith
-      have h3 : (1 - r) ^ 2 * (∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m) ≤ 1 := by
-        have hm := mul_le_mul_of_nonneg_left h1' h1mr.le
-        nlinarith
-      have hsq_pos : 0 < (1 - r) ^ 2 := sq_pos_of_pos h1mr
-      have hmul := mul_le_mul_of_nonneg_left h3 (inv_nonneg.mpr hsq_pos.le)
-      rwa [← mul_assoc, inv_mul_cancel₀ hsq_pos.ne', one_mul, mul_one, ← inv_pow] at hmul
-  have hsplit : ∀ m : ℕ,
-      (ω (star (nilpotentPropagator (z • kAryChain k t m) (k ^ m)) *
-        nilpotentPropagator (z • kAryChain k t m) (k ^ m))).re =
-      (1 - r ^ (k ^ m)) * (1 - r)⁻¹ -
-        (((k : ℝ) ^ m)⁻¹) * ∑ j ∈ Finset.range (k ^ m), (j : ℝ) * r ^ j := by
-    intro m
-    rw [kAryChain_propagator_susceptibility ht h1 hω m z]
-    have hterm : ∀ j : ℕ,
-        (1 - (j : ℝ) / ((k : ℝ) ^ m)) * r ^ j =
-          r ^ j - (((k : ℝ) ^ m)⁻¹) * ((j : ℝ) * r ^ j) := fun j ↦ by ring
-    simp_rw [show ‖z‖ ^ 2 = r from rfl, hterm]
-    rw [Finset.sum_sub_distrib, ← Finset.mul_sum]
-    congr 1
-    have hg := hgeom_sum (k ^ m)
-    calc
-      ∑ j ∈ Finset.range (k ^ m), r ^ j
-        = ((1 - r) * ∑ j ∈ Finset.range (k ^ m), r ^ j) * (1 - r)⁻¹ := by
-            rw [mul_right_comm, mul_inv_cancel₀ h1mr.ne', one_mul]
-      _ = (1 - r ^ (k ^ m)) * (1 - r)⁻¹ := by rw [hg]
-  simp_rw [hsplit]
-  have hkpow_atTop : Tendsto (fun m : ℕ ↦ (k ^ m : ℕ)) atTop atTop :=
-    tendsto_atTop_mono (fun m ↦ (Nat.lt_two_pow_self.le).trans (Nat.pow_le_pow_left hk2 m))
-      tendsto_id
-  have hpow0 : Tendsto (fun m : ℕ ↦ r ^ (k ^ m)) atTop (nhds 0) :=
-    (tendsto_pow_atTop_nhds_zero_of_lt_one hr0 hr1).comp hkpow_atTop
-  have hmain : Tendsto (fun m : ℕ ↦ (1 - r ^ (k ^ m)) * (1 - r)⁻¹) atTop (nhds ((1 - r)⁻¹)) := by
-    have h1' := ((tendsto_const_nhds (x := (1 : ℝ))).sub hpow0).mul_const (1 - r)⁻¹
-    simpa using h1'
-  have herr : Tendsto
-      (fun m : ℕ ↦ (((k : ℝ) ^ m)⁻¹) * ∑ j ∈ Finset.range (k ^ m), (j : ℝ) * r ^ j)
-      atTop (nhds 0) := by
-    refine squeeze_zero (g := fun m : ℕ ↦ (((k : ℝ) ^ m)⁻¹) * (1 - r)⁻¹ ^ 2)
-      (fun m ↦ ?_) (fun m ↦ ?_) ?_
-    · exact mul_nonneg (inv_nonneg.mpr (pow_nonneg (by linarith) m))
-        (Finset.sum_nonneg fun j _ ↦ mul_nonneg (Nat.cast_nonneg j) (pow_nonneg hr0 j))
-    · exact mul_le_mul_of_nonneg_left (htail_le (k ^ m))
-        (inv_nonneg.mpr (pow_nonneg (by linarith) m))
-    · have hinv : Tendsto (fun m : ℕ ↦ ((k : ℝ) ^ m)⁻¹) atTop (nhds 0) := by
-        simpa [inv_pow] using
-          tendsto_pow_atTop_nhds_zero_of_lt_one (inv_nonneg.mpr (by linarith))
-            (inv_lt_one_of_one_lt₀ hk_gt1)
-      simpa using hinv.mul_const (((1 - r) ^ 2)⁻¹)
-  simpa [r] using hmain.sub herr
 
 end GeneralQFTStates
 
@@ -583,186 +416,214 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-section SplittingQFT
+/-- Every `BoundedSystem` contains an involutive `Dir`-preserving automorphism `Φ` and a nonzero
+`Φ`-odd directed mode obeying Furry three-point vanishing in every `Φ`-invariant state. -/
+theorem exists_odd_aut_furry_witness :
+    ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg),
+      (∀ x : B.Alg, Φ (Φ x) = x) ∧ (∀ x : B.Alg, x ∈ B.Dir ↔ Φ x ∈ B.Dir) ∧
+      f ∈ B.Dir ∧ f ≠ 0 ∧ Φ f = -f ∧
+      ∀ ω : B.Alg →ₚ[ℂ] ℂ, (∀ x : B.Alg, ω (Φ x) = ω x) → ω (f * f * f) = 0 := by
+  rcases B.exists_signAut_odd_mem_dir with ⟨Φ, f, hinv, hdir, hf_dir, hf_ne, hf_odd⟩
+  exact ⟨Φ, f, hinv, hdir, hf_dir, hf_ne, hf_odd, fun ω hinv' ↦
+    posMap_three_point_eq_zero_of_aut_odd hinv' hf_odd hf_odd hf_odd⟩
 
-variable {B} {s₁ s₂ : B.Alg}
-
-/-- Loop vanishing for any directed propagator `B.dirPropagator f N z` (`f ∈ B.Dir`, `1 ≤ N`) in
-`splittingVacuum hs`. -/
-theorem splittingVacuum_dirPropagator_of_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {f : B.Alg} (hf : f ∈ B.Dir) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
-    splittingVacuum hs (B.dirPropagator f N z) = 1 := by
-  have h0 : splittingVacuum hs (B.dirPropagator f N z - 1) = 0 :=
-    splittingVacuum_eq_zero_of_mem_dir hs (B.dirPropagator_sub_one_mem_dir hf hN z)
-  rw [map_sub, splittingVacuum_one hs, sub_eq_zero] at h0
-  exact h0
-
-theorem splittingVacuum_bwdDirPropagator_of_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {f : B.Alg} (hf : f ∈ B.Dir) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
-    splittingVacuum hs (B.bwdDirPropagator f N z) = 1 := by
-  rw [bwdDirPropagator, splittingVacuum_flipAut hs,
-    splittingVacuum_dirPropagator_of_mem_dir hs hf hN z]
-
-theorem splittingVacuum_causalDirPropagator_of_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {f : B.Alg} (hf : f ∈ B.Dir) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
-    splittingVacuum hs (B.causalDirPropagator f N z) = 0 := by
-  rw [causalDirPropagator, map_sub, splittingVacuum_dirPropagator_of_mem_dir hs hf hN z,
-    splittingVacuum_bwdDirPropagator_of_mem_dir hs hf hN z, sub_self]
-
-theorem splittingVacuum_hermitianCausalOp_of_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {f : B.Alg} (hf : f ∈ B.Dir) {N : ℕ} (hN : 1 ≤ N) (z : ℂ) :
-    splittingVacuum hs (B.hermitianCausalOp f N z) = 0 := by
-  rw [hermitianCausalOp, map_smul, splittingVacuum_causalDirPropagator_of_mem_dir hs hf hN z,
-    smul_zero]
-
-/-- Vanishing of the backward chain propagator between regions uncoupled in reverse. -/
-theorem kAryRegionProj_mul_bwdDirPropagator_eq_zero_of_not_coupled
-    (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) {I J : Finset ℕ}
-    (hnc : ∀ r : ℕ, ¬ kAryCausallyCoupled 2 (pairTuple s₁ s₂) m r J I) (N : ℕ) (z : ℂ) :
-    kAryRegionProj 2 (pairTuple s₁ s₂) m I *
-        B.bwdDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-        kAryRegionProj 2 (pairTuple s₁ s₂) m J = 0 := by
-  have hst : B.bwdDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z =
-      star (B.dirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N (star z)) := by
-    have h := B.star_dirPropagator_of_flipAut_eq_star (flipAut_kAryChain_pairTuple hs m) N (star z)
-    rw [star_star] at h
-    exact h.symm
-  have h0 := kAryRegionProj_mul_nilpotentPropagator_eq_zero_of_not_coupled
-    2 (pairTuple s₁ s₂) m hnc N (star z)
-  have hstar := congrArg star h0
-  rw [star_mul, star_mul, star_kAryRegionProj hs.isCuntzTuple,
-    star_kAryRegionProj hs.isCuntzTuple, star_zero, ← mul_assoc] at hstar
-  change kAryRegionProj 2 (pairTuple s₁ s₂) m I *
-      B.bwdDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-      kAryRegionProj 2 (pairTuple s₁ s₂) m J = 0
-  rwa [hst]
-
-/-- Pauli–Jordan causal propagator vanishing between mutually uncoupled regions. -/
-theorem kAryRegionProj_mul_causalDirPropagator_eq_zero_of_mutually_uncoupled
-    (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) {I J : Finset ℕ}
-    (hIJ : ∀ r : ℕ, ¬ kAryCausallyCoupled 2 (pairTuple s₁ s₂) m r I J)
-    (hJI : ∀ r : ℕ, ¬ kAryCausallyCoupled 2 (pairTuple s₁ s₂) m r J I) (N : ℕ) (z : ℂ) :
-    kAryRegionProj 2 (pairTuple s₁ s₂) m I *
-        B.causalDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-        kAryRegionProj 2 (pairTuple s₁ s₂) m J = 0 := by
-  rw [causalDirPropagator, mul_sub, sub_mul, dirPropagator,
-    kAryRegionProj_mul_nilpotentPropagator_eq_zero_of_not_coupled 2 (pairTuple s₁ s₂) m hIJ N z,
-    kAryRegionProj_mul_bwdDirPropagator_eq_zero_of_not_coupled hs m hJI N z, sub_self]
-
-/-- Pauli–Jordan vanishing for arbitrary corner observables supported on mutually uncoupled
-regions. -/
-theorem corner_mul_causalDirPropagator_eq_zero_of_mutually_uncoupled
-    (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) {I J : Finset ℕ}
-    (hIJ : ∀ r : ℕ, ¬ kAryCausallyCoupled 2 (pairTuple s₁ s₂) m r I J)
-    (hJI : ∀ r : ℕ, ¬ kAryCausallyCoupled 2 (pairTuple s₁ s₂) m r J I)
-    (N : ℕ) (z : ℂ) (x y : B.Alg) :
-    (kAryRegionProj 2 (pairTuple s₁ s₂) m I * x * kAryRegionProj 2 (pairTuple s₁ s₂) m I) *
-        B.causalDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-        (kAryRegionProj 2 (pairTuple s₁ s₂) m J * y *
-          kAryRegionProj 2 (pairTuple s₁ s₂) m J) = 0 := by
-  have h0 := kAryRegionProj_mul_causalDirPropagator_eq_zero_of_mutually_uncoupled
-    hs m hIJ hJI N z
-  calc
-    (kAryRegionProj 2 (pairTuple s₁ s₂) m I * x * kAryRegionProj 2 (pairTuple s₁ s₂) m I) *
-        B.causalDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-        (kAryRegionProj 2 (pairTuple s₁ s₂) m J * y * kAryRegionProj 2 (pairTuple s₁ s₂) m J)
-      = (kAryRegionProj 2 (pairTuple s₁ s₂) m I * x) *
-          (kAryRegionProj 2 (pairTuple s₁ s₂) m I *
-            B.causalDirPropagator (kAryChain 2 (pairTuple s₁ s₂) m) N z *
-            kAryRegionProj 2 (pairTuple s₁ s₂) m J) *
-          (y * kAryRegionProj 2 (pairTuple s₁ s₂) m J) := by simp only [mul_assoc]
-    _ = 0 := by rw [h0, mul_zero, zero_mul]
-
-/-- `B.signAut` preserves every local subalgebra `(kAryNet hs.isCuntzTuple m).region I` in place. -/
-theorem kAryNet_map_signAut (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (I : Finset ℕ) :
-    ((kAryNet hs.isCuntzTuple m).region I).map B.signAut.toStarAlgHom =
-      (kAryNet hs.isCuntzTuple m).region I := by
-  ext x
-  simp only [StarSubalgebra.mem_map]
-  constructor
-  · rintro ⟨a, ⟨c, hla, hra⟩, rfl⟩
-    refine ⟨c, ?_, ?_⟩
-    · have h := congrArg B.signAut hla
-      simpa [map_mul, map_sub, map_one, map_smul, signAut_kAryRegionProj_pairTuple hs] using h
-    · have h := congrArg B.signAut hra
-      simpa [map_mul, map_sub, map_one, map_smul, signAut_kAryRegionProj_pairTuple hs] using h
-  · rintro ⟨c, hlx, hrx⟩
-    refine ⟨B.signAut x, ⟨c, ?_, ?_⟩, B.signAut_signAut x⟩
-    · have h := congrArg B.signAut hlx
-      simpa [map_mul, map_sub, map_one, map_smul, signAut_kAryRegionProj_pairTuple hs,
-        B.signAut_signAut] using h
-    · have h := congrArg B.signAut hrx
-      simpa [map_mul, map_sub, map_one, map_smul, signAut_kAryRegionProj_pairTuple hs,
-        B.signAut_signAut] using h
-
-/-- Combined symmetry `B.ctAut` maps `(kAryNet hs.isCuntzTuple m).region I` onto
-`(kAryNet hs.isCuntzTuple m).region (kAryFlipSet 2 m I)`. -/
-theorem kAryNet_map_ctAut (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (I : Finset ℕ) :
-    ((kAryNet hs.isCuntzTuple m).region I).map B.ctAut.toStarAlgHom =
-      (kAryNet hs.isCuntzTuple m).region (kAryFlipSet 2 m I) := by
-  have hcomp : B.ctAut.toStarAlgHom = B.signAut.toStarAlgHom.comp B.flipAut.toStarAlgHom := by
-    ext x
-    exact B.ctAut_apply x
-  rw [hcomp, ← StarSubalgebra.map_map]
-  change (((kAryNet hs.isCuntzTuple m).mapEquiv B.flipAut).region I).map B.signAut.toStarAlgHom = _
-  rw [kAryNet_mapFlipAut_region hs m I, kAryNet_map_signAut hs m (kAryFlipSet 2 m I)]
-
-end SplittingQFT
-
-/-- For any `signAut`-odd directed mode `f`, `B.ctAut` exchanges `dirPropagator f N z` with
-`bwdDirPropagator f N (-z)`. -/
-theorem ctAut_dirPropagator_of_odd {f : B.Alg} (hf : B.signAut f = -f) (N : ℕ) (z : ℂ) :
-    B.ctAut (B.dirPropagator f N z) = B.bwdDirPropagator f N (-z) := by
-  rw [B.ctAut_apply, ← B.flipAut_signAut_comm, B.signAut_dirPropagator_of_odd hf N z]
-  rfl
-
-/-- Every `BoundedSystem` contains a nonzero `signAut`-odd directed mode obeying Furry three-point
-vanishing in every `signAut`-invariant state. -/
-theorem exists_signAut_odd_dir_furry_witness :
-    ∃ f : B.Alg, f ∈ B.Dir ∧ f ≠ 0 ∧ B.signAut f = -f ∧
-      ∀ ω : B.Alg →ₚ[ℂ] ℂ, (∀ x : B.Alg, ω (B.signAut x) = ω x) → ω (f * f * f) = 0 := by
-  rcases B.exists_signAut_odd_mem_dir with ⟨f, hf_dir, hf_ne, hf_odd⟩
-  exact ⟨f, hf_dir, hf_ne, hf_odd, fun ω hinv ↦
-    posMap_three_point_eq_zero_of_aut_odd hinv hf_odd hf_odd hf_odd⟩
-
-/-- For `k ≥ 2`, `B` admits a `k`-fold `Dir`-splitting `t` and a normalized `k`-fold invariant
-state `ω` whose chain susceptibility diverges at `z = 1` and converges to `(1 - ‖z‖ ^ 2)⁻¹` for
-`‖z‖ < 1`. -/
-theorem exists_kFold_continuum_susceptibility (k : ℕ) (hk : 2 ≤ k) :
-    ∃ t : ℕ → B.Alg, B.IsRecursiveKSplitting k t ∧
-      ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ (∀ x : B.Alg, ω (kFoldCoarseMap k t x) = ω x) ∧
+/-- For every `k ≥ 2`, `B` admits a normalized state `ω` and directed nilpotent chains `C m ∈ B.Dir`
+obeying loop vanishing whose 2-point susceptibility diverges at `z = 1` and converges to
+`(1 - ‖z‖ ^ 2)⁻¹` for every `‖z‖ < 1`. -/
+theorem exists_continuum_susceptibility (k : ℕ) (hk : 2 ≤ k) :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (C : ℕ → B.Alg),
+      ω 1 = 1 ∧
+      (∀ m : ℕ, C m ∈ B.Dir ∧ C m ^ (k ^ m) = 0 ∧
+        ∀ N : ℕ, 1 ≤ N → ∀ z : ℂ, ω (dirPropagator (C m) N z) = 1) ∧
+      Tendsto
+        (fun m : ℕ ↦
+          (ω (star (dirPropagator (C m) (k ^ m) 1) *
+            dirPropagator (C m) (k ^ m) 1)).re)
+        atTop atTop ∧
+      ∀ z : ℂ, ‖z‖ < 1 →
         Tendsto
           (fun m : ℕ ↦
-            (ω (star (B.dirPropagator (kAryChain k t m) (k ^ m) 1) *
-              B.dirPropagator (kAryChain k t m) (k ^ m) 1)).re)
-          atTop atTop ∧
-        ∀ z : ℂ, ‖z‖ < 1 →
-          Tendsto
-            (fun m : ℕ ↦
-              (ω (star (B.dirPropagator (kAryChain k t m) (k ^ m) z) *
-                B.dirPropagator (kAryChain k t m) (k ^ m) z)).re)
-            atTop (nhds ((1 - ‖z‖ ^ 2)⁻¹)) := by
-  rcases B.exists_cuntz_dir_splitting k (by omega) with ⟨t, ht⟩
-  rcases exists_kFoldState ht.1 with ⟨ω, hω1, hωinv⟩
-  exact ⟨t, ht, ω, hω1, hωinv,
-    kAryChain_propagator_critical_tendsto_atTop hk ht.1 hω1 hωinv,
-    fun z hz ↦ kAryChain_propagator_susceptibility_tendsto hk ht.1 hω1 hωinv hz⟩
+            (ω (star (dirPropagator (C m) (k ^ m) z) *
+              dirPropagator (C m) (k ^ m) z)).re)
+          atTop (nhds ((1 - ‖z‖ ^ 2)⁻¹)) := by
+  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, _, hunit, hdir, _⟩
+  let C : ℕ → B.Alg := fun m ↦ nilpotentChain (V m) (k ^ m)
+  have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+  have hdiag : ∀ m : ℕ, ∀ i < k ^ m, ((k ^ m : ℕ) : ℂ) * ω (V m i * star (V m i)) = 1 := by
+    intro m i hi
+    have hu := (hunit m i hi i hi).2
+    rw [ite_eq_left rfl] at hu
+    rw [hu, Nat.cast_pow, mul_inv_cancel₀ (pow_ne_zero m hk_ne)]
+  have hoff : ∀ m : ℕ, ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → ω (V m i * star (V m j)) = 0 := by
+    intro m i hi j hj hne
+    have hu := (hunit m i hi j hj).2
+    rwa [ite_eq_right hne] at hu
+  have hC_dir : ∀ m : ℕ, C m ∈ B.Dir := fun m ↦
+    B.Dir.sum_mem fun i hi ↦
+      hdir m i (by have := Finset.mem_range.mp hi; omega) (i + 1)
+        (by have := Finset.mem_range.mp hi; omega) (Nat.lt_succ_self i)
+  have hC_nil : ∀ m : ℕ, C m ^ (k ^ m) = 0 := fun m ↦
+    nilpotentChain_pow_nilpotent (Nat.one_le_pow m k (by omega)) (hV1 m) (hV2 m)
+  have hC_loop : ∀ m : ℕ, ∀ N : ℕ, 1 ≤ N → ∀ z : ℂ, ω (dirPropagator (C m) N z) = 1 := by
+    intro m N hN z
+    refine posMap_dirPropagator_eq_one_of_vanish hω1 (fun r hr ↦ ?_) hN z
+    by_cases hrm : r < k ^ m
+    · rw [nilpotentChain_pow (hV1 m) (hV2 m) hr hrm, map_sum]
+      refine Finset.sum_eq_zero fun i hi ↦ ?_
+      have hi' := Finset.mem_range.mp hi
+      exact hoff m i (by omega) (i + r) (by omega) (by omega)
+    · have hzero : C m ^ r = 0 := by
+        rw [← Nat.add_sub_of_le (show k ^ m ≤ r by omega), pow_add, hC_nil m, zero_mul]
+      rw [hzero, map_zero]
+  have hsusc : ∀ m : ℕ, ∀ z : ℂ,
+      (ω (star (dirPropagator (C m) (k ^ m) z) * dirPropagator (C m) (k ^ m) z)).re =
+        ∑ r ∈ Finset.range (k ^ m), (1 - (r : ℝ) / ((k : ℝ) ^ m)) * (‖z‖ ^ 2) ^ r := by
+    intro m z
+    have h := nilpotentChain_propagator_susceptibility (Nat.one_le_pow m k (by omega)) hω1
+      (hV1 m) (hV2 m) (hdiag m) (hoff m) z
+    simpa [C, Nat.cast_pow] using h
+  have hsusc1 : ∀ m : ℕ,
+      (ω (star (dirPropagator (C m) (k ^ m) 1) * dirPropagator (C m) (k ^ m) 1)).re =
+        ((k : ℝ) ^ m + 1) / 2 := by
+    intro m
+    have h := nilpotentChain_propagator_susceptibility_at_one (Nat.one_le_pow m k (by omega)) hω1
+      (hV1 m) (hV2 m) (hdiag m) (hoff m)
+    simpa [C, Nat.cast_pow] using h
+  refine ⟨ω, C, hω1, fun m ↦ ⟨hC_dir m, hC_nil m, hC_loop m⟩, ?_, ?_⟩
+  · simp_rw [hsusc1]
+    refine tendsto_atTop_mono (fun m : ℕ ↦ ?_)
+      (tendsto_natCast_atTop_atTop.atTop_div_const (by norm_num : (0 : ℝ) < 2))
+    have hnat : m ≤ k ^ m := (Nat.lt_two_pow_self.le).trans (Nat.pow_le_pow_left hk m)
+    have hlt : (m : ℝ) ≤ (k : ℝ) ^ m := by exact_mod_cast hnat
+    linarith
+  · intro z hz
+    have hk_gt1 : (1 : ℝ) < (k : ℝ) := by exact_mod_cast (show 1 < k by omega)
+    let r : ℝ := ‖z‖ ^ 2
+    have hr0 : 0 ≤ r := sq_nonneg ‖z‖
+    have hr1 : r < 1 := by
+      have : ‖z‖ ^ 2 < 1 ^ 2 := pow_lt_pow_left₀ hz (norm_nonneg z) (by norm_num)
+      simpa [r] using this
+    have h1mr : 0 < 1 - r := sub_pos.mpr hr1
+    have hgeom_sum : ∀ N : ℕ, (1 - r) * ∑ j ∈ Finset.range N, r ^ j = 1 - r ^ N := fun N ↦ by
+      have h := mul_neg_geom_sum r N
+      linarith
+    have htail_le : ∀ N : ℕ, ∑ m ∈ Finset.range N, (m : ℝ) * r ^ m ≤ (1 - r)⁻¹ ^ 2 := by
+      intro N
+      cases N with
+      | zero =>
+        rw [Finset.range_zero, Finset.sum_empty]
+        positivity
+      | succ n =>
+        have hshift :
+            (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
+              r * (∑ j ∈ Finset.range n, r ^ j) - (n : ℝ) * r ^ (n + 1) := by
+          have h1' :
+              ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
+                ∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) := by
+            rw [Finset.sum_range_succ']
+            simp [Nat.cast_add, Nat.cast_one]
+          have h2 :
+              r * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m =
+                ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1) + (n : ℝ) * r ^ (n + 1) := by
+            rw [Finset.sum_range_succ, mul_add, Finset.mul_sum]
+            congr 1
+            · refine Finset.sum_congr rfl fun j _ ↦ ?_
+              rw [pow_succ]; ring
+            · rw [pow_succ]; ring
+          have h3 :
+              ∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) -
+                ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1) =
+                r * ∑ j ∈ Finset.range n, r ^ j := by
+            rw [← Finset.sum_sub_distrib, Finset.mul_sum]
+            refine Finset.sum_congr rfl fun j _ ↦ ?_
+            rw [pow_succ]; ring
+          calc
+            (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m
+              = ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m -
+                  r * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m := by ring
+            _ = (∑ j ∈ Finset.range n, ((j : ℝ) + 1) * r ^ (j + 1) -
+                  ∑ j ∈ Finset.range n, (j : ℝ) * r ^ (j + 1)) - (n : ℝ) * r ^ (n + 1) := by
+                  rw [h2, h1']; ring
+            _ = r * (∑ j ∈ Finset.range n, r ^ j) - (n : ℝ) * r ^ (n + 1) := by rw [h3]
+        have h1' : (1 - r) * ∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m ≤
+            r * ∑ j ∈ Finset.range n, r ^ j := by
+          rw [hshift]
+          have hnn : 0 ≤ (n : ℝ) * r ^ (n + 1) :=
+            mul_nonneg (Nat.cast_nonneg n) (pow_nonneg hr0 (n + 1))
+          linarith
+        have h2 : (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j) ≤ 1 := by
+          have hg : (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j) = r * (1 - r ^ n) := by
+            calc
+              (1 - r) * (r * ∑ j ∈ Finset.range n, r ^ j)
+                = r * ((1 - r) * ∑ j ∈ Finset.range n, r ^ j) := by ring
+              _ = r * (1 - r ^ n) := by rw [hgeom_sum n]
+          rw [hg]
+          have hpow_nn : 0 ≤ r ^ n := pow_nonneg hr0 n
+          nlinarith
+        have h3 : (1 - r) ^ 2 * (∑ m ∈ Finset.range (n + 1), (m : ℝ) * r ^ m) ≤ 1 := by
+          have hm := mul_le_mul_of_nonneg_left h1' h1mr.le
+          nlinarith
+        have hsq_pos : 0 < (1 - r) ^ 2 := sq_pos_of_pos h1mr
+        have hmul := mul_le_mul_of_nonneg_left h3 (inv_nonneg.mpr hsq_pos.le)
+        rwa [← mul_assoc, inv_mul_cancel₀ hsq_pos.ne', one_mul, mul_one, ← inv_pow] at hmul
+    have hsplit : ∀ m : ℕ,
+        (ω (star (dirPropagator (C m) (k ^ m) z) * dirPropagator (C m) (k ^ m) z)).re =
+        (1 - r ^ (k ^ m)) * (1 - r)⁻¹ -
+          (((k : ℝ) ^ m)⁻¹) * ∑ j ∈ Finset.range (k ^ m), (j : ℝ) * r ^ j := by
+      intro m
+      rw [hsusc m z]
+      have hterm : ∀ j : ℕ,
+          (1 - (j : ℝ) / ((k : ℝ) ^ m)) * r ^ j =
+            r ^ j - (((k : ℝ) ^ m)⁻¹) * ((j : ℝ) * r ^ j) := fun j ↦ by ring
+      simp_rw [show ‖z‖ ^ 2 = r from rfl, hterm]
+      rw [Finset.sum_sub_distrib, ← Finset.mul_sum]
+      congr 1
+      have hg := hgeom_sum (k ^ m)
+      calc
+        ∑ j ∈ Finset.range (k ^ m), r ^ j
+          = ((1 - r) * ∑ j ∈ Finset.range (k ^ m), r ^ j) * (1 - r)⁻¹ := by
+              rw [mul_right_comm, mul_inv_cancel₀ h1mr.ne', one_mul]
+        _ = (1 - r ^ (k ^ m)) * (1 - r)⁻¹ := by rw [hg]
+    simp_rw [hsplit]
+    have hkpow_atTop : Tendsto (fun m : ℕ ↦ (k ^ m : ℕ)) atTop atTop :=
+      tendsto_atTop_mono (fun m ↦ (Nat.lt_two_pow_self.le).trans (Nat.pow_le_pow_left hk m))
+        tendsto_id
+    have hpow0 : Tendsto (fun m : ℕ ↦ r ^ (k ^ m)) atTop (nhds 0) :=
+      (tendsto_pow_atTop_nhds_zero_of_lt_one hr0 hr1).comp hkpow_atTop
+    have hmain : Tendsto (fun m : ℕ ↦ (1 - r ^ (k ^ m)) * (1 - r)⁻¹) atTop (nhds ((1 - r)⁻¹)) := by
+      have h1' := ((tendsto_const_nhds (x := (1 : ℝ))).sub hpow0).mul_const (1 - r)⁻¹
+      simpa using h1'
+    have herr : Tendsto
+        (fun m : ℕ ↦ (((k : ℝ) ^ m)⁻¹) * ∑ j ∈ Finset.range (k ^ m), (j : ℝ) * r ^ j)
+        atTop (nhds 0) := by
+      refine squeeze_zero (g := fun m : ℕ ↦ (((k : ℝ) ^ m)⁻¹) * (1 - r)⁻¹ ^ 2)
+        (fun m ↦ ?_) (fun m ↦ ?_) ?_
+      · exact mul_nonneg (inv_nonneg.mpr (pow_nonneg (by linarith) m))
+          (Finset.sum_nonneg fun j _ ↦ mul_nonneg (Nat.cast_nonneg j) (pow_nonneg hr0 j))
+      · exact mul_le_mul_of_nonneg_left (htail_le (k ^ m))
+          (inv_nonneg.mpr (pow_nonneg (by linarith) m))
+      · have hinv : Tendsto (fun m : ℕ ↦ ((k : ℝ) ^ m)⁻¹) atTop (nhds 0) := by
+          simpa [inv_pow] using
+            tendsto_pow_atTop_nhds_zero_of_lt_one (inv_nonneg.mpr (by linarith))
+              (inv_lt_one_of_one_lt₀ hk_gt1)
+        simpa using hinv.mul_const (((1 - r) ^ 2)⁻¹)
+    simpa [r] using hmain.sub herr
 
 /-- `B` contains a branching directed mode `f ∈ B.Dir` with a uniform finite critical susceptibility
 bound across normalized states `ω : B.Alg →ₚ[ℂ] ℂ`. -/
 theorem exists_dir_critical_susceptibility_bound :
     ∃ f : B.Alg, ∃ C : ℝ, f ∈ B.Dir ∧ f ^ 2 ≠ 0 ∧ 0 < branchingRate f 2 ∧
       ∀ (ω : B.Alg →ₚ[ℂ] ℂ), ω 1 = 1 → ∀ (Q : ℕ) (z : ℂ), ‖z‖ * ‖f‖ = 1 →
-        (ω (star (B.dirPropagator f (Q * 2) z) * B.dirPropagator f (Q * 2) z)).re ≤ C := by
+        (ω (star (dirPropagator f (Q * 2) z) * dirPropagator f (Q * 2) z)).re ≤ C := by
   rcases B.exists_pos_branchingRate_in_dir with ⟨f, hf_dir, hf2, hrate⟩
   refine ⟨f, ((2 : ℝ) * (1 - Real.exp (-branchingRate f 2 / 2))⁻¹) ^ 2, hf_dir, hf2, hrate, ?_⟩
   intro ω hω1 Q z hz
   calc
-    (ω (star (B.dirPropagator f (Q * 2) z) * B.dirPropagator f (Q * 2) z)).re
-      = purity ω (B.dirPropagator f (Q * 2) z) := rfl
-    _ ≤ ‖B.dirPropagator f (Q * 2) z‖ ^ 2 := purity_le_norm_sq hω1 _
+    (ω (star (dirPropagator f (Q * 2) z) * dirPropagator f (Q * 2) z)).re
+      = purity ω (dirPropagator f (Q * 2) z) := rfl
+    _ ≤ ‖dirPropagator f (Q * 2) z‖ ^ 2 := purity_le_norm_sq hω1 _
     _ ≤ ((2 : ℝ) * (1 - Real.exp (-branchingRate f 2 / 2))⁻¹) ^ 2 :=
         pow_le_pow_left₀ (norm_nonneg _)
-          (B.norm_dirPropagator_critical_le_of_branchingRate_pos (by norm_num) hf2 hrate Q hz) 2
+          (norm_dirPropagator_critical_le_of_branchingRate_pos (by norm_num) hf2 hrate Q hz) 2
 
 end BoundedSystem

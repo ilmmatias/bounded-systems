@@ -4,19 +4,22 @@ public import BoundedSystem.PauliClifford
 public import BoundedSystem.CausalFiltration
 
 /-!
-This module derives spectral reflection symmetry from involutive automorphisms (`flipAut`,
-`signAut`) and two-point Pauli spectra on any `BoundedSystem` `B`:
+This module derives spectral reflection symmetry from sign-reversing automorphisms and two-point
+spectra for anticommuting involutions:
 
 - If an automorphism `Φ : A ≃⋆ₐ[ℂ] A` satisfies `Φ x = -x`, then
   `-μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x` for every `μ : ℂ`.
-- Spectral reflection symmetry for `B.symGenOf f` and `B.fluxGenOf f` on `signAut`-odd or
-  `flipAut`-star-covariant `f`, and for `kAryCausalTimeOp 2 (pairTuple s₁ s₂) m`.
-- Vanishing of all odd moments of `kAryCausalTimeOp 2 (pairTuple s₁ s₂) m` in `splittingVacuum hs`.
-- Two-point spectrum `{1, -1}` for `B.pauliX s₁ s₂`, `B.pauliY s₁ s₂`, and `B.pauliZ s₁ s₂` on
-  every recursive splitting `(s₁, s₂)`.
+- Spectral reflection symmetry for `symGenOf f` (when `Φ f = -f`) and `fluxGenOf f`
+  (when `Φ f = star f`).
+- Two-point spectrum `{c, -c}` for `x * x = (c * c) • 1` with `Φ x = -x`, and `{1, -1}` for any
+  anticommuting self-adjoint involutions.
+- Internal Pauli two-point spectra and symmetric-spectrum zero-odd-moment observables on every
+  `BoundedSystem`.
 -/
 
 @[expose] public section
+
+open scoped ComplexOrder
 
 universe u
 
@@ -46,6 +49,18 @@ theorem spectrum_neg_mem_iff_of_map_neg (Φ : A ≃⋆ₐ[ℂ] A) {x : A} (hneg 
       have h := hfwd.neg
       rwa [neg_neg] at h
   simp only [spectrum.mem_iff, hunit]
+
+/-- Spectral reflection symmetry of `symGenOf f` for any `Φ`-odd `f`. -/
+theorem spectrum_symGenOf_neg_iff (Φ : A ≃⋆ₐ[ℂ] A) {f : A} (hf : Φ f = -f) (μ : ℂ) :
+    -μ ∈ spectrum ℂ (symGenOf f) ↔ μ ∈ spectrum ℂ (symGenOf f) := by
+  refine spectrum_neg_mem_iff_of_map_neg Φ ?_ μ
+  rw [symGenOf, map_add, map_star, hf, star_neg, neg_add]
+
+/-- Spectral reflection symmetry of `fluxGenOf f` whenever `Φ f = star f`. -/
+theorem spectrum_fluxGenOf_neg_iff (Φ : A ≃⋆ₐ[ℂ] A) {f : A} (hf : Φ f = star f) (μ : ℂ) :
+    -μ ∈ spectrum ℂ (fluxGenOf f) ↔ μ ∈ spectrum ℂ (fluxGenOf f) := by
+  refine spectrum_neg_mem_iff_of_map_neg Φ ?_ μ
+  rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
 
 omit [StarRing A] in
 /-- Any element `x` satisfying `x * x = (c * c) • 1` has spectrum contained in `{c, -c}`. -/
@@ -134,67 +149,64 @@ theorem spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg [Nontrivial A] (Φ :
 
 end GeneralSpectralSymmetry
 
+section CStarSpectralSymmetry
+
+variable {A : Type*} [CStarAlgebra A]
+
+/-- Any self-adjoint involution `X * X = 1` anticommuting with a self-adjoint involution `Y * Y = 1`
+in a nontrivial C⋆-algebra has 2-point spectrum `{1, -1}`. -/
+theorem spectrum_eq_pair_of_anticommute_involution [Nontrivial A] {X Y : A}
+    (hY : IsSelfAdjoint Y) (hXsq : X * X = 1) (hYsq : Y * Y = 1) (hanti : Y * X + X * Y = 0) :
+    spectrum ℂ X = ({(1 : ℂ), -1} : Set ℂ) := by
+  have hYl : star Y * Y = 1 := by rw [hY.star_eq, hYsq]
+  have hYr : Y * star Y = 1 := by rw [hY.star_eq, hYsq]
+  let conjY : A ≃⋆ₐ[ℂ] A := innerStarAlgEquiv hYl hYr
+  have hneg : conjY X = -X := by
+    change Y * X * star Y = -X
+    rw [hY.star_eq, eq_neg_of_add_eq_zero_left hanti, neg_mul, mul_assoc, hYsq, mul_one]
+  exact spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg conjY one_ne_zero (by simpa using hXsq)
+    hneg
+
+end CStarSpectralSymmetry
+
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Spectral reflection symmetry of `B.symGenOf f` for any `signAut`-odd `f`. -/
-theorem spectrum_symGenOf_neg_iff {f : B.Alg} (hf : B.signAut f = -f) (μ : ℂ) :
-    -μ ∈ spectrum ℂ (B.symGenOf f) ↔ μ ∈ spectrum ℂ (B.symGenOf f) := by
-  refine spectrum_neg_mem_iff_of_map_neg B.signAut ?_ μ
-  rw [symGenOf, map_add, map_star, hf, star_neg, neg_add]
+/-- Every `BoundedSystem` contains a self-adjoint Pauli triple whose elements each carry the
+2-point spectrum `{1, -1}`. -/
+theorem exists_pauli_two_point_spectrum :
+    ∃ X Y Z : B.Alg,
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint Z ∧
+      spectrum ℂ X = ({(1 : ℂ), -1} : Set ℂ) ∧
+      spectrum ℂ Y = ({(1 : ℂ), -1} : Set ℂ) ∧
+      spectrum ℂ Z = ({(1 : ℂ), -1} : Set ℂ) := by
+  rcases B.exists_pauli_triple with
+    ⟨_, flipAut, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, hXsq, hYsq, hZsq, _, _, _, hZXanti,
+      _, hflipY, hflipZ, _⟩
+  exact ⟨X, Y, Z, hX, hY, hZ,
+    spectrum_eq_pair_of_anticommute_involution hZ hXsq hZsq hZXanti,
+    spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg flipAut one_ne_zero (by simpa using hYsq)
+      hflipY,
+    spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg flipAut one_ne_zero (by simpa using hZsq)
+      hflipZ⟩
 
-/-- Spectral reflection symmetry of `B.fluxGenOf f` whenever `B.flipAut f = star f`. -/
-theorem spectrum_fluxGenOf_neg_iff {f : B.Alg} (hf : B.flipAut f = star f) (μ : ℂ) :
-    -μ ∈ spectrum ℂ (B.fluxGenOf f) ↔ μ ∈ spectrum ℂ (B.fluxGenOf f) := by
-  refine spectrum_neg_mem_iff_of_map_neg B.flipAut ?_ μ
-  rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
-
-section SplittingSpectrum
-
-variable {B} {s₁ s₂ : B.Alg}
-
-/-- Spectral reflection symmetry of `kAryCausalTimeOp 2 (pairTuple s₁ s₂) m` at every level `m`. -/
-theorem spectrum_kAryCausalTimeOp_neg_iff (hs : B.IsRecursiveSplitting s₁ s₂) (m : ℕ) (μ : ℂ) :
-    -μ ∈ spectrum ℂ (kAryCausalTimeOp 2 (pairTuple s₁ s₂) m) ↔
-      μ ∈ spectrum ℂ (kAryCausalTimeOp 2 (pairTuple s₁ s₂) m) :=
-  spectrum_neg_mem_iff_of_map_neg B.flipAut (flipAut_kAryCausalTimeOp_pairTuple hs m) μ
-
-/-- All odd moments of `kAryCausalTimeOp 2 (pairTuple s₁ s₂) m` vanish in `splittingVacuum hs`. -/
-theorem splittingVacuum_odd_pow_kAryCausalTimeOp (hs : B.IsRecursiveSplitting s₁ s₂) (m n : ℕ) :
-    splittingVacuum hs (kAryCausalTimeOp 2 (pairTuple s₁ s₂) m ^ (2 * n + 1)) = 0 := by
-  refine posMap_eq_zero_of_aut_odd (splittingVacuum_flipAut hs) ?_
-  rw [map_pow, flipAut_kAryCausalTimeOp_pairTuple hs, Odd.neg_pow ⟨n, rfl⟩]
-
-/-- Two-point spectrum `spectrum ℂ (B.pauliY s₁ s₂) = {1, -1}`. -/
-theorem spectrum_pauliY (hs : B.IsRecursiveSplitting s₁ s₂) :
-    spectrum ℂ (B.pauliY s₁ s₂) = ({(1 : ℂ), -1} : Set ℂ) :=
-  spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg B.flipAut one_ne_zero
-    (by simpa using pauliY_mul_self hs) (flipAut_pauliY hs)
-
-/-- Two-point spectrum `spectrum ℂ (B.pauliZ s₁ s₂) = {1, -1}`. -/
-theorem spectrum_pauliZ (hs : B.IsRecursiveSplitting s₁ s₂) :
-    spectrum ℂ (B.pauliZ s₁ s₂) = ({(1 : ℂ), -1} : Set ℂ) :=
-  spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg B.flipAut one_ne_zero
-    (by simpa using pauliZ_mul_self hs) (flipAut_pauliZ hs)
-
-/-- Two-point spectrum `spectrum ℂ (B.pauliX s₁ s₂) = {1, -1}`. -/
-theorem spectrum_pauliX (hs : B.IsRecursiveSplitting s₁ s₂) :
-    spectrum ℂ (B.pauliX s₁ s₂) = ({(1 : ℂ), -1} : Set ℂ) := by
-  have hZ_l : star (B.pauliZ s₁ s₂) * B.pauliZ s₁ s₂ = 1 := by
-    rw [(isSelfAdjoint_pauliZ s₁ s₂).star_eq, pauliZ_mul_self hs]
-  have hZ_r : B.pauliZ s₁ s₂ * star (B.pauliZ s₁ s₂) = 1 := by
-    rw [(isSelfAdjoint_pauliZ s₁ s₂).star_eq, pauliZ_mul_self hs]
-  let conjZ : B.Alg ≃⋆ₐ[ℂ] B.Alg := innerStarAlgEquiv hZ_l hZ_r
-  have hneg : conjZ (B.pauliX s₁ s₂) = -B.pauliX s₁ s₂ := by
-    change B.pauliZ s₁ s₂ * B.pauliX s₁ s₂ * star (B.pauliZ s₁ s₂) = -B.pauliX s₁ s₂
-    rw [(isSelfAdjoint_pauliZ s₁ s₂).star_eq]
-    have hanti : B.pauliZ s₁ s₂ * B.pauliX s₁ s₂ = -(B.pauliX s₁ s₂ * B.pauliZ s₁ s₂) :=
-      eq_neg_of_add_eq_zero_left (pauliZ_anticommute_pauliX hs)
-    rw [hanti, neg_mul, mul_assoc, pauliZ_mul_self hs, mul_one]
-  exact spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg conjZ one_ne_zero
-    (by simpa using pauliX_mul_self hs) hneg
-
-end SplittingSpectrum
+/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint observable `T`
+with reflection-symmetric spectrum whose odd moments all vanish in `ω`. -/
+theorem exists_symmetric_spectrum_odd_moments :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (T : B.Alg),
+      ω 1 = 1 ∧ IsSelfAdjoint T ∧ T ≠ 0 ∧
+      (∀ μ : ℂ, -μ ∈ spectrum ℂ T ↔ μ ∈ spectrum ℂ T) ∧
+      (∀ n : ℕ, ω (T ^ (2 * n + 1)) = 0) := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, flipAut, _, _, _, Z, hω1, hωflip, _, _, _, _, _, _, hZ, _, _, hZsq, _, _, _, _, _, _,
+      hflipZ, _⟩
+  have hZne : Z ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at hZsq
+    exact zero_ne_one hZsq
+  refine ⟨ω, Z, hω1, hZ, hZne, spectrum_neg_mem_iff_of_map_neg flipAut hflipZ, fun n ↦ ?_⟩
+  refine posMap_eq_zero_of_aut_odd hωflip ?_
+  rw [map_pow, hflipZ, Odd.neg_pow ⟨n, rfl⟩]
 
 end BoundedSystem

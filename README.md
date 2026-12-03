@@ -27,16 +27,9 @@ structure BoundedSystem : Type (u + 1) where
   [nontrivial : Nontrivial Alg]
   Dir : Submodule ℂ Alg
   dir_closed : IsClosed (Dir : Set Alg)
-  flipAut : Alg ≃⋆ₐ[ℂ] Alg
-  flipAut_involutive : ∀ x, flipAut (flipAut x) = x
-  signAut : Alg ≃⋆ₐ[ℂ] Alg
-  signAut_involutive : ∀ x, signAut (signAut x) = x
-  flipAut_signAut_comm : ∀ x, flipAut (signAut x) = signAut (flipAut x)
-  acyclic : ∀ x ∈ Dir, (0 : Alg) ≤ x → x = 0
   dir_recursive :
     ∃ s₁ s₂ : Alg,
       star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      flipAut s₁ = s₂ ∧ signAut s₁ = -s₁ ∧ signAut s₂ = -s₂ ∧
       StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤ ∧
       (∀ x : Alg, x ∈ Dir ↔
         star s₁ * x * s₁ ∈ Dir ∧ star s₂ * x * s₂ ∈ Dir ∧ star s₂ * x * s₁ = 0) ∧
@@ -47,15 +40,11 @@ structure BoundedSystem : Type (u + 1) where
         Dir ≤ S)
 ```
 
-For A1, A2, A4, and A5, the fields map directly to the axioms:
+For A1, A2, and A4, the fields map directly to the axioms:
 * `Alg / cstar / partialOrder / starOrdered` correspond to A1 (keeping the bounded system strictly closed, so that nothing can enter, nothing can leave, and no operations can force you out of the system, and no operations from "outside the system" can somehow force you into the system).
 * `nontrivial` corresponds to A2 (keeping the bounded system distinct from the null system).
 * `Dir / dir_closed` correspond to A4 (directed communication channels, encoded recursively/covariantly as to not violate A3).
-* `acyclic` corresponds to A5 (keeping these directed communication channels from producing cycles).
 
-For A3, the mapping is more complex, as A3 is intended to not have any exceptions, and as such, any way of even vaguely attributing a label that could be used/smuggled to make two nodes distinguishable, and so, to leak their multiplicity, must be plugged/gauged away:
-* `flipAut / flipAut_involutive` prevents forward vs backward edge handedness from leaking node roles.
-* `signAut / signAut_involutive / flipAut_signAut_comm` prevents flux sign/parity from leaking node roles.
-* `dir_recursive` prevents the choice of what is a "node" and what is an "edge" from leaking node roles.
+For A3, A4, and A5, `dir_recursive` encodes all of them as part of the same field, as to correctly obey A3's strict multiplicity requirement.
 
 Overall, as these axioms are unfriendly to natural language, the formalization in [System.lean](BoundedSystem/System.lean) serves as the ground truth for their exact mathematical content alongside the summary above.

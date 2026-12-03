@@ -1,5 +1,6 @@
 module
 
+public import BoundedSystem.CuntzRigidity
 public import Mathlib.Analysis.CStarAlgebra.Classes
 public import Mathlib.Analysis.CStarAlgebra.Spectrum
 public import Mathlib.Topology.Algebra.StarSubalgebra
@@ -8,24 +9,19 @@ public import Mathlib.Analysis.Normed.Module.WeakDual
 public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 
 /-!
-This module defines the `BoundedSystem` structure directly from Axioms 1 to 5 and derives its core
-algebraic consequences:
+This module defines `BoundedSystem` from Axioms 1–5 and derives its core algebraic consequences:
 
-- Closed unital C⋆-algebra `Alg` (`Nontrivial`), closed directed-communication subspace `Dir`,
-  involutive commuting symmetries `flipAut` (`T`) and `signAut` (`C`), acyclicity
-  (`∀ x ∈ Dir, 0 ≤ x → x = 0`), and generating recursive node-edge scale covariance
-  (`dir_recursive`, making multiplicity indistinguishable from `1` with no hidden internal fibers).
-- Audited `ExistsUnique` extraction `uniqueChoose`, the sole choice primitive allowed inside data
-  definitions.
-- General Cuntz `k`-tuple theory (`IsCuntzTuple k t`, `kFoldCoarseMap k t`, `cuntzSubalgebra k t`),
-  proving existence of `k`-fold coarse-graining invariant functionals, and uniqueness on
-  `cuntzSubalgebra k t` (plus full uniqueness and trivial center when `cuntzSubalgebra k t = ⊤`) for
-  `k ≥ 2`.
-- Derived internal generation (`generated`), trivial center (`trivial_center`), multiplicative
-  closure of `Dir`, antisymmetry `Dir ∩ star '' Dir = {0}`, Klein-4 symmetry, non-commutativity,
-  infinite-dimensionality, absence of normalized tracial linear functionals, impossibility of
-  direct-product decompositions `A₁ × A₂`, `k`-fold `Dir`-splittings for `k ≥ 1`, and nilpotent
-  directed chains of arbitrary length `k ≥ 1` inside `B.Dir`.
+- Symmetrized and signed-flux self-adjoint observables `symGenOf f = f + star f` and
+  `fluxGenOf f = Complex.I • (f - star f)`.
+- Minimal `BoundedSystem` carrying only the nontrivial unital C⋆-algebra `Alg`, closed directed
+  subspace `Dir`, and generating recursive node-edge scale covariance `dir_recursive`.
+- Derived purely infinite algebraic simplicity (`exists_mul_eq_one_of_ne_zero`), derived acyclicity
+  `Dir ∩ {x | 0 ≤ x} = {0}` (`acyclic`), derived internal Klein-4 group symmetries
+  (`exists_klein4_dir_splitting`, `exists_signAut_odd_mem_dir`), derived internal generation
+  (`generated`), trivial center (`trivial_center`), antisymmetry `Dir ∩ star '' Dir = {0}`,
+  non-commutativity, infinite-dimensionality, absence of normalized tracial linear maps,
+  impossibility of product decompositions `A₁ × A₂`, `k`-fold orthogonal isometries (`k ≥ 1`), and
+  nilpotent directed chains of arbitrary index `k + 1` (`k ≥ 1`).
 -/
 
 @[expose] public section
@@ -35,552 +31,234 @@ open scoped ComplexOrder Topology
 
 universe u
 
-namespace BoundedSystem
+section SelfAdjointGenerators
 
-/-- Extract the unique witness from a proved `ExistsUnique` (`∃!`), the sole choice primitive
-permitted inside data definitions. -/
-noncomputable def uniqueChoose {α : Sort*} {p : α → Prop} (h : ∃! x, p x) : α :=
-  Classical.choose h.exists
+variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A] [StarModule ℂ A]
 
-theorem uniqueChoose_spec {α : Sort*} {p : α → Prop} (h : ∃! x, p x) :
-    p (uniqueChoose h) :=
-  Classical.choose_spec h.exists
+/-- Symmetrized self-adjoint observable `f + star f`. -/
+def symGenOf (f : A) : A :=
+  f + star f
 
-theorem uniqueChoose_unique {α : Sort*} {p : α → Prop} (h : ∃! x, p x) {y : α} (hy : p y) :
-    y = uniqueChoose h :=
-  h.unique hy (uniqueChoose_spec h)
+/-- Signed-flux self-adjoint observable `Complex.I • (f - star f)`. -/
+def fluxGenOf (f : A) : A :=
+  Complex.I • (f - star f)
 
-end BoundedSystem
+omit [Algebra ℂ A] [StarModule ℂ A] in
+theorem isSelfAdjoint_symGenOf (f : A) : IsSelfAdjoint (symGenOf f) := by
+  change star (f + star f) = f + star f
+  rw [star_add, star_star, add_comm]
 
-section GeneralCuntzTuple
+theorem isSelfAdjoint_fluxGenOf (f : A) : IsSelfAdjoint (fluxGenOf f) := by
+  change star (Complex.I • (f - star f)) = Complex.I • (f - star f)
+  rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
+    neg_sub]
+
+omit [StarModule ℂ A] in
+theorem eq_half_symGenOf_sub_fluxGenOf (f : A) :
+    f = ((2 : ℂ)⁻¹) • (symGenOf f - Complex.I • fluxGenOf f) := by
+  rw [symGenOf, fluxGenOf, smul_smul, Complex.I_mul_I, neg_one_smul, sub_neg_eq_add]
+  have h : (f + star f) + (f - star f) = (2 : ℂ) • f := by
+    rw [two_smul]
+    abel
+  rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+
+end SelfAdjointGenerators
+
+section PrivatePairCoarse
 
 variable {A : Type*} [CStarAlgebra A]
 
-/-- A Cuntz `k`-tuple `t : ℕ → A` of pairwise orthogonal isometries whose range projections
-partition `1`. -/
-def IsCuntzTuple (k : ℕ) (t : ℕ → A) : Prop :=
-  (∀ i < k, star (t i) * t i = 1) ∧
-  (∀ i < k, ∀ j < k, i ≠ j → star (t i) * t j = 0) ∧
-  (∑ i ∈ Finset.range k, t i * star (t i) = 1)
-
-/-- In any nontrivial algebra, a Cuntz `k`-tuple has `1 ≤ k` (derived from `0 ≠ 1`). -/
-theorem IsCuntzTuple.one_le [Nontrivial A] {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) : 1 ≤ k := by
-  by_contra h
-  have hk0 : k = 0 := by omega
-  have hsum := ht.2.2
-  rw [hk0, Finset.range_zero, Finset.sum_empty] at hsum
-  exact zero_ne_one hsum
-
-/-- Closed `*-subalgebra` generated by the first `k` isometries `{ t i | i < k }`. -/
-noncomputable def cuntzSubalgebra (k : ℕ) (t : ℕ → A) : StarSubalgebra ℂ A :=
-  StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (t '' Set.Iio k))
-
-/-- Product `t i₁ * ⋯ * t iₘ` associated to a word `l : List ℕ`. -/
-def cuntzWord (t : ℕ → A) : List ℕ → A
+private def pairWord (s₁ s₂ : A) : List Bool → A
   | [] => 1
-  | i :: l => t i * cuntzWord t l
+  | false :: l => s₁ * pairWord s₁ s₂ l
+  | true :: l => s₂ * pairWord s₁ s₂ l
 
-/-- Adjoint word product `star (t i₁) * ⋯ * star (t iₘ)` associated to `l : List ℕ`. -/
-def cuntzStarWord (t : ℕ → A) : List ℕ → A
+private def pairStarWord (s₁ s₂ : A) : List Bool → A
   | [] => 1
-  | i :: l => star (t i) * cuntzStarWord t l
+  | false :: l => star s₁ * pairStarWord s₁ s₂ l
+  | true :: l => star s₂ * pairStarWord s₁ s₂ l
 
-/-- Predicate asserting that every index in `l` is strictly below `k`. -/
-def ValidCuntzWord (k : ℕ) (l : List ℕ) : Prop :=
-  ∀ i ∈ l, i < k
-
-@[simp]
-theorem cuntzWord_nil (t : ℕ → A) : cuntzWord t [] = 1 := rfl
-
-@[simp]
-theorem cuntzWord_cons (t : ℕ → A) (i : ℕ) (l : List ℕ) :
-    cuntzWord t (i :: l) = t i * cuntzWord t l := rfl
-
-theorem cuntzWord_append (t : ℕ → A) (l₁ l₂ : List ℕ) :
-    cuntzWord t (l₁ ++ l₂) = cuntzWord t l₁ * cuntzWord t l₂ := by
+private theorem pairWord_append (s₁ s₂ : A) (l₁ l₂ : List Bool) :
+    pairWord s₁ s₂ (l₁ ++ l₂) = pairWord s₁ s₂ l₁ * pairWord s₁ s₂ l₂ := by
   induction l₁ with
-  | nil => simp
-  | cons i l₁ ih => simp [ih, mul_assoc]
+  | nil => simp [pairWord]
+  | cons b l₁ ih => cases b <;> simp [pairWord, ih, mul_assoc]
 
-@[simp]
-theorem cuntzStarWord_nil (t : ℕ → A) : cuntzStarWord t [] = 1 := rfl
-
-@[simp]
-theorem cuntzStarWord_cons (t : ℕ → A) (i : ℕ) (l : List ℕ) :
-    cuntzStarWord t (i :: l) = star (t i) * cuntzStarWord t l := rfl
-
-theorem cuntzStarWord_append (t : ℕ → A) (l₁ l₂ : List ℕ) :
-    cuntzStarWord t (l₁ ++ l₂) = cuntzStarWord t l₁ * cuntzStarWord t l₂ := by
+private theorem pairStarWord_append (s₁ s₂ : A) (l₁ l₂ : List Bool) :
+    pairStarWord s₁ s₂ (l₁ ++ l₂) = pairStarWord s₁ s₂ l₁ * pairStarWord s₁ s₂ l₂ := by
   induction l₁ with
-  | nil => simp
-  | cons i l₁ ih => simp [ih, mul_assoc]
+  | nil => simp [pairStarWord]
+  | cons b l₁ ih => cases b <;> simp [pairStarWord, ih, mul_assoc]
 
-theorem star_cuntzWord (t : ℕ → A) (l : List ℕ) :
-    star (cuntzWord t l) = cuntzStarWord t l.reverse := by
+private theorem star_pairWord (s₁ s₂ : A) (l : List Bool) :
+    star (pairWord s₁ s₂ l) = pairStarWord s₁ s₂ l.reverse := by
   induction l with
-  | nil => simp
-  | cons i l ih =>
-    rw [cuntzWord_cons, star_mul, ih, List.reverse_cons, cuntzStarWord_append]
-    simp [cuntzStarWord]
+  | nil => simp [pairWord, pairStarWord]
+  | cons b l ih =>
+    cases b <;>
+      simp [pairWord, star_mul, ih, List.reverse_cons, pairStarWord_append, pairStarWord]
 
-theorem validCuntzWord_append {k : ℕ} {l₁ l₂ : List ℕ}
-    (h1 : ValidCuntzWord k l₁) (h2 : ValidCuntzWord k l₂) :
-    ValidCuntzWord k (l₁ ++ l₂) := by
-  intro i hi
-  rcases List.mem_append.mp hi with hi | hi
-  · exact h1 i hi
-  · exact h2 i hi
+private theorem pair_star_left_mul_right {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
+    star s₁ * s₂ = 0 := by
+  have h := congrArg (fun u : A ↦ star s₁ * u * s₂) hsum
+  rw [mul_one, mul_add, add_mul] at h
+  have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+    rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+  have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+    rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+  rw [ha, hb] at h
+  exact add_eq_left.mp h
 
-theorem validCuntzWord_reverse {k : ℕ} {l : List ℕ} (h : ValidCuntzWord k l) :
-    ValidCuntzWord k l.reverse := fun i hi ↦ h i (List.mem_reverse.mp hi)
+private theorem pair_star_right_mul_left {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
+    star s₂ * s₁ = 0 := by
+  have h := congrArg star (pair_star_left_mul_right h1 h2 hsum)
+  simpa [star_mul] using h
 
-theorem cuntzWord_mem_cuntzSubalgebra {k : ℕ} {t : ℕ → A} {l : List ℕ}
-    (hl : ValidCuntzWord k l) :
-    cuntzWord t l ∈ cuntzSubalgebra k t := by
-  induction l with
-  | nil => exact one_mem _
-  | cons i l ih =>
-    have hi : i < k := hl i (by simp)
-    have hmem : t i ∈ cuntzSubalgebra k t :=
-      StarSubalgebra.le_topologicalClosure _
-        (StarAlgebra.subset_adjoin ℂ _ ⟨i, hi, rfl⟩)
-    exact mul_mem hmem (ih fun j hj ↦ hl j (by simp [hj]))
-
-private theorem star_cuntzWord_mul_cuntzWord {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    {l₁ l₂ : List ℕ} (h1 : ValidCuntzWord k l₁) (h2 : ValidCuntzWord k l₂) :
-    star (cuntzWord t l₁) * cuntzWord t l₂ = 0 ∨
-    (∃ p : List ℕ, ValidCuntzWord k p ∧ star (cuntzWord t l₁) * cuntzWord t l₂ = cuntzWord t p) ∨
-    (∃ q : List ℕ, ValidCuntzWord k q ∧
-      star (cuntzWord t l₁) * cuntzWord t l₂ = star (cuntzWord t q)) := by
+private theorem star_pairWord_mul_pairWord {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (l₁ l₂ : List Bool) :
+    star (pairWord s₁ s₂ l₁) * pairWord s₁ s₂ l₂ = 0 ∨
+    (∃ p : List Bool, star (pairWord s₁ s₂ l₁) * pairWord s₁ s₂ l₂ = pairWord s₁ s₂ p) ∨
+    (∃ q : List Bool, star (pairWord s₁ s₂ l₁) * pairWord s₁ s₂ l₂ = star (pairWord s₁ s₂ q)) := by
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
   induction l₁ generalizing l₂ with
-  | nil =>
-    right; left
-    exact ⟨l₂, h2, by simp⟩
-  | cons i l₁ ih =>
+  | nil => right; left; exact ⟨l₂, by simp [pairWord]⟩
+  | cons a l₁ ih =>
     cases l₂ with
-    | nil =>
-      right; right
-      exact ⟨i :: l₁, h1, by simp⟩
-    | cons j l₂ =>
-      have hi : i < k := h1 i (by simp)
-      have hj : j < k := h2 j (by simp)
-      have h1' : ValidCuntzWord k l₁ := fun r hr ↦ h1 r (by simp [hr])
-      have h2' : ValidCuntzWord k l₂ := fun r hr ↦ h2 r (by simp [hr])
-      have hmul : star (cuntzWord t (i :: l₁)) * cuntzWord t (j :: l₂) =
-          star (cuntzWord t l₁) * (star (t i) * t j) * cuntzWord t l₂ := by
-        rw [cuntzWord_cons, cuntzWord_cons, star_mul]
-        simp only [mul_assoc]
-      rw [hmul]
-      by_cases hij : i = j
-      · subst hij
-        rw [ht.1 i hi, mul_one]
-        exact ih h1' h2'
+    | nil => right; right; exact ⟨a :: l₁, by simp [pairWord]⟩
+    | cons b l₂ =>
+      cases a <;> cases b
+      · have hmul : star (pairWord s₁ s₂ (false :: l₁)) * pairWord s₁ s₂ (false :: l₂) =
+            star (pairWord s₁ s₂ l₁) * (star s₁ * s₁) * pairWord s₁ s₂ l₂ := by
+          simp only [pairWord, star_mul, mul_assoc]
+        rw [hmul, h1, mul_one]
+        exact ih l₂
       · left
-        rw [ht.2.1 i hi j hj hij, mul_zero, zero_mul]
+        have hmul : star (pairWord s₁ s₂ (false :: l₁)) * pairWord s₁ s₂ (true :: l₂) =
+            star (pairWord s₁ s₂ l₁) * (star s₁ * s₂) * pairWord s₁ s₂ l₂ := by
+          simp only [pairWord, star_mul, mul_assoc]
+        rw [hmul, h12, mul_zero, zero_mul]
+      · left
+        have hmul : star (pairWord s₁ s₂ (true :: l₁)) * pairWord s₁ s₂ (false :: l₂) =
+            star (pairWord s₁ s₂ l₁) * (star s₂ * s₁) * pairWord s₁ s₂ l₂ := by
+          simp only [pairWord, star_mul, mul_assoc]
+        rw [hmul, h21, mul_zero, zero_mul]
+      · have hmul : star (pairWord s₁ s₂ (true :: l₁)) * pairWord s₁ s₂ (true :: l₂) =
+            star (pairWord s₁ s₂ l₁) * (star s₂ * s₂) * pairWord s₁ s₂ l₂ := by
+          simp only [pairWord, star_mul, mul_assoc]
+        rw [hmul, h2, mul_one]
+        exact ih l₂
 
-/-- Unital contractive `k`-fold coarse-graining map
-`x ↦ k⁻¹ • ∑ i < k, star (t i) * x * t i` on `A`. -/
-noncomputable def kFoldCoarseMap (k : ℕ) (t : ℕ → A) : A →L[ℂ] A :=
-  ((k : ℂ)⁻¹) • ∑ i ∈ Finset.range k,
-    (ContinuousLinearMap.mul ℂ A (star (t i))).comp
-      ((ContinuousLinearMap.mul ℂ A).flip (t i))
+private noncomputable def pairCoarseMap (s₁ s₂ : A) : A →L[ℂ] A :=
+  ((2 : ℂ)⁻¹) •
+    ((ContinuousLinearMap.mul ℂ A (star s₁)).comp ((ContinuousLinearMap.mul ℂ A).flip s₁) +
+     (ContinuousLinearMap.mul ℂ A (star s₂)).comp ((ContinuousLinearMap.mul ℂ A).flip s₂))
 
-theorem kFoldCoarseMap_apply (k : ℕ) (t : ℕ → A) (x : A) :
-    kFoldCoarseMap k t x = ((k : ℂ)⁻¹) • ∑ i ∈ Finset.range k, star (t i) * x * t i := by
-  simp [kFoldCoarseMap, mul_assoc]
+private theorem pairCoarseMap_apply (s₁ s₂ x : A) :
+    pairCoarseMap s₁ s₂ x = ((2 : ℂ)⁻¹) • (star s₁ * x * s₁ + star s₂ * x * s₂) := by
+  simp [pairCoarseMap, mul_assoc]
 
-theorem kFoldCoarseMap_one {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) :
-    kFoldCoarseMap k t 1 = 1 := by
-  by_cases hnt : Nontrivial A
-  · have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by have := ht.one_le; omega)
-    rw [kFoldCoarseMap_apply]
-    have hterm : ∀ i ∈ Finset.range k, star (t i) * (1 : A) * t i = 1 := fun i hi ↦ by
-      rw [mul_one, ht.1 i (Finset.mem_range.mp hi)]
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range,
-      ← Nat.cast_smul_eq_nsmul ℂ k (1 : A), smul_smul, inv_mul_cancel₀ hk_ne, one_smul]
-  · rw [not_nontrivial_iff_subsingleton] at hnt
-    exact Subsingleton.elim _ _
+private theorem pairCoarseMap_one {s₁ s₂ : A} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) :
+    pairCoarseMap s₁ s₂ 1 = 1 := by
+  rw [pairCoarseMap_apply, mul_one, mul_one, h1, h2]
+  have h : (1 : A) + 1 = (2 : ℂ) • (1 : A) := (two_smul ℂ (1 : A)).symm
+  rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
 
-theorem norm_kFoldCoarseMap_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (x : A) :
-    ‖kFoldCoarseMap k t x‖ ≤ ‖x‖ := by
-  by_cases hnt : Nontrivial A
-  · have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr (by have := ht.one_le; omega)
-    have hnorm_t : ∀ i < k, ‖t i‖ ≤ 1 := fun i hi ↦ by
-      have hsq : ‖t i‖ * ‖t i‖ ≤ 1 := by
-        rw [← CStarRing.norm_star_mul_self, ht.1 i hi, norm_one]
-      nlinarith [norm_nonneg (t i)]
-    rw [kFoldCoarseMap_apply, norm_smul, norm_inv, Complex.norm_natCast]
-    have hsum : ‖∑ i ∈ Finset.range k, star (t i) * x * t i‖ ≤ (k : ℝ) * ‖x‖ := by
-      calc
-        ‖∑ i ∈ Finset.range k, star (t i) * x * t i‖
-          ≤ ∑ i ∈ Finset.range k, ‖star (t i) * x * t i‖ := norm_sum_le _ _
-        _ ≤ ∑ _i ∈ Finset.range k, ‖x‖ := by
-            refine Finset.sum_le_sum fun i hi ↦ ?_
-            have hi' := Finset.mem_range.mp hi
-            have hle := hnorm_t i hi'
-            calc
-              ‖star (t i) * x * t i‖ ≤ ‖star (t i) * x‖ * ‖t i‖ := norm_mul_le _ _
-              _ ≤ (‖star (t i)‖ * ‖x‖) * ‖t i‖ :=
-                  mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-              _ ≤ (1 * ‖x‖) * 1 := by
-                  rw [norm_star]
-                  exact mul_le_mul (mul_le_mul_of_nonneg_right hle (norm_nonneg x)) hle
-                    (norm_nonneg _) (by positivity)
-              _ = ‖x‖ := by ring
-        _ = (k : ℝ) * ‖x‖ := by simp
+private theorem norm_pairCoarseMap_le [Nontrivial A] {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (x : A) :
+    ‖pairCoarseMap s₁ s₂ x‖ ≤ ‖x‖ := by
+  have hn1 : ‖s₁‖ ≤ 1 := by
+    have hsq : ‖s₁‖ * ‖s₁‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+    nlinarith [norm_nonneg s₁]
+  have hn2 : ‖s₂‖ ≤ 1 := by
+    have hsq : ‖s₂‖ * ‖s₂‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h2, norm_one]
+    nlinarith [norm_nonneg s₂]
+  have hterm : ∀ s : A, ‖s‖ ≤ 1 → ‖star s * x * s‖ ≤ ‖x‖ := fun s hs ↦ by
     calc
-      (k : ℝ)⁻¹ * ‖∑ i ∈ Finset.range k, star (t i) * x * t i‖
-        ≤ (k : ℝ)⁻¹ * ((k : ℝ) * ‖x‖) :=
-          mul_le_mul_of_nonneg_left hsum (inv_nonneg.mpr hk_pos.le)
-      _ = ‖x‖ := by rw [← mul_assoc, inv_mul_cancel₀ hk_pos.ne', one_mul]
-  · rw [not_nontrivial_iff_subsingleton] at hnt
-    have h0 : kFoldCoarseMap k t x = 0 := Subsingleton.elim _ _
-    rw [h0, norm_zero]
-    exact norm_nonneg x
+      ‖star s * x * s‖ ≤ ‖star s * x‖ * ‖s‖ := norm_mul_le _ _
+      _ ≤ (‖star s‖ * ‖x‖) * ‖s‖ := mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
+      _ ≤ (1 * ‖x‖) * 1 := by
+          rw [norm_star]
+          exact mul_le_mul (mul_le_mul_of_nonneg_right hs (norm_nonneg x)) hs
+            (norm_nonneg _) (by positivity)
+      _ = ‖x‖ := by ring
+  rw [pairCoarseMap_apply, norm_smul, norm_inv, Complex.norm_ofNat]
+  have hadd : ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ 2 * ‖x‖ := by
+    calc
+      ‖star s₁ * x * s₁ + star s₂ * x * s₂‖
+        ≤ ‖star s₁ * x * s₁‖ + ‖star s₂ * x * s₂‖ := norm_add_le _ _
+      _ ≤ ‖x‖ + ‖x‖ := add_le_add (hterm s₁ hn1) (hterm s₂ hn2)
+      _ = 2 * ‖x‖ := by ring
+  calc
+    (2 : ℝ)⁻¹ * ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ (2 : ℝ)⁻¹ * (2 * ‖x‖) :=
+      mul_le_mul_of_nonneg_left hadd (by norm_num)
+    _ = ‖x‖ := by ring
 
-theorem norm_kFoldCoarseMap_pow_le {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (n : ℕ) (x : A) :
-    ‖(kFoldCoarseMap k t ^ n) x‖ ≤ ‖x‖ := by
+private theorem norm_pairCoarseMap_pow_le [Nontrivial A] {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (n : ℕ) (x : A) :
+    ‖(pairCoarseMap s₁ s₂ ^ n) x‖ ≤ ‖x‖ := by
   induction n generalizing x with
   | zero => simp
   | succ n ih =>
     rw [pow_succ']
-    exact (norm_kFoldCoarseMap_le ht _).trans (ih x)
+    exact (norm_pairCoarseMap_le h1 h2 _).trans (ih x)
 
-theorem kFoldCoarseMap_conj {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) {i j : ℕ}
-    (hi : i < k) (hj : j < k) (y : A) :
-    kFoldCoarseMap k t (t i * y * star (t j)) =
-      if i = j then ((k : ℂ)⁻¹) • y else 0 := by
-  rw [kFoldCoarseMap_apply]
-  have hsum : ∑ r ∈ Finset.range k, star (t r) * (t i * y * star (t j)) * t r =
-      if i = j then y else 0 := by
-    rw [Finset.sum_eq_single i]
-    · calc
-        star (t i) * (t i * y * star (t j)) * t i
-          = (star (t i) * t i) * y * (star (t j) * t i) := by simp only [mul_assoc]
-        _ = y * (star (t j) * t i) := by rw [ht.1 i hi, one_mul]
-        _ = if i = j then y else 0 := by
-            by_cases hij : i = j
-            · subst hij
-              rw [ite_eq_left rfl, ht.1 i hi, mul_one]
-            · rw [ite_eq_right hij, ht.2.1 j hj i hi (Ne.symm hij), mul_zero]
-    · intro r hr hne
-      calc
-        star (t r) * (t i * y * star (t j)) * t r
-          = (star (t r) * t i) * y * (star (t j) * t r) := by simp only [mul_assoc]
-        _ = 0 := by rw [ht.2.1 r (Finset.mem_range.mp hr) i hi hne, zero_mul, zero_mul]
-    · intro hnot
-      exact absurd (Finset.mem_range.mpr hi) hnot
-  rw [hsum]
-  split_ifs
-  · rfl
-  · rw [smul_zero]
-
-/-- For `k ≥ 2`, any `kFoldCoarseMap`-invariant continuous linear functional obeys the `β = log k`
-KMS identities and is uniquely determined on `cuntzSubalgebra k t` by its value at `1`. -/
-theorem kFoldCoarseMap_invariant_eval_word {k : ℕ} (hk : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) {φ : StrongDual ℂ A} (hφ : ∀ x : A, φ (kFoldCoarseMap k t x) = φ x) :
-    ∀ l₁ l₂ : List ℕ, ValidCuntzWord k l₁ → ValidCuntzWord k l₂ →
-      φ (cuntzWord t l₁ * star (cuntzWord t l₂)) =
-        (if l₁ = l₂ then ((k : ℂ)⁻¹) ^ l₁.length else 0) * φ 1 := by
-  have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-  have hconj : ∀ i < k, ∀ j < k, ∀ y : A,
-      φ (t i * y * star (t j)) = if i = j then (k : ℂ)⁻¹ * φ y else 0 := by
-    intro i hi j hj y
-    rw [← hφ, kFoldCoarseMap_conj ht hi hj y]
-    split_ifs <;> simp
-  have hkmsL : ∀ i < k, ∀ y : A, φ (t i * y) = (k : ℂ)⁻¹ * φ (y * t i) := by
-    intro i hi y
-    have hdecomp : t i * y = ∑ j ∈ Finset.range k, t i * (y * t j) * star (t j) := by
-      calc
-        t i * y = t i * y * ∑ j ∈ Finset.range k, t j * star (t j) := by rw [ht.2.2, mul_one]
-        _ = ∑ j ∈ Finset.range k, t i * (y * t j) * star (t j) := by
-            rw [Finset.mul_sum]
-            refine Finset.sum_congr rfl fun j _ ↦ ?_
-            simp only [mul_assoc]
-    rw [hdecomp, map_sum, Finset.sum_eq_single i]
-    · rw [hconj i hi i hi, ite_eq_left rfl]
-    · intro j hj hne
-      rw [hconj i hi j (Finset.mem_range.mp hj), ite_eq_right hne.symm]
-    · intro hnot
-      exact absurd (Finset.mem_range.mpr hi) hnot
-  have hkmsR : ∀ i < k, ∀ y : A, φ (star (t i) * y) = (k : ℂ) * φ (y * star (t i)) := by
-    intro i hi y
-    have hdecomp : y * star (t i) = ∑ j ∈ Finset.range k, t j * (star (t j) * y) * star (t i) := by
-      calc
-        y * star (t i) = (∑ j ∈ Finset.range k, t j * star (t j)) * y * star (t i) := by
-            rw [ht.2.2, one_mul]
-        _ = ∑ j ∈ Finset.range k, t j * (star (t j) * y) * star (t i) := by
-            rw [Finset.sum_mul, Finset.sum_mul]
-            refine Finset.sum_congr rfl fun j _ ↦ ?_
-            simp only [mul_assoc]
-    have hval : φ (y * star (t i)) = (k : ℂ)⁻¹ * φ (star (t i) * y) := by
-      rw [hdecomp, map_sum, Finset.sum_eq_single i]
-      · rw [hconj i hi i hi, ite_eq_left rfl]
-      · intro j hj hne
-        rw [hconj j (Finset.mem_range.mp hj) i hi, ite_eq_right hne]
-      · intro hnot
-        exact absurd (Finset.mem_range.mpr hi) hnot
-    have hmul := congrArg ((k : ℂ) * ·) hval
-    rw [← mul_assoc, mul_inv_cancel₀ hk_ne, one_mul] at hmul
-    exact hmul.symm
-  have hrot_pos : ∀ l₁ l₂ : List ℕ, ValidCuntzWord k l₁ → ValidCuntzWord k l₂ →
-      φ (cuntzWord t (l₁ ++ l₂)) = ((k : ℂ)⁻¹) ^ l₁.length * φ (cuntzWord t (l₂ ++ l₁)) := by
-    intro l₁
-    induction l₁ with
-    | nil => intro l₂ _ _; simp
-    | cons i l₁ ih =>
-      intro l₂ h1 h2
-      have hi : i < k := h1 i (by simp)
-      have h1' : ValidCuntzWord k l₁ := fun r hr ↦ h1 r (by simp [hr])
-      have h2i : ValidCuntzWord k (l₂ ++ [i]) := validCuntzWord_append h2 (fun r hr ↦ by
-        simp only [List.mem_singleton] at hr; exact hr ▸ hi)
-      calc
-        φ (cuntzWord t ((i :: l₁) ++ l₂))
-          = φ (t i * cuntzWord t (l₁ ++ l₂)) := rfl
-        _ = (k : ℂ)⁻¹ * φ (cuntzWord t (l₁ ++ l₂) * t i) := hkmsL i hi _
-        _ = (k : ℂ)⁻¹ * φ (cuntzWord t (l₁ ++ (l₂ ++ [i]))) := by
-            rw [cuntzWord_append, cuntzWord_append, cuntzWord_append, mul_assoc]
-            simp [cuntzWord]
-        _ = (k : ℂ)⁻¹ * (((k : ℂ)⁻¹) ^ l₁.length * φ (cuntzWord t ((l₂ ++ [i]) ++ l₁))) := by
-            rw [ih (l₂ ++ [i]) h1' h2i]
-        _ = ((k : ℂ)⁻¹) ^ (i :: l₁).length * φ (cuntzWord t (l₂ ++ (i :: l₁))) := by
-            rw [List.length_cons, pow_succ', mul_assoc, List.append_assoc, List.singleton_append]
-  have hrot_neg : ∀ l₁ l₂ : List ℕ, ValidCuntzWord k l₁ → ValidCuntzWord k l₂ →
-      φ (cuntzStarWord t (l₁ ++ l₂)) = (k : ℂ) ^ l₁.length * φ (cuntzStarWord t (l₂ ++ l₁)) := by
-    intro l₁
-    induction l₁ with
-    | nil => intro l₂ _ _; simp
-    | cons i l₁ ih =>
-      intro l₂ h1 h2
-      have hi : i < k := h1 i (by simp)
-      have h1' : ValidCuntzWord k l₁ := fun r hr ↦ h1 r (by simp [hr])
-      have h2i : ValidCuntzWord k (l₂ ++ [i]) := validCuntzWord_append h2 (fun r hr ↦ by
-        simp only [List.mem_singleton] at hr; exact hr ▸ hi)
-      calc
-        φ (cuntzStarWord t ((i :: l₁) ++ l₂))
-          = φ (star (t i) * cuntzStarWord t (l₁ ++ l₂)) := rfl
-        _ = (k : ℂ) * φ (cuntzStarWord t (l₁ ++ l₂) * star (t i)) := hkmsR i hi _
-        _ = (k : ℂ) * φ (cuntzStarWord t (l₁ ++ (l₂ ++ [i]))) := by
-            rw [cuntzStarWord_append, cuntzStarWord_append, cuntzStarWord_append, mul_assoc]
-            simp [cuntzStarWord]
-        _ = (k : ℂ) * ((k : ℂ) ^ l₁.length * φ (cuntzStarWord t ((l₂ ++ [i]) ++ l₁))) := by
-            rw [ih (l₂ ++ [i]) h1' h2i]
-        _ = (k : ℂ) ^ (i :: l₁).length * φ (cuntzStarWord t (l₂ ++ (i :: l₁))) := by
-            rw [List.length_cons, pow_succ', mul_assoc, List.append_assoc, List.singleton_append]
-  have hpos_zero : ∀ l : List ℕ, ValidCuntzWord k l → l ≠ [] → φ (cuntzWord t l) = 0 := by
-    intro l hl hne
-    have hlen : 1 ≤ l.length := Nat.pos_of_ne_zero (List.length_pos_iff.mpr hne).ne'
-    have hfix : φ (cuntzWord t l) = ((k : ℂ)⁻¹) ^ l.length * φ (cuntzWord t l) := by
-      simpa using hrot_pos l [] hl (fun _ h ↦ absurd h (List.not_mem_nil))
-    have hc_ne : ((k : ℂ)⁻¹) ^ l.length ≠ 1 := by
-      intro heq
-      have hn := congrArg norm heq
-      rw [norm_pow, norm_inv, Complex.norm_natCast, norm_one] at hn
-      have hk2 : (2 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
-      have hlt : (k : ℝ)⁻¹ < 1 := inv_lt_one_of_one_lt₀ (by linarith)
-      have hpow_lt : (k : ℝ)⁻¹ ^ l.length < 1 :=
-        pow_lt_one₀ (inv_nonneg.mpr (by linarith)) hlt (by omega)
-      linarith
-    have hmul : (1 - ((k : ℂ)⁻¹) ^ l.length) * φ (cuntzWord t l) = 0 := by
-      linear_combination hfix
-    exact (mul_eq_zero.mp hmul).resolve_left (sub_ne_zero.mpr (Ne.symm hc_ne))
-  have hneg_zero : ∀ l : List ℕ, ValidCuntzWord k l → l ≠ [] → φ (star (cuntzWord t l)) = 0 := by
-    intro l hl hne
-    rw [star_cuntzWord]
-    have hl' : ValidCuntzWord k l.reverse := validCuntzWord_reverse hl
-    have hne' : l.reverse ≠ [] := by simpa using hne
-    have hlen : 1 ≤ l.reverse.length := Nat.pos_of_ne_zero (List.length_pos_iff.mpr hne').ne'
-    have hfix : φ (cuntzStarWord t l.reverse) =
-        (k : ℂ) ^ l.reverse.length * φ (cuntzStarWord t l.reverse) := by
-      simpa using hrot_neg l.reverse [] hl' (fun _ h ↦ absurd h (List.not_mem_nil))
-    have hc_ne : (k : ℂ) ^ l.reverse.length ≠ 1 := by
-      intro heq
-      have hn := congrArg norm heq
-      rw [norm_pow, Complex.norm_natCast, norm_one] at hn
-      have hk2 : (2 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
-      have hgt : (1 : ℝ) < (k : ℝ) ^ l.reverse.length :=
-        one_lt_pow₀ (by linarith) (by omega)
-      linarith
-    have hmul : (1 - (k : ℂ) ^ l.reverse.length) * φ (cuntzStarWord t l.reverse) = 0 := by
-      linear_combination hfix
-    exact (mul_eq_zero.mp hmul).resolve_left (sub_ne_zero.mpr (Ne.symm hc_ne))
-  intro l₁
-  induction l₁ with
-  | nil =>
-    intro l₂ _ h2
-    cases l₂ with
-    | nil => simp
-    | cons j l₂ =>
-      simp only [cuntzWord_nil, one_mul, reduceCtorEq, ↓reduceIte, zero_mul]
-      exact hneg_zero (j :: l₂) h2 (List.cons_ne_nil j l₂)
-  | cons i l₁ ih =>
-    intro l₂ h1 h2
-    cases l₂ with
-    | nil =>
-      simp only [cuntzWord_nil, star_one, mul_one, reduceCtorEq, ↓reduceIte, zero_mul]
-      exact hpos_zero (i :: l₁) h1 (List.cons_ne_nil i l₁)
-    | cons j l₂ =>
-      have hi : i < k := h1 i (by simp)
-      have hj : j < k := h2 j (by simp)
-      have h1' : ValidCuntzWord k l₁ := fun r hr ↦ h1 r (by simp [hr])
-      have h2' : ValidCuntzWord k l₂ := fun r hr ↦ h2 r (by simp [hr])
-      have hmul : cuntzWord t (i :: l₁) * star (cuntzWord t (j :: l₂)) =
-          t i * (cuntzWord t l₁ * star (cuntzWord t l₂)) * star (t j) := by
-        rw [cuntzWord_cons, cuntzWord_cons, star_mul]
-        simp only [mul_assoc]
-      rw [hmul, hconj i hi j hj]
-      by_cases hij : i = j
-      · subst hij
-        rw [ite_eq_left rfl, ih l₂ h1' h2']
-        by_cases hll : l₁ = l₂
-        · subst hll
-          simp [List.length_cons, pow_succ', mul_assoc]
-        · have hne : (i :: l₁) ≠ (i :: l₂) := fun h ↦ hll (List.cons.inj h).2
-          rw [ite_eq_right hll, ite_eq_right hne, zero_mul, mul_zero]
-      · have hne : (i :: l₁) ≠ (j :: l₂) := fun h ↦ hij (List.cons.inj h).1
-        rw [ite_eq_right hij, ite_eq_right hne, zero_mul]
-
-/-- For `k ≥ 2`, any two `kFoldCoarseMap`-invariant continuous linear functionals agree up to
-scalar multiple on `cuntzSubalgebra k t`. -/
-theorem kFoldCoarseMap_invariant_eq_smul_on_cuntzSubalgebra {k : ℕ} (hk : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) {φ₁ φ₂ : StrongDual ℂ A}
-    (h1 : ∀ x : A, φ₁ (kFoldCoarseMap k t x) = φ₁ x)
-    (h2 : ∀ x : A, φ₂ (kFoldCoarseMap k t x) = φ₂ x) (h21 : φ₂ 1 = 1) :
-    ∀ x ∈ cuntzSubalgebra k t, φ₁ x = φ₁ 1 * φ₂ x := by
-  let Wset : Set A :=
-    { x : A | ∃ l₁ l₂ : List ℕ, ValidCuntzWord k l₁ ∧ ValidCuntzWord k l₂ ∧
-        x = cuntzWord t l₁ * star (cuntzWord t l₂) }
-  let W : Submodule ℂ A := Submodule.span ℂ Wset
-  have hW_mul : ∀ x ∈ W, ∀ y ∈ W, x * y ∈ W := by
-    intro x hx
-    refine Submodule.span_induction (p := fun u _ ↦ ∀ y ∈ W, u * y ∈ W)
-      ?_ (fun y _ ↦ by rw [zero_mul]; exact W.zero_mem)
-      (fun u v _ _ hu hv y hy ↦ by rw [add_mul]; exact W.add_mem (hu y hy) (hv y hy))
-      (fun c u _ hu y hy ↦ by rw [smul_mul_assoc]; exact W.smul_mem c (hu y hy)) hx
-    rintro u ⟨l₁, r₁, hl₁, hr₁, rfl⟩ y hy
-    refine Submodule.span_induction
-      (p := fun v _ ↦ (cuntzWord t l₁ * star (cuntzWord t r₁)) * v ∈ W)
-      ?_ (by rw [mul_zero]; exact W.zero_mem)
-      (fun a b _ _ ha hb ↦ by rw [mul_add]; exact W.add_mem ha hb)
-      (fun c a _ ha ↦ by rw [mul_smul_comm]; exact W.smul_mem c ha) hy
-    rintro v ⟨l₂, r₂, hl₂, hr₂, rfl⟩
-    have hassoc :
-        (cuntzWord t l₁ * star (cuntzWord t r₁)) * (cuntzWord t l₂ * star (cuntzWord t r₂)) =
-        cuntzWord t l₁ * (star (cuntzWord t r₁) * cuntzWord t l₂) * star (cuntzWord t r₂) := by
-      simp only [mul_assoc]
-    rw [hassoc]
-    rcases star_cuntzWord_mul_cuntzWord ht hr₁ hl₂ with h0 | ⟨p, hp, heq⟩ | ⟨q, hq, heq⟩
-    · rw [h0, mul_zero, zero_mul]
-      exact W.zero_mem
-    · rw [heq, ← cuntzWord_append]
-      exact Submodule.subset_span ⟨l₁ ++ p, r₂, validCuntzWord_append hl₁ hp, hr₂, rfl⟩
-    · rw [heq, mul_assoc, ← star_mul, ← cuntzWord_append]
-      exact Submodule.subset_span ⟨l₁, r₂ ++ q, hl₁, validCuntzWord_append hr₂ hq, rfl⟩
-  have hW_star : ∀ x ∈ W, star x ∈ W := by
-    intro x hx
-    refine Submodule.span_induction (p := fun u _ ↦ star u ∈ W)
-      ?_ (by rw [star_zero]; exact W.zero_mem)
-      (fun u v _ _ hu hv ↦ by rw [star_add]; exact W.add_mem hu hv)
-      (fun c u _ hu ↦ by rw [star_smul]; exact W.smul_mem (star c) hu) hx
-    rintro u ⟨l₁, l₂, h1', h2', rfl⟩
-    rw [star_mul, star_star]
-    exact Submodule.subset_span ⟨l₂, l₁, h2', h1', rfl⟩
-  let Wsa : StarSubalgebra ℂ A :=
-    { carrier := (W : Set A)
-      mul_mem' := fun hx hy ↦ hW_mul _ hx _ hy
-      one_mem' := Submodule.subset_span ⟨[], [], fun _ h ↦ absurd h (List.not_mem_nil),
-        fun _ h ↦ absurd h (List.not_mem_nil), by simp⟩
-      add_mem' := fun hx hy ↦ W.add_mem hx hy
-      zero_mem' := W.zero_mem
-      algebraMap_mem' := fun c ↦ by
-        rw [Algebra.algebraMap_eq_smul_one]
-        exact W.smul_mem c (Submodule.subset_span ⟨[], [], fun _ h ↦ absurd h (List.not_mem_nil),
-          fun _ h ↦ absurd h (List.not_mem_nil), by simp⟩)
-      star_mem' := fun hx ↦ hW_star _ hx }
-  have hgen_le : StarAlgebra.adjoin ℂ (t '' Set.Iio k) ≤ Wsa := by
-    rw [StarAlgebra.adjoin_le_iff]
-    rintro _ ⟨i, hi, rfl⟩
-    exact Submodule.subset_span ⟨[i], [], fun r hr ↦ by
-      simp only [List.mem_singleton] at hr; exact hr ▸ hi,
-      fun _ h ↦ absurd h (List.not_mem_nil), by simp [cuntzWord]⟩
-  let EqSet : Set A := { x : A | φ₁ x = φ₁ 1 * φ₂ x }
-  have hEq_closed : IsClosed EqSet :=
-    isClosed_eq φ₁.continuous (continuous_const.mul φ₂.continuous)
-  have hW_sub : (W : Set A) ⊆ EqSet := by
-    intro x hx
-    refine Submodule.span_induction (p := fun u _ ↦ φ₁ u = φ₁ 1 * φ₂ u)
-      ?_ (by simp)
-      (fun u v _ _ hu hv ↦ by simp [map_add, hu, hv, mul_add])
-      (fun c u _ hu ↦ by simp [map_smul, hu, mul_left_comm]) hx
-    rintro u ⟨l₁, l₂, hl₁, hl₂, rfl⟩
-    rw [kFoldCoarseMap_invariant_eval_word hk ht h1 l₁ l₂ hl₁ hl₂,
-      kFoldCoarseMap_invariant_eval_word hk ht h2 l₁ l₂ hl₁ hl₂, h21, mul_one, mul_comm]
-  have hadj_sub : (StarAlgebra.adjoin ℂ (t '' Set.Iio k) : Set A) ⊆ EqSet :=
-    fun x hx ↦ hW_sub (hgen_le hx)
-  have hcl_sub : (cuntzSubalgebra k t : Set A) ⊆ EqSet :=
-    closure_minimal hadj_sub hEq_closed
-  exact fun x hx ↦ hcl_sub hx
-
-/-- Banach–Alaoglu Cesàro averaging yields a `kFoldCoarseMap`-invariant functional preserving
-every fixed point of `kFoldCoarseMap k t`. -/
-theorem exists_kFoldCoarseMap_invariant {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (g : StrongDual ℂ A) :
+private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (g : StrongDual ℂ A) :
     ∃ φ : StrongDual ℂ A,
       ‖φ‖ ≤ ‖g‖ ∧
-      (∀ x : A, φ (kFoldCoarseMap k t x) = φ x) ∧
-      (∀ x : A, kFoldCoarseMap k t x = x → φ x = g x) := by
+      (∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x) ∧
+      (∀ x : A, pairCoarseMap s₁ s₂ x = x → φ x = g x) := by
   let cesaro : ℕ → StrongDual ℂ A := fun n ↦
-    (((n + 1 : ℕ) : ℂ)⁻¹) • ∑ j ∈ Finset.range (n + 1), g.comp (kFoldCoarseMap k t ^ j)
+    (((n + 1 : ℕ) : ℂ)⁻¹) • ∑ j ∈ Finset.range (n + 1), g.comp (pairCoarseMap s₁ s₂ ^ j)
   have hcesaro_norm : ∀ n : ℕ, ‖cesaro n‖ ≤ ‖g‖ := by
     intro n
     refine ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg g) fun x ↦ ?_
     have hn_pos : (0 : ℝ) < (n + 1 : ℕ) := by positivity
-    simp only [cesaro, FunLike.coe_smul, Pi.smul_apply,
-      FunLike.coe_sum, Finset.sum_apply, ContinuousLinearMap.comp_apply,
-      smul_eq_mul, norm_mul, norm_inv, Complex.norm_natCast]
-    have hsum : ‖∑ j ∈ Finset.range (n + 1), g ((kFoldCoarseMap k t ^ j) x)‖ ≤
+    simp only [cesaro, FunLike.coe_smul, Pi.smul_apply, FunLike.coe_sum, Finset.sum_apply,
+      ContinuousLinearMap.comp_apply, smul_eq_mul, norm_mul, norm_inv, Complex.norm_natCast]
+    have hsum : ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖ ≤
         ((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖) := by
       calc
-        ‖∑ j ∈ Finset.range (n + 1), g ((kFoldCoarseMap k t ^ j) x)‖
-          ≤ ∑ j ∈ Finset.range (n + 1), ‖g ((kFoldCoarseMap k t ^ j) x)‖ := norm_sum_le _ _
+        ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖
+          ≤ ∑ j ∈ Finset.range (n + 1), ‖g ((pairCoarseMap s₁ s₂ ^ j) x)‖ := norm_sum_le _ _
         _ ≤ ∑ _j ∈ Finset.range (n + 1), ‖g‖ * ‖x‖ := by
             refine Finset.sum_le_sum fun j _ ↦ ?_
-            calc
-              ‖g ((kFoldCoarseMap k t ^ j) x)‖ ≤ ‖g‖ * ‖(kFoldCoarseMap k t ^ j) x‖ :=
-                g.le_opNorm _
-              _ ≤ ‖g‖ * ‖x‖ := mul_le_mul_of_nonneg_left (norm_kFoldCoarseMap_pow_le ht j x)
-                  (norm_nonneg g)
+            exact (g.le_opNorm _).trans
+              (mul_le_mul_of_nonneg_left (norm_pairCoarseMap_pow_le h1 h2 j x) (norm_nonneg g))
         _ = ((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖) := by simp
     calc
-      ((n + 1 : ℕ) : ℝ)⁻¹ * ‖∑ j ∈ Finset.range (n + 1), g ((kFoldCoarseMap k t ^ j) x)‖
+      ((n + 1 : ℕ) : ℝ)⁻¹ * ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖
         ≤ ((n + 1 : ℕ) : ℝ)⁻¹ * (((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖)) :=
           mul_le_mul_of_nonneg_left hsum (inv_nonneg.mpr hn_pos.le)
       _ = ‖g‖ * ‖x‖ := by rw [← mul_assoc, inv_mul_cancel₀ hn_pos.ne', one_mul]
   have hcesaro_diff : ∀ (n : ℕ) (x : A),
-      ‖cesaro n (kFoldCoarseMap k t x) - cesaro n x‖ ≤ (2 * ‖g‖ * ‖x‖) * ((n + 1 : ℕ) : ℝ)⁻¹ := by
+      ‖cesaro n (pairCoarseMap s₁ s₂ x) - cesaro n x‖ ≤
+        (2 * ‖g‖ * ‖x‖) * ((n + 1 : ℕ) : ℝ)⁻¹ := by
     intro n x
     have htele :
-        (∑ j ∈ Finset.range (n + 1), g ((kFoldCoarseMap k t ^ (j + 1)) x)) -
-          (∑ j ∈ Finset.range (n + 1), g ((kFoldCoarseMap k t ^ j) x)) =
-        g ((kFoldCoarseMap k t ^ (n + 1)) x) - g x := by
-      simpa using Finset.sum_range_sub (fun j ↦ g ((kFoldCoarseMap k t ^ j) x)) (n + 1)
-    have hcomp : ∀ j : ℕ, (kFoldCoarseMap k t ^ j) (kFoldCoarseMap k t x) =
-        (kFoldCoarseMap k t ^ (j + 1)) x := fun j ↦ by rw [pow_succ]; rfl
-    have heq : cesaro n (kFoldCoarseMap k t x) - cesaro n x =
-        (((n + 1 : ℕ) : ℂ)⁻¹) * (g ((kFoldCoarseMap k t ^ (n + 1)) x) - g x) := by
-      simp only [cesaro, FunLike.coe_smul, Pi.smul_apply,
-        FunLike.coe_sum, Finset.sum_apply, ContinuousLinearMap.comp_apply,
-        smul_eq_mul, hcomp, ← mul_sub, htele]
+        (∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ (j + 1)) x)) -
+          (∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)) =
+        g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x := by
+      simpa using Finset.sum_range_sub (fun j ↦ g ((pairCoarseMap s₁ s₂ ^ j) x)) (n + 1)
+    have hcomp : ∀ j : ℕ, (pairCoarseMap s₁ s₂ ^ j) (pairCoarseMap s₁ s₂ x) =
+        (pairCoarseMap s₁ s₂ ^ (j + 1)) x := fun j ↦ by rw [pow_succ]; rfl
+    have heq : cesaro n (pairCoarseMap s₁ s₂ x) - cesaro n x =
+        (((n + 1 : ℕ) : ℂ)⁻¹) * (g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x) := by
+      simp only [cesaro, FunLike.coe_smul, Pi.smul_apply, FunLike.coe_sum, Finset.sum_apply,
+        ContinuousLinearMap.comp_apply, smul_eq_mul, hcomp, ← mul_sub, htele]
     rw [heq, norm_mul, norm_inv, Complex.norm_natCast]
-    have h1 : ‖g ((kFoldCoarseMap k t ^ (n + 1)) x)‖ ≤ ‖g‖ * ‖x‖ :=
-      (g.le_opNorm _).trans (mul_le_mul_of_nonneg_left (norm_kFoldCoarseMap_pow_le ht _ x)
-        (norm_nonneg g))
-    have h2 : ‖g x‖ ≤ ‖g‖ * ‖x‖ := g.le_opNorm x
-    have hsub : ‖g ((kFoldCoarseMap k t ^ (n + 1)) x) - g x‖ ≤ 2 * ‖g‖ * ‖x‖ := by
+    have h1' : ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x)‖ ≤ ‖g‖ * ‖x‖ :=
+      (g.le_opNorm _).trans
+        (mul_le_mul_of_nonneg_left (norm_pairCoarseMap_pow_le h1 h2 _ x) (norm_nonneg g))
+    have hsub : ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x‖ ≤ 2 * ‖g‖ * ‖x‖ := by
       calc
-        ‖g ((kFoldCoarseMap k t ^ (n + 1)) x) - g x‖
-          ≤ ‖g ((kFoldCoarseMap k t ^ (n + 1)) x)‖ + ‖g x‖ := norm_sub_le _ _
-        _ ≤ ‖g‖ * ‖x‖ + ‖g‖ * ‖x‖ := add_le_add h1 h2
+        ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x‖
+          ≤ ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x)‖ + ‖g x‖ := norm_sub_le _ _
+        _ ≤ ‖g‖ * ‖x‖ + ‖g‖ * ‖x‖ := add_le_add h1' (g.le_opNorm x)
         _ = 2 * ‖g‖ * ‖x‖ := by ring
     rw [mul_comm]
     exact mul_le_mul_of_nonneg_right hsub (inv_nonneg.mpr (Nat.cast_nonneg _))
@@ -606,131 +284,314 @@ theorem exists_kFoldCoarseMap_invariant {k : ℕ} {t : ℕ → A} (ht : IsCuntzT
       WeakBilin.eval_continuous (topDualPairing ℂ A) y
     have hcp_y : ClusterPt (φ y) (Filter.map (fun n ↦ cesaro n y) atTop) :=
       hcp.map hcont.continuousAt Filter.tendsto_map
-    have hne : NeBot (𝓝 (φ y) ⊓ 𝓝 c) :=
-      hcp_y.neBot.mono (inf_le_inf_left _ htend)
-    exact eq_of_nhds_neBot hne
-  have hφ_coarse : ∀ x : A, φ (kFoldCoarseMap k t x) = φ x := by
+    exact eq_of_nhds_neBot (hcp_y.neBot.mono (inf_le_inf_left _ htend))
+  have hφ_coarse : ∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x := by
     intro x
-    have h0 : φ (kFoldCoarseMap k t x - x) = 0 := by
-      refine hcluster_eval (kFoldCoarseMap k t x - x) 0 ?_
+    have h0 : φ (pairCoarseMap s₁ s₂ x - x) = 0 := by
+      refine hcluster_eval (pairCoarseMap s₁ s₂ x - x) 0 ?_
       rw [tendsto_zero_iff_norm_tendsto_zero]
-      refine squeeze_zero (fun n ↦ norm_nonneg _)
+      refine squeeze_zero (fun _ ↦ norm_nonneg _)
         (fun n ↦ by simpa [map_sub] using hcesaro_diff n x) ?_
       have hinv : Tendsto (fun n : ℕ ↦ ((n + 1 : ℕ) : ℝ)⁻¹) atTop (𝓝 0) :=
         (tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop).comp (tendsto_add_atTop_nat 1)
       simpa using hinv.const_mul (2 * ‖g‖ * ‖x‖)
     rw [map_sub, sub_eq_zero] at h0
     exact h0
-  have hφ_fix : ∀ x : A, kFoldCoarseMap k t x = x → φ x = g x := by
+  have hφ_fix : ∀ x : A, pairCoarseMap s₁ s₂ x = x → φ x = g x := by
     intro x hx
-    have hpow : ∀ j : ℕ, (kFoldCoarseMap k t ^ j) x = x := by
+    have hpow : ∀ j : ℕ, (pairCoarseMap s₁ s₂ ^ j) x = x := by
       intro j
       induction j with
       | zero => simp
       | succ j ih =>
         rw [pow_succ']
-        change kFoldCoarseMap k t ((kFoldCoarseMap k t ^ j) x) = x
+        change pairCoarseMap s₁ s₂ ((pairCoarseMap s₁ s₂ ^ j) x) = x
         rw [ih, hx]
     have hconst : ∀ n : ℕ, cesaro n x = g x := by
       intro n
       have hn : ((n + 1 : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero n)
-      simp only [cesaro, FunLike.coe_smul, Pi.smul_apply,
-        FunLike.coe_sum, Finset.sum_apply, ContinuousLinearMap.comp_apply,
-        hpow, Finset.sum_const, Finset.card_range, nsmul_eq_mul, smul_eq_mul,
-        ← mul_assoc, inv_mul_cancel₀ hn, one_mul]
+      simp only [cesaro, FunLike.coe_smul, Pi.smul_apply, FunLike.coe_sum, Finset.sum_apply,
+        ContinuousLinearMap.comp_apply, hpow, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+        smul_eq_mul, ← mul_assoc, inv_mul_cancel₀ hn, one_mul]
     exact hcluster_eval x (g x) (by simp_rw [hconst]; exact tendsto_const_nhds)
   exact ⟨φ, hφ_norm, hφ_coarse, hφ_fix⟩
 
-/-- When a Cuntz `k`-tuple (`k ≥ 2`) generates `A` (`cuntzSubalgebra k t = ⊤`) and `Nontrivial A`,
-there exists a unique normalized `kFoldCoarseMap`-invariant continuous linear functional on `A`. -/
-theorem existsUnique_kFoldCoarseMap_state [Nontrivial A] {k : ℕ} (hk : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (hgen : cuntzSubalgebra k t = ⊤) :
-    ∃! ω : StrongDual ℂ A, ω 1 = 1 ∧ ∀ x : A, ω (kFoldCoarseMap k t x) = ω x := by
-  obtain ⟨g, hg_norm, hg_one⟩ := exists_dual_vector ℂ (1 : A) (by simp)
-  have hg1 : g 1 = 1 := by simpa using hg_one
-  obtain ⟨ω, _, hω_coarse, hω_fix⟩ := exists_kFoldCoarseMap_invariant ht g
-  have hω1 : ω 1 = 1 := (hω_fix 1 (kFoldCoarseMap_one ht)).trans hg1
-  refine ⟨ω, ⟨hω1, hω_coarse⟩, ?_⟩
-  rintro φ ⟨hφ1, hφ_coarse⟩
-  ext x
-  have hx : x ∈ cuntzSubalgebra k t := by rw [hgen]; trivial
-  have heq :=
-    kFoldCoarseMap_invariant_eq_smul_on_cuntzSubalgebra hk ht hφ_coarse hω_coarse hω1 x hx
-  rwa [hφ1, one_mul] at heq
-
-/-- Every C⋆-algebra generated by a Cuntz `k`-tuple (`k ≥ 2`, `cuntzSubalgebra k t = ⊤`) has trivial
-center `Z(A) = ℂ • 1`. -/
-theorem trivial_center_of_cuntzSubalgebra_eq_top [Nontrivial A] {k : ℕ} (hk : 2 ≤ k) {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (hgen : cuntzSubalgebra k t = ⊤) :
-    ∀ z : A, (∀ x : A, Commute z x) → ∃ c : ℂ, z = c • (1 : A) := by
-  obtain ⟨ω, ⟨hω1, hω_coarse⟩, _⟩ := existsUnique_kFoldCoarseMap_state hk ht hgen
-  intro z hz
-  refine ⟨ω z, ?_⟩
-  let y : A := z - ω z • (1 : A)
-  have hy_cent : ∀ x : A, Commute y x := fun x ↦
-    (hz x).sub_left ((Commute.one_left x).smul_left _)
-  have hy_vac : ω y = 0 := by simp [y, hω1]
-  let φ : StrongDual ℂ A := ω.comp (ContinuousLinearMap.mul ℂ A y)
-  have hφ_coarse : ∀ x : A, φ (kFoldCoarseMap k t x) = φ x := by
-    intro x
-    change ω (y * kFoldCoarseMap k t x) = ω (y * x)
-    have hcomm : y * kFoldCoarseMap k t x = kFoldCoarseMap k t (y * x) := by
-      rw [kFoldCoarseMap_apply, kFoldCoarseMap_apply, mul_smul_comm, Finset.mul_sum]
-      congr 1
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
+private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    {φ : StrongDual ℂ A} (hφ : ∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x) :
+    ∀ l₁ l₂ : List Bool,
+      φ (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂)) =
+        (if l₁ = l₂ then ((2 : ℂ)⁻¹) ^ l₁.length else 0) * φ 1 := by
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  have hgen : ∀ b : Bool, (if b then s₂ else s₁) = match b with | false => s₁ | true => s₂ :=
+    fun b ↦ by cases b <;> rfl
+  let g : Bool → A := fun b ↦ if b then s₂ else s₁
+  have hg_isom : ∀ b : Bool, star (g b) * g b = 1 := fun b ↦ by cases b <;> simp [g, h1, h2]
+  have hg_orth : ∀ a b : Bool, a ≠ b → star (g a) * g b = 0 := fun a b hne ↦ by
+    cases a <;> cases b
+    · exact absurd rfl hne
+    · simpa [g] using h12
+    · simpa [g] using h21
+    · exact absurd rfl hne
+  have hconj : ∀ a b : Bool, ∀ y : A,
+      φ (g a * y * star (g b)) = if a = b then (2 : ℂ)⁻¹ * φ y else 0 := by
+    intro a b y
+    rw [← hφ, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+    cases a <;> cases b
+    · have ha : star s₁ * (s₁ * y * star s₁) * s₁ = y := by
+        calc
+          star s₁ * (s₁ * y * star s₁) * s₁ = (star s₁ * s₁) * y * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+          _ = y := by rw [h1, one_mul, mul_one]
+      have hb : star s₂ * (s₁ * y * star s₁) * s₂ = 0 := by
+        calc
+          star s₂ * (s₁ * y * star s₁) * s₂ = (star s₂ * s₁) * y * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul, zero_mul]
+      simp [g, ha, hb]
+    · have ha : star s₁ * (s₁ * y * star s₂) * s₁ = 0 := by
+        calc
+          star s₁ * (s₁ * y * star s₂) * s₁ = (star s₁ * s₁) * y * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero]
+      have hb : star s₂ * (s₁ * y * star s₂) * s₂ = 0 := by
+        calc
+          star s₂ * (s₁ * y * star s₂) * s₂ = (star s₂ * s₁) * y * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul, zero_mul]
+      simp [g, ha, hb]
+    · have ha : star s₁ * (s₂ * y * star s₁) * s₁ = 0 := by
+        calc
+          star s₁ * (s₂ * y * star s₁) * s₁ = (star s₁ * s₂) * y * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h12, zero_mul, zero_mul]
+      have hb : star s₂ * (s₂ * y * star s₁) * s₂ = 0 := by
+        calc
+          star s₂ * (s₂ * y * star s₁) * s₂ = (star s₂ * s₂) * y * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h12, mul_zero]
+      simp [g, ha, hb]
+    · have ha : star s₁ * (s₂ * y * star s₂) * s₁ = 0 := by
+        calc
+          star s₁ * (s₂ * y * star s₂) * s₁ = (star s₁ * s₂) * y * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h12, zero_mul, zero_mul]
+      have hb : star s₂ * (s₂ * y * star s₂) * s₂ = y := by
+        calc
+          star s₂ * (s₂ * y * star s₂) * s₂ = (star s₂ * s₂) * y * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+          _ = y := by rw [h2, one_mul, mul_one]
+      simp [g, ha, hb]
+  have hkmsL : ∀ b : Bool, ∀ y : A, φ (g b * y) = (2 : ℂ)⁻¹ * φ (y * g b) := by
+    intro b y
+    have hdecomp : g b * y = g b * (y * g false) * star (g false) +
+        g b * (y * g true) * star (g true) := by
       calc
-        y * (star (t i) * x * t i) = (y * star (t i)) * x * t i := by simp only [mul_assoc]
-        _ = (star (t i) * y) * x * t i := by rw [(hy_cent (star (t i))).eq]
-        _ = star (t i) * (y * x) * t i := by simp only [mul_assoc]
-    rw [hcomm, hω_coarse]
-  have hφ_zero : ∀ x : A, φ x = 0 := by
-    intro x
-    have hx : x ∈ cuntzSubalgebra k t := by rw [hgen]; trivial
-    have heq :=
-      kFoldCoarseMap_invariant_eq_smul_on_cuntzSubalgebra hk ht hφ_coarse hω_coarse hω1 x hx
-    have hφ1 : φ 1 = 0 := by change ω (y * 1) = 0; rw [mul_one, hy_vac]
-    rw [hφ1, zero_mul] at heq
-    exact heq
-  let a : A := star y * y
-  have ha_vac : ω a = 0 := by
-    have h1 : φ (star y) = 0 := hφ_zero (star y)
-    change ω (y * star y) = 0 at h1
-    change ω (star y * y) = 0
-    rwa [← (hy_cent (star y)).eq]
-  have ha_cent : ∀ x : A, Commute a x := fun x ↦ by
-    have hsy : Commute (star y) x := by
-      change star y * x = x * star y
-      have h := congrArg star (hy_cent (star x)).eq
-      simpa [star_mul] using h.symm
-    exact hsy.mul_left (hy_cent x)
-  have ha_fix : kFoldCoarseMap k t a = a := by
-    have hk_ne : (k : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-    rw [kFoldCoarseMap_apply]
-    have hterm : ∀ i ∈ Finset.range k, star (t i) * a * t i = a := fun i hi ↦ by
-      rw [mul_assoc, (ha_cent (t i)).eq, ← mul_assoc, ht.1 i (Finset.mem_range.mp hi), one_mul]
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range,
-      ← Nat.cast_smul_eq_nsmul ℂ k a, smul_smul, inv_mul_cancel₀ hk_ne, one_smul]
-  have ha0 : a = 0 := by
-    by_contra hne
-    obtain ⟨g, _, hg_a⟩ := exists_dual_vector ℂ a (norm_ne_zero_iff.mpr hne)
-    obtain ⟨ψ, _, hψ_coarse, hψ_fix⟩ := exists_kFoldCoarseMap_invariant ht g
-    have hψ_a : ψ a = (‖a‖ : ℂ) := (hψ_fix a ha_fix).trans hg_a
-    have hx : a ∈ cuntzSubalgebra k t := by rw [hgen]; trivial
-    have hψ_smul :=
-      kFoldCoarseMap_invariant_eq_smul_on_cuntzSubalgebra hk ht hψ_coarse hω_coarse hω1 a hx
-    rw [ha_vac, mul_zero] at hψ_smul
-    rw [hψ_smul] at hψ_a
-    have hnorm0 : ‖a‖ = 0 := Complex.ofReal_eq_zero.mp hψ_a.symm
-    exact hne (norm_eq_zero.mp hnorm0)
-  have hy0 : y = 0 := by
-    have hsq : ‖y‖ * ‖y‖ = 0 := by
-      rw [← CStarRing.norm_star_mul_self]
-      change ‖a‖ = 0
-      rw [ha0, norm_zero]
-    exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)
-  exact sub_eq_zero.mp hy0
+        g b * y = g b * y * (s₁ * star s₁ + s₂ * star s₂) := by rw [hsum, mul_one]
+        _ = g b * (y * g false) * star (g false) + g b * (y * g true) * star (g true) := by
+            simp only [g, mul_add, mul_assoc]; simp
+    rw [hdecomp, map_add, hconj b false, hconj b true]
+    cases b <;> simp
+  have hkmsR : ∀ b : Bool, ∀ y : A, φ (star (g b) * y) = 2 * φ (y * star (g b)) := by
+    intro b y
+    have hdecomp : y * star (g b) = g false * (star (g false) * y) * star (g b) +
+        g true * (star (g true) * y) * star (g b) := by
+      calc
+        y * star (g b) = (s₁ * star s₁ + s₂ * star s₂) * y * star (g b) := by rw [hsum, one_mul]
+        _ = g false * (star (g false) * y) * star (g b) +
+              g true * (star (g true) * y) * star (g b) := by
+            simp only [g, add_mul, mul_assoc]; simp
+    have hval : φ (y * star (g b)) = (2 : ℂ)⁻¹ * φ (star (g b) * y) := by
+      rw [hdecomp, map_add, hconj false b, hconj true b]
+      cases b <;> simp
+    have hmul := congrArg ((2 : ℂ) * ·) hval
+    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hmul
+    exact hmul.symm
+  have hpw_cons : ∀ b l, pairWord s₁ s₂ (b :: l) = g b * pairWord s₁ s₂ l := fun b l ↦ by
+    cases b <;> rfl
+  have hpsw_cons : ∀ b l, pairStarWord s₁ s₂ (b :: l) = star (g b) * pairStarWord s₁ s₂ l :=
+    fun b l ↦ by cases b <;> rfl
+  have hrot_pos : ∀ l₁ l₂ : List Bool,
+      φ (pairWord s₁ s₂ (l₁ ++ l₂)) = ((2 : ℂ)⁻¹) ^ l₁.length * φ (pairWord s₁ s₂ (l₂ ++ l₁)) := by
+    intro l₁
+    induction l₁ with
+    | nil => intro l₂; simp
+    | cons b l₁ ih =>
+      intro l₂
+      calc
+        φ (pairWord s₁ s₂ ((b :: l₁) ++ l₂))
+          = φ (g b * pairWord s₁ s₂ (l₁ ++ l₂)) := by rw [List.cons_append, hpw_cons]
+        _ = (2 : ℂ)⁻¹ * φ (pairWord s₁ s₂ (l₁ ++ l₂) * g b) := hkmsL b _
+        _ = (2 : ℂ)⁻¹ * φ (pairWord s₁ s₂ (l₁ ++ (l₂ ++ [b]))) := by
+            rw [pairWord_append, pairWord_append, pairWord_append, mul_assoc]
+            cases b <;> simp [pairWord, g]
+        _ = (2 : ℂ)⁻¹ * (((2 : ℂ)⁻¹) ^ l₁.length * φ (pairWord s₁ s₂ ((l₂ ++ [b]) ++ l₁))) := by
+            rw [ih (l₂ ++ [b])]
+        _ = ((2 : ℂ)⁻¹) ^ (b :: l₁).length * φ (pairWord s₁ s₂ (l₂ ++ (b :: l₁))) := by
+            rw [List.length_cons, pow_succ', mul_assoc, List.append_assoc, List.singleton_append]
+  have hrot_neg : ∀ l₁ l₂ : List Bool,
+      φ (pairStarWord s₁ s₂ (l₁ ++ l₂)) =
+        (2 : ℂ) ^ l₁.length * φ (pairStarWord s₁ s₂ (l₂ ++ l₁)) := by
+    intro l₁
+    induction l₁ with
+    | nil => intro l₂; simp
+    | cons b l₁ ih =>
+      intro l₂
+      calc
+        φ (pairStarWord s₁ s₂ ((b :: l₁) ++ l₂))
+          = φ (star (g b) * pairStarWord s₁ s₂ (l₁ ++ l₂)) := by rw [List.cons_append, hpsw_cons]
+        _ = 2 * φ (pairStarWord s₁ s₂ (l₁ ++ l₂) * star (g b)) := hkmsR b _
+        _ = 2 * φ (pairStarWord s₁ s₂ (l₁ ++ (l₂ ++ [b]))) := by
+            rw [pairStarWord_append, pairStarWord_append, pairStarWord_append, mul_assoc]
+            cases b <;> simp [pairStarWord, g]
+        _ = 2 * ((2 : ℂ) ^ l₁.length * φ (pairStarWord s₁ s₂ ((l₂ ++ [b]) ++ l₁))) := by
+            rw [ih (l₂ ++ [b])]
+        _ = (2 : ℂ) ^ (b :: l₁).length * φ (pairStarWord s₁ s₂ (l₂ ++ (b :: l₁))) := by
+            rw [List.length_cons, pow_succ', mul_assoc, List.append_assoc, List.singleton_append]
+  have hpos_zero : ∀ l : List Bool, l ≠ [] → φ (pairWord s₁ s₂ l) = 0 := by
+    intro l hne
+    have hfix : φ (pairWord s₁ s₂ l) = ((2 : ℂ)⁻¹) ^ l.length * φ (pairWord s₁ s₂ l) := by
+      simpa using hrot_pos l []
+    have hlen : 0 < l.length := List.length_pos_iff.mpr hne
+    have hc_ne : ((2 : ℂ)⁻¹) ^ l.length ≠ 1 := by
+      intro heq
+      have hn := congrArg norm heq
+      rw [norm_pow, norm_inv, Complex.norm_ofNat, norm_one] at hn
+      have hpow_lt : (2 : ℝ)⁻¹ ^ l.length < 1 := pow_lt_one₀ (by norm_num) (by norm_num) hlen.ne'
+      linarith
+    have hmul : (1 - ((2 : ℂ)⁻¹) ^ l.length) * φ (pairWord s₁ s₂ l) = 0 := by
+      linear_combination hfix
+    exact (mul_eq_zero.mp hmul).resolve_left (sub_ne_zero.mpr (Ne.symm hc_ne))
+  have hneg_zero : ∀ l : List Bool, l ≠ [] → φ (star (pairWord s₁ s₂ l)) = 0 := by
+    intro l hne
+    rw [star_pairWord]
+    have hne' : l.reverse ≠ [] := by simpa using hne
+    have hlen : 0 < l.reverse.length := List.length_pos_iff.mpr hne'
+    have hfix : φ (pairStarWord s₁ s₂ l.reverse) =
+        (2 : ℂ) ^ l.reverse.length * φ (pairStarWord s₁ s₂ l.reverse) := by
+      simpa using hrot_neg l.reverse []
+    have hc_ne : (2 : ℂ) ^ l.reverse.length ≠ 1 := by
+      intro heq
+      have hn := congrArg norm heq
+      rw [norm_pow, Complex.norm_ofNat, norm_one] at hn
+      have hgt : (1 : ℝ) < (2 : ℝ) ^ l.reverse.length := one_lt_pow₀ (by norm_num) hlen.ne'
+      linarith
+    have hmul : (1 - (2 : ℂ) ^ l.reverse.length) * φ (pairStarWord s₁ s₂ l.reverse) = 0 := by
+      linear_combination hfix
+    exact (mul_eq_zero.mp hmul).resolve_left (sub_ne_zero.mpr (Ne.symm hc_ne))
+  intro l₁
+  induction l₁ with
+  | nil =>
+    intro l₂
+    cases l₂ with
+    | nil => simp [pairWord]
+    | cons b l₂ =>
+      simp only [pairWord, one_mul, reduceCtorEq, ↓reduceIte, zero_mul]
+      exact hneg_zero (b :: l₂) (List.cons_ne_nil b l₂)
+  | cons a l₁ ih =>
+    intro l₂
+    cases l₂ with
+    | nil =>
+      simp only [pairWord, star_one, mul_one, reduceCtorEq, ↓reduceIte, zero_mul]
+      exact hpos_zero (a :: l₁) (List.cons_ne_nil a l₁)
+    | cons b l₂ =>
+      have hmul : pairWord s₁ s₂ (a :: l₁) * star (pairWord s₁ s₂ (b :: l₂)) =
+          g a * (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂)) * star (g b) := by
+        rw [hpw_cons, hpw_cons, star_mul]
+        simp only [mul_assoc]
+      rw [hmul, hconj a b]
+      by_cases hab : a = b
+      · subst hab
+        rw [ite_eq_left rfl, ih l₂]
+        by_cases hll : l₁ = l₂
+        · subst hll
+          simp [List.length_cons, pow_succ', mul_assoc]
+        · have hne : (a :: l₁) ≠ (a :: l₂) := fun h ↦ hll (List.cons.inj h).2
+          rw [ite_eq_right hll, ite_eq_right hne, zero_mul, mul_zero]
+      · have hne : (a :: l₁) ≠ (b :: l₂) := fun h ↦ hab (List.cons.inj h).1
+        rw [ite_eq_right hab, ite_eq_right hne, zero_mul]
 
-end GeneralCuntzTuple
+private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
+    {φ₁ φ₂ : StrongDual ℂ A}
+    (hφ₁ : ∀ x : A, φ₁ (pairCoarseMap s₁ s₂ x) = φ₁ x)
+    (hφ₂ : ∀ x : A, φ₂ (pairCoarseMap s₁ s₂ x) = φ₂ x) (h21 : φ₂ 1 = 1) :
+    ∀ x : A, φ₁ x = φ₁ 1 * φ₂ x := by
+  let Wset : Set A :=
+    { x : A | ∃ l₁ l₂ : List Bool, x = pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂) }
+  let W : Submodule ℂ A := Submodule.span ℂ Wset
+  have hW_mul : ∀ x ∈ W, ∀ y ∈ W, x * y ∈ W := by
+    intro x hx
+    refine Submodule.span_induction (p := fun u _ ↦ ∀ y ∈ W, u * y ∈ W)
+      ?_ (fun y _ ↦ by rw [zero_mul]; exact W.zero_mem)
+      (fun u v _ _ hu hv y hy ↦ by rw [add_mul]; exact W.add_mem (hu y hy) (hv y hy))
+      (fun c u _ hu y hy ↦ by rw [smul_mul_assoc]; exact W.smul_mem c (hu y hy)) hx
+    rintro u ⟨l₁, r₁, rfl⟩ y hy
+    refine Submodule.span_induction
+      (p := fun v _ ↦ (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ r₁)) * v ∈ W)
+      ?_ (by rw [mul_zero]; exact W.zero_mem)
+      (fun a b _ _ ha hb ↦ by rw [mul_add]; exact W.add_mem ha hb)
+      (fun c a _ ha ↦ by rw [mul_smul_comm]; exact W.smul_mem c ha) hy
+    rintro v ⟨l₂, r₂, rfl⟩
+    have hassoc :
+        (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ r₁)) *
+          (pairWord s₁ s₂ l₂ * star (pairWord s₁ s₂ r₂)) =
+        pairWord s₁ s₂ l₁ * (star (pairWord s₁ s₂ r₁) * pairWord s₁ s₂ l₂) *
+          star (pairWord s₁ s₂ r₂) := by simp only [mul_assoc]
+    rw [hassoc]
+    rcases star_pairWord_mul_pairWord h1 h2 hsum r₁ l₂ with h0 | ⟨p, heq⟩ | ⟨q, heq⟩
+    · rw [h0, mul_zero, zero_mul]; exact W.zero_mem
+    · rw [heq, ← pairWord_append]
+      exact Submodule.subset_span ⟨l₁ ++ p, r₂, rfl⟩
+    · rw [heq, mul_assoc, ← star_mul, ← pairWord_append]
+      exact Submodule.subset_span ⟨l₁, r₂ ++ q, rfl⟩
+  have hW_star : ∀ x ∈ W, star x ∈ W := by
+    intro x hx
+    refine Submodule.span_induction (p := fun u _ ↦ star u ∈ W)
+      ?_ (by rw [star_zero]; exact W.zero_mem)
+      (fun u v _ _ hu hv ↦ by rw [star_add]; exact W.add_mem hu hv)
+      (fun c u _ hu ↦ by rw [star_smul]; exact W.smul_mem (star c) hu) hx
+    rintro u ⟨l₁, l₂, rfl⟩
+    rw [star_mul, star_star]
+    exact Submodule.subset_span ⟨l₂, l₁, rfl⟩
+  let Wsa : StarSubalgebra ℂ A :=
+    { carrier := (W : Set A)
+      mul_mem' := fun hx hy ↦ hW_mul _ hx _ hy
+      one_mem' := Submodule.subset_span ⟨[], [], by simp [pairWord]⟩
+      add_mem' := fun hx hy ↦ W.add_mem hx hy
+      zero_mem' := W.zero_mem
+      algebraMap_mem' := fun c ↦ by
+        rw [Algebra.algebraMap_eq_smul_one]
+        exact W.smul_mem c (Submodule.subset_span ⟨[], [], by simp [pairWord]⟩)
+      star_mem' := fun hx ↦ hW_star _ hx }
+  have hgen_le : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A) ≤ Wsa := by
+    rw [StarAlgebra.adjoin_le_iff]
+    rintro x (rfl | rfl)
+    · exact Submodule.subset_span ⟨[false], [], by simp [pairWord]⟩
+    · exact Submodule.subset_span ⟨[true], [], by simp [pairWord]⟩
+  let EqSet : Set A := { x : A | φ₁ x = φ₁ 1 * φ₂ x }
+  have hEq_closed : IsClosed EqSet :=
+    isClosed_eq φ₁.continuous (continuous_const.mul φ₂.continuous)
+  have hW_sub : (W : Set A) ⊆ EqSet := by
+    intro x hx
+    refine Submodule.span_induction (p := fun u _ ↦ φ₁ u = φ₁ 1 * φ₂ u)
+      ?_ (by simp)
+      (fun u v _ _ hu hv ↦ by simp [map_add, hu, hv, mul_add])
+      (fun c u _ hu ↦ by simp [map_smul, hu, mul_left_comm]) hx
+    rintro u ⟨l₁, l₂, rfl⟩
+    rw [pairCoarseMap_invariant_eval_word h1 h2 hsum hφ₁ l₁ l₂,
+      pairCoarseMap_invariant_eval_word h1 h2 hsum hφ₂ l₁ l₂, h21, mul_one, mul_comm]
+  have hcl_sub : (StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) :
+      Set A) ⊆ EqSet :=
+    closure_minimal (fun x hx ↦ hW_sub (hgen_le hx)) hEq_closed
+  intro x
+  have hx : x ∈ StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) := by
+    rw [hgen]; trivial
+  exact hcl_sub hx
+
+end PrivatePairCoarse
 
 /-- A bounded system formalized from Axioms 1–5. -/
 structure BoundedSystem : Type (u + 1) where
@@ -748,27 +609,13 @@ structure BoundedSystem : Type (u + 1) where
   Dir : Submodule ℂ Alg
   /-- Topological closure of `Dir` inside `Alg`. -/
   dir_closed : IsClosed (Dir : Set Alg)
-  /-- Internal `ℤ₂` causal-reversal automorphism swapping `Dir` and `star '' Dir` (part of
-  Axiom 3). -/
-  flipAut : Alg ≃⋆ₐ[ℂ] Alg
-  /-- Involution law for `flipAut`. -/
-  flipAut_involutive : ∀ x, flipAut (flipAut x) = x
-  /-- Internal `ℤ₂` flux-parity automorphism preserving `Dir` and commuting with `flipAut` (part of
-  Axiom 3). -/
-  signAut : Alg ≃⋆ₐ[ℂ] Alg
-  /-- Involution law for `signAut`. -/
-  signAut_involutive : ∀ x, signAut (signAut x) = x
-  /-- Commutation of `flipAut` and `signAut` forming the internal Klein four-group. -/
-  flipAut_signAut_comm : ∀ x, flipAut (signAut x) = signAut (flipAut x)
-  /-- Acyclicity ruling out nonzero positive directed elements and closed cycles (Axiom 5). -/
-  acyclic : ∀ x ∈ Dir, (0 : Alg) ≤ x → x = 0
   /-- Generating recursive node-edge scale covariance making multiplicity indistinguishable from
   `1`, leaving no hidden internal fibers outside the recursion, and defining `Dir` as the least
-  closed subspace fixed by `Dir = s₁ Dir s₁* + s₂ Dir s₂* + s₁ Alg s₂*` (Axioms 1, 3, and 4). -/
+  closed subspace fixed by `Dir = s₁ Dir s₁* + s₂ Dir s₂* + s₁ Alg s₂*` (Axioms 1, 3, 4, and derived
+  acyclicity via minimality). -/
   dir_recursive :
     ∃ s₁ s₂ : Alg,
       star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      flipAut s₁ = s₂ ∧ signAut s₁ = -s₁ ∧ signAut s₂ = -s₂ ∧
       StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤ ∧
       (∀ x : Alg, x ∈ Dir ↔
         star s₁ * x * s₁ ∈ Dir ∧ star s₂ * x * s₂ ∈ Dir ∧ star s₂ * x * s₁ = 0) ∧
@@ -785,311 +632,205 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Predicate asserting that `(s₁, s₂)` is a generating recursive node-edge splitting of `B`. -/
-def IsRecursiveSplitting (s₁ s₂ : B.Alg) : Prop :=
-  star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-  B.flipAut s₁ = s₂ ∧ B.signAut s₁ = -s₁ ∧ B.signAut s₂ = -s₂ ∧
-  StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ ∧
-  (∀ x : B.Alg, x ∈ B.Dir ↔
-    star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0) ∧
-  (∀ S : Submodule ℂ B.Alg, IsClosed (S : Set B.Alg) →
-    (∀ x ∈ S, s₁ * x * star s₁ ∈ S) →
-    (∀ x ∈ S, s₂ * x * star s₂ ∈ S) →
-    (∀ a : B.Alg, s₁ * a * star s₂ ∈ S) →
-    B.Dir ≤ S)
+private theorem gen_of_topClosure_eq_top {s₁ s₂ : B.Alg}
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤) :
+    ∀ S : StarSubalgebra ℂ B.Alg, IsClosed (S : Set B.Alg) →
+      s₁ ∈ S → s₂ ∈ S → ∀ x : B.Alg, x ∈ S := by
+  intro S hS hs1 hs2 x
+  have hadj : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) ≤ S := by
+    rw [StarAlgebra.adjoin_le_iff]
+    rintro y (rfl | rfl)
+    · exact hs1
+    · exact hs2
+  have hcl : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) ≤ S :=
+    StarSubalgebra.topologicalClosure_minimal hadj hS
+  rw [hgen] at hcl
+  exact hcl trivial
 
-theorem exists_recursiveSplitting : ∃ s₁ s₂ : B.Alg, B.IsRecursiveSplitting s₁ s₂ :=
-  B.dir_recursive
+/-- Every nonzero observable `a : B.Alg` satisfies `x * a * y = 1` for some `x, y : B.Alg`. -/
+theorem exists_mul_eq_one_of_ne_zero (a : B.Alg) (ha : a ≠ 0) :
+    ∃ x y : B.Alg, x * a * y = 1 := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgen, _, _⟩
+  exact cuntz_exists_mul_eq_one_of_ne_zero h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ha
 
-/-- Symmetrized self-adjoint observable `f + star f` associated to `f : B.Alg`. -/
-def symGenOf (f : B.Alg) : B.Alg :=
-  f + star f
+/-- No nonzero positive observable lies in `B.Dir`. -/
+theorem acyclic :
+    (B.Dir : Set B.Alg) ∩ { x : B.Alg | (0 : B.Alg) ≤ x } = {0} := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgen, _, hmin⟩
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  obtain ⟨g0, hg0_norm, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hg01 : g0 1 = 1 := by simpa using hg0_one
+  obtain ⟨φ, hφ_norm_le, hφ_coarse, hφ_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g0
+  have hφ1 : φ 1 = 1 := (hφ_fix 1 (pairCoarseMap_one h1 h2)).trans hg01
+  have hφ_norm : ‖φ‖ = 1 := by
+    refine le_antisymm (hφ_norm_le.trans_eq hg0_norm) ?_
+    have h := φ.le_opNorm (1 : B.Alg)
+    simpa [hφ1] using h
+  have hφ_mono : Monotone φ :=
+    ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hφ_norm, hφ1]; norm_num)
+  let ω : B.Alg →ₚ[ℂ] ℂ := ⟨φ.toLinearMap, hφ_mono⟩
+  have hkms : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x := by
+    intro x
+    have h := hφ_coarse x
+    rw [pairCoarseMap_apply, map_smul, smul_eq_mul] at h
+    have hm := congrArg ((2 : ℂ) * ·) h
+    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hm
+    exact hm
+  have hfaith := isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ω hφ1 hkms
+  let K : Submodule ℂ B.Alg := LinearMap.ker φ.toLinearMap
+  have hK_closed : IsClosed (K : Set B.Alg) :=
+    isClosed_eq φ.continuous continuous_const
+  have hDir_le_K : B.Dir ≤ K := by
+    refine hmin K hK_closed ?_ ?_ ?_
+    · intro x hx
+      change φ (s₁ * x * star s₁) = 0
+      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have ha : star s₁ * (s₁ * x * star s₁) * s₁ = x := by
+        calc
+          star s₁ * (s₁ * x * star s₁) * s₁ = (star s₁ * s₁) * x * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+          _ = x := by rw [h1, one_mul, mul_one]
+      have hb : star s₂ * (s₁ * x * star s₁) * s₂ = 0 := by
+        calc
+          star s₂ * (s₁ * x * star s₁) * s₂ = (star s₂ * s₁) * x * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul, zero_mul]
+      have hx0 : φ x = 0 := hx
+      rw [ha, hb, hx0, map_zero, add_zero, mul_zero]
+    · intro x hx
+      change φ (s₂ * x * star s₂) = 0
+      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have ha : star s₁ * (s₂ * x * star s₂) * s₁ = 0 := by
+        calc
+          star s₁ * (s₂ * x * star s₂) * s₁ = (star s₁ * s₂) * x * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h12, zero_mul, zero_mul]
+      have hb : star s₂ * (s₂ * x * star s₂) * s₂ = x := by
+        calc
+          star s₂ * (s₂ * x * star s₂) * s₂ = (star s₂ * s₂) * x * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+          _ = x := by rw [h2, one_mul, mul_one]
+      have hx0 : φ x = 0 := hx
+      rw [ha, hb, hx0, map_zero, zero_add, mul_zero]
+    · intro a
+      change φ (s₁ * a * star s₂) = 0
+      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have ha : star s₁ * (s₁ * a * star s₂) * s₁ = 0 := by
+        calc
+          star s₁ * (s₁ * a * star s₂) * s₁ = (star s₁ * s₁) * a * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero]
+      have hb : star s₂ * (s₁ * a * star s₂) * s₂ = 0 := by
+        calc
+          star s₂ * (s₁ * a * star s₂) * s₂ = (star s₂ * s₁) * a * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul, zero_mul]
+      rw [ha, hb, map_zero, add_zero, mul_zero]
+  ext x
+  simp only [Set.mem_inter_iff, SetLike.mem_coe, Set.mem_ofPred_eq, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨hx, hpos⟩
+    exact hfaith x hpos (hDir_le_K hx)
+  · rintro rfl
+    exact ⟨B.Dir.zero_mem, le_rfl⟩
 
-/-- Signed-flux self-adjoint observable `i • (f - star f)` associated to `f : B.Alg`. -/
-def fluxGenOf (f : B.Alg) : B.Alg :=
-  Complex.I • (f - star f)
+private theorem eq_zero_of_mem_dir_of_nonneg {x : B.Alg} (hx : x ∈ B.Dir)
+    (hpos : (0 : B.Alg) ≤ x) : x = 0 := by
+  have hmem : x ∈ (B.Dir : Set B.Alg) ∩ { y : B.Alg | (0 : B.Alg) ≤ y } := ⟨hx, hpos⟩
+  rw [B.acyclic, Set.mem_singleton_iff] at hmem
+  exact hmem
 
-theorem isSelfAdjoint_symGenOf (f : B.Alg) : IsSelfAdjoint (B.symGenOf f) := by
-  change star (f + star f) = f + star f
-  rw [star_add, star_star, add_comm]
-
-theorem isSelfAdjoint_fluxGenOf (f : B.Alg) : IsSelfAdjoint (B.fluxGenOf f) := by
-  change star (Complex.I • (f - star f)) = Complex.I • (f - star f)
-  rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
-    neg_sub]
-
-theorem eq_half_symGenOf_sub_fluxGenOf (f : B.Alg) :
-    f = ((2 : ℂ)⁻¹) • (B.symGenOf f - Complex.I • B.fluxGenOf f) := by
-  rw [symGenOf, fluxGenOf, smul_smul, Complex.I_mul_I, neg_one_smul, sub_neg_eq_add]
-  have h : (f + star f) + (f - star f) = (2 : ℂ) • f := by
-    rw [two_smul]
-    abel
-  rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-
-/-- Combined `CT` automorphism `flipAut ∘ signAut` completing the internal Klein four-group. -/
-def ctAut : B.Alg ≃⋆ₐ[ℂ] B.Alg :=
-  B.flipAut.trans B.signAut
-
-@[simp]
-theorem flipAut_flipAut (x : B.Alg) : B.flipAut (B.flipAut x) = x :=
-  B.flipAut_involutive x
-
-@[simp]
-theorem signAut_signAut (x : B.Alg) : B.signAut (B.signAut x) = x :=
-  B.signAut_involutive x
-
-@[simp]
-theorem ctAut_apply (x : B.Alg) : B.ctAut x = B.signAut (B.flipAut x) :=
-  rfl
-
-@[simp]
-theorem ctAut_ctAut (x : B.Alg) : B.ctAut (B.ctAut x) = x := by
-  rw [ctAut_apply, ctAut_apply, B.flipAut_signAut_comm, B.signAut_signAut, B.flipAut_flipAut]
-
-theorem flipAut_ctAut (x : B.Alg) : B.flipAut (B.ctAut x) = B.signAut x := by
-  rw [ctAut_apply, ← B.flipAut_signAut_comm, B.flipAut_flipAut]
-
-theorem signAut_ctAut (x : B.Alg) : B.signAut (B.ctAut x) = B.flipAut x := by
-  rw [ctAut_apply, B.signAut_signAut]
-
-theorem flipAut_isometry : Isometry B.flipAut :=
-  StarAlgEquiv.isometry B.flipAut
-
-theorem flipAut_norm (x : B.Alg) : ‖B.flipAut x‖ = ‖x‖ :=
-  StarAlgEquiv.norm_map B.flipAut x
-
-theorem signAut_isometry : Isometry B.signAut :=
-  StarAlgEquiv.isometry B.signAut
-
-theorem signAut_norm (x : B.Alg) : ‖B.signAut x‖ = ‖x‖ :=
-  StarAlgEquiv.norm_map B.signAut x
-
-theorem ctAut_norm (x : B.Alg) : ‖B.ctAut x‖ = ‖x‖ :=
-  StarAlgEquiv.norm_map B.ctAut x
-
-section RecursiveSplitting
-
-variable {B} {s₁ s₂ : B.Alg}
-
-theorem IsRecursiveSplitting.star_left_mul_left (hs : B.IsRecursiveSplitting s₁ s₂) :
-    star s₁ * s₁ = 1 :=
-  hs.1
-
-theorem IsRecursiveSplitting.star_right_mul_right (hs : B.IsRecursiveSplitting s₁ s₂) :
-    star s₂ * s₂ = 1 :=
-  hs.2.1
-
-theorem IsRecursiveSplitting.range_add (hs : B.IsRecursiveSplitting s₁ s₂) :
-    s₁ * star s₁ + s₂ * star s₂ = 1 :=
-  hs.2.2.1
-
-theorem IsRecursiveSplitting.flipAut_left (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.flipAut s₁ = s₂ :=
-  hs.2.2.2.1
-
-theorem IsRecursiveSplitting.flipAut_right (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.flipAut s₂ = s₁ := by
-  rw [← hs.flipAut_left, B.flipAut_flipAut]
-
-theorem IsRecursiveSplitting.signAut_left (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.signAut s₁ = -s₁ :=
-  hs.2.2.2.2.1
-
-theorem IsRecursiveSplitting.signAut_right (hs : B.IsRecursiveSplitting s₁ s₂) :
-    B.signAut s₂ = -s₂ :=
-  hs.2.2.2.2.2.1
-
-theorem IsRecursiveSplitting.generates (hs : B.IsRecursiveSplitting s₁ s₂) :
-    StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ :=
-  hs.2.2.2.2.2.2.1
-
-theorem IsRecursiveSplitting.mem_dir_iff (hs : B.IsRecursiveSplitting s₁ s₂) (x : B.Alg) :
-    x ∈ B.Dir ↔ star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0 :=
-  hs.2.2.2.2.2.2.2.1 x
-
-private theorem IsRecursiveSplitting.dir_le (hs : B.IsRecursiveSplitting s₁ s₂)
-    (S : Submodule ℂ B.Alg) (hS : IsClosed (S : Set B.Alg))
-    (h1 : ∀ x ∈ S, s₁ * x * star s₁ ∈ S) (h2 : ∀ x ∈ S, s₂ * x * star s₂ ∈ S)
-    (h12 : ∀ a : B.Alg, s₁ * a * star s₂ ∈ S) :
-    B.Dir ≤ S :=
-  hs.2.2.2.2.2.2.2.2 S hS h1 h2 h12
-
-/-- Orthogonality `star s₁ * s₂ = 0` of any recursive splitting pair `(s₁, s₂)`. -/
-theorem IsRecursiveSplitting.star_left_mul_right (hs : B.IsRecursiveSplitting s₁ s₂) :
-    star s₁ * s₂ = 0 := by
-  have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) hs.range_add
-  rw [mul_one, mul_add, add_mul] at h
-  have h1 : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
-    rw [← mul_assoc (star s₁) s₁ (star s₁), hs.star_left_mul_left, one_mul]
-  have h2 : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
-    rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂,
-      hs.star_right_mul_right, mul_one]
-  rw [h1, h2] at h
-  exact add_eq_left.mp h
-
-/-- Orthogonality `star s₂ * s₁ = 0` of any recursive splitting pair `(s₁, s₂)`. -/
-theorem IsRecursiveSplitting.star_right_mul_left (hs : B.IsRecursiveSplitting s₁ s₂) :
-    star s₂ * s₁ = 0 := by
-  have h := congrArg star hs.star_left_mul_right
-  simpa [star_mul] using h
-
-/-- The pair `(s₁, s₂)` viewed as a `2`-tuple `pairTuple s₁ s₂ : ℕ → B.Alg`. -/
-def pairTuple (s₁ s₂ : B.Alg) : ℕ → B.Alg :=
-  fun i ↦ if i = 0 then s₁ else s₂
-
-theorem IsRecursiveSplitting.isCuntzTuple (hs : B.IsRecursiveSplitting s₁ s₂) :
-    IsCuntzTuple 2 (pairTuple s₁ s₂) := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro i hi
-    interval_cases i
-    · simp [pairTuple, hs.star_left_mul_left]
-    · simp [pairTuple, hs.star_right_mul_right]
-  · intro i hi j hj hne
-    interval_cases i <;> interval_cases j
-    · exact absurd rfl hne
-    · simp [pairTuple, hs.star_left_mul_right]
-    · simp [pairTuple, hs.star_right_mul_left]
-    · exact absurd rfl hne
-  · simp [pairTuple, Finset.sum_range_succ, hs.range_add]
-
-theorem IsRecursiveSplitting.cuntzSubalgebra_eq_top (hs : B.IsRecursiveSplitting s₁ s₂) :
-    cuntzSubalgebra 2 (pairTuple s₁ s₂) = ⊤ := by
-  have himg : pairTuple s₁ s₂ '' Set.Iio 2 = ({s₁, s₂} : Set B.Alg) := by
-    ext x
-    simp only [Set.mem_image, Set.mem_Iio, Set.mem_insert_iff, Set.mem_singleton_iff, pairTuple]
-    constructor
-    · rintro ⟨i, hi, rfl⟩
-      interval_cases i <;> simp
-    · rintro (rfl | rfl)
-      · exact ⟨0, by norm_num, by simp⟩
-      · exact ⟨1, by norm_num, by simp⟩
-  rw [cuntzSubalgebra, himg]
-  exact hs.generates
-
-theorem IsRecursiveSplitting.left_ne_zero (hs : B.IsRecursiveSplitting s₁ s₂) : s₁ ≠ 0 := by
-  intro h0
-  have h1 := hs.star_left_mul_left
-  rw [h0, mul_zero] at h1
-  exact zero_ne_one h1
-
-theorem IsRecursiveSplitting.right_ne_zero (hs : B.IsRecursiveSplitting s₁ s₂) : s₂ ≠ 0 := by
-  intro h0
-  have h1 := hs.star_right_mul_right
-  rw [h0, mul_zero] at h1
-  exact zero_ne_one h1
-
-theorem IsRecursiveSplitting.norm_left (hs : B.IsRecursiveSplitting s₁ s₂) : ‖s₁‖ = 1 := by
-  have hsq : ‖s₁‖ * ‖s₁‖ = 1 := by
-    rw [← CStarRing.norm_star_mul_self, hs.star_left_mul_left, norm_one]
-  nlinarith [norm_nonneg s₁]
-
-theorem IsRecursiveSplitting.norm_right (hs : B.IsRecursiveSplitting s₁ s₂) : ‖s₂‖ = 1 := by
-  have hsq : ‖s₂‖ * ‖s₂‖ = 1 := by
-    rw [← CStarRing.norm_star_mul_self, hs.star_right_mul_right, norm_one]
-  nlinarith [norm_nonneg s₂]
-
-theorem IsRecursiveSplitting.left_mul_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {x : B.Alg} (hx : x ∈ B.Dir) :
-    s₁ * x * star s₁ ∈ B.Dir := by
-  rw [hs.mem_dir_iff]
+private theorem left_mul_mem_dir {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hdir : ∀ x : B.Alg, x ∈ B.Dir ↔
+      star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0)
+    {x : B.Alg} (hx : x ∈ B.Dir) : s₁ * x * star s₁ ∈ B.Dir := by
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  rw [hdir]
   refine ⟨?_, ?_, ?_⟩
   · have h : star s₁ * (s₁ * x * star s₁) * s₁ = x := by
       calc
-        star s₁ * (s₁ * x * star s₁) * s₁
-          = (star s₁ * s₁) * x * (star s₁ * s₁) := by simp only [mul_assoc]
-        _ = x := by rw [hs.star_left_mul_left, one_mul, mul_one]
+        star s₁ * (s₁ * x * star s₁) * s₁ = (star s₁ * s₁) * x * (star s₁ * s₁) := by
+          simp only [mul_assoc]
+        _ = x := by rw [h1, one_mul, mul_one]
     rwa [h]
   · have h : star s₂ * (s₁ * x * star s₁) * s₂ = 0 := by
       calc
-        star s₂ * (s₁ * x * star s₁) * s₂
-          = (star s₂ * s₁) * x * (star s₁ * s₂) := by simp only [mul_assoc]
-        _ = 0 := by rw [hs.star_right_mul_left, zero_mul, zero_mul]
+        star s₂ * (s₁ * x * star s₁) * s₂ = (star s₂ * s₁) * x * (star s₁ * s₂) := by
+          simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul, zero_mul]
     rw [h]
     exact B.Dir.zero_mem
   · calc
-      star s₂ * (s₁ * x * star s₁) * s₁
-        = (star s₂ * s₁) * x * (star s₁ * s₁) := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, zero_mul, zero_mul]
+      star s₂ * (s₁ * x * star s₁) * s₁ = (star s₂ * s₁) * x * (star s₁ * s₁) := by
+        simp only [mul_assoc]
+      _ = 0 := by rw [h21, zero_mul, zero_mul]
 
-theorem IsRecursiveSplitting.right_mul_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂)
-    {x : B.Alg} (hx : x ∈ B.Dir) :
-    s₂ * x * star s₂ ∈ B.Dir := by
-  rw [hs.mem_dir_iff]
+private theorem right_mul_mem_dir {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hdir : ∀ x : B.Alg, x ∈ B.Dir ↔
+      star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0)
+    {x : B.Alg} (hx : x ∈ B.Dir) : s₂ * x * star s₂ ∈ B.Dir := by
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  rw [hdir]
   refine ⟨?_, ?_, ?_⟩
   · have h : star s₁ * (s₂ * x * star s₂) * s₁ = 0 := by
       calc
-        star s₁ * (s₂ * x * star s₂) * s₁
-          = (star s₁ * s₂) * x * (star s₂ * s₁) := by simp only [mul_assoc]
-        _ = 0 := by rw [hs.star_left_mul_right, zero_mul, zero_mul]
+        star s₁ * (s₂ * x * star s₂) * s₁ = (star s₁ * s₂) * x * (star s₂ * s₁) := by
+          simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul, zero_mul]
     rw [h]
     exact B.Dir.zero_mem
   · have h : star s₂ * (s₂ * x * star s₂) * s₂ = x := by
       calc
-        star s₂ * (s₂ * x * star s₂) * s₂
-          = (star s₂ * s₂) * x * (star s₂ * s₂) := by simp only [mul_assoc]
-        _ = x := by rw [hs.star_right_mul_right, one_mul, mul_one]
+        star s₂ * (s₂ * x * star s₂) * s₂ = (star s₂ * s₂) * x * (star s₂ * s₂) := by
+          simp only [mul_assoc]
+        _ = x := by rw [h2, one_mul, mul_one]
     rwa [h]
   · calc
-      star s₂ * (s₂ * x * star s₂) * s₁
-        = (star s₂ * s₂) * x * (star s₂ * s₁) := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, mul_zero]
+      star s₂ * (s₂ * x * star s₂) * s₁ = (star s₂ * s₂) * x * (star s₂ * s₁) := by
+        simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero]
 
-theorem IsRecursiveSplitting.cross_mem_dir (hs : B.IsRecursiveSplitting s₁ s₂) (a : B.Alg) :
-    s₁ * a * star s₂ ∈ B.Dir := by
-  rw [hs.mem_dir_iff]
+private theorem cross_mem_dir {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hdir : ∀ x : B.Alg, x ∈ B.Dir ↔
+      star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0)
+    (a : B.Alg) : s₁ * a * star s₂ ∈ B.Dir := by
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  rw [hdir]
   refine ⟨?_, ?_, ?_⟩
   · have h : star s₁ * (s₁ * a * star s₂) * s₁ = 0 := by
       calc
-        star s₁ * (s₁ * a * star s₂) * s₁
-          = (star s₁ * s₁) * a * (star s₂ * s₁) := by simp only [mul_assoc]
-        _ = 0 := by rw [hs.star_right_mul_left, mul_zero]
+        star s₁ * (s₁ * a * star s₂) * s₁ = (star s₁ * s₁) * a * (star s₂ * s₁) := by
+          simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero]
     rw [h]
     exact B.Dir.zero_mem
   · have h : star s₂ * (s₁ * a * star s₂) * s₂ = 0 := by
       calc
-        star s₂ * (s₁ * a * star s₂) * s₂
-          = (star s₂ * s₁) * a * (star s₂ * s₂) := by simp only [mul_assoc]
-        _ = 0 := by rw [hs.star_right_mul_left, zero_mul, zero_mul]
+        star s₂ * (s₁ * a * star s₂) * s₂ = (star s₂ * s₁) * a * (star s₂ * s₂) := by
+          simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul, zero_mul]
     rw [h]
     exact B.Dir.zero_mem
   · calc
-      star s₂ * (s₁ * a * star s₂) * s₁
-        = (star s₂ * s₁) * a * (star s₂ * s₁) := by simp only [mul_assoc]
-      _ = 0 := by rw [hs.star_right_mul_left, zero_mul, zero_mul]
+      star s₂ * (s₁ * a * star s₂) * s₁ = (star s₂ * s₁) * a * (star s₂ * s₁) := by
+        simp only [mul_assoc]
+      _ = 0 := by rw [h21, zero_mul, zero_mul]
 
-/-- Unique `2 × 2` block decomposition of any `x : B.Alg` in a recursive splitting `(s₁, s₂)`. -/
-theorem IsRecursiveSplitting.block_decomp (hs : B.IsRecursiveSplitting s₁ s₂) (x : B.Alg) :
-    x = s₁ * (star s₁ * x * s₁) * star s₁ + s₂ * (star s₂ * x * s₂) * star s₂ +
-      s₁ * (star s₁ * x * s₂) * star s₂ + s₂ * (star s₂ * x * s₁) * star s₁ := by
-  calc
-    x = (1 : B.Alg) * x * 1 := by rw [one_mul, mul_one]
-    _ = (s₁ * star s₁ + s₂ * star s₂) * x * (s₁ * star s₁ + s₂ * star s₂) := by rw [hs.range_add]
-    _ = s₁ * (star s₁ * x * s₁) * star s₁ + s₂ * (star s₂ * x * s₂) * star s₂ +
-          s₁ * (star s₁ * x * s₂) * star s₂ + s₂ * (star s₂ * x * s₁) * star s₁ := by
-        simp only [add_mul, mul_add, mul_assoc]
-        abel
-
-/-- Upper-triangular decomposition of any `x ∈ B.Dir` in a recursive splitting `(s₁, s₂)`. -/
-theorem IsRecursiveSplitting.dir_block_decomp (hs : B.IsRecursiveSplitting s₁ s₂)
-    {x : B.Alg} (hx : x ∈ B.Dir) :
-    x = s₁ * (star s₁ * x * s₁) * star s₁ + s₂ * (star s₂ * x * s₂) * star s₂ +
-      s₁ * (star s₁ * x * s₂) * star s₂ := by
-  have h0 : star s₂ * x * s₁ = 0 := ((hs.mem_dir_iff x).mp hx).2.2
-  have hb := hs.block_decomp x
-  rw [h0, mul_zero, zero_mul, add_zero] at hb
-  exact hb
-
-end RecursiveSplitting
-
-/-- `B.Dir` generates `B.Alg` as a unital C⋆-algebra (derived from `B.dir_recursive`). -/
+/-- `B.Dir` generates `B.Alg` as a unital C⋆-algebra. -/
 theorem generated :
     StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (B.Dir : Set B.Alg)) = ⊤ := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgen, hdir, _⟩
   let A : StarSubalgebra ℂ B.Alg :=
     StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (B.Dir : Set B.Alg))
   have hdir_le : ∀ x ∈ B.Dir, x ∈ A := fun x hx ↦
     StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin ℂ (B.Dir : Set B.Alg) hx)
-  have he : s₁ * star s₂ ∈ A := hdir_le _ (by simpa using hs.cross_mem_dir 1)
+  have he : s₁ * star s₂ ∈ A := hdir_le _ (by simpa using B.cross_mem_dir h1 h2 hsum hdir 1)
   have hes : s₂ * star s₁ ∈ A := by
     have h := star_mem he
     simpa [star_mul, star_star] using h
@@ -1097,11 +838,11 @@ theorem generated :
     have h : (s₂ * star s₁) * (s₁ * star s₂) = s₂ * star s₂ := by
       calc
         (s₂ * star s₁) * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
-        _ = s₂ * star s₂ := by rw [hs.star_left_mul_left, mul_one]
+        _ = s₂ * star s₂ := by rw [h1, mul_one]
     rw [← h]
     exact mul_mem hes he
-  have hx1 : s₁ * s₁ * star s₂ ∈ A := hdir_le _ (hs.cross_mem_dir s₁)
-  have hx2 : s₁ * s₂ * star s₂ ∈ A := hdir_le _ (hs.cross_mem_dir s₂)
+  have hx1 : s₁ * s₁ * star s₂ ∈ A := hdir_le _ (B.cross_mem_dir h1 h2 hsum hdir s₁)
+  have hx2 : s₁ * s₂ * star s₂ ∈ A := hdir_le _ (B.cross_mem_dir h1 h2 hsum hdir s₂)
   have hs1 : s₁ ∈ A := by
     have heq :
         (s₁ * s₁ * star s₂) * (s₂ * star s₁) + (s₁ * s₂ * star s₂) * (s₂ * star s₂) = s₁ := by
@@ -1110,9 +851,9 @@ theorem generated :
           = s₁ * s₁ * (star s₂ * s₂) * star s₁ + s₁ * s₂ * (star s₂ * s₂) * star s₂ := by
               simp only [mul_assoc]
         _ = s₁ * (s₁ * star s₁ + s₂ * star s₂) := by
-              rw [hs.star_right_mul_right, mul_one, mul_add]
+              rw [h2, mul_one, mul_add]
               simp only [mul_assoc, one_mul]
-        _ = s₁ := by rw [hs.range_add, mul_one]
+        _ = s₁ := by rw [hsum, mul_one]
     rw [← heq]
     exact add_mem (mul_mem hx1 hes) (mul_mem hx2 hp2)
   have hs2 : s₂ ∈ A := by
@@ -1124,9 +865,9 @@ theorem generated :
           = s₂ * (star s₁ * s₁) * s₁ * (star s₂ * s₂) * star s₁ +
               s₂ * (star s₁ * s₁) * s₂ * star s₂ := by simp only [mul_assoc]
         _ = s₂ * (s₁ * star s₁ + s₂ * star s₂) := by
-              rw [hs.star_left_mul_left, hs.star_right_mul_right, mul_one, mul_add]
+              rw [h1, h2, mul_one, mul_add]
               simp only [mul_assoc, mul_one]
-        _ = s₂ := by rw [hs.range_add, mul_one]
+        _ = s₂ := by rw [hsum, mul_one]
     rw [← heq]
     exact add_mem (mul_mem (mul_mem hes hx1) hes) (mul_mem hes hx2)
   have hadj : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) ≤ A := by
@@ -1136,315 +877,370 @@ theorem generated :
     · exact hs2
   have htop : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) ≤ A :=
     StarSubalgebra.topologicalClosure_minimal hadj (StarSubalgebra.isClosed_topologicalClosure _)
-  rw [hs.generates] at htop
+  rw [hgen] at htop
   exact top_unique htop
 
-/-- Every `BoundedSystem` has trivial center `Z(B.Alg) = ℂ • 1` (derived from `B.dir_recursive`). -/
+/-- `B.Alg` has trivial center `Z(B.Alg) = ℂ • 1`. -/
 theorem trivial_center :
-    ∀ z : B.Alg, (∀ x : B.Alg, Commute z x) → ∃ c : ℂ, z = c • (1 : B.Alg) := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  exact trivial_center_of_cuntzSubalgebra_eq_top le_rfl hs.isCuntzTuple hs.cuntzSubalgebra_eq_top
+    ∀ z : B.Alg, (∀ x : B.Alg, z * x = x * z) → ∃ c : ℂ, z = c • (1 : B.Alg) := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgen, _, _⟩
+  obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hg01 : g0 1 = 1 := by simpa using hg0_one
+  obtain ⟨ω, _, hω_coarse, hω_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g0
+  have hω1 : ω 1 = 1 := (hω_fix 1 (pairCoarseMap_one h1 h2)).trans hg01
+  intro z hz_eq
+  have hz : ∀ x : B.Alg, Commute z x := hz_eq
+  refine ⟨ω z, ?_⟩
+  let y : B.Alg := z - ω z • (1 : B.Alg)
+  have hy_cent : ∀ x : B.Alg, Commute y x := fun x ↦
+    (hz x).sub_left ((Commute.one_left x).smul_left _)
+  have hy_vac : ω y = 0 := by simp [y, hω1]
+  let φ : StrongDual ℂ B.Alg := ω.comp (ContinuousLinearMap.mul ℂ B.Alg y)
+  have hφ_coarse : ∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x := by
+    intro x
+    change ω (y * pairCoarseMap s₁ s₂ x) = ω (y * x)
+    have hcomm : y * pairCoarseMap s₁ s₂ x = pairCoarseMap s₁ s₂ (y * x) := by
+      rw [pairCoarseMap_apply, pairCoarseMap_apply, mul_smul_comm, mul_add]
+      congr 1
+      have hL : y * (star s₁ * x * s₁) = star s₁ * (y * x) * s₁ := by
+        calc
+          y * (star s₁ * x * s₁) = (y * star s₁) * x * s₁ := by simp only [mul_assoc]
+          _ = (star s₁ * y) * x * s₁ := by rw [(hy_cent (star s₁)).eq]
+          _ = star s₁ * (y * x) * s₁ := by simp only [mul_assoc]
+      have hR : y * (star s₂ * x * s₂) = star s₂ * (y * x) * s₂ := by
+        calc
+          y * (star s₂ * x * s₂) = (y * star s₂) * x * s₂ := by simp only [mul_assoc]
+          _ = (star s₂ * y) * x * s₂ := by rw [(hy_cent (star s₂)).eq]
+          _ = star s₂ * (y * x) * s₂ := by simp only [mul_assoc]
+      rw [hL, hR]
+    rw [hcomm, hω_coarse]
+  have hφ_zero : ∀ x : B.Alg, φ x = 0 := by
+    intro x
+    have heq := pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hφ_coarse hω_coarse hω1 x
+    have hφ1 : φ 1 = 0 := by change ω (y * 1) = 0; rw [mul_one, hy_vac]
+    rw [hφ1, zero_mul] at heq
+    exact heq
+  let a : B.Alg := star y * y
+  have ha_vac : ω a = 0 := by
+    have hφs : φ (star y) = 0 := hφ_zero (star y)
+    change ω (y * star y) = 0 at hφs
+    change ω (star y * y) = 0
+    rwa [← (hy_cent (star y)).eq]
+  have ha_cent : ∀ x : B.Alg, Commute a x := fun x ↦ by
+    have hsy : Commute (star y) x := by
+      change star y * x = x * star y
+      have h := congrArg star (hy_cent (star x)).eq
+      simpa [star_mul] using h.symm
+    exact hsy.mul_left (hy_cent x)
+  have ha_fix : pairCoarseMap s₁ s₂ a = a := by
+    rw [pairCoarseMap_apply]
+    have ht1 : star s₁ * a * s₁ = a := by
+      rw [mul_assoc, (ha_cent s₁).eq, ← mul_assoc, h1, one_mul]
+    have ht2 : star s₂ * a * s₂ = a := by
+      rw [mul_assoc, (ha_cent s₂).eq, ← mul_assoc, h2, one_mul]
+    rw [ht1, ht2, ← two_smul ℂ a, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have ha0 : a = 0 := by
+    by_contra hne
+    obtain ⟨g, _, hg_a⟩ := exists_dual_vector ℂ a (norm_ne_zero_iff.mpr hne)
+    obtain ⟨ψ, _, hψ_coarse, hψ_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g
+    have hψ_a : ψ a = (‖a‖ : ℂ) := (hψ_fix a ha_fix).trans hg_a
+    have hψ_smul := pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hψ_coarse hω_coarse hω1 a
+    rw [ha_vac, mul_zero] at hψ_smul
+    rw [hψ_smul] at hψ_a
+    exact hne (norm_eq_zero.mp (Complex.ofReal_eq_zero.mp hψ_a.symm))
+  have hy0 : y = 0 := by
+    have hsq : ‖y‖ * ‖y‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self]
+      change ‖a‖ = 0
+      rw [ha0, norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)
+  exact sub_eq_zero.mp hy0
 
-/-- Multiplicative closure of `B.Dir` derived from the recursive fixed-point principle. -/
-theorem dir_mul_mem {x y : B.Alg} (hx : x ∈ B.Dir) (hy : y ∈ B.Dir) : x * y ∈ B.Dir := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+private theorem dir_mul_mem {x y : B.Alg} (hx : x ∈ B.Dir) (hy : y ∈ B.Dir) : x * y ∈ B.Dir := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, hdir, hmin⟩
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
   let S : Submodule ℂ B.Alg :=
     { carrier := { u : B.Alg | ∀ v ∈ B.Dir, u * v ∈ B.Dir }
-      add_mem' := fun {a b} ha hb v hv ↦ by
-        rw [add_mul]
-        exact B.Dir.add_mem (ha v hv) (hb v hv)
-      zero_mem' := fun v _ ↦ by
-        rw [zero_mul]
-        exact B.Dir.zero_mem
-      smul_mem' := fun c {a} ha v hv ↦ by
-        rw [smul_mul_assoc]
-        exact B.Dir.smul_mem c (ha v hv) }
+      add_mem' := fun {a b} ha hb v hv ↦ by rw [add_mul]; exact B.Dir.add_mem (ha v hv) (hb v hv)
+      zero_mem' := fun v _ ↦ by rw [zero_mul]; exact B.Dir.zero_mem
+      smul_mem' := fun c {a} ha v hv ↦ by rw [smul_mul_assoc]; exact B.Dir.smul_mem c (ha v hv) }
   have hS_closed : IsClosed (S : Set B.Alg) := by
     have heq : (S : Set B.Alg) = ⋂ v : B.Dir, { u : B.Alg | u * (v : B.Alg) ∈ B.Dir } := by
-      ext u
-      simp [S]
+      ext u; simp [S]
     rw [heq]
-    refine isClosed_iInter fun v ↦ ?_
-    exact B.dir_closed.preimage (continuous_id.mul continuous_const)
+    exact isClosed_iInter fun _ ↦ B.dir_closed.preimage (continuous_id.mul continuous_const)
   have hle : B.Dir ≤ S := by
-    refine hs.dir_le S hS_closed ?_ ?_ ?_
+    refine hmin S hS_closed ?_ ?_ ?_
     · intro u hu v hv
-      have hv1 : star s₁ * v * s₁ ∈ B.Dir := ((hs.mem_dir_iff v).mp hv).1
-      rw [hs.mem_dir_iff]
+      have hv1 : star s₁ * v * s₁ ∈ B.Dir := ((hdir v).mp hv).1
+      rw [hdir]
       refine ⟨?_, ?_, ?_⟩
       · have h : star s₁ * (s₁ * u * star s₁ * v) * s₁ = u * (star s₁ * v * s₁) := by
           calc
-            star s₁ * (s₁ * u * star s₁ * v) * s₁
-              = (star s₁ * s₁) * (u * (star s₁ * v * s₁)) := by simp only [mul_assoc]
-            _ = u * (star s₁ * v * s₁) := by rw [hs.star_left_mul_left, one_mul]
-        rw [h]
-        exact hu _ hv1
+            star s₁ * (s₁ * u * star s₁ * v) * s₁ = (star s₁ * s₁) * (u * (star s₁ * v * s₁)) := by
+              simp only [mul_assoc]
+            _ = u * (star s₁ * v * s₁) := by rw [h1, one_mul]
+        rw [h]; exact hu _ hv1
       · have h : star s₂ * (s₁ * u * star s₁ * v) * s₂ = 0 := by
           calc
-            star s₂ * (s₁ * u * star s₁ * v) * s₂
-              = (star s₂ * s₁) * (u * star s₁ * v * s₂) := by simp only [mul_assoc]
-            _ = 0 := by rw [hs.star_right_mul_left, zero_mul]
-        rw [h]
-        exact B.Dir.zero_mem
+            star s₂ * (s₁ * u * star s₁ * v) * s₂ = (star s₂ * s₁) * (u * star s₁ * v * s₂) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul]
+        rw [h]; exact B.Dir.zero_mem
       · calc
-          star s₂ * (s₁ * u * star s₁ * v) * s₁
-            = (star s₂ * s₁) * (u * star s₁ * v * s₁) := by simp only [mul_assoc]
-          _ = 0 := by rw [hs.star_right_mul_left, zero_mul]
+          star s₂ * (s₁ * u * star s₁ * v) * s₁ = (star s₂ * s₁) * (u * star s₁ * v * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
     · intro u hu v hv
-      have hv2 : star s₂ * v * s₂ ∈ B.Dir := ((hs.mem_dir_iff v).mp hv).2.1
-      have hv21 : star s₂ * v * s₁ = 0 := ((hs.mem_dir_iff v).mp hv).2.2
-      rw [hs.mem_dir_iff]
+      have hv2 : star s₂ * v * s₂ ∈ B.Dir := ((hdir v).mp hv).2.1
+      have hv21 : star s₂ * v * s₁ = 0 := ((hdir v).mp hv).2.2
+      rw [hdir]
       refine ⟨?_, ?_, ?_⟩
       · have h : star s₁ * (s₂ * u * star s₂ * v) * s₁ = 0 := by
           calc
-            star s₁ * (s₂ * u * star s₂ * v) * s₁
-              = (star s₁ * s₂) * (u * star s₂ * v * s₁) := by simp only [mul_assoc]
-            _ = 0 := by rw [hs.star_left_mul_right, zero_mul]
-        rw [h]
-        exact B.Dir.zero_mem
+            star s₁ * (s₂ * u * star s₂ * v) * s₁ = (star s₁ * s₂) * (u * star s₂ * v * s₁) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h12, zero_mul]
+        rw [h]; exact B.Dir.zero_mem
       · have h : star s₂ * (s₂ * u * star s₂ * v) * s₂ = u * (star s₂ * v * s₂) := by
           calc
-            star s₂ * (s₂ * u * star s₂ * v) * s₂
-              = (star s₂ * s₂) * (u * (star s₂ * v * s₂)) := by simp only [mul_assoc]
-            _ = u * (star s₂ * v * s₂) := by rw [hs.star_right_mul_right, one_mul]
-        rw [h]
-        exact hu _ hv2
+            star s₂ * (s₂ * u * star s₂ * v) * s₂ = (star s₂ * s₂) * (u * (star s₂ * v * s₂)) := by
+              simp only [mul_assoc]
+            _ = u * (star s₂ * v * s₂) := by rw [h2, one_mul]
+        rw [h]; exact hu _ hv2
       · calc
-          star s₂ * (s₂ * u * star s₂ * v) * s₁
-            = (star s₂ * s₂) * u * (star s₂ * v * s₁) := by simp only [mul_assoc]
+          star s₂ * (s₂ * u * star s₂ * v) * s₁ = (star s₂ * s₂) * u * (star s₂ * v * s₁) := by
+            simp only [mul_assoc]
           _ = 0 := by rw [hv21, mul_zero]
     · intro a v hv
-      have hv21 : star s₂ * v * s₁ = 0 := ((hs.mem_dir_iff v).mp hv).2.2
-      rw [hs.mem_dir_iff]
+      have hv21 : star s₂ * v * s₁ = 0 := ((hdir v).mp hv).2.2
+      rw [hdir]
       refine ⟨?_, ?_, ?_⟩
       · have h : star s₁ * (s₁ * a * star s₂ * v) * s₁ = 0 := by
           calc
-            star s₁ * (s₁ * a * star s₂ * v) * s₁
-              = (star s₁ * s₁) * a * (star s₂ * v * s₁) := by simp only [mul_assoc]
+            star s₁ * (s₁ * a * star s₂ * v) * s₁ = (star s₁ * s₁) * a * (star s₂ * v * s₁) := by
+              simp only [mul_assoc]
             _ = 0 := by rw [hv21, mul_zero]
-        rw [h]
-        exact B.Dir.zero_mem
+        rw [h]; exact B.Dir.zero_mem
       · have h : star s₂ * (s₁ * a * star s₂ * v) * s₂ = 0 := by
           calc
-            star s₂ * (s₁ * a * star s₂ * v) * s₂
-              = (star s₂ * s₁) * (a * star s₂ * v * s₂) := by simp only [mul_assoc]
-            _ = 0 := by rw [hs.star_right_mul_left, zero_mul]
-        rw [h]
-        exact B.Dir.zero_mem
+            star s₂ * (s₁ * a * star s₂ * v) * s₂ = (star s₂ * s₁) * (a * star s₂ * v * s₂) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul]
+        rw [h]; exact B.Dir.zero_mem
       · calc
-          star s₂ * (s₁ * a * star s₂ * v) * s₁
-            = (star s₂ * s₁) * (a * star s₂ * v * s₁) := by simp only [mul_assoc]
-          _ = 0 := by rw [hs.star_right_mul_left, zero_mul]
+          star s₂ * (s₁ * a * star s₂ * v) * s₁ = (star s₂ * s₁) * (a * star s₂ * v * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
   exact hle hx y hy
 
-/-- Positive powers of elements in `B.Dir` remain in `B.Dir`. -/
-theorem dir_pow_mem {x : B.Alg} (hx : x ∈ B.Dir) {k : ℕ} (hk : 0 < k) : x ^ k ∈ B.Dir := by
-  cases k with
-  | zero => exact absurd hk (lt_irrefl 0)
-  | succ k =>
-    induction k with
-    | zero => simpa using hx
-    | succ k ih =>
-      rw [pow_succ]
-      exact B.dir_mul_mem (ih (Nat.succ_pos k)) hx
+/-- Antisymmetry `B.Dir ∩ star '' B.Dir = {0}`. -/
+theorem dir_inter_star_eq_zero :
+    (B.Dir : Set B.Alg) ∩ (star '' (B.Dir : Set B.Alg)) = {0} := by
+  ext x
+  simp only [Set.mem_inter_iff, SetLike.mem_coe, Set.mem_image, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨hx, ⟨y, hy, rfl⟩⟩
+    have hmul : y * star y ∈ B.Dir := B.dir_mul_mem hy hx
+    have h0 : y * star y = 0 := B.eq_zero_of_mem_dir_of_nonneg hmul (mul_star_self_nonneg y)
+    have h0' : star (star y) * star y = 0 := by rwa [star_star]
+    have hn : ‖star y‖ * ‖star y‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self, h0', norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+  · rintro rfl
+    exact ⟨B.Dir.zero_mem, ⟨0, B.Dir.zero_mem, star_zero B.Alg⟩⟩
 
-/-- Antisymmetry `B.Dir ∩ star '' B.Dir = {0}` derived from `B.acyclic` and `B.dir_mul_mem`. -/
-theorem dir_inter_star_eq_zero {x : B.Alg} (hx : x ∈ B.Dir) (hstar : star x ∈ B.Dir) :
-    x = 0 := by
-  have hmul : star x * x ∈ B.Dir := B.dir_mul_mem hstar hx
-  have h0 : star x * x = 0 := B.acyclic _ hmul (star_mul_self_nonneg x)
-  have hn : ‖x‖ * ‖x‖ = 0 := by
-    rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
-  exact norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+/-- No nonzero self-adjoint element lies in `B.Dir`. -/
+theorem dir_inter_isSelfAdjoint_eq_zero :
+    (B.Dir : Set B.Alg) ∩ { x : B.Alg | IsSelfAdjoint x } = {0} := by
+  ext x
+  simp only [Set.mem_inter_iff, SetLike.mem_coe, Set.mem_ofPred_eq, Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨hx, hsa⟩
+    have hmem : x ∈ (B.Dir : Set B.Alg) ∩ (star '' (B.Dir : Set B.Alg)) :=
+      ⟨hx, ⟨x, hx, hsa.star_eq⟩⟩
+    rw [B.dir_inter_star_eq_zero, Set.mem_singleton_iff] at hmem
+    exact hmem
+  · rintro rfl
+    exact ⟨B.Dir.zero_mem, IsSelfAdjoint.zero B.Alg⟩
 
 /-- The unit `1` does not belong to `B.Dir`. -/
 theorem one_not_mem_dir : (1 : B.Alg) ∉ B.Dir := by
   intro h1
-  have h0 : (1 : B.Alg) = 0 := B.acyclic 1 h1 zero_le_one
-  exact one_ne_zero h0
+  exact one_ne_zero (B.eq_zero_of_mem_dir_of_nonneg h1 zero_le_one)
 
-/-- No nonzero self-adjoint element lies in `B.Dir`. -/
-theorem eq_zero_of_mem_dir_of_isSelfAdjoint {x : B.Alg} (hx : x ∈ B.Dir)
-    (hsa : IsSelfAdjoint x) : x = 0 :=
-  B.dir_inter_star_eq_zero hx (by rwa [hsa.star_eq])
-
-/-- `B.flipAut` swaps `B.Dir` onto `star '' B.Dir`. -/
-theorem flipAut_mem_dir_iff (x : B.Alg) :
-    x ∈ B.Dir ↔ star (B.flipAut x) ∈ B.Dir := by
-  have himp : ∀ u ∈ B.Dir, star (B.flipAut u) ∈ B.Dir := by
-    rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-    let S : Submodule ℂ B.Alg :=
-      { carrier := { u : B.Alg | star (B.flipAut u) ∈ B.Dir }
-        add_mem' := fun {a b} ha hb ↦ by
-          change star (B.flipAut (a + b)) ∈ B.Dir
-          rw [map_add, star_add]
-          exact B.Dir.add_mem ha hb
-        zero_mem' := by
-          change star (B.flipAut 0) ∈ B.Dir
-          rw [map_zero, star_zero]
-          exact B.Dir.zero_mem
-        smul_mem' := fun c {a} ha ↦ by
-          change star (B.flipAut (c • a)) ∈ B.Dir
-          rw [map_smul, star_smul]
-          exact B.Dir.smul_mem (star c) ha }
-    have hS_closed : IsClosed (S : Set B.Alg) :=
-      B.dir_closed.preimage (continuous_star.comp B.flipAut_isometry.continuous)
-    have hle : B.Dir ≤ S := by
-      refine hs.dir_le S hS_closed ?_ ?_ ?_
-      · intro u hu
-        change star (B.flipAut (s₁ * u * star s₁)) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.flipAut_left, star_mul, star_mul, star_star, ← mul_assoc]
-        exact hs.right_mul_mem_dir hu
-      · intro u hu
-        change star (B.flipAut (s₂ * u * star s₂)) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.flipAut_right, star_mul, star_mul, star_star,
-          ← mul_assoc]
-        exact hs.left_mul_mem_dir hu
-      · intro a
-        change star (B.flipAut (s₁ * a * star s₂)) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.flipAut_left, hs.flipAut_right, star_mul, star_mul,
-          star_star, ← mul_assoc]
-        exact hs.cross_mem_dir (star (B.flipAut a))
-    exact fun u hu ↦ hle hu
-  constructor
-  · exact himp x
-  · intro h
-    have h2 := himp _ h
-    rwa [map_star, B.flipAut_flipAut, star_star] at h2
-
-/-- `B.signAut` preserves `B.Dir`. -/
-theorem signAut_mem_dir_iff (x : B.Alg) :
-    x ∈ B.Dir ↔ B.signAut x ∈ B.Dir := by
-  have himp : ∀ u ∈ B.Dir, B.signAut u ∈ B.Dir := by
-    rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-    let S : Submodule ℂ B.Alg :=
-      { carrier := { u : B.Alg | B.signAut u ∈ B.Dir }
-        add_mem' := fun {a b} ha hb ↦ by
-          change B.signAut (a + b) ∈ B.Dir
-          rw [map_add]
-          exact B.Dir.add_mem ha hb
-        zero_mem' := by
-          change B.signAut 0 ∈ B.Dir
-          rw [map_zero]
-          exact B.Dir.zero_mem
-        smul_mem' := fun c {a} ha ↦ by
-          change B.signAut (c • a) ∈ B.Dir
-          rw [map_smul]
-          exact B.Dir.smul_mem c ha }
-    have hS_closed : IsClosed (S : Set B.Alg) :=
-      B.dir_closed.preimage B.signAut_isometry.continuous
-    have hle : B.Dir ≤ S := by
-      refine hs.dir_le S hS_closed ?_ ?_ ?_
-      · intro u hu
-        change B.signAut (s₁ * u * star s₁) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.signAut_left, star_neg, neg_mul, mul_neg, neg_mul,
-          neg_neg]
-        exact hs.left_mul_mem_dir hu
-      · intro u hu
-        change B.signAut (s₂ * u * star s₂) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.signAut_right, star_neg, neg_mul, mul_neg, neg_mul,
-          neg_neg]
-        exact hs.right_mul_mem_dir hu
-      · intro a
-        change B.signAut (s₁ * a * star s₂) ∈ B.Dir
-        rw [map_mul, map_mul, map_star, hs.signAut_left, hs.signAut_right, star_neg, neg_mul,
-          mul_neg, neg_mul, neg_neg]
-        exact hs.cross_mem_dir (B.signAut a)
-    exact fun u hu ↦ hle hu
-  constructor
-  · exact himp x
-  · intro h
-    have h2 := himp _ h
-    rwa [B.signAut_signAut] at h2
-
-/-- `B.ctAut` swaps `B.Dir` onto `star '' B.Dir`. -/
-theorem ctAut_mem_dir_iff (x : B.Alg) :
-    x ∈ B.Dir ↔ star (B.ctAut x) ∈ B.Dir := by
-  rw [B.flipAut_mem_dir_iff x, B.signAut_mem_dir_iff (star (B.flipAut x)), map_star, ctAut_apply]
+/-- `flipAut` swaps `s₁ ↔ s₂` and `B.Dir ↔ star '' B.Dir`, while `signAut` negates `(s₁, s₂)` and
+preserves `B.Dir`, with both automorphisms involutive and commuting. -/
+theorem exists_klein4_dir_splitting :
+    ∃ (s₁ s₂ : B.Alg) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      flipAut s₁ = s₂ ∧ flipAut s₂ = s₁ ∧ (∀ x : B.Alg, flipAut (flipAut x) = x) ∧
+      signAut s₁ = -s₁ ∧ signAut s₂ = -s₂ ∧ (∀ x : B.Alg, signAut (signAut x) = x) ∧
+      (∀ x : B.Alg, flipAut (signAut x) = signAut (flipAut x)) ∧
+      (∀ x : B.Alg, x ∈ B.Dir ↔ star (flipAut x) ∈ B.Dir) ∧
+      (∀ x : B.Alg, x ∈ B.Dir ↔ signAut x ∈ B.Dir) ∧
+      (∀ x : B.Alg, x ∈ B.Dir ↔
+        star s₁ * x * s₁ ∈ B.Dir ∧ star s₂ * x * s₂ ∈ B.Dir ∧ star s₂ * x * s₁ = 0) ∧
+      (∀ S : StarSubalgebra ℂ B.Alg, IsClosed (S : Set B.Alg) →
+        s₁ ∈ S → s₂ ∈ S → ∀ x : B.Alg, x ∈ S) := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgen, hdir, hmin⟩
+  have hgen' := B.gen_of_topClosure_eq_top hgen
+  obtain ⟨flipAut, signAut, hflip1, hflip2, hflip_inv, hsign1, hsign2, hsign_inv, hcomm⟩ :=
+    exists_cuntz_klein4_auts h1 h2 hsum hgen'
+  have hflip_dir : ∀ x : B.Alg, x ∈ B.Dir ↔ star (flipAut x) ∈ B.Dir := by
+    have himp : ∀ u ∈ B.Dir, star (flipAut u) ∈ B.Dir := by
+      let S : Submodule ℂ B.Alg :=
+        { carrier := { u : B.Alg | star (flipAut u) ∈ B.Dir }
+          add_mem' := fun {a b} ha hb ↦ by
+            change star (flipAut (a + b)) ∈ B.Dir
+            rw [map_add, star_add]
+            exact B.Dir.add_mem ha hb
+          zero_mem' := by
+            change star (flipAut 0) ∈ B.Dir
+            rw [map_zero, star_zero]
+            exact B.Dir.zero_mem
+          smul_mem' := fun c {a} ha ↦ by
+            change star (flipAut (c • a)) ∈ B.Dir
+            rw [map_smul, star_smul]
+            exact B.Dir.smul_mem (star c) ha }
+      have hS_closed : IsClosed (S : Set B.Alg) :=
+        B.dir_closed.preimage (continuous_star.comp (StarAlgEquiv.isometry flipAut).continuous)
+      have hle : B.Dir ≤ S := by
+        refine hmin S hS_closed ?_ ?_ ?_
+        · intro u hu
+          change star (flipAut (s₁ * u * star s₁)) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hflip1, star_mul, star_mul, star_star, ← mul_assoc]
+          exact B.right_mul_mem_dir h1 h2 hsum hdir hu
+        · intro u hu
+          change star (flipAut (s₂ * u * star s₂)) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hflip2, star_mul, star_mul, star_star, ← mul_assoc]
+          exact B.left_mul_mem_dir h1 h2 hsum hdir hu
+        · intro a
+          change star (flipAut (s₁ * a * star s₂)) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hflip1, hflip2, star_mul, star_mul, star_star,
+            ← mul_assoc]
+          exact B.cross_mem_dir h1 h2 hsum hdir (star (flipAut a))
+      exact fun u hu ↦ hle hu
+    intro x
+    exact ⟨himp x, fun h ↦ by have h2 := himp _ h; rwa [map_star, hflip_inv, star_star] at h2⟩
+  have hsign_dir : ∀ x : B.Alg, x ∈ B.Dir ↔ signAut x ∈ B.Dir := by
+    have himp : ∀ u ∈ B.Dir, signAut u ∈ B.Dir := by
+      let S : Submodule ℂ B.Alg :=
+        { carrier := { u : B.Alg | signAut u ∈ B.Dir }
+          add_mem' := fun {a b} ha hb ↦ by
+            change signAut (a + b) ∈ B.Dir; rw [map_add]; exact B.Dir.add_mem ha hb
+          zero_mem' := by change signAut 0 ∈ B.Dir; rw [map_zero]; exact B.Dir.zero_mem
+          smul_mem' := fun c {a} ha ↦ by
+            change signAut (c • a) ∈ B.Dir; rw [map_smul]; exact B.Dir.smul_mem c ha }
+      have hS_closed : IsClosed (S : Set B.Alg) :=
+        B.dir_closed.preimage (StarAlgEquiv.isometry signAut).continuous
+      have hle : B.Dir ≤ S := by
+        refine hmin S hS_closed ?_ ?_ ?_
+        · intro u hu
+          change signAut (s₁ * u * star s₁) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hsign1, star_neg, neg_mul, mul_neg, neg_mul, neg_neg]
+          exact B.left_mul_mem_dir h1 h2 hsum hdir hu
+        · intro u hu
+          change signAut (s₂ * u * star s₂) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hsign2, star_neg, neg_mul, mul_neg, neg_mul, neg_neg]
+          exact B.right_mul_mem_dir h1 h2 hsum hdir hu
+        · intro a
+          change signAut (s₁ * a * star s₂) ∈ B.Dir
+          rw [map_mul, map_mul, map_star, hsign1, hsign2, star_neg, neg_mul, mul_neg, neg_mul,
+            neg_neg]
+          exact B.cross_mem_dir h1 h2 hsum hdir (signAut a)
+      exact fun u hu ↦ hle hu
+    intro x
+    exact ⟨himp x, fun h ↦ by have h2 := himp _ h; rwa [hsign_inv] at h2⟩
+  exact ⟨s₁, s₂, flipAut, signAut, h1, h2, hsum, hflip1, hflip2, hflip_inv, hsign1, hsign2,
+    hsign_inv, hcomm, hflip_dir, hsign_dir, hdir, hgen'⟩
 
 /-- `B.Dir` contains nonzero elements. -/
 theorem exists_nonzero_mem_dir : ∃ x : B.Alg, x ∈ B.Dir ∧ x ≠ 0 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  refine ⟨s₁ * star s₂, by simpa using hs.cross_mem_dir 1, ?_⟩
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, hdir, _⟩
+  refine ⟨s₁ * star s₂, by simpa using B.cross_mem_dir h1 h2 hsum hdir 1, ?_⟩
   intro h0
-  have h1 := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) h0
-  simp only [mul_zero, zero_mul] at h1
+  have heq := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) h0
+  simp only [mul_zero, zero_mul] at heq
   have hlhs : star s₁ * (s₁ * star s₂) * s₂ = 1 := by
     calc
       star s₁ * (s₁ * star s₂) * s₂ = (star s₁ * s₁) * (star s₂ * s₂) := by simp only [mul_assoc]
-      _ = 1 := by rw [hs.star_left_mul_left, hs.star_right_mul_right, mul_one]
-  rw [hlhs] at h1
-  exact one_ne_zero h1
+      _ = 1 := by rw [h1, h2, mul_one]
+  rw [hlhs] at heq
+  exact one_ne_zero heq
 
-/-- `B.signAut` acts non-trivially on `B.Dir`, yielding a nonzero `signAut`-odd directed element. -/
+/-- Every `BoundedSystem` admits an involutive `Dir`-preserving automorphism with a nonzero odd
+directed mode. -/
 theorem exists_signAut_odd_mem_dir :
-    ∃ x : B.Alg, x ∈ B.Dir ∧ x ≠ 0 ∧ B.signAut x = -x := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  refine ⟨s₁ * s₁ * star s₂, hs.cross_mem_dir s₁, ?_, ?_⟩
+    ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (x : B.Alg),
+      (∀ y : B.Alg, Φ (Φ y) = y) ∧ (∀ y : B.Alg, y ∈ B.Dir ↔ Φ y ∈ B.Dir) ∧
+      x ∈ B.Dir ∧ x ≠ 0 ∧ Φ x = -x := by
+  rcases B.exists_klein4_dir_splitting with
+    ⟨s₁, s₂, _, signAut, h1, h2, hsum, _, _, _, hsign1, hsign2, hsign_inv, _, _, hsign_dir,
+      hdir, _⟩
+  refine ⟨signAut, s₁ * s₁ * star s₂, hsign_inv, hsign_dir, B.cross_mem_dir h1 h2 hsum hdir s₁,
+    ?_, ?_⟩
   · intro h0
-    have h1 := congrArg (fun u : B.Alg ↦ star s₁ * (star s₁ * u * s₂)) h0
-    simp only [mul_zero, zero_mul] at h1
+    have heq := congrArg (fun u : B.Alg ↦ star s₁ * (star s₁ * u * s₂)) h0
+    simp only [mul_zero, zero_mul] at heq
     have hlhs : star s₁ * (star s₁ * (s₁ * s₁ * star s₂) * s₂) = 1 := by
       calc
         star s₁ * (star s₁ * (s₁ * s₁ * star s₂) * s₂)
           = star s₁ * ((star s₁ * s₁) * s₁ * (star s₂ * s₂)) := by simp only [mul_assoc]
-        _ = 1 := by
-            rw [hs.star_right_mul_right, mul_one, hs.star_left_mul_left, one_mul,
-              hs.star_left_mul_left]
-    rw [hlhs] at h1
-    exact one_ne_zero h1
-  · rw [map_mul, map_mul, map_star, hs.signAut_left, hs.signAut_right, star_neg]
+        _ = 1 := by rw [h2, mul_one, h1, one_mul, h1]
+    rw [hlhs] at heq
+    exact one_ne_zero heq
+  · rw [map_mul, map_mul, map_star, hsign1, hsign2, star_neg]
     simp
 
-/-- Every `BoundedSystem` algebra `B.Alg` is non-commutative. -/
+/-- `B.Alg` is non-commutative. -/
 theorem exists_not_commute : ∃ x y : B.Alg, ¬ Commute x y := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, _, _⟩
   refine ⟨s₁, star s₁, ?_⟩
   intro hcomm
-  have heq : s₁ * star s₁ = 1 := hcomm.eq.trans hs.star_left_mul_left
-  have h2 : s₂ * star s₂ = 0 := by
-    have hsum := hs.range_add
+  have heq : s₁ * star s₁ = 1 := hcomm.eq.trans h1
+  have h20 : s₂ * star s₂ = 0 := by
     rw [heq] at hsum
     exact add_eq_left.mp hsum
-  have h1 : (1 : B.Alg) = 0 := by
+  have h10 : (1 : B.Alg) = 0 := by
     calc
-      (1 : B.Alg) = (star s₂ * s₂) * (star s₂ * s₂) := by rw [hs.star_right_mul_right, mul_one]
+      (1 : B.Alg) = (star s₂ * s₂) * (star s₂ * s₂) := by rw [h2, mul_one]
       _ = star s₂ * (s₂ * star s₂) * s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [h2, mul_zero, zero_mul]
-  exact one_ne_zero h1
+      _ = 0 := by rw [h20, mul_zero, zero_mul]
+  exact one_ne_zero h10
 
-/-- Every `BoundedSystem` algebra `B.Alg` is infinite-dimensional over `ℂ`. -/
+/-- `B.Alg` is infinite-dimensional over `ℂ`. -/
 theorem not_finiteDimensional : ¬ FiniteDimensional ℂ B.Alg := by
   intro hfin
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, _, _⟩
+  have h21 := pair_star_right_mul_left h1 h2 hsum
   let L : B.Alg →ₗ[ℂ] B.Alg := LinearMap.mulLeft ℂ s₁
   have hinj : Function.Injective L := by
     intro a b hab
     have h := congrArg (star s₁ * ·) hab
     change star s₁ * (s₁ * a) = star s₁ * (s₁ * b) at h
-    simpa only [← mul_assoc, hs.star_left_mul_left, one_mul] using h
+    simpa only [← mul_assoc, h1, one_mul] using h
   have hsurj : Function.Surjective L := LinearMap.injective_iff_surjective.mp hinj
   rcases hsurj s₂ with ⟨y, hy⟩
   have h0 := congrArg (star s₂ * ·) hy
   change star s₂ * (s₁ * y) = star s₂ * s₂ at h0
-  rw [← mul_assoc, hs.star_right_mul_left, zero_mul, hs.star_right_mul_right] at h0
+  rw [← mul_assoc, h21, zero_mul, h2] at h0
   exact zero_ne_one h0
 
-/-- No normalized tracial linear functional exists on `B.Alg`, reflecting that multiplicity is
-indistinguishable from `1`. -/
+/-- No normalized tracial linear functional exists on `B.Alg`. -/
 theorem not_exists_tracial_linearMap :
     ¬ ∃ f : B.Alg →ₗ[ℂ] ℂ, f 1 = 1 ∧ ∀ x y : B.Alg, f (x * y) = f (y * x) := by
-  rintro ⟨f, h1, htr⟩
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
-  have hf1 : f (s₁ * star s₁) = 1 := by rw [htr, hs.star_left_mul_left, h1]
-  have hf2 : f (s₂ * star s₂) = 1 := by rw [htr, hs.star_right_mul_right, h1]
-  have hsum : f (s₁ * star s₁) + f (s₂ * star s₂) = 1 := by
-    rw [← map_add, hs.range_add, h1]
-  rw [hf1, hf2] at hsum
-  norm_num at hsum
+  rintro ⟨f, hf1, htr⟩
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, _, _⟩
+  have h1' : f (s₁ * star s₁) = 1 := by rw [htr, h1, hf1]
+  have h2' : f (s₂ * star s₂) = 1 := by rw [htr, h2, hf1]
+  have hadd : f (s₁ * star s₁) + f (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hf1]
+  rw [h1', h2'] at hadd
+  norm_num at hadd
 
 /-- `B.Alg` cannot be `*-algebra`-isomorphic to any product `A₁ × A₂` of two nontrivial complex
-algebras (Axioms 1 and 3). -/
+algebras. -/
 theorem not_nonempty_starAlgEquiv_prod
     {A₁ A₂ : Type*} [Ring A₁] [StarRing A₁] [Algebra ℂ A₁] [Nontrivial A₁]
     [Ring A₂] [StarRing A₂] [Algebra ℂ A₂] [Nontrivial A₂] :
@@ -1456,10 +1252,8 @@ theorem not_nonempty_starAlgEquiv_prod
     apply e.injective
     change e (z * x) = e (x * z)
     rw [map_mul, map_mul, show e z = (1, 0) from e.apply_symm_apply _]
-    ext
-    · simp
-    · simp
-  rcases B.trivial_center z hz_cent with ⟨c, hc⟩
+    ext <;> simp
+  rcases B.trivial_center z (fun x ↦ (hz_cent x).eq) with ⟨c, hc⟩
   have hpair : ((1 : A₁), (0 : A₂)) = (c • (1 : A₁), c • (1 : A₂)) := by
     have h := congrArg e hc
     rw [e.apply_symm_apply, map_smul, map_one] at h
@@ -1476,55 +1270,53 @@ theorem not_nonempty_starAlgEquiv_prod
   rw [hc0, zero_smul] at h1
   exact one_ne_zero h1
 
-/-- Predicate asserting that `t : ℕ → B.Alg` is a `k`-fold Cuntz `Dir`-splitting of `B`. -/
-def IsRecursiveKSplitting (k : ℕ) (t : ℕ → B.Alg) : Prop :=
-  IsCuntzTuple k t ∧
-  (∀ x : B.Alg, x ∈ B.Dir ↔
-    (∀ i < k, star (t i) * x * t i ∈ B.Dir) ∧
-    (∀ i < k, ∀ j < k, j < i → star (t i) * x * t j = 0))
-
-/-- For `k ≥ 1`, `B.Alg` splits into `k` orthogonal isometries satisfying the recursive
-upper-triangular characterization of `B.Dir`. -/
-theorem exists_cuntz_dir_splitting (k : ℕ) (hk : 1 ≤ k) :
-    ∃ t : ℕ → B.Alg, B.IsRecursiveKSplitting k t := by
+/-- For `k ≥ 1`, `B.Alg` splits into `k` orthogonal isometries whose range projections partition `1`
+and characterize `B.Dir` upper-triangularly. -/
+theorem exists_k_fold_dir_isometries (k : ℕ) (hk : 1 ≤ k) :
+    ∃ t : ℕ → B.Alg,
+      (∀ i < k, star (t i) * t i = 1) ∧
+      (∀ i < k, ∀ j < k, i ≠ j → star (t i) * t j = 0) ∧
+      (∑ i ∈ Finset.range k, t i * star (t i) = 1) ∧
+      (∀ x : B.Alg, x ∈ B.Dir ↔
+        (∀ i < k, star (t i) * x * t i ∈ B.Dir) ∧
+        (∀ i < k, ∀ j < k, j < i → star (t i) * x * t j = 0)) := by
   by_cases hk1 : k = 1
   · subst hk1
-    refine ⟨fun _ ↦ 1, ⟨?_, ?_, ?_⟩, ?_⟩
-    · intro i hi
-      simp
-    · intro i hi j hj hne
-      omega
-    · simp
-    · intro x
-      constructor
-      · intro hx
-        refine ⟨fun i hi ↦ by simpa using hx, fun i hi j hj hji ↦ by omega⟩
-      · rintro ⟨hdiag, _⟩
-        simpa using hdiag 0 (by omega)
-  · rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+    refine ⟨fun _ ↦ 1, fun _ _ ↦ by simp, fun i hi j hj hne ↦ by omega, by simp, fun x ↦ ?_⟩
+    constructor
+    · intro hx; exact ⟨fun _ _ ↦ by simpa using hx, fun i hi j hj hji ↦ by omega⟩
+    · rintro ⟨hd, _⟩; simpa using hd 0 (by omega)
+  · rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, hdir, _⟩
+    have h12 := pair_star_left_mul_right h1 h2 hsum
+    have h21 := pair_star_right_mul_left h1 h2 hsum
     obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le (show 2 ≤ k by omega)
     induction m with
     | zero =>
-      refine ⟨pairTuple s₁ s₂, hs.isCuntzTuple, ?_⟩
-      intro x
-      rw [hs.mem_dir_iff]
-      constructor
-      · rintro ⟨h1, h2, h21⟩
-        refine ⟨fun i hi ↦ ?_, fun i hi j hj hji ↦ ?_⟩
-        · interval_cases i
-          · simpa [pairTuple] using h1
-          · simpa [pairTuple] using h2
-        · have hi1 : i = 1 := by omega
-          have hj0 : j = 0 := by omega
-          subst hi1; subst hj0
-          simpa [pairTuple] using h21
-      · rintro ⟨hdiag, hlow⟩
-        refine ⟨?_, ?_, ?_⟩
-        · simpa [pairTuple] using hdiag 0 (by omega)
-        · simpa [pairTuple] using hdiag 1 (by omega)
-        · simpa [pairTuple] using hlow 1 (by omega) 0 (by omega) (by omega)
+      let t : ℕ → B.Alg := fun i ↦ if i = 0 then s₁ else s₂
+      refine ⟨t, ?_, ?_, ?_, ?_⟩
+      · intro i hi; interval_cases i <;> simp [t, h1, h2]
+      · intro i hi j hj hne
+        interval_cases i <;> interval_cases j
+        · exact absurd rfl hne
+        · simpa [t] using h12
+        · simpa [t] using h21
+        · exact absurd rfl hne
+      · simp [t, Finset.sum_range_succ, hsum]
+      · intro x
+        rw [hdir]
+        constructor
+        · rintro ⟨hd1, hd2, hlow⟩
+          refine ⟨fun i hi ↦ ?_, fun i hi j hj hji ↦ ?_⟩
+          · interval_cases i <;> simpa [t]
+          · have hi1 : i = 1 := by omega
+            have hj0 : j = 0 := by omega
+            subst hi1; subst hj0
+            simpa [t] using hlow
+        · rintro ⟨hd, hl⟩
+          exact ⟨by simpa [t] using hd 0 (by omega), by simpa [t] using hd 1 (by omega),
+            by simpa [t] using hl 1 (by omega) 0 (by omega) (by omega)⟩
     | succ m ih =>
-      rcases ih (by omega) (by omega) with ⟨t, ⟨hisom, horth, hsum⟩, hdir⟩
+      rcases ih (by omega) (by omega) with ⟨t, hisom, horth, ht_sum, ht_dir⟩
       let n : ℕ := 2 + m
       let t' : ℕ → B.Alg := fun i ↦
         if i < n - 1 then t i
@@ -1544,36 +1336,32 @@ theorem exists_cuntz_dir_splitting (k : ℕ) (hk : 1 ≤ k) :
               t (n - 1) * s₂ * (star s₂ * star (t (n - 1)))
             = t (n - 1) * (s₁ * star s₁ + s₂ * star s₂) * star (t (n - 1)) := by
                 simp only [mul_add, add_mul, mul_assoc]
-          _ = t (n - 1) * star (t (n - 1)) := by rw [hs.range_add, mul_one]
-      refine ⟨t', ⟨?_, ?_, ?_⟩, ?_⟩
+          _ = t (n - 1) * star (t (n - 1)) := by rw [hsum, mul_one]
+      refine ⟨t', ?_, ?_, ?_, ?_⟩
       · intro i hi
         by_cases hlt : i < n - 1
-        · rw [ht'_lt i hlt]
-          exact hisom i (by omega)
+        · rw [ht'_lt i hlt]; exact hisom i (by omega)
         · by_cases heq : i = n - 1
           · rw [heq, ht'_mid, star_mul]
             calc
               star s₁ * star (t (n - 1)) * (t (n - 1) * s₁)
                 = star s₁ * (star (t (n - 1)) * t (n - 1)) * s₁ := by simp only [mul_assoc]
-              _ = star s₁ * s₁ := by rw [hisom (n - 1) (by omega), mul_one]
-              _ = 1 := hs.star_left_mul_left
+              _ = 1 := by rw [hisom (n - 1) (by omega), mul_one, h1]
           · have hi_eq : i = n := by omega
             rw [hi_eq, ht'_last, star_mul]
             calc
               star s₂ * star (t (n - 1)) * (t (n - 1) * s₂)
                 = star s₂ * (star (t (n - 1)) * t (n - 1)) * s₂ := by simp only [mul_assoc]
-              _ = star s₂ * s₂ := by rw [hisom (n - 1) (by omega), mul_one]
-              _ = 1 := hs.star_right_mul_right
+              _ = 1 := by rw [hisom (n - 1) (by omega), mul_one, h2]
       · intro i hi j hj hne
         by_cases hi1 : i < n - 1 <;> by_cases hj1 : j < n - 1
-        · rw [ht'_lt i hi1, ht'_lt j hj1]
-          exact horth i (by omega) j (by omega) hne
+        · rw [ht'_lt i hi1, ht'_lt j hj1]; exact horth i (by omega) j (by omega) hne
         · by_cases hj2 : j = n - 1
-          · rw [ht'_lt i hi1, hj2, ht'_mid, ← mul_assoc, horth i (by omega) (n - 1) (by omega)
-              (by omega), zero_mul]
+          · rw [ht'_lt i hi1, hj2, ht'_mid, ← mul_assoc,
+              horth i (by omega) (n - 1) (by omega) (by omega), zero_mul]
           · have hj_eq : j = n := by omega
-            rw [ht'_lt i hi1, hj_eq, ht'_last, ← mul_assoc, horth i (by omega) (n - 1) (by omega)
-              (by omega), zero_mul]
+            rw [ht'_lt i hi1, hj_eq, ht'_last, ← mul_assoc,
+              horth i (by omega) (n - 1) (by omega) (by omega), zero_mul]
         · by_cases hi2 : i = n - 1
           · rw [hi2, ht'_mid, ht'_lt j hj1, star_mul, mul_assoc,
               horth (n - 1) (by omega) j (by omega) (by omega), mul_zero]
@@ -1587,18 +1375,14 @@ theorem exists_cuntz_dir_splitting (k : ℕ) (hk : 1 ≤ k) :
             calc
               star s₁ * star (t (n - 1)) * (t (n - 1) * s₂)
                 = star s₁ * (star (t (n - 1)) * t (n - 1)) * s₂ := by simp only [mul_assoc]
-              _ = star s₁ * s₂ := by rw [hisom (n - 1) (by omega), mul_one]
-              _ = 0 := hs.star_left_mul_right
+              _ = 0 := by rw [hisom (n - 1) (by omega), mul_one, h12]
           · have hi_eq : i = n := by omega
             rw [hi_eq, ht'_last, hj2, ht'_mid, star_mul]
             calc
               star s₂ * star (t (n - 1)) * (t (n - 1) * s₁)
                 = star s₂ * (star (t (n - 1)) * t (n - 1)) * s₁ := by simp only [mul_assoc]
-              _ = star s₂ * s₁ := by rw [hisom (n - 1) (by omega), mul_one]
-              _ = 0 := hs.star_right_mul_left
-          · have hi_eq : i = n := by omega
-            have hj_eq : j = n := by omega
-            exact absurd (hi_eq.trans hj_eq.symm) hne
+              _ = 0 := by rw [hisom (n - 1) (by omega), mul_one, h21]
+          · omega
       · have hrange : 2 + (m + 1) = (n - 1) + 2 := by omega
         have hrange_n : n = (n - 1) + 1 := by omega
         rw [hrange, Finset.sum_range_succ, Finset.sum_range_succ]
@@ -1608,27 +1392,21 @@ theorem exists_cuntz_dir_splitting (k : ℕ) (hk : 1 ≤ k) :
         rw [hsub, add_assoc]
         have hidx : (n - 1) + 1 = n := by omega
         rw [hidx, hsplit_sum, ← Finset.sum_range_succ, ← hrange_n]
-        exact hsum
+        exact ht_sum
       · intro x
-        rw [hdir x]
+        rw [ht_dir x]
         constructor
         · rintro ⟨hdiag, hlow⟩
-          have hlast :=
-            (hs.mem_dir_iff (star (t (n - 1)) * x * t (n - 1))).mp (hdiag (n - 1) (by omega))
+          have hlast := (hdir (star (t (n - 1)) * x * t (n - 1))).mp (hdiag (n - 1) (by omega))
           refine ⟨fun i hi ↦ ?_, fun i hi j hj hji ↦ ?_⟩
           · by_cases hi1 : i < n - 1
-            · rw [ht'_lt i hi1]
-              exact hdiag i (by omega)
+            · rw [ht'_lt i hi1]; exact hdiag i (by omega)
             · by_cases hi2 : i = n - 1
-              · rw [hi2, ht'_mid, star_mul]
-                simpa only [mul_assoc] using hlast.1
+              · rw [hi2, ht'_mid, star_mul]; simpa only [mul_assoc] using hlast.1
               · have hi_eq : i = n := by omega
-                rw [hi_eq, ht'_last, star_mul]
-                simpa only [mul_assoc] using hlast.2.1
+                rw [hi_eq, ht'_last, star_mul]; simpa only [mul_assoc] using hlast.2.1
           · by_cases hi1 : i < n - 1
-            · have hj1 : j < n - 1 := by omega
-              rw [ht'_lt i hi1, ht'_lt j hj1]
-              exact hlow i (by omega) j (by omega) hji
+            · rw [ht'_lt i hi1, ht'_lt j (by omega)]; exact hlow i (by omega) j (by omega) hji
             · by_cases hj1 : j < n - 1
               · by_cases hi2 : i = n - 1
                 · rw [hi2, ht'_mid, ht'_lt j hj1, star_mul]
@@ -1649,62 +1427,57 @@ theorem exists_cuntz_dir_splitting (k : ℕ) (hk : 1 ≤ k) :
         · rintro ⟨hdiag', hlow'⟩
           refine ⟨fun i hi ↦ ?_, fun i hi j hj hji ↦ ?_⟩
           · by_cases hi1 : i < n - 1
-            · have h := hdiag' i (by omega)
-              rwa [ht'_lt i hi1] at h
+            · have h := hdiag' i (by omega); rwa [ht'_lt i hi1] at h
             · have hi_eq : i = n - 1 := by omega
-              rw [hi_eq, hs.mem_dir_iff]
-              have h1 := hdiag' (n - 1) (by omega)
-              have h2 := hdiag' n (by omega)
-              have h21 := hlow' n (by omega) (n - 1) (by omega) (by omega)
-              rw [ht'_mid, star_mul] at h1
-              rw [ht'_last, star_mul] at h2
-              rw [ht'_last, ht'_mid, star_mul] at h21
-              exact ⟨by simpa only [mul_assoc] using h1, by simpa only [mul_assoc] using h2,
-                by simpa only [mul_assoc] using h21⟩
+              rw [hi_eq, hdir]
+              have hd1 := hdiag' (n - 1) (by omega)
+              have hd2 := hdiag' n (by omega)
+              have h21' := hlow' n (by omega) (n - 1) (by omega) (by omega)
+              rw [ht'_mid, star_mul] at hd1
+              rw [ht'_last, star_mul] at hd2
+              rw [ht'_last, ht'_mid, star_mul] at h21'
+              exact ⟨by simpa only [mul_assoc] using hd1, by simpa only [mul_assoc] using hd2,
+                by simpa only [mul_assoc] using h21'⟩
           · by_cases hi1 : i < n - 1
-            · have hj1 : j < n - 1 := by omega
-              have h := hlow' i (by omega) j (by omega) hji
-              rwa [ht'_lt i hi1, ht'_lt j hj1] at h
+            · have h := hlow' i (by omega) j (by omega) hji
+              rwa [ht'_lt i hi1, ht'_lt j (by omega)] at h
             · have hi_eq : i = n - 1 := by omega
               have hj1 : j < n - 1 := by omega
-              have h1 := hlow' (n - 1) (by omega) j (by omega) (by omega)
-              have h2 := hlow' n (by omega) j (by omega) (by omega)
-              rw [ht'_mid, ht'_lt j hj1, star_mul] at h1
-              rw [ht'_last, ht'_lt j hj1, star_mul] at h2
+              have hl1 := hlow' (n - 1) (by omega) j (by omega) (by omega)
+              have hl2 := hlow' n (by omega) j (by omega) (by omega)
+              rw [ht'_mid, ht'_lt j hj1, star_mul] at hl1
+              rw [ht'_last, ht'_lt j hj1, star_mul] at hl2
               rw [hi_eq]
               calc
                 star (t (n - 1)) * x * t j
                   = (s₁ * star s₁ + s₂ * star s₂) * (star (t (n - 1)) * x * t j) := by
-                      rw [hs.range_add, one_mul]
+                      rw [hsum, one_mul]
                 _ = s₁ * (star s₁ * star (t (n - 1)) * x * t j) +
                       s₂ * (star s₂ * star (t (n - 1)) * x * t j) := by
                       simp only [add_mul, mul_assoc]
-                _ = 0 := by rw [h1, h2, mul_zero, mul_zero, add_zero]
+                _ = 0 := by rw [hl1, hl2, mul_zero, mul_zero, add_zero]
 
-/-- For every `k ≥ 1`, `B.Dir` contains a nilpotent directed chain of index `k + 1` (`e ^ k ≠ 0` and
-`e ^ (k + 1) = 0`), proving there is no finite causal-depth bound inside `B`. -/
+/-- For `k ≥ 1`, `B.Dir` contains a nilpotent directed chain of index `k + 1` (`e ^ k ≠ 0` and
+`e ^ (k + 1) = 0`). -/
 theorem exists_nilpotent_chain_in_dir (k : ℕ) (hk : 1 ≤ k) :
     ∃ e : B.Alg, e ∈ B.Dir ∧ e ^ k ≠ 0 ∧ e ^ (k + 1) = 0 := by
-  rcases B.exists_cuntz_dir_splitting (k + 1) (by omega) with ⟨t, ⟨hisom, horth, _⟩, hdir⟩
+  rcases B.exists_k_fold_dir_isometries (k + 1) (by omega) with ⟨t, hisom, horth, _, hdir⟩
   have hmem_unit : ∀ i j : ℕ, i < j → j < k + 1 → t i * star (t j) ∈ B.Dir := by
     intro i j hij hj
     rw [hdir]
     refine ⟨fun r hr ↦ ?_, fun r hr s hs hsr ↦ ?_⟩
     · have h0 : star (t r) * (t i * star (t j)) * t r = 0 := by
         by_cases hri : r = i
-        · subst hri
-          rw [← mul_assoc, hisom r hr, one_mul, horth j hj r hr (by omega)]
+        · subst hri; rw [← mul_assoc, hisom r hr, one_mul, horth j hj r hr (by omega)]
         · rw [← mul_assoc, horth r hr i (by omega) hri, zero_mul, zero_mul]
-      rw [h0]
-      exact B.Dir.zero_mem
+      rw [h0]; exact B.Dir.zero_mem
     · by_cases hri : r = i
-      · subst hri
-        rw [← mul_assoc, hisom r hr, one_mul, horth j hj s hs (by omega)]
+      · subst hri; rw [← mul_assoc, hisom r hr, one_mul, horth j hj s hs (by omega)]
       · rw [← mul_assoc, horth r hr i (by omega) hri, zero_mul, zero_mul]
   let e : B.Alg := ∑ i ∈ Finset.range k, t i * star (t (i + 1))
   have he_dir : e ∈ B.Dir :=
-    B.Dir.sum_mem fun i hi ↦ hmem_unit i (i + 1) (Nat.lt_succ_self i) (by
-      have := Finset.mem_range.mp hi; omega)
+    B.Dir.sum_mem fun i hi ↦ hmem_unit i (i + 1) (Nat.lt_succ_self i)
+      (by have := Finset.mem_range.mp hi; omega)
   have hpow : ∀ m : ℕ, 1 ≤ m → m ≤ k →
       e ^ m = ∑ i ∈ Finset.range (k + 1 - m), t i * star (t (i + m)) := by
     intro m hm1 hmk
@@ -1712,8 +1485,7 @@ theorem exists_nilpotent_chain_in_dir (k : ℕ) (hk : 1 ≤ k) :
     | zero => omega
     | succ m ih =>
       cases m with
-      | zero =>
-        simp [e]
+      | zero => simp [e]
       | succ m =>
         have ih' := ih (by omega) (by omega)
         rw [pow_succ, ih', Finset.sum_mul]
@@ -1756,9 +1528,7 @@ theorem exists_nilpotent_chain_in_dir (k : ℕ) (hk : 1 ≤ k) :
         rw [Finset.sum_congr rfl hstep, ← Finset.sum_filter]
         have hfilt : (Finset.range (k + 1 - (m + 1))).filter (fun i ↦ i < k + 1 - (m + 2)) =
             Finset.range (k + 1 - (m + 2)) := by
-          ext i
-          simp only [Finset.mem_filter, Finset.mem_range]
-          omega
+          ext i; simp only [Finset.mem_filter, Finset.mem_range]; omega
         rw [hfilt]
   have hek : e ^ k = t 0 * star (t k) := by
     have h := hpow k hk le_rfl
@@ -1768,15 +1538,15 @@ theorem exists_nilpotent_chain_in_dir (k : ℕ) (hk : 1 ≤ k) :
   refine ⟨e, he_dir, ?_, ?_⟩
   · intro h0
     rw [hek] at h0
-    have h1 := congrArg (fun u : B.Alg ↦ star (t 0) * u * t k) h0
-    simp only [mul_zero, zero_mul] at h1
+    have heq := congrArg (fun u : B.Alg ↦ star (t 0) * u * t k) h0
+    simp only [mul_zero, zero_mul] at heq
     have hlhs : star (t 0) * (t 0 * star (t k)) * t k = 1 := by
       calc
-        star (t 0) * (t 0 * star (t k)) * t k
-          = (star (t 0) * t 0) * (star (t k) * t k) := by simp only [mul_assoc]
+        star (t 0) * (t 0 * star (t k)) * t k = (star (t 0) * t 0) * (star (t k) * t k) := by
+          simp only [mul_assoc]
         _ = 1 := by rw [hisom 0 (by omega), hisom k (by omega), mul_one]
-    rw [hlhs] at h1
-    exact one_ne_zero h1
+    rw [hlhs] at heq
+    exact one_ne_zero heq
   · rw [pow_succ, hek]
     change t 0 * star (t k) * ∑ j ∈ Finset.range k, t j * star (t (j + 1)) = 0
     rw [Finset.mul_sum]

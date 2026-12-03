@@ -1,5 +1,6 @@
 module
 
+public import BoundedSystem.CuntzRigidity
 public import BoundedSystem.System
 public import BoundedSystem.CuntzModel
 public import BoundedSystem.AxiomNecessity

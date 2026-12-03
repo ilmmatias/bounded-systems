@@ -7,15 +7,15 @@ public import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
 
 /-!
 This module constructs the C⋆-algebraic witness `cuntzModel : BoundedSystem.{0}` by realizing the
-Cuntz algebra `O₂ = C*(S₁, S₂)` on `ℓ²(CuntzIdx)`:
+Cuntz algebra `O₂ = C*(S₁, S₂)` on `ℓ²(CuntzIdx)` and proves categoricity:
 
 - 2-cycle tail index space `CuntzIdx` with disjoint prepend injections `cuntzPrepend`, involutive
   bit-flip `cuntzFlip`, and alternating parity `cuntzDepth`.
-- Spatial Cuntz isometries `cuntzS1`, `cuntzS2` and commuting involutive unitaries `cuntzJ`
-  (`flipAut`) and `cuntzK` (`signAut`) on `CuntzHilb = lp (fun _ : CuntzIdx ↦ ℂ) 2`.
-- Irreducibility of `{cuntzS1, cuntzS2}` via the 1-dimensional eigenspace `ker(S₁ S₂ - 1)`, yielding
-  `trivial_center` on `CuntzAlg`, together with the least recursive directed submodule `cuntzDir`
-  satisfying `acyclic`, `generated`, and `dir_recursive`.
+- Spatial Cuntz isometries `cuntzS1`, `cuntzS2` on `CuntzHilb = lp (fun _ : CuntzIdx ↦ ℂ) 2`
+  generating the C⋆-subalgebra `CuntzAlg`, together with the least recursive directed submodule
+  `cuntzDir` satisfying `dir_recursive`.
+- Categoricity (`iso_cuntzModel`): every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`
+  via an isomorphism matching `Dir`.
 -/
 
 @[expose] public section
@@ -1114,40 +1114,9 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
   nontrivial := instNontrivialCuntzAlg
   Dir := cuntzDir
   dir_closed := cuntzDir_closed
-  flipAut := cuntzFlipAut
-  flipAut_involutive := fun x ↦ by
-    apply Subtype.ext
-    change cuntzJ * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzJ = (x : CuntzOp)
-    calc
-      cuntzJ * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzJ
-        = (cuntzJ * cuntzJ) * (x : CuntzOp) * (cuntzJ * cuntzJ) := by simp only [mul_assoc]
-      _ = (x : CuntzOp) := by rw [cuntzJ_mul_cuntzJ, one_mul, mul_one]
-  signAut := cuntzSignAut
-  signAut_involutive := fun x ↦ by
-    apply Subtype.ext
-    change cuntzK * (cuntzK * (x : CuntzOp) * cuntzK) * cuntzK = (x : CuntzOp)
-    calc
-      cuntzK * (cuntzK * (x : CuntzOp) * cuntzK) * cuntzK
-        = (cuntzK * cuntzK) * (x : CuntzOp) * (cuntzK * cuntzK) := by simp only [mul_assoc]
-      _ = (x : CuntzOp) := by rw [cuntzK_mul_cuntzK, one_mul, mul_one]
-  flipAut_signAut_comm := fun x ↦ by
-    apply Subtype.ext
-    change cuntzJ * (cuntzK * (x : CuntzOp) * cuntzK) * cuntzJ =
-      cuntzK * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzK
-    calc
-      cuntzJ * (cuntzK * (x : CuntzOp) * cuntzK) * cuntzJ
-        = (cuntzJ * cuntzK) * (x : CuntzOp) * (cuntzK * cuntzJ) := by simp only [mul_assoc]
-      _ = (-(cuntzK * cuntzJ)) * (x : CuntzOp) * (-(cuntzJ * cuntzK)) := by
-          rw [cuntzK_mul_cuntzJ, neg_neg]
-      _ = cuntzK * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzK := by
-          rw [neg_mul, mul_neg, neg_mul, neg_neg]
-          simp only [mul_assoc]
-  acyclic := fun x hx hpos ↦
-    cuntzAlg_eq_zero_of_nonneg_of_diag_zero hpos (cuntzDir_inner_diag_eq_zero hx)
   dir_recursive := by
     refine ⟨cuntzS1Alg, cuntzS2Alg, cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, cuntzAlg_range_add,
-      Subtype.ext cuntzJ_conj_cuntzS1, Subtype.ext cuntzK_conj_cuntzS1,
-      Subtype.ext cuntzK_conj_cuntzS2, ?_, cuntzDir_mem_iff, cuntzDir_le⟩
+      ?_, cuntzDir_mem_iff, cuntzDir_le⟩
     apply top_unique
     intro x _
     let T : StarSubalgebra ℂ CuntzAlg :=
@@ -1187,5 +1156,215 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
     have hle : cuntzSubalg ≤ U := StarSubalgebra.topologicalClosure_minimal hadj hU_closed
     rcases hle x.2 with ⟨_, hxT⟩
     exact hxT
+
+/-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel` via an isomorphism identifying
+`B.Dir` with `cuntzDir`. -/
+theorem iso_cuntzModel (B : BoundedSystem.{u}) :
+    ∃ Φ : B.Alg ≃⋆ₐ[ℂ] CuntzAlg, ∀ x : B.Alg, Φ x ∈ cuntzDir ↔ x ∈ B.Dir := by
+  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, hgenB, hdirB, hminB⟩
+  have hrecC :
+      ∃ t₁ t₂ : CuntzAlg,
+        star t₁ * t₁ = 1 ∧ star t₂ * t₂ = 1 ∧ t₁ * star t₁ + t₂ * star t₂ = 1 ∧
+        StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({t₁, t₂} : Set CuntzAlg)) = ⊤ ∧
+        (∀ x : CuntzAlg, x ∈ cuntzDir ↔
+          star t₁ * x * t₁ ∈ cuntzDir ∧ star t₂ * x * t₂ ∈ cuntzDir ∧ star t₂ * x * t₁ = 0) ∧
+        (∀ S : Submodule ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
+          (∀ x ∈ S, t₁ * x * star t₁ ∈ S) →
+          (∀ x ∈ S, t₂ * x * star t₂ ∈ S) →
+          (∀ a : CuntzAlg, t₁ * a * star t₂ ∈ S) →
+          cuntzDir ≤ S) :=
+    cuntzModel.dir_recursive
+  rcases hrecC with ⟨t₁, t₂, ht1, ht2, htsum, hgenC, hdirC, hminC⟩
+  have hgenB' : ∀ S : StarSubalgebra ℂ B.Alg, IsClosed (S : Set B.Alg) →
+      s₁ ∈ S → s₂ ∈ S → ∀ x : B.Alg, x ∈ S := by
+    intro S hS hs1 hs2 x
+    have hadj : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) ≤ S := by
+      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
+    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
+    rw [hgenB] at hcl
+    exact hcl trivial
+  have hgenC' : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
+      t₁ ∈ S → t₂ ∈ S → ∀ y : CuntzAlg, y ∈ S := by
+    intro S hS ht1' ht2' y
+    have hadj : StarAlgebra.adjoin ℂ ({t₁, t₂} : Set CuntzAlg) ≤ S := by
+      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
+    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
+    rw [hgenC] at hcl
+    exact hcl trivial
+  obtain ⟨Φ, hΦ1, hΦ2, _⟩ := existsUnique_cuntz_starAlgEquiv h1 h2 hsum hgenB'
+    ht1 ht2 htsum hgenC'
+  have hΦs1 : Φ.symm t₁ = s₁ := by rw [← hΦ1, Φ.symm_apply_apply]
+  have hΦs2 : Φ.symm t₂ = s₂ := by rw [← hΦ2, Φ.symm_apply_apply]
+  have h12B : star s₁ * s₂ = 0 := by
+    have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) hsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+      rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+    have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+      rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+    rw [ha, hb] at h
+    exact add_eq_left.mp h
+  have h21B : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12B
+    simpa [star_mul] using h
+  have h12C : star t₁ * t₂ = 0 := by
+    have h := congrArg (fun u : CuntzAlg ↦ star t₁ * u * t₂) htsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star t₁ * (t₁ * star t₁) * t₂ = star t₁ * t₂ := by
+      rw [← mul_assoc (star t₁) t₁ (star t₁), ht1, one_mul]
+    have hb : star t₁ * (t₂ * star t₂) * t₂ = star t₁ * t₂ := by
+      rw [mul_assoc (star t₁) (t₂ * star t₂) t₂, mul_assoc t₂ (star t₂) t₂, ht2, mul_one]
+    rw [ha, hb] at h
+    exact add_eq_left.mp h
+  have h21C : star t₂ * t₁ = 0 := by
+    have h := congrArg star h12C
+    simpa [star_mul] using h
+  have hfwd : ∀ x ∈ B.Dir, Φ x ∈ cuntzDir := by
+    let S : Submodule ℂ B.Alg :=
+      { carrier := { x : B.Alg | Φ x ∈ cuntzDir }
+        add_mem' := fun {a b} ha hb ↦ by
+          change Φ (a + b) ∈ cuntzDir; rw [map_add]; exact cuntzDir.add_mem ha hb
+        zero_mem' := by change Φ 0 ∈ cuntzDir; rw [map_zero]; exact cuntzDir.zero_mem
+        smul_mem' := fun c {a} ha ↦ by
+          change Φ (c • a) ∈ cuntzDir; rw [map_smul]; exact cuntzDir.smul_mem c ha }
+    have hS_closed : IsClosed (S : Set B.Alg) :=
+      cuntzDir_closed.preimage (StarAlgEquiv.isometry Φ).continuous
+    have hle : B.Dir ≤ S := by
+      refine hminB S hS_closed ?_ ?_ ?_
+      · intro x hx
+        change Φ (s₁ * x * star s₁) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, hΦ1, hdirC]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star t₁ * (t₁ * Φ x * star t₁) * t₁ = Φ x := by
+            calc
+              star t₁ * (t₁ * Φ x * star t₁) * t₁ = (star t₁ * t₁) * Φ x * (star t₁ * t₁) := by
+                simp only [mul_assoc]
+              _ = Φ x := by rw [ht1, one_mul, mul_one]
+          rw [h]; exact hx
+        · have h : star t₂ * (t₁ * Φ x * star t₁) * t₂ = 0 := by
+            calc
+              star t₂ * (t₁ * Φ x * star t₁) * t₂ = (star t₂ * t₁) * Φ x * (star t₁ * t₂) := by
+                simp only [mul_assoc]
+              _ = 0 := by rw [h21C, zero_mul, zero_mul]
+          rw [h]; exact cuntzDir.zero_mem
+        · calc
+            star t₂ * (t₁ * Φ x * star t₁) * t₁ = (star t₂ * t₁) * Φ x * (star t₁ * t₁) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h21C, zero_mul, zero_mul]
+      · intro x hx
+        change Φ (s₂ * x * star s₂) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, hΦ2, hdirC]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star t₁ * (t₂ * Φ x * star t₂) * t₁ = 0 := by
+            calc
+              star t₁ * (t₂ * Φ x * star t₂) * t₁ = (star t₁ * t₂) * Φ x * (star t₂ * t₁) := by
+                simp only [mul_assoc]
+              _ = 0 := by rw [h12C, zero_mul, zero_mul]
+          rw [h]; exact cuntzDir.zero_mem
+        · have h : star t₂ * (t₂ * Φ x * star t₂) * t₂ = Φ x := by
+            calc
+              star t₂ * (t₂ * Φ x * star t₂) * t₂ = (star t₂ * t₂) * Φ x * (star t₂ * t₂) := by
+                simp only [mul_assoc]
+              _ = Φ x := by rw [ht2, one_mul, mul_one]
+          rw [h]; exact hx
+        · calc
+            star t₂ * (t₂ * Φ x * star t₂) * t₁ = (star t₂ * t₂) * Φ x * (star t₂ * t₁) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h21C, mul_zero]
+      · intro a
+        change Φ (s₁ * a * star s₂) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, hΦ1, hΦ2, hdirC]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star t₁ * (t₁ * Φ a * star t₂) * t₁ = 0 := by
+            calc
+              star t₁ * (t₁ * Φ a * star t₂) * t₁ = (star t₁ * t₁) * Φ a * (star t₂ * t₁) := by
+                simp only [mul_assoc]
+              _ = 0 := by rw [h21C, mul_zero]
+          rw [h]; exact cuntzDir.zero_mem
+        · have h : star t₂ * (t₁ * Φ a * star t₂) * t₂ = 0 := by
+            calc
+              star t₂ * (t₁ * Φ a * star t₂) * t₂ = (star t₂ * t₁) * Φ a * (star t₂ * t₂) := by
+                simp only [mul_assoc]
+              _ = 0 := by rw [h21C, zero_mul, zero_mul]
+          rw [h]; exact cuntzDir.zero_mem
+        · calc
+            star t₂ * (t₁ * Φ a * star t₂) * t₁ = (star t₂ * t₁) * Φ a * (star t₂ * t₁) := by
+              simp only [mul_assoc]
+            _ = 0 := by rw [h21C, zero_mul, zero_mul]
+    exact fun x hx ↦ hle hx
+  have hbwd : ∀ y ∈ cuntzDir, Φ.symm y ∈ B.Dir := by
+    let S : Submodule ℂ CuntzAlg :=
+      { carrier := { y : CuntzAlg | Φ.symm y ∈ B.Dir }
+        add_mem' := fun {a b} ha hb ↦ by
+          change Φ.symm (a + b) ∈ B.Dir; rw [map_add]; exact B.Dir.add_mem ha hb
+        zero_mem' := by change Φ.symm 0 ∈ B.Dir; rw [map_zero]; exact B.Dir.zero_mem
+        smul_mem' := fun c {a} ha ↦ by
+          change Φ.symm (c • a) ∈ B.Dir; rw [map_smul]; exact B.Dir.smul_mem c ha }
+    have hS_closed : IsClosed (S : Set CuntzAlg) :=
+      B.dir_closed.preimage (StarAlgEquiv.isometry Φ.symm).continuous
+    have hle : cuntzDir ≤ S := by
+      refine hminC S hS_closed ?_ ?_ ?_
+      · intro y hy
+        change Φ.symm (t₁ * y * star t₁) ∈ B.Dir
+        rw [map_mul, map_mul, map_star, hΦs1, hdirB]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star s₁ * (s₁ * Φ.symm y * star s₁) * s₁ = Φ.symm y := by
+            calc
+              star s₁ * (s₁ * Φ.symm y * star s₁) * s₁
+                = (star s₁ * s₁) * Φ.symm y * (star s₁ * s₁) := by simp only [mul_assoc]
+              _ = Φ.symm y := by rw [h1, one_mul, mul_one]
+          rw [h]; exact hy
+        · have h : star s₂ * (s₁ * Φ.symm y * star s₁) * s₂ = 0 := by
+            calc
+              star s₂ * (s₁ * Φ.symm y * star s₁) * s₂
+                = (star s₂ * s₁) * Φ.symm y * (star s₁ * s₂) := by simp only [mul_assoc]
+              _ = 0 := by rw [h21B, zero_mul, zero_mul]
+          rw [h]; exact B.Dir.zero_mem
+        · calc
+            star s₂ * (s₁ * Φ.symm y * star s₁) * s₁
+              = (star s₂ * s₁) * Φ.symm y * (star s₁ * s₁) := by simp only [mul_assoc]
+            _ = 0 := by rw [h21B, zero_mul, zero_mul]
+      · intro y hy
+        change Φ.symm (t₂ * y * star t₂) ∈ B.Dir
+        rw [map_mul, map_mul, map_star, hΦs2, hdirB]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star s₁ * (s₂ * Φ.symm y * star s₂) * s₁ = 0 := by
+            calc
+              star s₁ * (s₂ * Φ.symm y * star s₂) * s₁
+                = (star s₁ * s₂) * Φ.symm y * (star s₂ * s₁) := by simp only [mul_assoc]
+              _ = 0 := by rw [h12B, zero_mul, zero_mul]
+          rw [h]; exact B.Dir.zero_mem
+        · have h : star s₂ * (s₂ * Φ.symm y * star s₂) * s₂ = Φ.symm y := by
+            calc
+              star s₂ * (s₂ * Φ.symm y * star s₂) * s₂
+                = (star s₂ * s₂) * Φ.symm y * (star s₂ * s₂) := by simp only [mul_assoc]
+              _ = Φ.symm y := by rw [h2, one_mul, mul_one]
+          rw [h]; exact hy
+        · calc
+            star s₂ * (s₂ * Φ.symm y * star s₂) * s₁
+              = (star s₂ * s₂) * Φ.symm y * (star s₂ * s₁) := by simp only [mul_assoc]
+            _ = 0 := by rw [h21B, mul_zero]
+      · intro a
+        change Φ.symm (t₁ * a * star t₂) ∈ B.Dir
+        rw [map_mul, map_mul, map_star, hΦs1, hΦs2, hdirB]
+        refine ⟨?_, ?_, ?_⟩
+        · have h : star s₁ * (s₁ * Φ.symm a * star s₂) * s₁ = 0 := by
+            calc
+              star s₁ * (s₁ * Φ.symm a * star s₂) * s₁
+                = (star s₁ * s₁) * Φ.symm a * (star s₂ * s₁) := by simp only [mul_assoc]
+              _ = 0 := by rw [h21B, mul_zero]
+          rw [h]; exact B.Dir.zero_mem
+        · have h : star s₂ * (s₁ * Φ.symm a * star s₂) * s₂ = 0 := by
+            calc
+              star s₂ * (s₁ * Φ.symm a * star s₂) * s₂
+                = (star s₂ * s₁) * Φ.symm a * (star s₂ * s₂) := by simp only [mul_assoc]
+              _ = 0 := by rw [h21B, zero_mul, zero_mul]
+          rw [h]; exact B.Dir.zero_mem
+        · calc
+            star s₂ * (s₁ * Φ.symm a * star s₂) * s₁
+              = (star s₂ * s₁) * Φ.symm a * (star s₂ * s₁) := by simp only [mul_assoc]
+            _ = 0 := by rw [h21B, zero_mul, zero_mul]
+    exact fun y hy ↦ hle hy
+  exact ⟨Φ, fun x ↦ ⟨fun hx ↦ by simpa [Φ.symm_apply_apply] using hbwd (Φ x) hx, hfwd x⟩⟩
 
 end BoundedSystem

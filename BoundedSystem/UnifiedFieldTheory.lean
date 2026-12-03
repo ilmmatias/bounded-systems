@@ -16,8 +16,7 @@ into coupled cross-domain equations and global consistency constraints:
   showing that for `X ∈ stateCentralizer ω` and `g ≠ 0` any source `J` solving
   `ymCurrent X Y + (g : ℂ) • J = 0` satisfies `ω J = 0`, ruling out unscreened density states
   `IsDensityState ω ρ`.
-- Spacelike decoupling of local gauge fields on `kAryNet ht m` and holographic horizon capacity
-  bounds on `k`-ary regions.
+- Spacelike decoupling of local gauge fields on orthogonal localized subalgebras (`P * Q = 0`).
 - Cross-domain bounds linking non-abelian field strength to Robertson–Heisenberg uncertainty and
   Connes spectral distance.
 - Covariant Ward identities (`posMap_adOp_skew`, `posMap_fieldStrength_mul_ymCurrent`,
@@ -41,49 +40,47 @@ section GeneralUnifiedAlgebra
 
 variable {A : Type*} [CStarAlgebra A]
 
-/-- Local gauge transformations preserve membership in every `k`-ary local algebra
-`(kAryNet ht m).region I`. -/
-theorem gaugeTransform_mem_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I : Finset ℕ} {D U a : A} (hD : D ∈ (kAryNet ht m).region I)
-    (hU : U ∈ (kAryNet ht m).region I) (ha : a ∈ (kAryNet ht m).region I) :
-    gaugeTransform D U a ∈ (kAryNet ht m).region I := by
+/-- Local gauge transformations preserve membership in `localizedSubalgebra P hP`. -/
+theorem gaugeTransform_mem_localizedSubalgebra {P D U a : A} (hP : IsProjection P)
+    (hD : D ∈ localizedSubalgebra P hP) (hU : U ∈ localizedSubalgebra P hP)
+    (ha : a ∈ localizedSubalgebra P hP) :
+    gaugeTransform D U a ∈ localizedSubalgebra P hP := by
   unfold gaugeTransform
   exact sub_mem (mul_mem (mul_mem hU (add_mem hD ha)) (star_mem hU)) hD
 
-/-- Local field strength `fieldStrength X Y` remains inside `(kAryNet ht m).region I`. -/
-theorem fieldStrength_mem_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I : Finset ℕ} {X Y : A} (hX : X ∈ (kAryNet ht m).region I)
-    (hY : Y ∈ (kAryNet ht m).region I) :
-    fieldStrength X Y ∈ (kAryNet ht m).region I := by
+/-- Local field strength `fieldStrength X Y` remains inside `localizedSubalgebra P hP`. -/
+theorem fieldStrength_mem_localizedSubalgebra {P X Y : A} (hP : IsProjection P)
+    (hX : X ∈ localizedSubalgebra P hP) (hY : Y ∈ localizedSubalgebra P hP) :
+    fieldStrength X Y ∈ localizedSubalgebra P hP := by
   unfold fieldStrength
   rw [adOp_apply]
   exact SMulMemClass.smul_mem Complex.I (sub_mem (mul_mem hX hY) (mul_mem hY hX))
 
-/-- Local Yang–Mills current `ymCurrent X Y` remains inside `(kAryNet ht m).region I`. -/
-theorem ymCurrent_mem_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t) (m : ℕ)
-    {I : Finset ℕ} {X Y : A} (hX : X ∈ (kAryNet ht m).region I)
-    (hY : Y ∈ (kAryNet ht m).region I) :
-    ymCurrent X Y ∈ (kAryNet ht m).region I := by
+/-- Local Yang–Mills current `ymCurrent X Y` remains inside `localizedSubalgebra P hP`. -/
+theorem ymCurrent_mem_localizedSubalgebra {P X Y : A} (hP : IsProjection P)
+    (hX : X ∈ localizedSubalgebra P hP) (hY : Y ∈ localizedSubalgebra P hP) :
+    ymCurrent X Y ∈ localizedSubalgebra P hP := by
   unfold ymCurrent
-  have hF := fieldStrength_mem_kAryNet ht m hX hY
+  have hF := fieldStrength_mem_localizedSubalgebra hP hX hY
   rw [adOp_apply]
   exact SMulMemClass.smul_mem (-Complex.I) (sub_mem (mul_mem hX hF) (mul_mem hF hX))
 
-/-- Spacelike-separated local gauge fields on `kAryNet ht m` have zero mutual field strength. -/
-theorem fieldStrength_eq_zero_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) {X Y : A}
-    (hX : X ∈ (kAryNet ht m).region I) (hY : Y ∈ (kAryNet ht m).region J) :
+/-- Local gauge fields supported on orthogonal projections (`P * Q = 0`) have zero mutual field
+strength. -/
+theorem fieldStrength_eq_zero_of_orthogonal_proj {P Q X Y : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hX : X ∈ localizedSubalgebra P hP) (hY : Y ∈ localizedSubalgebra Q hQ) :
     fieldStrength X Y = 0 := by
   rw [fieldStrength_eq_zero_iff]
-  exact (kAryNet_isEinsteinLocal ht m hdisj hX Y hY).symm
+  exact (localizedSubalgebra_subset_algComplement hP hQ horth hX Y hY).symm
 
-/-- Spacelike-separated local gauge fields on `kAryNet ht m` exert zero Yang–Mills current on one
-another. -/
-theorem ymCurrent_eq_zero_of_disjoint_kAryNet {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) {X Y : A}
-    (hX : X ∈ (kAryNet ht m).region I) (hY : Y ∈ (kAryNet ht m).region J) :
+/-- Local gauge fields supported on orthogonal projections (`P * Q = 0`) exert zero Yang–Mills
+current on one another. -/
+theorem ymCurrent_eq_zero_of_orthogonal_proj {P Q X Y : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hX : X ∈ localizedSubalgebra P hP) (hY : Y ∈ localizedSubalgebra Q hQ) :
     ymCurrent X Y = 0 := by
-  rw [ymCurrent, fieldStrength_eq_zero_of_disjoint_kAryNet ht m hdisj hX hY, map_zero, smul_zero]
+  rw [ymCurrent, fieldStrength_eq_zero_of_orthogonal_proj hP hQ horth hX hY, map_zero, smul_zero]
 
 /-- Every infinitesimal unitary gauge mode `Complex.I • adOp H D` anticommutes with any vacuum Dirac
 operator `D ^ 2 = ((v ^ 2 : ℝ) : ℂ) • 1`. -/
@@ -498,22 +495,13 @@ theorem no_monopole_density_source {ω : A →ₚ[ℂ] ℂ} {g : ℝ} (hg : g �
   exact one_ne_zero h0
 
 omit [StarOrderedRing A] in
-/-- Spacelike-separated local gauge fields on `kAryNet ht m` have zero mutual Yang–Mills action. -/
-theorem ymAction_eq_zero_of_disjoint_kAryNet (ω : A →ₚ[ℂ] ℂ) {k : ℕ} {t : ℕ → A}
-    (ht : IsCuntzTuple k t) (m : ℕ) {I J : Finset ℕ} (hdisj : Disjoint I J) {X Y : A}
-    (hX : X ∈ (kAryNet ht m).region I) (hY : Y ∈ (kAryNet ht m).region J) :
+/-- Local gauge fields supported on orthogonal projections (`P * Q = 0`) have zero mutual
+Yang–Mills action. -/
+theorem ymAction_eq_zero_of_orthogonal_proj (ω : A →ₚ[ℂ] ℂ) {P Q X Y : A}
+    (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hX : X ∈ localizedSubalgebra P hP) (hY : Y ∈ localizedSubalgebra Q hQ) :
     ymAction ω X Y = 0 :=
-  ymAction_eq_zero_of_commute ω (kAryNet_isEinsteinLocal ht m hdisj hX Y hY).symm
-
-/-- In a normalized `k`-fold invariant state `ω`, any normalized self-adjoint state `ρ` supported on
-a nonempty level-`m` region `I` satisfies `1 ≤ (ω (kAryRegionProj k t m I)).re * purity ω ρ`. -/
-theorem holographic_bound_kAryRegion {ω : A →ₚ[ℂ] ℂ} {k : ℕ} {t : ℕ → A} (ht : IsCuntzTuple k t)
-    (h1 : ω 1 = 1) (hω : ∀ x : A, ω (kFoldCoarseMap k t x) = ω x) (m : ℕ) {I : Finset ℕ}
-    (hne : (I ∩ Finset.range (k ^ m)).Nonempty) {ρ : A} (hρ_sa : IsSelfAdjoint ρ) (hρ_ω : ω ρ = 1)
-    (hsupp : kAryRegionProj k t m I * ρ = ρ) :
-    1 ≤ (ω (kAryRegionProj k t m I)).re * purity ω ρ :=
-  one_le_posMap_mul_purity_of_supported (isProjection_kAryRegionProj ht m I)
-    (kFold_kAryRegionProj_re_pos ht h1 hω m hne) hρ_sa hρ_ω hsupp
+  ymAction_eq_zero_of_commute ω (localizedSubalgebra_subset_algComplement hP hQ horth hX Y hY).symm
 
 /-- Non-abelian Yang–Mills field strength directly lower-bounds Robertson–Heisenberg quantum
 uncertainty in every positive centralizer density state `ρ ∈ stateCentralizer ω`. -/
@@ -770,8 +758,8 @@ theorem purity_spectralAction_grad_eq_zero_iff_stationary {ω : A →ₚ[ℂ] �
 noncomputable def spectralMatterAction (ω : A →ₚ[ℂ] ℂ) (c₂ c₄ g : ℝ) (ρ D : A) : ℝ :=
   spectralAction ω c₂ c₄ D + g * (expectation ω ρ D).re
 
-/-- For `D ∈ stateCentralizer ω`, `D` is stationary for `spectralMatterAction ω c₂ c₄ g ρ` under
-all self-adjoint variations `δD` if and only if
+/-- For `D ∈ stateCentralizer ω`, `D` is stationary for `spectralMatterAction ω c₂ c₄ g ρ` under all
+self-adjoint variations `δD` if and only if
 `purity ω ((2 * c₂ : ℂ) • D + (4 * c₄ : ℂ) • D ^ 3 + (g : ℂ) • ρ) = 0`. -/
 theorem purity_spectralMatter_grad_eq_zero_iff_stationary {ω : A →ₚ[ℂ] ℂ} (c₂ c₄ g : ℝ) {ρ D : A}
     (hD_cent : D ∈ stateCentralizer ω) (hρ : IsSelfAdjoint ρ) (hD : IsSelfAdjoint D) :
@@ -1199,71 +1187,19 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- The splitting density fluctuation `2 • (s₁ * s₁*) - 1 = B.pauliZ s₁ s₂` is self-adjoint, lies
-in `stateCentralizer (splittingVacuum hs)`, and satisfies closed-universe Gauss neutrality. -/
-theorem splitSlice_sub_one_neutral {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    IsSelfAdjoint ((2 : ℂ) • (s₁ * star s₁) - 1) ∧
-    (2 : ℂ) • (s₁ * star s₁) - 1 ∈ stateCentralizer (splittingVacuum hs) ∧
-    splittingVacuum hs ((2 : ℂ) • (s₁ * star s₁) - 1) = 0 := by
-  have heq : (2 : ℂ) • (s₁ * star s₁) - 1 = B.pauliZ s₁ s₂ := by
-    rw [pauliZ, two_smul, ← hs.range_add]
-    abel
-  rw [heq]
-  exact ⟨isSelfAdjoint_pauliZ s₁ s₂,
-    kAryCore_le_stateCentralizer hs.isCuntzTuple (splittingVacuum_coarseMap hs)
-      (pauliZ_mem_kAryCore s₁ s₂),
-    splittingVacuum_pauliZ hs⟩
-
-/-- `B.pauliX s₁ s₂` attains the global minimum `-c₄` of the Mexican-hat spectral action at `v = 1`
-in `splittingVacuum hs`. -/
-theorem pauliX_is_higgs_vacuum {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) (c₄ : ℝ) :
-    spectralAction (splittingVacuum hs) (-2 * c₄) c₄ (B.pauliX s₁ s₂) = -c₄ := by
-  have h := spectralAction_mexicanHat_eq_min_of_sq (splittingVacuum_one hs) c₄ 1
-    (isSelfAdjoint_pauliX s₁ s₂) (by rw [pauliX_sq hs]; simp)
-  simpa using h
-
-/-- `B.pauliY s₁ s₂` attains the global minimum `-c₄` of the Mexican-hat spectral action at `v = 1`
-in `splittingVacuum hs`. -/
-theorem pauliY_is_higgs_vacuum {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) (c₄ : ℝ) :
-    spectralAction (splittingVacuum hs) (-2 * c₄) c₄ (B.pauliY s₁ s₂) = -c₄ := by
-  have h := spectralAction_mexicanHat_eq_min_of_sq (splittingVacuum_one hs) c₄ 1
-    (isSelfAdjoint_pauliY s₁ s₂) (by rw [pauliY_sq hs]; simp)
-  simpa using h
-
-/-- `B.pauliZ s₁ s₂` attains the global minimum `-c₄` of the Mexican-hat spectral action at `v = 1`
-in `splittingVacuum hs`. -/
-theorem pauliZ_is_higgs_vacuum {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) (c₄ : ℝ) :
-    spectralAction (splittingVacuum hs) (-2 * c₄) c₄ (B.pauliZ s₁ s₂) = -c₄ := by
-  have h := spectralAction_mexicanHat_eq_min_of_sq (splittingVacuum_one hs) c₄ 1
-    (isSelfAdjoint_pauliZ s₁ s₂) (by rw [pauliZ_sq hs]; simp)
-  simpa using h
-
-/-- Proca mass current `ymCurrent (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = (4 : ℂ) • B.pauliY s₁ s₂`
-for every recursive splitting. -/
-theorem ymCurrent_pauliX_pauliY {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    ymCurrent (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = (4 : ℂ) • B.pauliY s₁ s₂ := by
-  have h := higgs_broken_mode_ymCurrent 1 (by rw [pauliX_sq hs]; simp)
-    (pauliX_anticommute_pauliY hs)
-  simpa using h
-
-/-- For every recursive splitting, `splittingVacuum hs` simultaneously realizes non-commutativity,
-non-traciality, positive Yang–Mills curvature and Proca mass, positive Connes spectral distance,
-and a global Mexican-hat Higgs vacuum. -/
-theorem unified_nontriviality {s₁ s₂ : B.Alg} (hs : B.IsRecursiveSplitting s₁ s₂) :
-    (∃ x y : B.Alg, ¬ Commute x y) ∧
-    (¬ ∀ x y : B.Alg, splittingVacuum hs (x * y) = splittingVacuum hs (y * x)) ∧
-    ymAction (splittingVacuum hs) (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = 2 ∧
-    ymCurrent (B.pauliX s₁ s₂) (B.pauliY s₁ s₂) = (4 : ℂ) • B.pauliY s₁ s₂ ∧
-    (1 : ENNReal) ≤
-      spectralDist (splittingVacuum hs) (B.pauliX s₁ s₂)
-        ((2 : ℂ) • (s₁ * star s₁)) ((2 : ℂ) • (s₂ * star s₂)) ∧
-    spectralAction (splittingVacuum hs) (-2) 1 (B.pauliX s₁ s₂) = -1 := by
-  refine ⟨B.exists_not_commute,
-    fun htr ↦ B.not_exists_tracial_linearMap
-      ⟨(splittingVacuum hs).toLinearMap, splittingVacuum_one hs, htr⟩,
-    B.ymAction_pauliX_pauliY hs, B.ymCurrent_pauliX_pauliY hs,
-    B.one_le_spectralDist_pauliX_splitSlices hs, ?_⟩
-  simpa using B.pauliX_is_higgs_vacuum hs 1
+/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint centralizer
+fluctuation `J` obeying closed-universe Gauss neutrality `ω J = 0`. -/
+theorem exists_neutral_centralizer_fluctuation :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (J : B.Alg),
+      ω 1 = 1 ∧ IsSelfAdjoint J ∧ J ≠ 0 ∧ J ∈ stateCentralizer ω ∧ ω J = 0 := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, _, _, Z, hω1, _, _, _, _, hZ_cent, _, _, hZ_sa, _, _, hZsq, _, _, _, _, _, _, _, _,
+      _, _, _, _, hωZ⟩
+  have hZne : Z ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at hZsq
+    exact zero_ne_one hZsq
+  exact ⟨ω, Z, hω1, hZ_sa, hZne, hZ_cent, hωZ⟩
 
 /-- Every `BoundedSystem` simultaneously realizes all four physical pillars across every normalized
 state `ω : B.Alg →ₚ[ℂ] ℂ`, without selecting a preferred splitting or state. -/
@@ -1277,19 +1213,52 @@ theorem exists_unified_nontriviality :
         ymAction ω X Y = 2 ∧
         (1 : ENNReal) ≤ spectralDist ω X ((2 : ℂ) • P₁) ((2 : ℂ) • P₂) ∧
         spectralAction ω (-2) 1 X = -1 := by
-  rcases B.exists_recursiveSplitting with ⟨s₁, s₂, hs⟩
+  rcases B.exists_pauli_triple with
+    ⟨_, _, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, hXsq, hYsq, hZsq, hXY, hZX, hXYanti, _⟩
+  let P₁ : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
+  let P₂ : B.Alg := ((2 : ℂ)⁻¹) • (1 - Z)
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  have hP₁ : IsProjection P₁ :=
+    ⟨by
+      simp only [P₁, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) + Z) * ((1 : B.Alg) + Z) = (2 : ℂ) • ((1 : B.Alg) + Z) := by
+        simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)
+      rw [star_smul, h2s, star_add, star_one, hZ.star_eq]⟩
+  have hP₂ : IsProjection P₂ :=
+    ⟨by
+      simp only [P₂, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) - Z) * ((1 : B.Alg) - Z) = (2 : ℂ) • ((1 : B.Alg) - Z) := by
+        simp only [sub_mul, mul_sub, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) - Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) - Z)
+      rw [star_smul, h2s, star_sub, star_one, hZ.star_eq]⟩
+  have hadd : P₁ + P₂ = 1 := by
+    simp only [P₁, P₂, ← smul_add]
+    have h : ((1 : B.Alg) + Z) + ((1 : B.Alg) - Z) = (2 : ℂ) • (1 : B.Alg) := by
+      rw [two_smul]; abel
+    rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
+  have hdiff : (2 : ℂ) • P₁ - (2 : ℂ) • P₂ = (2 : ℂ) • Z := by
+    simp only [P₁, P₂, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
+    rw [two_smul]
+    abel
+  have hXsq' : X ^ 2 = ((1 ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+    rw [sq, hXsq]
+    simp
+  have hJ : ymCurrent X Y = (4 : ℂ) • Y := by
+    simpa using higgs_broken_mode_ymCurrent 1 hXsq' hXYanti
   refine ⟨B.exists_not_commute,
     fun ω h1 htr ↦ B.not_exists_tracial_linearMap ⟨ω.toLinearMap, h1, htr⟩,
-    B.pauliX s₁ s₂, B.pauliY s₁ s₂, s₁ * star s₁, s₂ * star s₂,
-    isSelfAdjoint_pauliX s₁ s₂, isSelfAdjoint_pauliY s₁ s₂,
-    hs.isProjection_left, hs.isProjection_right, hs.range_add,
-    B.ymCurrent_pauliX_pauliY hs, fun ω h1 ↦ ⟨?_, ?_, ?_⟩⟩
-  · exact ymAction_eq_two_of_fieldStrength_eq_two_smul h1 (isSelfAdjoint_pauliZ s₁ s₂)
-      (pauliZ_mul_self hs) (B.fieldStrength_pauliX_pauliY hs)
-  · exact one_le_spectralDist_of_involution_diff h1 (pauliZ_mul_self hs)
-      (by rw [← smul_sub, pauliZ]) (B.lipNorm_pauliX_pauliZ hs)
-  · have h := spectralAction_mexicanHat_eq_min_of_sq h1 1 1 (isSelfAdjoint_pauliX s₁ s₂)
-      (by rw [pauliX_sq hs]; simp)
+    X, Y, P₁, P₂, hX, hY, hP₁, hP₂, hadd, hJ, fun ω h1 ↦ ⟨?_, ?_, ?_⟩⟩
+  · exact ymAction_eq_two_of_fieldStrength_eq_two_smul h1 hZ hZsq (fieldStrength_pauli hX hY hZ hXY)
+  · exact one_le_spectralDist_of_involution_diff h1 hZsq hdiff
+      (lipNorm_pauli_eq_two hX hY hZ hYsq hZX)
+  · have h := spectralAction_mexicanHat_eq_min_of_sq h1 1 1 hX hXsq'
     simpa using h
 
 end BoundedSystem
