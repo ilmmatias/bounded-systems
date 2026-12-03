@@ -26,8 +26,19 @@ into coupled cross-domain equations and global consistency constraints for any `
   automorphism source selection rules, on-shell virial elimination, Proca mass generation for broken
   gauge modes, identification of the unbroken sector with `binaryPinch (higgsPosProj v Φ)`, and the
   coupled `ymHiggsAction ω` BPS bound and field equation.
-- `exists_unified_nontriviality` showing all four pillars hold simultaneously across normalized
-  states on `BoundedSystem`.
+- Automorphism covariance of `gaugeTransform`, `fieldStrength`, and `ymCurrent`, invariance of
+  `ymAction`, `unifiedAction`, `spectralAction`, `spectralMatterAction`, and `ymHiggsAction` under
+  `ω`-preserving `*-algebra` automorphisms, and combined spacelike gauge and causal-propagator
+  decoupling (`spacelike_gauge_and_causal_decoupling`).
+- `BoundedSystem` realizations witnessing all pillars non-vacuously, with neutral fluctuations
+  (`exists_neutral_centralizer_fluctuation`), simultaneous four-pillar nontriviality
+  (`exists_unified_nontriviality`), coupled matter–gauge dynamics and no-monopole obstruction
+  (`exists_coupled_matter_gauge_dynamics`), spacelike gauge decoupling
+  (`exists_spacelike_gauge_decoupling`), Mexican-hat Goldstone/Higgs splitting and virial
+  elimination (`exists_spectral_action_higgs_and_goldstone_witness`), Yang–Mills–Higgs BPS vacua
+  and Proca mass (`exists_ym_higgs_bps_and_proca_mass_witness`), Klein-4 CPT-like unified symmetry
+  (`exists_klein4_cpt_unified_symmetry`), and multi-scale holographic gauge nets
+  (`exists_multiscale_holographic_gauge_net`).
 -/
 
 @[expose] public section
@@ -319,6 +330,21 @@ theorem higgsEvenPart_eq_binaryPinch (v : ℝ) (Φ Y : A) :
   rw [← smul_add, h1, smul_smul]
   congr 1
   norm_num
+
+/-- Any `*-algebra` automorphism `Φ` is covariant on `gaugeTransform`. -/
+theorem aut_gaugeTransform (Φ : A ≃⋆ₐ[ℂ] A) (D U a : A) :
+    Φ (gaugeTransform D U a) = gaugeTransform (Φ D) (Φ U) (Φ a) := by
+  simp [gaugeTransform, map_sub, map_mul, map_add, map_star]
+
+/-- Any `*-algebra` automorphism `Φ` is covariant on `fieldStrength`. -/
+theorem aut_fieldStrength (Φ : A ≃⋆ₐ[ℂ] A) (X Y : A) :
+    Φ (fieldStrength X Y) = fieldStrength (Φ X) (Φ Y) := by
+  simp [fieldStrength, adOp_apply, map_smul, map_sub, map_mul]
+
+/-- Any `*-algebra` automorphism `Φ` is covariant on `ymCurrent`. -/
+theorem aut_ymCurrent (Φ : A ≃⋆ₐ[ℂ] A) (X Y : A) :
+    Φ (ymCurrent X Y) = ymCurrent (Φ X) (Φ Y) := by
+  simp [ymCurrent, aut_fieldStrength, adOp_apply, map_smul, map_sub, map_mul]
 
 end GeneralUnifiedAlgebra
 
@@ -1181,6 +1207,80 @@ theorem purity_ymHiggs_grad_eq_zero_iff_stationary {ω : A →ₚ[ℂ] ℂ} (c�
     unfold purity
     rwa [hR_sa.star_eq]
 
+omit [StarOrderedRing A] in
+/-- Any `ω`-preserving `*-algebra` automorphism preserves `ymAction ω`. -/
+theorem ymAction_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (X Y : A) :
+    ymAction ω (Φ X) (Φ Y) = ymAction ω X Y := by
+  rw [ymAction, ymAction, ← aut_fieldStrength, purity_aut_of_invariant hinv]
+
+omit [StarOrderedRing A] in
+/-- Any `ω`-preserving `*-algebra` automorphism preserves `unifiedAction ω`. -/
+theorem unifiedAction_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (g : ℝ) (ρ X Y : A) :
+    unifiedAction ω g (Φ ρ) (Φ X) (Φ Y) = unifiedAction ω g ρ X Y := by
+  have hexp : expectation ω (Φ ρ) (Φ Y) = expectation ω ρ Y := by
+    change ω (Φ ρ * Φ Y) = ω (ρ * Y)
+    rw [← map_mul Φ, hinv]
+  rw [unifiedAction, unifiedAction, ymAction_aut_of_invariant hinv, hexp]
+
+omit [StarOrderedRing A] in
+/-- Any `ω`-preserving `*-algebra` automorphism preserves `spectralAction ω`. -/
+theorem spectralAction_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (c₂ c₄ : ℝ) (D : A) :
+    spectralAction ω c₂ c₄ (Φ D) = spectralAction ω c₂ c₄ D := by
+  have hD2 : Φ (D ^ 2) = (Φ D) ^ 2 := map_pow Φ D 2
+  rw [spectralAction, spectralAction, purity_aut_of_invariant hinv, ← hD2,
+    purity_aut_of_invariant hinv]
+
+omit [StarOrderedRing A] in
+/-- Any `ω`-preserving `*-algebra` automorphism preserves `spectralMatterAction ω`. -/
+theorem spectralMatterAction_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (c₂ c₄ g : ℝ) (ρ D : A) :
+    spectralMatterAction ω c₂ c₄ g (Φ ρ) (Φ D) = spectralMatterAction ω c₂ c₄ g ρ D := by
+  have hexp : expectation ω (Φ ρ) (Φ D) = expectation ω ρ D := by
+    change ω (Φ ρ * Φ D) = ω (ρ * D)
+    rw [← map_mul Φ, hinv]
+  rw [spectralMatterAction, spectralMatterAction, spectralAction_aut_of_invariant hinv, hexp]
+
+omit [StarOrderedRing A] in
+/-- Any `ω`-preserving `*-algebra` automorphism preserves `ymHiggsAction ω`. -/
+theorem ymHiggsAction_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
+    (hinv : ∀ x : A, ω (Φ x) = ω x) (c₄ v : ℝ) (X Y H : A) :
+    ymHiggsAction ω c₄ v (Φ X) (Φ Y) (Φ H) = ymHiggsAction ω c₄ v X Y H := by
+  rw [ymHiggsAction, ymHiggsAction, ymAction_aut_of_invariant hinv,
+    ymAction_aut_of_invariant hinv, ymAction_aut_of_invariant hinv,
+    spectralAction_aut_of_invariant hinv]
+
+omit [StarOrderedRing A] in
+/-- If `P` and `Q` are orthogonal projections (`P * Q = 0`) that are mutually uncoupled below `m`
+steps of a causal mode `c` (`Φ c = star c`), then any corner-supported observables `P * a * P = a`
+and `Q * b * Q = b` have vanishing `fieldStrength`, `ymCurrent`, `ymAction`, and
+`causalPropagator Φ c m z` coupling. -/
+theorem spacelike_gauge_and_causal_decoupling (ω : A →ₚ[ℂ] ℂ) (Φ : A ≃⋆ₐ[ℂ] A)
+    {P Q c a b : A} (hP : IsProjection P) (hQ : IsProjection Q) (horth : P * Q = 0)
+    (hc_flip : Φ c = star c) {m : ℕ}
+    (hPQ : ∀ r < m, P * c ^ r * Q = 0) (hQP : ∀ r < m, Q * c ^ r * P = 0)
+    (ha : P * a * P = a) (hb : Q * b * Q = b) (z : ℂ) :
+    fieldStrength a b = 0 ∧
+      ymCurrent a b = 0 ∧
+      ymAction ω a b = 0 ∧
+      a * causalPropagator Φ c m z * b = 0 := by
+  have ha_loc : a ∈ localizedSubalgebra P hP := by
+    rw [← ha]; exact corner_mem_localizedSubalgebra hP a
+  have hb_loc : b ∈ localizedSubalgebra Q hQ := by
+    rw [← hb]; exact corner_mem_localizedSubalgebra hQ b
+  have hprop : P * causalPropagator Φ c m z * Q = 0 :=
+    proj_mul_causalPropagator_eq_zero_of_mutually_uncoupled Φ hP hQ hc_flip hPQ hQP z
+  refine ⟨fieldStrength_eq_zero_of_orthogonal_proj hP hQ horth ha_loc hb_loc,
+    ymCurrent_eq_zero_of_orthogonal_proj hP hQ horth ha_loc hb_loc,
+    ymAction_eq_zero_of_orthogonal_proj ω hP hQ horth ha_loc hb_loc, ?_⟩
+  calc
+    a * causalPropagator Φ c m z * b
+      = (P * a * P) * causalPropagator Φ c m z * (Q * b * Q) := by rw [ha, hb]
+    _ = P * a * (P * causalPropagator Φ c m z * Q) * b * Q := by simp only [mul_assoc]
+    _ = 0 := by rw [hprop, mul_zero, zero_mul, zero_mul]
+
 end StateCovariantUnifiedFieldTheory
 
 namespace BoundedSystem
@@ -1667,5 +1767,284 @@ theorem exists_ym_higgs_bps_and_proca_mass_witness :
     hP₁, higgsPosProj_add_negProj 1 Z, hP₁_P₂,
     higgsEvenPart_eq_binaryPinch 1 Z (X + Z), heven, hodd, hproca, hbps, hbps_stat, hexc,
     ymHiggsAction_unitary_conj hY_cent hU1 1 1 X Y Z⟩
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, commuting Klein-4 automorphisms
+`(flipAut, signAut)` preserving `ω`, a `flipAut`-odd centralizer Higgs vacuum `D`, and gauge fields
+`X, Y` whose `fieldStrength` and `ymCurrent` reverse sign under `flipAut` and are fixed by
+`signAut`, while `ymAction ω`, `unifiedAction ω`, `spectralAction ω`, `spectralMatterAction ω`, and
+`ymHiggsAction ω` are all invariant under both symmetries. -/
+theorem exists_klein4_cpt_unified_symmetry :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg) (X Y D : B.Alg),
+      ω 1 = 1 ∧
+      (∀ x : B.Alg, ω (flipAut x) = ω x) ∧
+      (∀ x : B.Alg, ω (signAut x) = ω x) ∧
+      X ∈ stateCentralizer ω ∧ Y ∈ stateCentralizer ω ∧ D ∈ stateCentralizer ω ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint D ∧
+      D ^ 2 = (1 : B.Alg) ∧
+      flipAut X = X ∧ flipAut Y = -Y ∧ flipAut D = -D ∧
+      signAut X = X ∧ signAut Y = Y ∧ signAut D = D ∧
+      flipAut (fieldStrength X Y) = -fieldStrength X Y ∧
+      flipAut (ymCurrent X Y) = -ymCurrent X Y ∧
+      signAut (fieldStrength X Y) = fieldStrength X Y ∧
+      signAut (ymCurrent X Y) = ymCurrent X Y ∧
+      ymAction ω (flipAut X) (flipAut Y) = ymAction ω X Y ∧
+      unifiedAction ω 1 (flipAut D) (flipAut X) (flipAut Y) = unifiedAction ω 1 D X Y ∧
+      spectralAction ω (-2) 1 (flipAut D) = spectralAction ω (-2) 1 D ∧
+      spectralMatterAction ω 1 1 1 (flipAut D) (flipAut D) =
+        spectralMatterAction ω 1 1 1 D D ∧
+      ymHiggsAction ω 1 1 (flipAut X) (flipAut Y) (flipAut D) = ymHiggsAction ω 1 1 X Y D ∧
+      ymAction ω (signAut X) (signAut Y) = ymAction ω X Y ∧
+      unifiedAction ω 1 (signAut D) (signAut X) (signAut Y) = unifiedAction ω 1 D X Y ∧
+      spectralAction ω (-2) 1 (signAut D) = spectralAction ω (-2) 1 D := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, flipAut, signAut, X, Y, Z, hω1, hωflip, hωsign, hX_cent, hY_cent, hZ_cent,
+      hX_sa, hY_sa, hZ_sa, _, _, hZsq, hXY, _, _, _, hflipX, hflipY, hflipZ,
+      hsignX, hsignY, hsignZ, _⟩
+  have hZsq_pow : Z ^ 2 = (1 : B.Alg) := by rw [sq, hZsq]
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := fieldStrength_pauli hX_sa hY_sa hZ_sa hXY
+  have hflipF : flipAut (fieldStrength X Y) = -fieldStrength X Y := by
+    rw [hF, map_smul, hflipZ, smul_neg]
+  have hflipJ : flipAut (ymCurrent X Y) = -ymCurrent X Y := by
+    rw [aut_ymCurrent, hflipX, hflipY]
+    have hFneg : fieldStrength X (-Y) = -fieldStrength X Y := by
+      simp only [fieldStrength, adOp_apply, ← smul_neg]
+      congr 1
+      noncomm_ring
+    change (-Complex.I) • adOp X (fieldStrength X (-Y)) =
+      -((-Complex.I) • adOp X (fieldStrength X Y))
+    rw [hFneg, map_neg, smul_neg]
+  have hsignF : signAut (fieldStrength X Y) = fieldStrength X Y := by
+    rw [aut_fieldStrength, hsignX, hsignY]
+  have hsignJ : signAut (ymCurrent X Y) = ymCurrent X Y := by
+    rw [aut_ymCurrent, hsignX, hsignY]
+  exact ⟨ω, flipAut, signAut, X, Y, Z, hω1, hωflip, hωsign, hX_cent, hY_cent, hZ_cent,
+    hX_sa, hY_sa, hZ_sa, hZsq_pow, hflipX, hflipY, hflipZ, hsignX, hsignY, hsignZ,
+    hflipF, hflipJ, hsignF, hsignJ,
+    ymAction_aut_of_invariant hωflip X Y,
+    unifiedAction_aut_of_invariant hωflip 1 Z X Y,
+    spectralAction_aut_of_invariant hωflip (-2) 1 Z,
+    spectralMatterAction_aut_of_invariant hωflip 1 1 1 Z Z,
+    ymHiggsAction_aut_of_invariant hωflip 1 1 X Y Z,
+    ymAction_aut_of_invariant hωsign X Y,
+    unifiedAction_aut_of_invariant hωsign 1 Z X Y,
+    spectralAction_aut_of_invariant hωsign (-2) 1 Z⟩
+
+/-- For every branching factor `k ≥ 2`, `B` admits a normalized state `ω`, an orthogonal multi-scale
+hierarchy of centralizer projections `P m i` (`i < k ^ m`) with equal holographic weight
+`(ω (P m i)).re = ((k ^ m : ℕ) : ℝ)⁻¹` and uniform horizon states `ρ_unif m i` saturating the
+holographic capacity bound `(ω (P m i)).re * purity ω (ρ_unif m i) = 1` at every depth `m`, and
+local non-abelian gauge fields `H m i, X m i ∈ localizedSubalgebra (P m i)` with nonzero localized
+curvature that decouple across distinct cells `i ≠ j`. -/
+theorem exists_multiscale_holographic_gauge_net (k : ℕ) (hk : 2 ≤ k) :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P : ℕ → ℕ → B.Alg) (hP : ∀ m, ∀ i < k ^ m, IsProjection (P m i))
+      (ρ_unif H X : ℕ → ℕ → B.Alg),
+      ω 1 = 1 ∧
+      (∀ m, ∀ i < k ^ m, P m i ∈ stateCentralizer ω) ∧
+      (∀ m, ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P m i * P m j = 0) ∧
+      (∀ m, ∑ i ∈ Finset.range (k ^ m), P m i = 1) ∧
+      (∀ m, ∀ i < k ^ m,
+        (ω (P m i)).re = ((k ^ m : ℕ) : ℝ)⁻¹ ∧
+        IsDensityState ω (ρ_unif m i) ∧
+        P m i * ρ_unif m i = ρ_unif m i ∧
+        (ω (P m i)).re * purity ω (ρ_unif m i) = 1 ∧
+        hsDistSq ω (ρ_unif m i) ((((ω (P m i)).re⁻¹ : ℝ) : ℂ) • P m i) = 0) ∧
+      (∀ m, ∀ i (hi : i < k ^ m),
+        H m i ∈ localizedSubalgebra (P m i) (hP m i hi) ∧
+        X m i ∈ localizedSubalgebra (P m i) (hP m i hi) ∧
+        fieldStrength (H m i) (X m i) ≠ 0 ∧
+        fieldStrength (H m i) (X m i) ∈ localizedSubalgebra (P m i) (hP m i hi) ∧
+        ymCurrent (H m i) (X m i) ∈ localizedSubalgebra (P m i) (hP m i hi)) ∧
+      (∀ m, ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j →
+        fieldStrength (H m i) (X m j) = 0 ∧
+        ymCurrent (H m i) (X m j) = 0 ∧
+        ymAction ω (H m i) (X m j) = 0) := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨_, s₁, s₂, _, _, _, _, _, _, _, _, _, _, _, _, hs1, hs2, hs12, hs21, _, _⟩
+  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, _, _⟩
+  let P : ℕ → ℕ → B.Alg := fun m i ↦ V m i * star (V m i)
+  have hP : ∀ m, ∀ i < k ^ m, IsProjection (P m i) := fun m i hi ↦
+    ⟨by
+      change (V m i * star (V m i)) * (V m i * star (V m i)) = V m i * star (V m i)
+      calc
+        (V m i * star (V m i)) * (V m i * star (V m i))
+          = V m i * (star (V m i) * V m i) * star (V m i) := by simp only [mul_assoc]
+        _ = V m i * star (V m i) := by rw [hV1 m i hi, mul_one],
+     by change star (V m i * star (V m i)) = V m i * star (V m i); rw [star_mul, star_star]⟩
+  have hP_cent : ∀ m, ∀ i < k ^ m, P m i ∈ stateCentralizer ω := fun m i hi ↦
+    (hunit m i hi i hi).1
+  have hP_orth : ∀ m, ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P m i * P m j = 0 :=
+    fun m i hi j hj hne ↦ by
+      change (V m i * star (V m i)) * (V m j * star (V m j)) = 0
+      calc
+        (V m i * star (V m i)) * (V m j * star (V m j))
+          = V m i * (star (V m i) * V m j) * star (V m j) := by simp only [mul_assoc]
+        _ = 0 := by rw [hV2 m i hi j hj hne, mul_zero, zero_mul]
+  have hωP : ∀ m, ∀ i < k ^ m, ω (P m i) = ((k ^ m : ℕ) : ℂ)⁻¹ := fun m i hi ↦ by
+    have hu := (hunit m i hi i hi).2
+    rw [ite_eq_left rfl] at hu
+    simpa [P] using hu
+  have hωP_re : ∀ m, ∀ i < k ^ m, (ω (P m i)).re = ((k ^ m : ℕ) : ℝ)⁻¹ := fun m i hi ↦ by
+    rw [hωP m i hi, ← Complex.ofReal_natCast, ← Complex.ofReal_inv, Complex.ofReal_re]
+  let ρ_unif : ℕ → ℕ → B.Alg := fun m i ↦ ((k ^ m : ℕ) : ℂ) • P m i
+  have hkm_pos : ∀ m : ℕ, (0 : ℝ) < ((k ^ m : ℕ) : ℝ) := fun m ↦ by
+    have h : 0 < k ^ m := pow_pos (by omega) m
+    exact_mod_cast h
+  have hholo : ∀ m, ∀ i < k ^ m,
+      (ω (P m i)).re = ((k ^ m : ℕ) : ℝ)⁻¹ ∧
+      IsDensityState ω (ρ_unif m i) ∧
+      P m i * ρ_unif m i = ρ_unif m i ∧
+      (ω (P m i)).re * purity ω (ρ_unif m i) = 1 ∧
+      hsDistSq ω (ρ_unif m i) ((((ω (P m i)).re⁻¹ : ℝ) : ℂ) • P m i) = 0 := by
+    intro m i hi
+    have hds : IsDensityState ω (ρ_unif m i) := by
+      have h := isDensityState_scaled_proj (hP m i hi) (hP_cent m i hi) (hkm_pos m)
+        (by simpa using hωP m i hi)
+      simpa [ρ_unif] using h
+    have hsupp : P m i * ρ_unif m i = ρ_unif m i := by
+      simp only [ρ_unif, mul_smul_comm, (hP m i hi).1]
+    have hreq : ((((ω (P m i)).re⁻¹ : ℝ) : ℂ) • P m i) = ρ_unif m i := by
+      simp only [hωP_re m i hi, inv_inv, Complex.ofReal_natCast, ρ_unif]
+    have hhs : hsDistSq ω (ρ_unif m i) ((((ω (P m i)).re⁻¹ : ℝ) : ℂ) • P m i) = 0 := by
+      rw [hreq]
+      simp [hsDistSq]
+    have hpos : 0 < (ω (P m i)).re := by
+      rw [hωP_re m i hi]
+      exact inv_pos.mpr (hkm_pos m)
+    have hsat : (ω (P m i)).re * purity ω (ρ_unif m i) = 1 :=
+      (posMap_mul_purity_eq_one_iff_hsDistSq_zero (hP m i hi) hpos hds.isSelfAdjoint
+        hds.2.2 hsupp).mpr hhs
+    exact ⟨hωP_re m i hi, hds, hsupp, hsat, hhs⟩
+  let w₁ : ℕ → ℕ → B.Alg := fun m i ↦ V m i * s₁
+  let w₂ : ℕ → ℕ → B.Alg := fun m i ↦ V m i * s₂
+  let e : ℕ → ℕ → B.Alg := fun m i ↦ w₁ m i * star (w₂ m i)
+  let H : ℕ → ℕ → B.Alg := fun m i ↦ symGenOf (e m i)
+  let X : ℕ → ℕ → B.Alg := fun m i ↦ fluxGenOf (e m i)
+  have hw1 : ∀ m, ∀ i < k ^ m, star (w₁ m i) * w₁ m i = 1 := fun m i hi ↦ by
+    calc
+      star (V m i * s₁) * (V m i * s₁) = star s₁ * (star (V m i) * V m i) * s₁ := by
+        simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [hV1 m i hi, mul_one, hs1]
+  have hw2 : ∀ m, ∀ i < k ^ m, star (w₂ m i) * w₂ m i = 1 := fun m i hi ↦ by
+    calc
+      star (V m i * s₂) * (V m i * s₂) = star s₂ * (star (V m i) * V m i) * s₂ := by
+        simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [hV1 m i hi, mul_one, hs2]
+  have hw12 : ∀ m, ∀ i < k ^ m, star (w₁ m i) * w₂ m i = 0 := fun m i hi ↦ by
+    calc
+      star (V m i * s₁) * (V m i * s₂) = star s₁ * (star (V m i) * V m i) * s₂ := by
+        simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [hV1 m i hi, mul_one, hs12]
+  have hw21 : ∀ m, ∀ i < k ^ m, star (w₂ m i) * w₁ m i = 0 := fun m i hi ↦ by
+    calc
+      star (V m i * s₂) * (V m i * s₁) = star s₂ * (star (V m i) * V m i) * s₁ := by
+        simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [hV1 m i hi, mul_one, hs21]
+  have hP_e : ∀ m, ∀ i < k ^ m, P m i * e m i * P m i = e m i := fun m i hi ↦ by
+    have hL : P m i * w₁ m i = w₁ m i := by
+      calc
+        (V m i * star (V m i)) * (V m i * s₁) = V m i * (star (V m i) * V m i) * s₁ := by
+          simp only [mul_assoc]
+        _ = V m i * s₁ := by rw [hV1 m i hi, mul_one]
+    have hR : star (w₂ m i) * P m i = star (w₂ m i) := by
+      calc
+        star (V m i * s₂) * (V m i * star (V m i)) =
+            star s₂ * (star (V m i) * V m i) * star (V m i) := by
+          simp only [star_mul, mul_assoc]
+        _ = star s₂ * star (V m i) := by rw [hV1 m i hi, mul_one]
+        _ = star (V m i * s₂) := by rw [star_mul]
+    calc
+      P m i * e m i * P m i = (P m i * w₁ m i) * (star (w₂ m i) * P m i) := by
+        simp only [e, mul_assoc]
+      _ = e m i := by rw [hL, hR]
+  have hH_loc : ∀ m, ∀ i (hi : i < k ^ m), H m i ∈ localizedSubalgebra (P m i) (hP m i hi) := by
+    intro m i hi
+    have h := corner_mem_localizedSubalgebra (hP m i hi) (H m i)
+    have hPe : P m i * H m i * P m i = H m i := by
+      change P m i * (e m i + star (e m i)) * P m i = e m i + star (e m i)
+      have hst : P m i * star (e m i) * P m i = star (e m i) := by
+        have hs := congrArg star (hP_e m i hi)
+        simpa [star_mul, (hP m i hi).2.star_eq, mul_assoc] using hs
+      rw [mul_add, add_mul, hP_e m i hi, hst]
+    rwa [hPe] at h
+  have hX_loc : ∀ m, ∀ i (hi : i < k ^ m), X m i ∈ localizedSubalgebra (P m i) (hP m i hi) := by
+    intro m i hi
+    have h := corner_mem_localizedSubalgebra (hP m i hi) (X m i)
+    have hPe : P m i * X m i * P m i = X m i := by
+      change P m i * (Complex.I • (e m i - star (e m i))) * P m i =
+        Complex.I • (e m i - star (e m i))
+      have hst : P m i * star (e m i) * P m i = star (e m i) := by
+        have hs := congrArg star (hP_e m i hi)
+        simpa [star_mul, (hP m i hi).2.star_eq, mul_assoc] using hs
+      rw [mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul, hP_e m i hi, hst]
+    rwa [hPe] at h
+  have hF_ne : ∀ m, ∀ i < k ^ m, fieldStrength (H m i) (X m i) ≠ 0 := fun m i hi h0 ↦ by
+    have hcomm : H m i * X m i = X m i * H m i :=
+      ((fieldStrength_eq_zero_iff (H m i) (X m i)).mp h0).eq
+    have he1 : e m i * star (e m i) = w₁ m i * star (w₁ m i) := by
+      calc
+        e m i * star (e m i) = w₁ m i * (star (w₂ m i) * w₂ m i) * star (w₁ m i) := by
+          simp only [e, star_mul, star_star, mul_assoc]
+        _ = w₁ m i * star (w₁ m i) := by rw [hw2 m i hi, mul_one]
+    have he2 : star (e m i) * e m i = w₂ m i * star (w₂ m i) := by
+      calc
+        star (e m i) * e m i = w₂ m i * (star (w₁ m i) * w₁ m i) * star (w₂ m i) := by
+          simp only [e, star_mul, star_star, mul_assoc]
+        _ = w₂ m i * star (w₂ m i) := by rw [hw1 m i hi, mul_one]
+    have he_sq : e m i * e m i = 0 := by
+      calc
+        e m i * e m i = w₁ m i * (star (w₂ m i) * w₁ m i) * star (w₂ m i) := by
+          simp only [e, mul_assoc]
+        _ = 0 := by rw [hw21 m i hi, mul_zero, zero_mul]
+    have hes_sq : star (e m i) * star (e m i) = 0 := by
+      have hs := congrArg star he_sq
+      simpa [star_mul] using hs
+    have h1 : (e m i + star (e m i)) * (e m i - star (e m i)) =
+        -(e m i * star (e m i)) + star (e m i) * e m i := by
+      simp only [add_mul, mul_sub, he_sq, hes_sq]
+      abel
+    have h2 : (e m i - star (e m i)) * (e m i + star (e m i)) =
+        e m i * star (e m i) - star (e m i) * e m i := by
+      simp only [sub_mul, mul_add, he_sq, hes_sq]
+      abel
+    have hsub : H m i * X m i - X m i * H m i =
+        ((-2 : ℂ) * Complex.I) • (e m i * star (e m i) - star (e m i) * e m i) := by
+      change (e m i + star (e m i)) * (Complex.I • (e m i - star (e m i))) -
+        (Complex.I • (e m i - star (e m i))) * (e m i + star (e m i)) = _
+      rw [mul_smul_comm, smul_mul_assoc, ← smul_sub, h1, h2]
+      have halg : -(e m i * star (e m i)) + star (e m i) * e m i -
+          (e m i * star (e m i) - star (e m i) * e m i) =
+          (-2 : ℂ) • (e m i * star (e m i) - star (e m i) * e m i) := by
+        rw [neg_smul, two_smul]
+        abel
+      rw [halg, smul_smul, mul_comm Complex.I (-2 : ℂ)]
+    rw [hcomm, sub_self] at hsub
+    have hzero : e m i * star (e m i) - star (e m i) * e m i = 0 :=
+      ((smul_eq_zero.mp hsub.symm).resolve_left
+        (mul_ne_zero (by norm_num) Complex.I_ne_zero))
+    have hmul := congrArg (fun u : B.Alg ↦ star (w₁ m i) * u * w₁ m i) hzero
+    rw [he1, he2, mul_sub, sub_mul, mul_zero, zero_mul] at hmul
+    have ha : star (w₁ m i) * (w₁ m i * star (w₁ m i)) * w₁ m i = 1 := by
+      calc
+        star (w₁ m i) * (w₁ m i * star (w₁ m i)) * w₁ m i
+          = (star (w₁ m i) * w₁ m i) * (star (w₁ m i) * w₁ m i) := by simp only [mul_assoc]
+        _ = 1 := by rw [hw1 m i hi, mul_one]
+    have hb : star (w₁ m i) * (w₂ m i * star (w₂ m i)) * w₁ m i = 0 := by
+      calc
+        star (w₁ m i) * (w₂ m i * star (w₂ m i)) * w₁ m i
+          = (star (w₁ m i) * w₂ m i) * (star (w₂ m i) * w₁ m i) := by simp only [mul_assoc]
+        _ = 0 := by rw [hw12 m i hi, zero_mul]
+    rw [ha, hb, sub_zero] at hmul
+    exact one_ne_zero hmul
+  refine ⟨ω, P, hP, ρ_unif, H, X, hω1, hP_cent, hP_orth, hVsum, hholo,
+    fun m i hi ↦ ⟨hH_loc m i hi, hX_loc m i hi, hF_ne m i hi,
+      fieldStrength_mem_localizedSubalgebra (hP m i hi) (hH_loc m i hi) (hX_loc m i hi),
+      ymCurrent_mem_localizedSubalgebra (hP m i hi) (hH_loc m i hi) (hX_loc m i hi)⟩,
+    fun m i hi j hj hij ↦
+      ⟨fieldStrength_eq_zero_of_orthogonal_proj (hP m i hi) (hP m j hj) (hP_orth m i hi j hj hij)
+          (hH_loc m i hi) (hX_loc m j hj),
+        ymCurrent_eq_zero_of_orthogonal_proj (hP m i hi) (hP m j hj) (hP_orth m i hi j hj hij)
+          (hH_loc m i hi) (hX_loc m j hj),
+        ymAction_eq_zero_of_orthogonal_proj ω (hP m i hi) (hP m j hj) (hP_orth m i hi j hj hij)
+          (hH_loc m i hi) (hX_loc m j hj)⟩⟩
 
 end BoundedSystem
