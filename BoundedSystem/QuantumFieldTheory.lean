@@ -5,8 +5,7 @@ public import BoundedSystem.SpectralSymmetry
 public import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!
-This module derives algebraic quantum field theory on projection-localized subalgebras and on
-`BoundedSystem`:
+This module derives algebraic quantum field theory for any `BoundedSystem`:
 
 - Local unitary and Heisenberg dynamics preserving `localizedSubalgebra P hP` and commuting across
   orthogonal projections (`P * Q = 0`).
@@ -625,5 +624,537 @@ theorem exists_dir_critical_susceptibility_bound :
     _ ≤ ((2 : ℝ) * (1 - Real.exp (-branchingRate f 2 / 2))⁻¹) ^ 2 :=
         pow_le_pow_left₀ (norm_nonneg _)
           (norm_dirPropagator_critical_le_of_branchingRate_pos (by norm_num) hf2 hrate Q hz) 2
+
+/-- For every `n ≥ 2`, `B` admits an orthogonal local net `P : ℕ → B.Alg` of size `n` carrying
+non-commuting self-adjoint local observables `H i, X i ∈ localizedSubalgebra (P i)` inside every
+region `i < n`, such that local unitary and Heisenberg evolutions preserve each region while
+commuting across all distinct regions `i ≠ j`. -/
+theorem exists_local_net_dynamics (n : ℕ) (hn : 2 ≤ n) :
+    ∃ (P : ℕ → B.Alg) (hP : ∀ i < n, IsProjection (P i)) (H X : ℕ → B.Alg)
+      (hH : ∀ i < n, IsSelfAdjoint (H i)),
+      (∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range n, P i = 1 ∧
+      (∀ i (hi : i < n), H i ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        X i ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        IsSelfAdjoint (X i) ∧
+        H i * X i ≠ X i * H i) ∧
+      (∀ i (hi : i < n), ∀ t : ℝ,
+        unitaryEvol (H i) t ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        heisenbergEvol (H i) (hH i hi) t (X i) ∈ localizedSubalgebra (P i) (hP i hi)) ∧
+      (∀ i (hi : i < n) j (hj : j < n), i ≠ j → ∀ t₁ t₂ : ℝ,
+        Commute (unitaryEvol (H i) t₁) (unitaryEvol (H j) t₂) ∧
+        ∀ A : B.Alg,
+          heisenbergEvol (H i) (hH i hi) t₁ (heisenbergEvol (H j) (hH j hj) t₂ A) =
+            heisenbergEvol (H j) (hH j hj) t₂ (heisenbergEvol (H i) (hH i hi) t₁ A)) := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨_, s₁, s₂, _, _, _, _, _, _, _, _, _, _, _, _, hs1, hs2, hs12, hs21, hssum, _⟩
+  rcases B.exists_k_fold_hierarchy n (by omega) with ⟨_, V, _, hV1, hV2, hVsum, _, _, _⟩
+  let v : ℕ → B.Alg := V 1
+  have hv1 : ∀ i < n, star (v i) * v i = 1 := fun i hi ↦ hV1 1 i (by simpa using hi)
+  have hv2 : ∀ i < n, ∀ j < n, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 1 i (by simpa using hi) j (by simpa using hj) hne
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  have hP : ∀ i < n, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hv2 i hi j hj hne, mul_zero, zero_mul]
+  have hsum : ∑ i ∈ Finset.range n, P i = 1 := by
+    have h := hVsum 1
+    simpa [P, v] using h
+  let w₁ : ℕ → B.Alg := fun i ↦ v i * s₁
+  let w₂ : ℕ → B.Alg := fun i ↦ v i * s₂
+  let e : ℕ → B.Alg := fun i ↦ w₁ i * star (w₂ i)
+  let H : ℕ → B.Alg := fun i ↦ symGenOf (e i)
+  let X : ℕ → B.Alg := fun i ↦ fluxGenOf (e i)
+  have hw1 : ∀ i < n, star (w₁ i) * w₁ i = 1 := fun i hi ↦ by
+    calc
+      star (v i * s₁) * (v i * s₁) = star s₁ * (star (v i) * v i) * s₁ := by
+        simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [hv1 i hi, mul_one, hs1]
+  have hw2 : ∀ i < n, star (w₂ i) * w₂ i = 1 := fun i hi ↦ by
+    calc
+      star (v i * s₂) * (v i * s₂) = star s₂ * (star (v i) * v i) * s₂ := by
+        simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [hv1 i hi, mul_one, hs2]
+  have hw12 : ∀ i < n, star (w₁ i) * w₂ i = 0 := fun i hi ↦ by
+    calc
+      star (v i * s₁) * (v i * s₂) = star s₁ * (star (v i) * v i) * s₂ := by
+        simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [hv1 i hi, mul_one, hs12]
+  have hw21 : ∀ i < n, star (w₂ i) * w₁ i = 0 := fun i hi ↦ by
+    calc
+      star (v i * s₂) * (v i * s₁) = star s₂ * (star (v i) * v i) * s₁ := by
+        simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [hv1 i hi, mul_one, hs21]
+  have hP_e : ∀ i < n, P i * e i * P i = e i := fun i hi ↦ by
+    have hL : P i * w₁ i = w₁ i := by
+      calc
+        (v i * star (v i)) * (v i * s₁) = v i * (star (v i) * v i) * s₁ := by
+          simp only [mul_assoc]
+        _ = v i * s₁ := by rw [hv1 i hi, mul_one]
+    have hR : star (w₂ i) * P i = star (w₂ i) := by
+      calc
+        star (v i * s₂) * (v i * star (v i)) = star s₂ * (star (v i) * v i) * star (v i) := by
+          simp only [star_mul, mul_assoc]
+        _ = star s₂ * star (v i) := by rw [hv1 i hi, mul_one]
+        _ = star (v i * s₂) := by rw [star_mul]
+    calc
+      P i * e i * P i = (P i * w₁ i) * (star (w₂ i) * P i) := by simp only [e, mul_assoc]
+      _ = e i := by rw [hL, hR]
+  have hH_loc : ∀ i (hi : i < n), H i ∈ localizedSubalgebra (P i) (hP i hi) := by
+    intro i hi
+    have h := corner_mem_localizedSubalgebra (hP i hi) (H i)
+    have hPe : P i * H i * P i = H i := by
+      change P i * (e i + star (e i)) * P i = e i + star (e i)
+      have hst : P i * star (e i) * P i = star (e i) := by
+        have hs := congrArg star (hP_e i hi)
+        simpa [star_mul, (hP i hi).2.star_eq, mul_assoc] using hs
+      rw [mul_add, add_mul, hP_e i hi, hst]
+    rwa [hPe] at h
+  have hX_loc : ∀ i (hi : i < n), X i ∈ localizedSubalgebra (P i) (hP i hi) := by
+    intro i hi
+    have h := corner_mem_localizedSubalgebra (hP i hi) (X i)
+    have hPe : P i * X i * P i = X i := by
+      change P i * (Complex.I • (e i - star (e i))) * P i = Complex.I • (e i - star (e i))
+      have hst : P i * star (e i) * P i = star (e i) := by
+        have hs := congrArg star (hP_e i hi)
+        simpa [star_mul, (hP i hi).2.star_eq, mul_assoc] using hs
+      rw [mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul, hP_e i hi, hst]
+    rwa [hPe] at h
+  have hH_sa : ∀ i < n, IsSelfAdjoint (H i) := fun i _ ↦ isSelfAdjoint_symGenOf (e i)
+  have hX_sa : ∀ i < n, IsSelfAdjoint (X i) := fun i _ ↦ isSelfAdjoint_fluxGenOf (e i)
+  have hnc : ∀ i < n, H i * X i ≠ X i * H i := by
+    intro i hi heq
+    have hes : e i * star (e i) = w₁ i * star (w₁ i) := by
+      calc
+        e i * star (e i) = w₁ i * (star (w₂ i) * w₂ i) * star (w₁ i) := by
+          simp only [e, star_mul, star_star, mul_assoc]
+        _ = w₁ i * star (w₁ i) := by rw [hw2 i hi, mul_one]
+    have hse : star (e i) * e i = w₂ i * star (w₂ i) := by
+      calc
+        star (e i) * e i = w₂ i * (star (w₁ i) * w₁ i) * star (w₂ i) := by
+          simp only [e, star_mul, star_star, mul_assoc]
+        _ = w₂ i * star (w₂ i) := by rw [hw1 i hi, mul_one]
+    have hprod : H i * X i - X i * H i =
+        ((-2 : ℂ) * Complex.I) • (w₁ i * star (w₁ i) - w₂ i * star (w₂ i)) := by
+      rw [show H i = symGenOf (e i) from rfl, show X i = fluxGenOf (e i) from rfl,
+        symGenOf, fluxGenOf, mul_smul_comm, smul_mul_assoc, ← smul_sub]
+      have h1' : (e i + star (e i)) * (e i - star (e i)) -
+          (e i - star (e i)) * (e i + star (e i)) =
+          (-2 : ℂ) • (e i * star (e i) - star (e i) * e i) := by
+        rw [neg_smul, two_smul]
+        noncomm_ring
+      rw [h1', hes, hse, smul_smul, mul_comm Complex.I]
+    rw [heq, sub_self] at hprod
+    have hne : ((-2 : ℂ) * Complex.I) ≠ 0 := mul_ne_zero (by norm_num) Complex.I_ne_zero
+    have hdiff := congrArg (fun u : B.Alg ↦ ((-2 : ℂ) * Complex.I)⁻¹ • u) hprod.symm
+    rw [smul_smul, inv_mul_cancel₀ hne, one_smul, smul_zero] at hdiff
+    have heq_w : w₁ i * star (w₁ i) = w₂ i * star (w₂ i) := sub_eq_zero.mp hdiff
+    have hleft := congrArg (fun u : B.Alg ↦ star (w₁ i) * u * w₁ i) heq_w
+    have hl : star (w₁ i) * (w₁ i * star (w₁ i)) * w₁ i = 1 := by
+      calc
+        star (w₁ i) * (w₁ i * star (w₁ i)) * w₁ i =
+            (star (w₁ i) * w₁ i) * (star (w₁ i) * w₁ i) := by simp only [mul_assoc]
+        _ = 1 := by rw [hw1 i hi, mul_one]
+    have hr : star (w₁ i) * (w₂ i * star (w₂ i)) * w₁ i = 0 := by
+      calc
+        star (w₁ i) * (w₂ i * star (w₂ i)) * w₁ i =
+            (star (w₁ i) * w₂ i) * (star (w₂ i) * w₁ i) := by simp only [mul_assoc]
+        _ = 0 := by rw [hw12 i hi, zero_mul]
+    rw [hl, hr] at hleft
+    exact one_ne_zero hleft
+  refine ⟨P, hP, H, X, hH_sa, horth, hsum,
+    fun i hi ↦ ⟨hH_loc i hi, hX_loc i hi, hX_sa i hi, hnc i hi⟩,
+    fun i hi t ↦ ⟨unitaryEvol_mem_localizedSubalgebra (hP i hi) (hH_loc i hi) t,
+      heisenbergEvol_mem_localizedSubalgebra (hP i hi) (hH_sa i hi) (hH_loc i hi)
+        (hX_loc i hi) t⟩,
+    fun i hi j hj hij t₁ t₂ ↦
+      ⟨commute_unitaryEvol_of_orthogonal_proj (hP i hi) (hP j hj) (horth i hi j hj hij)
+        (hH_loc i hi) (hH_loc j hj) t₁ t₂,
+       fun A ↦ heisenbergEvol_comm_of_orthogonal_proj (hP i hi) (hP j hj) (horth i hi j hj hij)
+        (hH_sa i hi) (hH_sa j hj) (hH_loc i hi) (hH_loc j hj) t₁ t₂ A⟩⟩
+
+/-- For every `n ≥ 2`, `B` admits a normalized state `ω`, an orthogonal projection partition `P` of
+size `n`, and a directed nilpotent chain `C ∈ B.Dir` (`C ^ n = 0`) satisfying loop vanishing, left
+and right Schwinger–Dyson equations for `twoPointFwd ω C n z`, and nontrivial off-diagonal 2-point
+correlation `twoPointFwd ω C n z (P 0) (V₁ * star V₀) = z * (n : ℂ)⁻¹`. -/
+theorem exists_schwinger_dyson_witness (n : ℕ) (hn : 2 ≤ n) :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P : ℕ → B.Alg) (C W : B.Alg),
+      ω 1 = 1 ∧
+      (∀ i < n, IsProjection (P i)) ∧
+      ∑ i ∈ Finset.range n, P i = 1 ∧
+      C ∈ B.Dir ∧ C ^ n = 0 ∧
+      (∀ N : ℕ, 1 ≤ N → ∀ z : ℂ, ω (dirPropagator C N z) = 1) ∧
+      (∀ z : ℂ, ∀ X Y : B.Alg,
+        twoPointFwd ω C n z X Y = ω (X * Y) + z * twoPointFwd ω C n z (X * C) Y ∧
+        twoPointFwd ω C n z X Y = ω (X * Y) + z * twoPointFwd ω C n z X (C * Y)) ∧
+      (∀ z : ℂ, twoPointFwd ω C n z (P 0) W = z * (n : ℂ)⁻¹) := by
+  rcases B.exists_k_fold_hierarchy n (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, hdir, _⟩
+  let v : ℕ → B.Alg := V 1
+  have hv1 : ∀ i < n, star (v i) * v i = 1 := fun i hi ↦ hV1 1 i (by simpa using hi)
+  have hv2 : ∀ i < n, ∀ j < n, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 1 i (by simpa using hi) j (by simpa using hj) hne
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  let C : B.Alg := nilpotentChain v n
+  let W : B.Alg := v 1 * star (v 0)
+  have hP : ∀ i < n, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have hsum : ∑ i ∈ Finset.range n, P i = 1 := by
+    have h := hVsum 1
+    simpa [P, v] using h
+  have hC_dir : C ∈ B.Dir :=
+    B.Dir.sum_mem fun i hi ↦
+      hdir 1 i (by have := Finset.mem_range.mp hi; simpa using (by omega : i < n))
+        (i + 1) (by have := Finset.mem_range.mp hi; simpa using (by omega : i + 1 < n))
+        (Nat.lt_succ_self i)
+  have hC_nil : C ^ n = 0 := nilpotentChain_pow_nilpotent (by omega) hv1 hv2
+  have hoff : ∀ i < n, ∀ j < n, i ≠ j → ω (v i * star (v j)) = 0 := fun i hi j hj hne ↦ by
+    have hu := (hunit 1 i (by simpa using hi) j (by simpa using hj)).2
+    rwa [ite_eq_right hne] at hu
+  have hloop : ∀ N : ℕ, 1 ≤ N → ∀ z : ℂ, ω (dirPropagator C N z) = 1 := by
+    intro N hN z
+    refine posMap_dirPropagator_eq_one_of_vanish hω1 (fun r hr ↦ ?_) hN z
+    by_cases hrn : r < n
+    · rw [nilpotentChain_pow hv1 hv2 hr hrn, map_sum]
+      refine Finset.sum_eq_zero fun i hi ↦ ?_
+      have hi' := Finset.mem_range.mp hi
+      exact hoff i (by omega) (i + r) (by omega) (by omega)
+    · have hzero : C ^ r = 0 := by
+        rw [← Nat.add_sub_of_le (show n ≤ r by omega), pow_add, hC_nil, zero_mul]
+      rw [hzero, map_zero]
+  have h2pt : ∀ z : ℂ, twoPointFwd ω C n z (P 0) W = z * (n : ℂ)⁻¹ := by
+    intro z
+    change ω (P 0 * dirPropagator C n z * W) = z * (n : ℂ)⁻¹
+    rw [dirPropagator_eq_sum C n z, Finset.mul_sum, Finset.sum_mul, map_sum,
+      Finset.sum_eq_single 1]
+    · have hC1 : C ^ 1 = ∑ i ∈ Finset.range (n - 1), v i * star (v (i + 1)) := by
+        rw [pow_one]
+        rfl
+      have hterm : P 0 * (z ^ 1 • C ^ 1) * W = z • P 0 := by
+        rw [pow_one, hC1, mul_smul_comm, smul_mul_assoc, Finset.mul_sum, Finset.sum_mul,
+          Finset.sum_eq_single 0]
+        · calc
+            z • (P 0 * (v 0 * star (v 1)) * (v 1 * star (v 0)))
+              = z • (v 0 * (star (v 0) * v 0) * (star (v 1) * v 1) * star (v 0)) := by
+                  simp only [P, mul_assoc]
+            _ = z • P 0 := by rw [hv1 0 (by omega), hv1 1 (by omega), mul_one, mul_one]
+        · intro i hi hi0
+          have hi' := Finset.mem_range.mp hi
+          calc
+            P 0 * (v i * star (v (i + 1))) * W
+              = v 0 * (star (v 0) * v i) * star (v (i + 1)) * (v 1 * star (v 0)) := by
+                  simp only [P, W, mul_assoc]
+            _ = 0 := by rw [hv2 0 (by omega) i (by omega) hi0.symm, mul_zero, zero_mul, zero_mul]
+        · intro hnot
+          exact absurd (Finset.mem_range.mpr (by omega)) hnot
+      rw [hterm, map_smul, smul_eq_mul]
+      have hu := (hunit 1 0 (by simp; omega) 0 (by simp; omega)).2
+      rw [ite_eq_left rfl, pow_one] at hu
+      dsimp only [P, v]
+      rw [hu]
+    · intro r hr hr1
+      have hr' := Finset.mem_range.mp hr
+      rcases eq_or_ne r 0 with rfl | hr0
+      · have h0 : P 0 * (z ^ 0 • C ^ 0) * W = 0 := by
+          simp only [pow_zero, one_smul, mul_one]
+          calc
+            v 0 * star (v 0) * (v 1 * star (v 0)) =
+                v 0 * (star (v 0) * v 1) * star (v 0) := by simp only [mul_assoc]
+            _ = 0 := by rw [hv2 0 (by omega) 1 (by omega) (by omega), mul_zero, zero_mul]
+        rw [h0, map_zero]
+      · have hr2 : 2 ≤ r := by omega
+        have hpow := nilpotentChain_pow hv1 hv2 (by omega) hr'
+        have hterm : P 0 * (z ^ r • C ^ r) * W = 0 := by
+          rw [mul_smul_comm, smul_mul_assoc, hpow, Finset.mul_sum, Finset.sum_mul]
+          have hz0 : ∑ i ∈ Finset.range (n - r), P 0 * (v i * star (v (i + r))) * W = 0 := by
+            refine Finset.sum_eq_zero fun i hi ↦ ?_
+            have hi' := Finset.mem_range.mp hi
+            by_cases hi0 : i = 0
+            · subst hi0
+              calc
+                P 0 * (v 0 * star (v (0 + r))) * W
+                  = v 0 * (star (v 0) * v 0) * (star (v r) * v 1) * star (v 0) := by
+                      simp only [P, W, zero_add, mul_assoc]
+                _ = 0 := by rw [hv2 r hr' 1 (by omega) (by omega), mul_zero, zero_mul]
+            · calc
+                P 0 * (v i * star (v (i + r))) * W
+                  = v 0 * (star (v 0) * v i) * star (v (i + r)) * W := by
+                      simp only [P, mul_assoc]
+                _ = 0 := by rw [hv2 0 (by omega) i (by omega) (Ne.symm hi0), mul_zero, zero_mul,
+                    zero_mul]
+          rw [hz0, smul_zero]
+        rw [hterm, map_zero]
+    · intro hnot
+      exact absurd (Finset.mem_range.mpr (by omega)) hnot
+  exact ⟨ω, P, C, W, hω1, hP, hsum, hC_dir, hC_nil, hloop,
+    fun z X Y ↦ ⟨twoPointFwd_schwinger_dyson_left ω hC_nil z X Y,
+      twoPointFwd_schwinger_dyson_right ω hC_nil z X Y⟩,
+    h2pt⟩
+
+/-- Every `BoundedSystem` admits a causal-reversal automorphism `Φ` (`Φ c = star c`), a `4`-cell
+orthogonal partition `P 0, P 1, P 2, P 3`, and a nilpotent directed mode `c ∈ B.Dir` (`c ^ 4 = 0`)
+such that `causalPropagator Φ c 2 z` vanishes identically between the spacelike-separated regions
+`P 0` and `P 2` (and all corner observables supported on them), whereas `dirPropagator c 3 z`
+crosses the lightcone between `P 0` and `P 2` for every `z ≠ 0`. -/
+theorem exists_pauli_jordan_lightcone :
+    ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : ℕ → B.Alg) (c : B.Alg),
+      (∀ x : B.Alg, Φ (Φ x) = x) ∧
+      (∀ x : B.Alg, x ∈ B.Dir ↔ star (Φ x) ∈ B.Dir) ∧
+      Φ c = star c ∧
+      (∀ i < 4, IsProjection (P i)) ∧
+      (∀ i < 4, ∀ j < 4, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range 4, P i = 1 ∧
+      c ∈ B.Dir ∧ c ^ 4 = 0 ∧
+      (∀ z : ℂ, P 0 * causalPropagator Φ c 2 z * P 2 = 0 ∧
+        P 2 * causalPropagator Φ c 2 z * P 0 = 0 ∧
+        ∀ x y : B.Alg, (P 0 * x * P 0) * causalPropagator Φ c 2 z * (P 2 * y * P 2) = 0) ∧
+      (∀ z : ℂ, z ≠ 0 → P 0 * dirPropagator c 3 z * P 2 ≠ 0) := by
+  rcases B.exists_klein4_dir_splitting with
+    ⟨s₁, s₂, flipAut, _, h1, h2, hsum, hflip1, hflip2, hflip_inv, _, _, _, _, hflip_dir, _,
+      hdir, _⟩
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨_, s₁', s₂', _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _⟩
+  have h12 : star s₁ * s₂ = 0 := by
+    have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) hsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+      rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+    have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+      rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+    rw [ha, hb] at h
+    exact add_eq_left.mp h
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12
+    simpa [star_mul] using h
+  let v : ℕ → B.Alg := fun i ↦
+    if i = 0 then s₁ * s₁
+    else if i = 1 then s₁ * s₂
+    else if i = 2 then s₂ * s₁
+    else s₂ * s₂
+  have hv1 : ∀ i < 4, star (v i) * v i = 1 := by
+    intro i hi
+    interval_cases i <;> simp only [v, ↓reduceIte, one_ne_zero, OfNat.ofNat_ne_zero,
+      OfNat.ofNat_ne_one, show (3 : ℕ) ≠ 2 by omega, star_mul, mul_assoc]
+    · rw [← mul_assoc (star s₁) s₁, h1, one_mul, h1]
+    · rw [← mul_assoc (star s₁) s₁, h1, one_mul, h2]
+    · rw [← mul_assoc (star s₂) s₂, h2, one_mul, h1]
+    · rw [← mul_assoc (star s₂) s₂, h2, one_mul, h2]
+  have hv2 : ∀ i < 4, ∀ j < 4, i ≠ j → star (v i) * v j = 0 := by
+    intro i hi j hj hne
+    interval_cases i <;> interval_cases j <;>
+      try exact absurd rfl hne
+    all_goals
+      simp only [v, ↓reduceIte, one_ne_zero, OfNat.ofNat_ne_zero, OfNat.ofNat_ne_one,
+        show (3 : ℕ) ≠ 2 by omega, star_mul, mul_assoc]
+    · rw [← mul_assoc (star s₁) s₁, h1, one_mul, h12]
+    · rw [← mul_assoc (star s₁) s₂, h12, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₁) s₂, h12, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₁) s₁, h1, one_mul, h21]
+    · rw [← mul_assoc (star s₁) s₂, h12, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₁) s₂, h12, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₂) s₁, h21, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₂) s₁, h21, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₂) s₂, h2, one_mul, h12]
+    · rw [← mul_assoc (star s₂) s₁, h21, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₂) s₁, h21, zero_mul, mul_zero]
+    · rw [← mul_assoc (star s₂) s₂, h2, one_mul, h21]
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  have hP : ∀ i < 4, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have horth : ∀ i < 4, ∀ j < 4, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hv2 i hi j hj hne, mul_zero, zero_mul]
+  have hsum : ∑ i ∈ Finset.range 4, P i = 1 := by
+    rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_one]
+    have hp01 : P 0 + P 1 = s₁ * star s₁ := by
+      simp only [P, v, ↓reduceIte, one_ne_zero, star_mul]
+      calc
+        s₁ * s₁ * (star s₁ * star s₁) + s₁ * s₂ * (star s₂ * star s₁)
+          = s₁ * (s₁ * star s₁ + s₂ * star s₂) * star s₁ := by
+              simp only [mul_add, add_mul, mul_assoc]
+        _ = s₁ * star s₁ := by rw [hsum, mul_one]
+    have hp23 : P 2 + P 3 = s₂ * star s₂ := by
+      simp only [P, v, ↓reduceIte, OfNat.ofNat_ne_zero, OfNat.ofNat_ne_one,
+        show (3 : ℕ) ≠ 0 by omega, show (3 : ℕ) ≠ 1 by omega, show (3 : ℕ) ≠ 2 by omega, star_mul]
+      calc
+        s₂ * s₁ * (star s₁ * star s₂) + s₂ * s₂ * (star s₂ * star s₂)
+          = s₂ * (s₁ * star s₁ + s₂ * star s₂) * star s₂ := by
+              simp only [mul_add, add_mul, mul_assoc]
+        _ = s₂ * star s₂ := by rw [hsum, mul_one]
+    rw [add_assoc (P 0 + P 1), hp01, hp23, hsum]
+  let c : B.Alg := nilpotentChain v 4
+  have hc_eq : c = v 0 * star (v 1) + v 1 * star (v 2) + v 2 * star (v 3) := by
+    simp [c, nilpotentChain, Finset.sum_range_succ, add_assoc]
+  have hc_flip : flipAut c = star c := by
+    have hf0 : flipAut (v 0) = v 3 := by simp [v, map_mul, hflip1]
+    have hf1 : flipAut (v 1) = v 2 := by simp [v, map_mul, hflip1, hflip2]
+    have hf2 : flipAut (v 2) = v 1 := by simp [v, map_mul, hflip1, hflip2]
+    have hf3 : flipAut (v 3) = v 0 := by simp [v, map_mul, hflip2]
+    rw [hc_eq]
+    simp only [map_add, map_mul, map_star, hf0, hf1, hf2, hf3, star_add, star_mul, star_star]
+    abel
+  have hcross_dir : ∀ a : B.Alg, s₁ * a * star s₂ ∈ B.Dir := fun a ↦ by
+    rw [hdir]
+    refine ⟨?_, ?_, ?_⟩
+    · have h0 : star s₁ * (s₁ * a * star s₂) * s₁ = 0 := by
+        calc
+          star s₁ * (s₁ * a * star s₂) * s₁ = (star s₁ * s₁) * a * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero]
+      rw [h0]; exact B.Dir.zero_mem
+    · have h0 : star s₂ * (s₁ * a * star s₂) * s₂ = 0 := by
+        calc
+          star s₂ * (s₁ * a * star s₂) * s₂ = (star s₂ * s₁) * a * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul, zero_mul]
+      rw [h0]; exact B.Dir.zero_mem
+    · calc
+        star s₂ * (s₁ * a * star s₂) * s₁ = (star s₂ * s₁) * a * (star s₂ * s₁) := by
+          simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul, zero_mul]
+  have hc_dir : c ∈ B.Dir := by
+    rw [hc_eq]
+    have h01 : v 0 * star (v 1) ∈ B.Dir := by
+      have h0 : v 0 * star (v 1) = s₁ * (s₁ * star s₂) * star s₁ := by
+        simp only [v, ↓reduceIte, one_ne_zero, star_mul, mul_assoc]
+      rw [h0, hdir]
+      refine ⟨?_, ?_, ?_⟩
+      · have he : star s₁ * (s₁ * (s₁ * star s₂) * star s₁) * s₁ = s₁ * star s₂ := by
+          calc
+            star s₁ * (s₁ * (s₁ * star s₂) * star s₁) * s₁
+              = (star s₁ * s₁) * (s₁ * star s₂) * (star s₁ * s₁) := by simp only [mul_assoc]
+            _ = s₁ * star s₂ := by rw [h1, one_mul, mul_one]
+        rw [he]; simpa using hcross_dir 1
+      · have he : star s₂ * (s₁ * (s₁ * star s₂) * star s₁) * s₂ = 0 := by
+          calc
+            star s₂ * (s₁ * (s₁ * star s₂) * star s₁) * s₂
+              = (star s₂ * s₁) * (s₁ * star s₂ * star s₁ * s₂) := by simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul]
+        rw [he]; exact B.Dir.zero_mem
+      · calc
+          star s₂ * (s₁ * (s₁ * star s₂) * star s₁) * s₁
+            = (star s₂ * s₁) * (s₁ * star s₂ * star s₁ * s₁) := by simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+    have h12' : v 1 * star (v 2) ∈ B.Dir := by
+      have he : v 1 * star (v 2) = s₁ * (s₂ * star s₁) * star s₂ := by
+        simp only [v, ↓reduceIte, one_ne_zero, OfNat.ofNat_ne_zero, OfNat.ofNat_ne_one, star_mul,
+          mul_assoc]
+      rw [he]
+      exact hcross_dir (s₂ * star s₁)
+    have h23 : v 2 * star (v 3) ∈ B.Dir := by
+      have he : v 2 * star (v 3) = s₂ * (s₁ * star s₂) * star s₂ := by
+        simp only [v, ↓reduceIte, OfNat.ofNat_ne_zero, OfNat.ofNat_ne_one,
+          show (3 : ℕ) ≠ 0 by omega, show (3 : ℕ) ≠ 1 by omega, show (3 : ℕ) ≠ 2 by omega,
+          star_mul, mul_assoc]
+      rw [he, hdir]
+      refine ⟨?_, ?_, ?_⟩
+      · have h0 : star s₁ * (s₂ * (s₁ * star s₂) * star s₂) * s₁ = 0 := by
+          calc
+            star s₁ * (s₂ * (s₁ * star s₂) * star s₂) * s₁
+              = (star s₁ * s₂) * (s₁ * star s₂ * star s₂ * s₁) := by simp only [mul_assoc]
+            _ = 0 := by rw [h12, zero_mul]
+        rw [h0]; exact B.Dir.zero_mem
+      · have h0 : star s₂ * (s₂ * (s₁ * star s₂) * star s₂) * s₂ = s₁ * star s₂ := by
+          calc
+            star s₂ * (s₂ * (s₁ * star s₂) * star s₂) * s₂
+              = (star s₂ * s₂) * (s₁ * star s₂) * (star s₂ * s₂) := by simp only [mul_assoc]
+            _ = s₁ * star s₂ := by rw [h2, one_mul, mul_one]
+        rw [h0]; simpa using hcross_dir 1
+      · calc
+          star s₂ * (s₂ * (s₁ * star s₂) * star s₂) * s₁
+            = (star s₂ * s₂) * s₁ * (star s₂ * star s₂ * s₁) := by simp only [mul_assoc]
+          _ = (star s₂ * s₂) * s₁ * star s₂ * (star s₂ * s₁) := by simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero]
+    exact B.Dir.add_mem (B.Dir.add_mem h01 h12') h23
+  have hc_nil : c ^ 4 = 0 := nilpotentChain_pow_nilpotent (by norm_num) hv1 hv2
+  have h02 : ∀ r < 2, P 0 * c ^ r * P 2 = 0 := by
+    intro r hr
+    rcases eq_or_ne r 0 with rfl | hr0
+    · simpa only [pow_zero, mul_one] using horth 0 (by norm_num) 2 (by norm_num) (by omega)
+    · have hr1 : r = 1 := by omega
+      subst hr1
+      exact proj_mul_nilpotentChain_pow_mul_proj_eq_zero hv1 hv2 (by norm_num) (by norm_num)
+        (by norm_num) (by omega)
+  have h20 : ∀ r < 2, P 2 * c ^ r * P 0 = 0 := by
+    intro r hr
+    rcases eq_or_ne r 0 with rfl | hr0
+    · simpa only [pow_zero, mul_one] using horth 2 (by norm_num) 0 (by norm_num) (by omega)
+    · have hr1 : r = 1 := by omega
+      subst hr1
+      exact proj_mul_nilpotentChain_pow_mul_proj_eq_zero hv1 hv2 (by norm_num) (by norm_num)
+        (by norm_num) (by omega)
+  refine ⟨flipAut, P, c, hflip_inv, hflip_dir, hc_flip, hP, horth, hsum, hc_dir, hc_nil, ?_, ?_⟩
+  · intro z
+    refine ⟨proj_mul_causalPropagator_eq_zero_of_mutually_uncoupled flipAut (hP 0 (by norm_num))
+        (hP 2 (by norm_num)) hc_flip h02 h20 z,
+      proj_mul_causalPropagator_eq_zero_of_mutually_uncoupled flipAut (hP 2 (by norm_num))
+        (hP 0 (by norm_num)) hc_flip h20 h02 z,
+      fun x y ↦ corner_mul_causalPropagator_eq_zero_of_mutually_uncoupled flipAut
+        (hP 0 (by norm_num)) (hP 2 (by norm_num)) hc_flip h02 h20 z x y⟩
+  · intro z hz h0
+    have hsum_dir : P 0 * dirPropagator c 3 z * P 2 =
+        z ^ 2 • (v 0 * star (v 2)) := by
+      rw [dirPropagator_eq_sum c 3 z, Finset.mul_sum, Finset.sum_mul, Finset.sum_eq_single 2]
+      · have hc2 : c ^ 2 = ∑ i ∈ Finset.range (4 - 2), v i * star (v (i + 2)) :=
+          nilpotentChain_pow hv1 hv2 (by norm_num) (by norm_num)
+        rw [mul_smul_comm, smul_mul_assoc, hc2, Finset.mul_sum, Finset.sum_mul,
+          Finset.sum_eq_single 0]
+        · calc
+            z ^ 2 • (P 0 * (v 0 * star (v (0 + 2))) * P 2)
+              = z ^ 2 • (v 0 * (star (v 0) * v 0) * (star (v 2) * v 2) * star (v 2)) := by
+                  simp only [P, zero_add, mul_assoc]
+            _ = z ^ 2 • (v 0 * star (v 2)) := by
+                  rw [hv1 0 (by norm_num), hv1 2 (by norm_num), mul_one, mul_one]
+        · intro i hi hi0
+          have hi' := Finset.mem_range.mp hi
+          calc
+            P 0 * (v i * star (v (i + 2))) * P 2
+              = v 0 * (star (v 0) * v i) * star (v (i + 2)) * P 2 := by simp only [P, mul_assoc]
+            _ = 0 := by rw [hv2 0 (by norm_num) i (by omega) hi0.symm, mul_zero, zero_mul,
+                zero_mul]
+        · intro hnot
+          exact absurd (Finset.mem_range.mpr (by norm_num)) hnot
+      · intro r hr hr2
+        have hr' := Finset.mem_range.mp hr
+        have hrr : r < 2 := by omega
+        rw [mul_smul_comm, smul_mul_assoc, h02 r hrr, smul_zero]
+      · intro hnot
+        exact absurd (Finset.mem_range.mpr (by norm_num)) hnot
+    rw [hsum_dir] at h0
+    have hv02 : v 0 * star (v 2) = 0 := (smul_eq_zero.mp h0).resolve_left (pow_ne_zero 2 hz)
+    have h1' := congrArg (fun u : B.Alg ↦ star (v 0) * u * v 2) hv02
+    simp only [mul_zero, zero_mul] at h1'
+    have hl : star (v 0) * (v 0 * star (v 2)) * v 2 = 1 := by
+      calc
+        star (v 0) * (v 0 * star (v 2)) * v 2
+          = (star (v 0) * v 0) * (star (v 2) * v 2) := by simp only [mul_assoc]
+        _ = 1 := by rw [hv1 0 (by norm_num), hv1 2 (by norm_num), mul_one]
+    rw [hl] at h1'
+    exact one_ne_zero h1'
 
 end BoundedSystem

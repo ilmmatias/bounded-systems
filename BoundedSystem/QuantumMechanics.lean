@@ -5,8 +5,7 @@ public import Mathlib.Analysis.Calculus.Deriv.Mul
 public import Mathlib.Analysis.Calculus.Deriv.Add
 
 /-!
-This module derives C⋆-algebraic quantum mechanics relative to a normalized state `ω : A →ₚ[ℂ] ℂ`
-and proves density decompositions and measurement disturbance on `BoundedSystem`:
+This module derives C⋆-algebraic quantum mechanics for any `BoundedSystem`:
 
 - Positive-cone kinematics (`isSelfAdjoint_of_nonneg`, `star_mul_nonneg_of_nonneg`,
   `proj_mul_nonneg_of_nonneg`) and GNS orbit map `gnsOrbitMap ω` with dense range.
@@ -727,5 +726,611 @@ theorem exists_measurement_disturbance :
     rw [hX_sq] at h0
     exact one_ne_zero h0
   · rw [hpinch, hsDistSq, sub_zero, hX_sa.star_eq, hX_sq, hω1, Complex.one_re]
+
+/-- Every `BoundedSystem` admits a faithful normalized state `ω` with dense GNS orbit, a
+non-commuting centralizer Hamiltonian `H`, a nontrivial density state `ρ`, and an observable `Z`
+satisfying nontrivial Schrödinger–Heisenberg duality, purity conservation, differential
+Liouville–von Neumann, Heisenberg, and Ehrenfest equations, and explicit Born-probability Rabi
+oscillations. -/
+theorem exists_nontrivial_quantum_dynamics :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (H ρ P Z : B.Alg) (hH : IsSelfAdjoint H),
+      ω 1 = 1 ∧
+      DenseRange (gnsOrbitMap ω) ∧
+      H ∈ stateCentralizer ω ∧
+      IsDensityState ω ρ ∧ ρ ≠ 1 ∧ purity ω ρ = 2 ∧
+      IsProjection P ∧ P ∈ stateCentralizer ω ∧
+      IsSelfAdjoint Z ∧
+      innerDeriv H ρ ≠ 0 ∧ innerDeriv H Z ≠ 0 ∧
+      ∀ t : ℝ,
+        IsDensityState ω (schrodingerEvol H t ρ) ∧
+        purity ω (schrodingerEvol H t ρ) = 2 ∧
+        expectation ω (schrodingerEvol H t ρ) Z = expectation ω ρ (heisenbergEvol H hH t Z) ∧
+        bornProb ω (schrodingerEvol H t ρ) P = bornProb ω ρ (heisenbergEvol H hH t P) ∧
+        bornProb ω (schrodingerEvol H t ρ) P = (1 + Real.cos (2 * t)) / 2 ∧
+        HasDerivAt (fun s : ℝ ↦ schrodingerEvol H s ρ) (-innerDeriv H (schrodingerEvol H t ρ)) t ∧
+        HasDerivAt (fun s : ℝ ↦ heisenbergEvol H hH s Z)
+          (innerDeriv H (heisenbergEvol H hH t Z)) t ∧
+        HasDerivAt (fun s : ℝ ↦ expectation ω ρ (heisenbergEvol H hH s Z))
+          (expectation ω ρ (innerDeriv H (heisenbergEvol H hH t Z))) t := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, _, hZ_cent, hX_sa, hY_sa, hZ_sa, hXsq, hYsq, hZsq,
+      hXY, hZX, hXYanti, hZXanti, _, _, _, _, _, _, hωX, hωY, hωZ⟩
+  let P : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
+  let ρ : B.Alg := (2 : ℂ) • P
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  have hP : IsProjection P :=
+    ⟨by
+      simp only [P, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) + Z) * ((1 : B.Alg) + Z) = (2 : ℂ) • ((1 : B.Alg) + Z) := by
+        simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)
+      rw [star_smul, h2s, star_add, star_one, hZ_sa.star_eq]⟩
+  have hP_cent : P ∈ stateCentralizer ω :=
+    SMulMemClass.smul_mem _ (add_mem (one_mem _) hZ_cent)
+  have hωP : ω P = (2 : ℂ)⁻¹ := by
+    simp only [P, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
+  have hρ_eq : ρ = 1 + Z := by
+    simp only [ρ, P, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
+  have hρ_ds : IsDensityState ω ρ := isDensityState_scaled_proj hP hP_cent (by norm_num) hωP
+  have hρ_ne1 : ρ ≠ 1 := by
+    intro h1
+    have hZ0 : Z = 0 := by
+      rw [hρ_eq] at h1
+      exact add_eq_left.mp h1
+    have h0 : Z * Z = 0 := by rw [hZ0, zero_mul]
+    rw [hZsq] at h0
+    exact one_ne_zero h0
+  have hρ_pur : purity ω ρ = 2 := by
+    unfold purity
+    rw [hρ_ds.isSelfAdjoint.star_eq, hρ_eq]
+    have hsq : (1 + Z) * (1 + Z) = (2 : ℂ) • (1 + Z) := by
+      simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+    rw [hsq, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
+    norm_num
+  have hXZ : X * Z = Complex.I • Y := by
+    have h := congrArg star hZX
+    rw [star_mul, hZ_sa.star_eq, hX_sa.star_eq, star_smul, hY_sa.star_eq, star_neg,
+      Complex.star_def, Complex.conj_I, neg_neg] at h
+    exact h
+  have hcomm_XZ : X * Z - Z * X = ((2 : ℂ) * Complex.I) • Y := by
+    rw [hXZ, hZX, neg_smul, sub_neg_eq_add, ← add_smul]
+    congr 1
+    ring
+  have hY_ne : Y ≠ 0 := by
+    intro h0
+    have h1 : Y * Y = 0 := by rw [h0, zero_mul]
+    rw [hYsq] at h1
+    exact one_ne_zero h1
+  have hd_Z : innerDeriv X Z ≠ 0 := by
+    intro h0
+    rw [innerDeriv_apply, hcomm_XZ, smul_smul] at h0
+    have hc : Complex.I * ((2 : ℂ) * Complex.I) = -2 := by
+      calc
+        Complex.I * ((2 : ℂ) * Complex.I) = 2 * (Complex.I * Complex.I) := by ring
+        _ = 2 * (-1) := by rw [Complex.I_mul_I]
+        _ = -2 := by ring
+    rw [hc] at h0
+    exact hY_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
+  have hd_ρ : innerDeriv X ρ ≠ 0 := by
+    have heq : innerDeriv X ρ = innerDeriv X Z := by
+      rw [hρ_eq, map_add, innerDeriv_one, zero_add]
+    rwa [heq]
+  have hZY : Z * Y = Complex.I • X := by
+    calc
+      Z * Y = (Complex.I • (X * Y)) * Y := by
+        rw [hXY, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
+      _ = Complex.I • (X * (Y * Y)) := by rw [smul_mul_assoc, mul_assoc]
+      _ = Complex.I • X := by rw [hYsq, mul_one]
+  have hωZY : ω (Z * Y) = 0 := by rw [hZY, map_smul, hωX, smul_zero]
+  have hX_anti_Z : X * Z + Z * X = 0 := by rw [add_comm]; exact hZXanti
+  have hborn_rabi : ∀ t : ℝ,
+      bornProb ω (schrodingerEvol X t ρ) P = (1 + Real.cos (2 * t)) / 2 := by
+    intro t
+    rw [bornProb_schrodingerEvol_eq_heisenbergEvol hX_cent hX_sa t ρ P]
+    unfold bornProb
+    have hHP : heisenbergEvol X hX_sa t P =
+        ((2 : ℂ)⁻¹) • ((1 : B.Alg) + heisenbergEvol X hX_sa t Z) := by
+      simp only [P, map_smul, map_add, map_one]
+    have hHZ : heisenbergEvol X hX_sa t Z =
+        ((Real.cos (2 * t) : ℝ) : ℂ) • Z - ((Real.sin (2 * t) : ℝ) : ℂ) • Y := by
+      rw [heisenbergEvol_of_anticommute hX_sa hXsq hX_anti_Z t, hXZ, smul_smul]
+      have hc : Complex.I * ((Real.sin (2 * t) : ℝ) : ℂ) * Complex.I =
+          -((Real.sin (2 * t) : ℝ) : ℂ) := by
+        calc
+          Complex.I * ((Real.sin (2 * t) : ℝ) : ℂ) * Complex.I
+            = (Complex.I * Complex.I) * ((Real.sin (2 * t) : ℝ) : ℂ) := by ring
+          _ = -((Real.sin (2 * t) : ℝ) : ℂ) := by rw [Complex.I_mul_I, neg_one_mul]
+      rw [hc, neg_smul, sub_eq_add_neg]
+    have hω_eval : ω (ρ * ((1 : B.Alg) + heisenbergEvol X hX_sa t Z)) =
+        (1 : ℂ) + ((Real.cos (2 * t) : ℝ) : ℂ) := by
+      rw [hρ_eq, hHZ]
+      simp only [add_mul, mul_add, mul_sub, one_mul, mul_one, mul_smul_comm,
+        map_add, map_sub, map_smul, smul_eq_mul, hω1, hωZ, hωY, hZsq, hωZY]
+      ring
+    rw [hHP, mul_smul_comm, map_smul, hω_eval, smul_eq_mul]
+    have hcast : (2 : ℂ)⁻¹ * ((1 : ℂ) + ((Real.cos (2 * t) : ℝ) : ℂ)) =
+        (((1 + Real.cos (2 * t)) / 2 : ℝ) : ℂ) := by
+      push_cast
+      ring
+    rw [hcast, Complex.ofReal_re]
+  refine ⟨ω, X, ρ, P, Z, hX_sa, hω1, gnsOrbitMap_denseRange ω, hX_cent, hρ_ds, hρ_ne1, hρ_pur,
+    hP, hP_cent, hZ_sa, hd_ρ, hd_Z, fun t ↦ ?_⟩
+  exact ⟨isDensityState_schrodingerEvol hX_cent hX_sa hρ_ds t,
+    (purity_schrodingerEvol hX_cent hX_sa t ρ).trans hρ_pur,
+    expectation_schrodingerEvol_eq_heisenbergEvol hX_cent hX_sa t ρ Z,
+    bornProb_schrodingerEvol_eq_heisenbergEvol hX_cent hX_sa t ρ P,
+    hborn_rabi t,
+    hasDerivAt_schrodingerEvol X ρ t,
+    hasDerivAt_heisenbergEvol hX_sa Z t,
+    hasDerivAt_expectation_heisenbergEvol ω hX_sa ρ Z t⟩
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, commuting nontrivial centralizer
+projections `P, R`, and a non-commuting observable `X` exhibiting nontrivial Born probabilities,
+repeatable Lüders state collapse, sequential Bayes rule `bornProb ω 1 (P * R) = 1 / 4`, two-outcome
+ensemble equivalence to `binaryPinch P 1`, and measurement disturbance `binaryPinch P X ≠ X`. -/
+theorem exists_luders_collapse_and_bayes_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P R X : B.Alg),
+      ω 1 = 1 ∧ IsProjection P ∧ IsProjection R ∧ Commute P R ∧
+      P ∈ stateCentralizer ω ∧ R ∈ stateCentralizer ω ∧
+      IsSelfAdjoint X ∧
+      bornProb ω 1 P = 1 / 2 ∧
+      bornProb ω 1 R = 1 / 2 ∧
+      bornProb ω 1 (P * R) = 1 / 4 ∧
+      IsDensityState ω (ludersUpdate ω P 1) ∧
+      bornProb ω (ludersUpdate ω P 1) P = 1 ∧
+      bornProb ω (ludersUpdate ω P 1) (1 - P) = 0 ∧
+      ludersUpdate ω P (ludersUpdate ω P 1) = ludersUpdate ω P 1 ∧
+      bornProb ω (ludersUpdate ω P 1) R = 1 / 2 ∧
+      bornProb ω 1 (P * R) = bornProb ω 1 P * bornProb ω (ludersUpdate ω P 1) R ∧
+      (bornProb ω 1 P : ℂ) • ludersUpdate ω P 1 +
+        (bornProb ω 1 (1 - P) : ℂ) • ludersUpdate ω (1 - P) 1 = binaryPinch P 1 ∧
+      binaryPinch P P = P ∧
+      binaryPinch P X ≠ X := by
+  rcases B.exists_k_fold_hierarchy 2 (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, _, _⟩
+  let v : ℕ → B.Alg := V 2
+  have hv1 : ∀ i < 4, star (v i) * v i = 1 := fun i hi ↦ hV1 2 i (by omega)
+  have hv2 : ∀ i < 4, ∀ j < 4, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 2 i (by omega) j (by omega) hne
+  let q : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  have hq : ∀ i < 4, IsProjection (q i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have hq_orth : ∀ i < 4, ∀ j < 4, i ≠ j → q i * q j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hv2 i hi j hj hne, mul_zero, zero_mul]
+  have hq_cent : ∀ i < 4, q i ∈ stateCentralizer ω := fun i hi ↦
+    (hunit 2 i (by omega) i (by omega)).1
+  have hq_wt : ∀ i < 4, ω (q i) = (4 : ℂ)⁻¹ := fun i hi ↦ by
+    have h := (hunit 2 i (by omega) i (by omega)).2
+    rw [ite_eq_left rfl] at h
+    dsimp only [q, v]
+    rw [h]
+    norm_num
+  let P : B.Alg := q 0 + q 1
+  let R : B.Alg := q 1 + q 2
+  let e12 : B.Alg := v 1 * star (v 2)
+  let X : B.Alg := symGenOf e12
+  have hP : IsProjection P :=
+    ⟨by
+      simp only [P, add_mul, mul_add, (hq 0 (by norm_num)).1, (hq 1 (by norm_num)).1,
+        hq_orth 0 (by norm_num) 1 (by norm_num) (by omega),
+        hq_orth 1 (by norm_num) 0 (by norm_num) (by omega), add_zero, zero_add],
+     by
+      change star (q 0 + q 1) = q 0 + q 1
+      rw [star_add, (hq 0 (by norm_num)).2.star_eq, (hq 1 (by norm_num)).2.star_eq]⟩
+  have hR : IsProjection R :=
+    ⟨by
+      simp only [R, add_mul, mul_add, (hq 1 (by norm_num)).1, (hq 2 (by norm_num)).1,
+        hq_orth 1 (by norm_num) 2 (by norm_num) (by omega),
+        hq_orth 2 (by norm_num) 1 (by norm_num) (by omega), add_zero, zero_add],
+     by
+      change star (q 1 + q 2) = q 1 + q 2
+      rw [star_add, (hq 1 (by norm_num)).2.star_eq, (hq 2 (by norm_num)).2.star_eq]⟩
+  have hPR : P * R = q 1 := by
+    simp only [P, R, add_mul, mul_add,
+      hq_orth 0 (by norm_num) 1 (by norm_num) (by omega),
+      hq_orth 0 (by norm_num) 2 (by norm_num) (by omega),
+      hq_orth 1 (by norm_num) 2 (by norm_num) (by omega),
+      (hq 1 (by norm_num)).1, add_zero, zero_add]
+  have hRP : R * P = q 1 := by
+    simp only [P, R, add_mul, mul_add,
+      hq_orth 1 (by norm_num) 0 (by norm_num) (by omega),
+      hq_orth 2 (by norm_num) 0 (by norm_num) (by omega),
+      hq_orth 2 (by norm_num) 1 (by norm_num) (by omega),
+      (hq 1 (by norm_num)).1, add_zero, zero_add]
+  have hcomm : Commute P R := hPR.trans hRP.symm
+  have hP_cent : P ∈ stateCentralizer ω :=
+    add_mem (hq_cent 0 (by norm_num)) (hq_cent 1 (by norm_num))
+  have hR_cent : R ∈ stateCentralizer ω :=
+    add_mem (hq_cent 1 (by norm_num)) (hq_cent 2 (by norm_num))
+  have hX_sa : IsSelfAdjoint X := isSelfAdjoint_symGenOf e12
+  have hbP : bornProb ω 1 P = 1 / 2 := by
+    unfold bornProb
+    rw [one_mul, map_add, hq_wt 0 (by norm_num), hq_wt 1 (by norm_num)]
+    norm_num
+  have hbR : bornProb ω 1 R = 1 / 2 := by
+    unfold bornProb
+    rw [one_mul, map_add, hq_wt 1 (by norm_num), hq_wt 2 (by norm_num)]
+    norm_num
+  have hbPR : bornProb ω 1 (P * R) = 1 / 4 := by
+    unfold bornProb
+    rw [one_mul, hPR, hq_wt 1 (by norm_num)]
+    norm_num
+  have hbPc : bornProb ω 1 (1 - P) = 1 / 2 := by
+    rw [bornProb_complement (isDensityState_one hω1), hbP]
+    norm_num
+  have hds1 : IsDensityState ω 1 := isDensityState_one hω1
+  have hposP : 0 < bornProb ω 1 P := by rw [hbP]; norm_num
+  have hposPc : 0 < bornProb ω 1 (1 - P) := by rw [hbPc]; norm_num
+  have hbayes : bornProb ω 1 (P * R) = bornProb ω 1 P * bornProb ω (ludersUpdate ω P 1) R :=
+    bornProb_mul_of_commute hds1.1 hds1.2.1 hP_cent hP hR hcomm hposP
+  have hcond : bornProb ω (ludersUpdate ω P 1) R = 1 / 2 := by
+    have h := hbayes
+    rw [hbPR, hbP] at h
+    linarith
+  have hpinch_ne : binaryPinch P X ≠ X := by
+    intro heq
+    have hcommPX : Commute P X := (binaryPinch_eq_self_iff_commute hP).mp heq
+    have hP_e12 : P * e12 = e12 := by
+      have h01 : q 0 * e12 = 0 := by
+        calc
+          q 0 * (v 1 * star (v 2)) = v 0 * (star (v 0) * v 1) * star (v 2) := by
+            simp only [q, mul_assoc]
+          _ = 0 := by rw [hv2 0 (by norm_num) 1 (by norm_num) (by omega), mul_zero, zero_mul]
+      have h11 : q 1 * e12 = e12 := by
+        calc
+          q 1 * (v 1 * star (v 2)) = v 1 * (star (v 1) * v 1) * star (v 2) := by
+            simp only [q, mul_assoc]
+          _ = e12 := by rw [hv1 1 (by norm_num), mul_one]
+      rw [show P = q 0 + q 1 from rfl, add_mul, h01, h11, zero_add]
+    have he12_P : e12 * P = 0 := by
+      have h10 : e12 * q 0 = 0 := by
+        calc
+          v 1 * star (v 2) * (v 0 * star (v 0)) = v 1 * (star (v 2) * v 0) * star (v 0) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [hv2 2 (by norm_num) 0 (by norm_num) (by omega), mul_zero, zero_mul]
+      have h11 : e12 * q 1 = 0 := by
+        calc
+          v 1 * star (v 2) * (v 1 * star (v 1)) = v 1 * (star (v 2) * v 1) * star (v 1) := by
+            simp only [mul_assoc]
+          _ = 0 := by rw [hv2 2 (by norm_num) 1 (by norm_num) (by omega), mul_zero, zero_mul]
+      rw [show P = q 0 + q 1 from rfl, mul_add, h10, h11, add_zero]
+    have hP_es : P * star e12 = 0 := by
+      have h := congrArg star he12_P
+      simpa [star_mul, hP.2.star_eq] using h
+    have hes_P : star e12 * P = star e12 := by
+      have h := congrArg star hP_e12
+      simpa [star_mul, hP.2.star_eq] using h
+    have hmul : P * X - X * P = e12 - star e12 := by
+      change P * (e12 + star e12) - (e12 + star e12) * P = e12 - star e12
+      rw [mul_add P e12 (star e12), add_mul e12 (star e12) P, hP_e12, hP_es, he12_P, hes_P,
+        add_zero, zero_add]
+    rw [hcommPX.eq, sub_self] at hmul
+    have heq_e : e12 = star e12 := sub_eq_zero.mp hmul.symm
+    have hproj := congrArg (fun u : B.Alg ↦ star (v 1) * u * v 2) heq_e
+    have hL : star (v 1) * star e12 * v 2 = 0 := by
+      calc
+        star (v 1) * star e12 * v 2 = (star (v 1) * v 2) * (star (v 1) * v 2) := by
+          simp only [e12, star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [hv2 1 (by norm_num) 2 (by norm_num) (by omega), zero_mul]
+    have hR' : star (v 1) * e12 * v 2 = 1 := by
+      calc
+        star (v 1) * e12 * v 2 = (star (v 1) * v 1) * (star (v 2) * v 2) := by
+          simp only [e12, mul_assoc]
+        _ = 1 := by rw [hv1 1 (by norm_num), hv1 2 (by norm_num), mul_one]
+    rw [hR', hL] at hproj
+    exact one_ne_zero hproj
+  exact ⟨ω, P, R, X, hω1, hP, hR, hcomm, hP_cent, hR_cent, hX_sa, hbP, hbR, hbPR,
+    isDensityState_ludersUpdate hds1.1 hds1.2.1 hP_cent hP hposP,
+    bornProb_ludersUpdate_self hds1.1 hds1.2.1 hP_cent hP hposP,
+    bornProb_ludersUpdate_complement hP,
+    ludersUpdate_idem hds1.1 hds1.2.1 hP_cent hP hposP,
+    hcond, hbayes,
+    sum_ludersUpdate_eq_binaryPinch hds1.1 hds1.2.1 hP hposP hposPc,
+    (binaryPinch_eq_self_iff_commute hP).mpr (Commute.refl P),
+    hpinch_ne⟩
+
+/-- For every `n ≥ 2`, `B` admits a normalized state `ω`, an orthogonal centralizer projection
+partition `P` of size `n`, and a pure-like density state `ρ` (`purity ω ρ = n`) whose Born
+probabilities are uniform (`1 / n`) across `P` and whose purity strictly drops to `1` under
+`projPinch P n` while preserving `IsDensityState ω`. -/
+theorem exists_density_pinch_decoherence (n : ℕ) (hn : 2 ≤ n) :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P : ℕ → B.Alg) (ρ : B.Alg),
+      ω 1 = 1 ∧
+      (∀ i < n, IsProjection (P i)) ∧
+      (∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range n, P i = 1 ∧
+      (∀ i < n, P i ∈ stateCentralizer ω) ∧
+      IsDensityState ω ρ ∧
+      IsDensityState ω (projPinch P n ρ) ∧
+      (∀ i < n, bornProb ω ρ (P i) = (n : ℝ)⁻¹) ∧
+      ∑ i ∈ Finset.range n, bornProb ω ρ (P i) = 1 ∧
+      purity ω (projPinch P n ρ) = 1 ∧
+      purity ω ρ = (n : ℝ) ∧
+      purity ω (projPinch P n ρ) < purity ω ρ := by
+  rcases B.exists_k_fold_hierarchy n (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, _, _⟩
+  let v : ℕ → B.Alg := V 1
+  have hv1 : ∀ i < n, star (v i) * v i = 1 := fun i hi ↦ hV1 1 i (by simpa using hi)
+  have hv2 : ∀ i < n, ∀ j < n, i ≠ j → star (v i) * v j = 0 :=
+    fun i hi j hj hne ↦ hV2 1 i (by simpa using hi) j (by simpa using hj) hne
+  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
+  have hP : ∀ i < n, IsProjection (P i) := fun i hi ↦
+    ⟨by
+      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
+      calc
+        (v i * star (v i)) * (v i * star (v i))
+          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
+        _ = v i * star (v i) := by rw [hv1 i hi, mul_one],
+     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
+  have horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
+    change (v i * star (v i)) * (v j * star (v j)) = 0
+    calc
+      (v i * star (v i)) * (v j * star (v j))
+        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
+      _ = 0 := by rw [hv2 i hi j hj hne, mul_zero, zero_mul]
+  have hsum : ∑ i ∈ Finset.range n, P i = 1 := by
+    have h := hVsum 1
+    simpa [P, v] using h
+  have hcent : ∀ i < n, P i ∈ stateCentralizer ω := fun i hi ↦
+    (hunit 1 i (by simpa using hi) i (by simpa using hi)).1
+  have hn_pos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr (by omega)
+  have hn_ne : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+  let ρ : B.Alg := ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n, v i * star (v j)
+  let q : B.Alg := ((n : ℂ)⁻¹) • ρ
+  have hρ_sq : ρ * ρ = (n : ℂ) • ρ := by
+    have hrow : ∀ i < n,
+        (∑ j ∈ Finset.range n, v i * star (v j)) * ρ =
+          (n : ℂ) • (∑ l ∈ Finset.range n, v i * star (v l)) := by
+      intro i hi
+      calc
+        (∑ j ∈ Finset.range n, v i * star (v j)) * ρ
+          = ∑ j ∈ Finset.range n, (v i * star (v j)) * ρ := Finset.sum_mul _ _ _
+        _ = ∑ j ∈ Finset.range n, ∑ k ∈ Finset.range n, ∑ l ∈ Finset.range n,
+              (v i * star (v j)) * (v k * star (v l)) := by
+            refine Finset.sum_congr rfl fun j _ ↦ ?_
+            dsimp only [ρ]
+            rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun k _ ↦ Finset.mul_sum _ _ _
+        _ = ∑ j ∈ Finset.range n, ∑ l ∈ Finset.range n, v i * star (v l) := by
+            refine Finset.sum_congr rfl fun j hj ↦ ?_
+            have hj' := Finset.mem_range.mp hj
+            rw [Finset.sum_eq_single j]
+            · refine Finset.sum_congr rfl fun l _ ↦ ?_
+              calc
+                (v i * star (v j)) * (v j * star (v l))
+                  = v i * (star (v j) * v j) * star (v l) := by simp only [mul_assoc]
+                _ = v i * star (v l) := by rw [hv1 j hj', mul_one]
+            · intro k hk hkj
+              have hk' := Finset.mem_range.mp hk
+              refine Finset.sum_eq_zero fun l _ ↦ ?_
+              calc
+                (v i * star (v j)) * (v k * star (v l))
+                  = v i * (star (v j) * v k) * star (v l) := by simp only [mul_assoc]
+                _ = 0 := by rw [hv2 j hj' k hk' hkj.symm, mul_zero, zero_mul]
+            · intro hnot
+              exact absurd hj hnot
+        _ = (n : ℂ) • (∑ l ∈ Finset.range n, v i * star (v l)) := by
+            rw [Finset.sum_const, Finset.card_range, Nat.cast_smul_eq_nsmul]
+    calc
+      ρ * ρ = ∑ i ∈ Finset.range n, (∑ j ∈ Finset.range n, v i * star (v j)) * ρ := by
+        dsimp only [ρ]; exact Finset.sum_mul _ _ _
+      _ = ∑ i ∈ Finset.range n, (n : ℂ) • (∑ l ∈ Finset.range n, v i * star (v l)) :=
+          Finset.sum_congr rfl fun i hi ↦ hrow i (Finset.mem_range.mp hi)
+      _ = (n : ℂ) • ρ := by rw [← Finset.smul_sum]
+  have hq : IsProjection q := by
+    refine ⟨?_, ?_⟩
+    · simp only [q, smul_mul_smul_comm, hρ_sq, smul_smul, mul_assoc, inv_mul_cancel₀ hn_ne, mul_one]
+    · have hstar_ρ : star ρ = ρ := by
+        dsimp only [ρ]
+        rw [star_sum, Finset.sum_comm]
+        refine Finset.sum_congr rfl fun j _ ↦ ?_
+        rw [star_sum]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [star_mul, star_star]
+      have hinv_s : star (n : ℂ)⁻¹ = (n : ℂ)⁻¹ := by
+        rw [Complex.star_def, map_inv₀, Complex.conj_natCast]
+      change star (((n : ℂ)⁻¹) • ρ) = ((n : ℂ)⁻¹) • ρ
+      rw [star_smul, hinv_s, hstar_ρ]
+  have hq_cent : q ∈ stateCentralizer ω := by
+    refine SMulMemClass.smul_mem _ (sum_mem fun i hi ↦ sum_mem fun j hj ↦ ?_)
+    exact (hunit 1 i (by have := Finset.mem_range.mp hi; simpa using this)
+      j (by have := Finset.mem_range.mp hj; simpa using this)).1
+  have hω_ρ : ω ρ = 1 := by
+    dsimp only [ρ]
+    rw [map_sum]
+    have hrow : ∀ i ∈ Finset.range n,
+        ω (∑ j ∈ Finset.range n, v i * star (v j)) = (n : ℂ)⁻¹ := by
+      intro i hi
+      have hi' := Finset.mem_range.mp hi
+      rw [map_sum, Finset.sum_eq_single i]
+      · have hu := (hunit 1 i (by simpa using hi') i (by simpa using hi')).2
+        simpa using hu
+      · intro j hj hij
+        have hj' := Finset.mem_range.mp hj
+        have hu := (hunit 1 i (by simpa using hi') j (by simpa using hj')).2
+        rwa [ite_eq_right hij.symm] at hu
+      · intro hnot; exact absurd hi hnot
+    rw [Finset.sum_congr rfl hrow, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+      mul_inv_cancel₀ hn_ne]
+  have hω_q : ω q = (n : ℂ)⁻¹ := by
+    dsimp only [q]
+    rw [map_smul, hω_ρ, smul_eq_mul, mul_one]
+  have hρ_eq_nq : ρ = (n : ℂ) • q := by
+    simp only [q, smul_smul, mul_inv_cancel₀ hn_ne, one_smul]
+  have hρ_ds : IsDensityState ω ρ := by
+    rw [hρ_eq_nq]
+    exact isDensityState_scaled_proj hq hq_cent hn_pos hω_q
+  have hpinch_ρ : projPinch P n ρ = 1 := by
+    unfold projPinch
+    have hterm : ∀ k ∈ Finset.range n, P k * ρ * P k = P k := by
+      intro k hk
+      have hk' := Finset.mem_range.mp hk
+      have hPk_row : P k * ρ = ∑ l ∈ Finset.range n, v k * star (v l) := by
+        dsimp only [ρ]
+        rw [Finset.mul_sum, Finset.sum_eq_single k]
+        · rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun l _ ↦ ?_
+          calc
+            P k * (v k * star (v l)) = v k * (star (v k) * v k) * star (v l) := by
+              simp only [P, mul_assoc]
+            _ = v k * star (v l) := by rw [hv1 k hk', mul_one]
+        · intro i hi hki
+          have hi' := Finset.mem_range.mp hi
+          rw [Finset.mul_sum]
+          refine Finset.sum_eq_zero fun l _ ↦ ?_
+          calc
+            P k * (v i * star (v l)) = v k * (star (v k) * v i) * star (v l) := by
+              simp only [P, mul_assoc]
+            _ = 0 := by rw [hv2 k hk' i hi' hki.symm, mul_zero, zero_mul]
+        · intro hnot; exact absurd hk hnot
+      rw [hPk_row, Finset.sum_mul, Finset.sum_eq_single k]
+      · calc
+          v k * star (v k) * P k = v k * (star (v k) * v k) * star (v k) := by
+            simp only [P, mul_assoc]
+          _ = P k := by rw [hv1 k hk', mul_one]
+      · intro l hl hlk
+        have hl' := Finset.mem_range.mp hl
+        calc
+          v k * star (v l) * P k = v k * (star (v l) * v k) * star (v k) := by
+            simp only [P, mul_assoc]
+          _ = 0 := by rw [hv2 l hl' k hk' hlk, mul_zero, zero_mul]
+      · intro hnot; exact absurd hk hnot
+    rw [Finset.sum_congr rfl hterm, hsum]
+  have hborn_i : ∀ i < n, bornProb ω ρ (P i) = (n : ℝ)⁻¹ := by
+    intro i hi
+    unfold bornProb
+    have hmul : ρ * P i = ∑ r ∈ Finset.range n, v r * star (v i) := by
+      dsimp only [ρ]
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl fun r _ ↦ ?_
+      rw [Finset.sum_mul, Finset.sum_eq_single i]
+      · calc
+          v r * star (v i) * P i = v r * (star (v i) * v i) * star (v i) := by
+            simp only [P, mul_assoc]
+          _ = v r * star (v i) := by rw [hv1 i hi, mul_one]
+      · intro j hj hji
+        have hj' := Finset.mem_range.mp hj
+        calc
+          v r * star (v j) * P i = v r * (star (v j) * v i) * star (v i) := by
+            simp only [P, mul_assoc]
+          _ = 0 := by rw [hv2 j hj' i hi hji, mul_zero, zero_mul]
+      · intro hnot; exact absurd (Finset.mem_range.mpr hi) hnot
+    rw [hmul, map_sum, Finset.sum_eq_single i]
+    · have hu := (hunit 1 i (by simpa using hi) i (by simpa using hi)).2
+      rw [ite_eq_left rfl, pow_one] at hu
+      dsimp only [v]
+      rw [hu]
+      have hcast : (n : ℂ)⁻¹ = (((n : ℝ)⁻¹ : ℝ) : ℂ) := by push_cast; rfl
+      rw [hcast, Complex.ofReal_re]
+    · intro r hr hri
+      have hr' := Finset.mem_range.mp hr
+      have hu := (hunit 1 r (by simpa using hr') i (by simpa using hi)).2
+      rwa [ite_eq_right hri] at hu
+    · intro hnot; exact absurd (Finset.mem_range.mpr hi) hnot
+  have hpur_ρ : purity ω ρ = (n : ℝ) := by
+    unfold purity
+    rw [hρ_ds.isSelfAdjoint.star_eq, hρ_sq, map_smul, hω_ρ, smul_eq_mul, mul_one]
+    norm_cast
+  have hpur_pinch : purity ω (projPinch P n ρ) = 1 := by
+    rw [hpinch_ρ, purity, star_one, mul_one, hω1, Complex.one_re]
+  refine ⟨ω, P, ρ, hω1, hP, horth, hsum, hcent, hρ_ds,
+    isDensityState_projPinch hP hsum hcent hρ_ds, hborn_i,
+    sum_bornProb_proj_partition hsum hρ_ds, hpur_pinch, hpur_ρ, ?_⟩
+  rw [hpur_pinch, hpur_ρ]
+  exact_mod_cast (show 1 < n by omega)
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, a nontrivial density state `ρ ≠ 1`
+(`purity ω ρ = 2`), and non-commuting self-adjoint observables `X, Y` saturating the
+Robertson–Heisenberg density uncertainty relation with nonzero commutator expectation. -/
+theorem exists_density_uncertainty_saturation :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (ρ X Y : B.Alg)
+      (hρ_cent : ρ ∈ stateCentralizer ω) (hρ_nn : 0 ≤ ρ),
+      ω 1 = 1 ∧ IsDensityState ω ρ ∧ ρ ≠ 1 ∧ purity ω ρ = 2 ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+      ‖expectation ω ρ (X * Y - Y * X)‖ ^ 2 =
+        4 * stateVariance (densityPosMap ω ρ hρ_cent hρ_nn) X *
+          stateVariance (densityPosMap ω ρ hρ_cent hρ_nn) Y ∧
+      expectation ω ρ (X * Y - Y * X) ≠ 0 := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, _, _, hZ_cent, hX_sa, hY_sa, hZ_sa, hXsq, hYsq, hZsq,
+      hXY, hZX, _, _, _, _, _, _, _, _, hωX, hωY, hωZ⟩
+  let P₁ : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
+  let ρ : B.Alg := (2 : ℂ) • P₁
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  have hP₁ : IsProjection P₁ :=
+    ⟨by
+      simp only [P₁, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) + Z) * ((1 : B.Alg) + Z) = (2 : ℂ) • ((1 : B.Alg) + Z) := by
+        simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)
+      rw [star_smul, h2s, star_add, star_one, hZ_sa.star_eq]⟩
+  have hP₁_cent : P₁ ∈ stateCentralizer ω :=
+    SMulMemClass.smul_mem _ (add_mem (one_mem _) hZ_cent)
+  have hωP₁ : ω P₁ = (2 : ℂ)⁻¹ := by
+    simp only [P₁, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
+  have hρ_ds : IsDensityState ω ρ := isDensityState_scaled_proj hP₁ hP₁_cent (by norm_num) hωP₁
+  have hρ_eq : ρ = 1 + Z := by
+    simp only [ρ, P₁, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
+  have hρ_ne1 : ρ ≠ 1 := by
+    intro h1
+    have hZ0 : Z = 0 := by rw [hρ_eq] at h1; exact add_eq_left.mp h1
+    have h0 : Z * Z = 0 := by rw [hZ0, zero_mul]
+    rw [hZsq] at h0
+    exact one_ne_zero h0
+  have hρ_pur : purity ω ρ = 2 := by
+    unfold purity
+    rw [hρ_ds.isSelfAdjoint.star_eq, hρ_eq]
+    have hsq : (1 + Z) * (1 + Z) = (2 : ℂ) • (1 + Z) := by
+      simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+    rw [hsq, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
+    norm_num
+  have hZY : Z * Y = Complex.I • X := by
+    calc
+      Z * Y = (Complex.I • (X * Y)) * Y := by
+        rw [hXY, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
+      _ = Complex.I • (X * (Y * Y)) := by rw [smul_mul_assoc, mul_assoc]
+      _ = Complex.I • X := by rw [hYsq, mul_one]
+  have hexpX : densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1 X = 0 := by
+    change ω (ρ * X) = 0
+    rw [hρ_eq, add_mul, one_mul, map_add, hωX, hZX, map_smul, hωY, smul_zero, add_zero]
+  have hexpY : densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1 Y = 0 := by
+    change ω (ρ * Y) = 0
+    rw [hρ_eq, add_mul, one_mul, map_add, hωY, hZY, map_smul, hωX, smul_zero, add_zero]
+  have hcomm_XY : X * Y - Y * X = ((-2 : ℂ) * Complex.I) • Z :=
+    pauli_comm_of_mul hX_sa hY_sa hZ_sa hXY
+  have hexp_comm : expectation ω ρ (X * Y - Y * X) = (-2 : ℂ) * Complex.I := by
+    unfold expectation
+    rw [hcomm_XY, mul_smul_comm, map_smul, hρ_eq, add_mul, one_mul, hZsq, map_add, hωZ, hω1,
+      zero_add, smul_eq_mul, mul_one]
+  have hsat : ‖expectation ω ρ (X * Y - Y * X)‖ ^ 2 =
+      4 * stateVariance (densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1) X *
+        stateVariance (densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1) Y := by
+    change ‖densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1 (X * Y - Y * X)‖ ^ 2 = _
+    refine robertson_heisenberg_uncertainty_eq_of_anticommute
+      (densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1) (expectation_one hρ_ds) hX_sa hY_sa hexpX hexpY
+      (r := (1 : ℝ)) (by rw [sq, hXsq]; simp) (by rw [sq, hYsq]; simp)
+      (pauli_anticommute_of_mul hX_sa hY_sa hZ_sa hXY) ?_
+    change ‖ω (ρ * (X * Y))‖ = 1 ^ 2
+    rw [hXY, mul_smul_comm, map_smul, hρ_eq, add_mul, one_mul, hZsq, map_add, hωZ, hω1, zero_add,
+      smul_eq_mul, mul_one, norm_neg, Complex.norm_I, one_pow]
+  refine ⟨ω, ρ, X, Y, hρ_ds.1, hρ_ds.2.1, hω1, hρ_ds, hρ_ne1, hρ_pur, hX_sa, hY_sa, hsat, ?_⟩
+  rw [hexp_comm]
+  exact mul_ne_zero (by norm_num) Complex.I_ne_zero
 
 end BoundedSystem

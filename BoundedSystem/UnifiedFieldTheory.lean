@@ -4,7 +4,7 @@ public import BoundedSystem.YangMills
 
 /-!
 This module combines `QuantumMechanics`, `QuantumFieldTheory`, `GeneralRelativity`, and `YangMills`
-into coupled cross-domain equations and global consistency constraints:
+into coupled cross-domain equations and global consistency constraints for any `BoundedSystem`:
 
 - Coupled matter–gauge action
   `unifiedAction ω g ρ X Y = ymAction ω X Y + g * (expectation ω ρ Y).re` is invariant under
@@ -1260,5 +1260,412 @@ theorem exists_unified_nontriviality :
       (lipNorm_pauli_eq_two hX hY hZ hYsq hZX)
   · have h := spectralAction_mexicanHat_eq_min_of_sq h1 1 1 hX hXsq'
     simpa using h
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, centralizer gauge fields `X, Y`, a neutral
+self-adjoint source `J ≠ 0` solving `ymCurrent X Y + J = 0`, and a nontrivial density state `ρ`,
+witnessing sourced Yang–Mills stationarity, closed-universe Gauss neutrality, the no-monopole
+obstruction, the on-shell Ward identity, unitary and coupled Schrödinger–Heisenberg conservation of
+`unifiedAction ω` and `spectralDist ω`, and a nonzero field-strength uncertainty lower bound. -/
+theorem exists_coupled_matter_gauge_dynamics :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y J ρ : B.Alg) (hX_sa : IsSelfAdjoint X)
+      (hρ_cent : ρ ∈ stateCentralizer ω) (hρ_nn : 0 ≤ ρ),
+      ω 1 = 1 ∧
+      X ∈ stateCentralizer ω ∧ Y ∈ stateCentralizer ω ∧ IsSelfAdjoint Y ∧
+      IsSelfAdjoint J ∧ J ≠ 0 ∧ ω J = 0 ∧
+      ymCurrent X Y + (1 : ℂ) • J = 0 ∧
+      expectation ω J (fieldStrength X Y) = 0 ∧
+      (∀ δa : B.Alg, star δa = δa →
+        HasDerivAt (fun t : ℝ ↦ unifiedAction ω 1 J X (Y + (t : ℂ) • δa)) 0 0) ∧
+      IsDensityState ω ρ ∧ ρ ≠ 1 ∧
+      (∀ Y' : B.Alg, ymCurrent X Y' + (1 : ℂ) • ρ ≠ 0) ∧
+      ‖expectation ω ρ (fieldStrength X Y)‖ ^ 2 = 4 ∧
+      4 ≤ 4 * stateVariance (densityPosMap ω ρ hρ_cent hρ_nn) X *
+        stateVariance (densityPosMap ω ρ hρ_cent hρ_nn) Y ∧
+      innerDeriv X ρ ≠ 0 ∧
+      ∀ t : ℝ,
+        unifiedAction ω 1 (schrodingerEvol X (-t) ρ)
+          (heisenbergEvol X hX_sa t X) (heisenbergEvol X hX_sa t Y) =
+          unifiedAction ω 1 ρ X Y ∧
+        HasDerivAt
+          (fun s : ℝ ↦ unifiedAction ω 1 (schrodingerEvol X (-s) ρ)
+            (heisenbergEvol X hX_sa s X) (heisenbergEvol X hX_sa s Y)) 0 t ∧
+        spectralDist ω (heisenbergEvol X hX_sa t X)
+          (schrodingerEvol X (-t) ρ) (schrodingerEvol X (-t) 1) =
+          spectralDist ω X ρ 1 := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, hY_cent, hZ_cent, hX_sa, hY_sa, hZ_sa,
+      hXsq, hYsq, hZsq, hXY, hZX, hXYanti, _, _, _, _, _, _, _, hωX, hωY, hωZ⟩
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  let P : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
+  let ρ : B.Alg := (2 : ℂ) • P
+  have hP : IsProjection P :=
+    ⟨by
+      simp only [P, smul_mul_smul_comm]
+      have h : ((1 : B.Alg) + Z) * ((1 : B.Alg) + Z) = (2 : ℂ) • ((1 : B.Alg) + Z) := by
+        simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
+      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
+     by
+      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)
+      rw [star_smul, h2s, star_add, star_one, hZ_sa.star_eq]⟩
+  have hP_cent : P ∈ stateCentralizer ω :=
+    SMulMemClass.smul_mem _ (add_mem (one_mem _) hZ_cent)
+  have hωP : ω P = (2 : ℂ)⁻¹ := by
+    simp only [P, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
+  have hρ_eq : ρ = 1 + Z := by
+    simp only [ρ, P, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
+  have hρ_ds : IsDensityState ω ρ := isDensityState_scaled_proj hP hP_cent (by norm_num) hωP
+  have hρ_ne1 : ρ ≠ 1 := by
+    intro h1
+    rw [hρ_eq] at h1
+    have hZ0 : Z = 0 := add_eq_left.mp h1
+    have h0 : Z * Z = 0 := by rw [hZ0, zero_mul]
+    rw [hZsq] at h0
+    exact one_ne_zero h0
+  have hXsq' : X ^ 2 = ((1 ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by
+    rw [sq, hXsq]
+    simp
+  have hJ_cur : ymCurrent X Y = (4 : ℂ) • Y := by
+    simpa using higgs_broken_mode_ymCurrent 1 hXsq' hXYanti
+  let J : B.Alg := (-4 : ℂ) • Y
+  have hJ_sa : IsSelfAdjoint J := by
+    change star ((-4 : ℂ) • Y) = (-4 : ℂ) • Y
+    rw [star_smul, hY_sa.star_eq, star_neg]
+    have h4 : star (4 : ℂ) = (4 : ℂ) := by
+      rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
+    rw [h4]
+  have hY_ne : Y ≠ 0 := by
+    intro h0
+    have h1 : Y * Y = 0 := by rw [h0, zero_mul]
+    rw [hYsq] at h1
+    exact one_ne_zero h1
+  have hJ_ne : J ≠ 0 := by
+    intro h0
+    exact hY_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
+  have hsol : ymCurrent X Y + ((1 : ℝ) : ℂ) • J = 0 := by
+    rw [hJ_cur, Complex.ofReal_one, one_smul]
+    dsimp only [J]
+    rw [← add_smul]
+    norm_num
+  have hωJ : ω J = 0 := gauss_law_closed_universe (by norm_num : (1 : ℝ) ≠ 0) hX_cent hsol
+  have hward : expectation ω J (fieldStrength X Y) = 0 :=
+    expectation_fieldStrength_eq_zero_of_sourced_ym (by norm_num : (1 : ℝ) ≠ 0) hX_cent hY_cent hsol
+  have hstat : ∀ δa : B.Alg, star δa = δa →
+      HasDerivAt (fun t : ℝ ↦ unifiedAction ω 1 J X (Y + (t : ℂ) • δa)) 0 0 := by
+    have hpur0 : purity ω (ymCurrent X Y + ((1 : ℝ) : ℂ) • J) = 0 := by
+      rw [hsol]
+      simp [purity]
+    exact (purity_sourced_ym_eq_zero_iff_stationary 1 hX_cent hJ_sa hX_sa hY_sa).mp hpur0
+  have hnomon : ∀ Y' : B.Alg, ymCurrent X Y' + (1 : ℂ) • ρ ≠ 0 := fun Y' ↦ by
+    simpa using no_monopole_density_source (by norm_num : (1 : ℝ) ≠ 0) hX_cent hρ_ds Y'
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := fieldStrength_pauli hX_sa hY_sa hZ_sa hXY
+  have hexpF : expectation ω ρ (fieldStrength X Y) = 2 := by
+    change ω (ρ * fieldStrength X Y) = 2
+    rw [hρ_eq, hF, mul_smul_comm, add_mul, one_mul, hZsq, map_smul, map_add, hωZ, hω1, zero_add,
+      smul_eq_mul, mul_one]
+  have hnormF : ‖expectation ω ρ (fieldStrength X Y)‖ ^ 2 = 4 := by
+    rw [hexpF, Complex.norm_ofNat]
+    norm_num
+  have hunc : 4 ≤ 4 * stateVariance (densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1) X *
+      stateVariance (densityPosMap ω ρ hρ_ds.1 hρ_ds.2.1) Y := by
+    have h := uncertainty_lower_bound_by_fieldStrength hρ_ds.1 hρ_ds.2.1 hX_sa hY_sa
+    rwa [hnormF] at h
+  have hXZ : X * Z = Complex.I • Y := by
+    have h := congrArg star hZX
+    rw [star_mul, hZ_sa.star_eq, hX_sa.star_eq, star_smul, hY_sa.star_eq, star_neg,
+      Complex.star_def, Complex.conj_I, neg_neg] at h
+    exact h
+  have hcomm_XZ : X * Z - Z * X = ((2 : ℂ) * Complex.I) • Y := by
+    rw [hXZ, hZX, neg_smul, sub_neg_eq_add, ← add_smul]
+    congr 1
+    ring
+  have hd_ρ : innerDeriv X ρ ≠ 0 := by
+    have heq : innerDeriv X ρ = innerDeriv X Z := by
+      rw [hρ_eq, map_add, innerDeriv_one, zero_add]
+    rw [heq]
+    intro h0
+    rw [innerDeriv_apply, hcomm_XZ, smul_smul] at h0
+    have hc : Complex.I * ((2 : ℂ) * Complex.I) = -2 := by
+      calc
+        Complex.I * ((2 : ℂ) * Complex.I) = 2 * (Complex.I * Complex.I) := by ring
+        _ = -2 := by rw [Complex.I_mul_I]; ring
+    rw [hc] at h0
+    exact hY_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
+  refine ⟨ω, X, Y, J, ρ, hX_sa, hρ_ds.1, hρ_ds.2.1, hω1, hX_cent, hY_cent, hY_sa, hJ_sa, hJ_ne,
+    hωJ, ?_, hward, hstat, hρ_ds, hρ_ne1, hnomon, hnormF, hunc, hd_ρ, fun t ↦ ⟨?_, ?_, ?_⟩⟩
+  · simpa using hsol
+  · exact unifiedAction_heisenberg_schrodinger hX_cent hX_sa t 1 ρ X Y
+  · exact hasDerivAt_unifiedAction_coupledEvol hX_cent hX_sa 1 ρ X Y t
+  · exact spectralDist_coupledEvol hX_cent hX_sa t X ρ 1
+
+/-- For every `n ≥ 2`, `B` admits an orthogonal local net `P` of size `n` carrying non-abelian local
+gauge fields `H i, X i ∈ localizedSubalgebra (P i)` inside every region `i < n` whose
+`fieldStrength`, `ymCurrent`, and local `gaugeTransform` remain localized in `P i` while all
+cross-region `fieldStrength`, `ymCurrent`, and `ymAction` vanish identically for `i ≠ j`. -/
+theorem exists_spacelike_gauge_decoupling (n : ℕ) (hn : 2 ≤ n) :
+    ∃ (P : ℕ → B.Alg) (hP : ∀ i < n, IsProjection (P i)) (H X : ℕ → B.Alg),
+      (∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) ∧
+      ∑ i ∈ Finset.range n, P i = 1 ∧
+      (∀ i (hi : i < n),
+        H i ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        X i ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        fieldStrength (H i) (X i) ≠ 0 ∧
+        fieldStrength (H i) (X i) ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        ymCurrent (H i) (X i) ∈ localizedSubalgebra (P i) (hP i hi) ∧
+        ∀ t : ℝ, gaugeTransform (H i) (unitaryEvol (H i) t) (X i) ∈
+          localizedSubalgebra (P i) (hP i hi)) ∧
+      (∀ i < n, ∀ j < n, i ≠ j →
+        fieldStrength (H i) (X j) = 0 ∧
+        ymCurrent (H i) (X j) = 0 ∧
+        ∀ ω : B.Alg →ₚ[ℂ] ℂ, ymAction ω (H i) (X j) = 0) := by
+  rcases B.exists_local_net_dynamics n hn with
+    ⟨P, hP, H, X, _, horth, hsum, hloc, hevol, _⟩
+  refine ⟨P, hP, H, X, horth, hsum, fun i hi ↦ ?_, fun i hi j hj hij ↦ ?_⟩
+  · rcases hloc i hi with ⟨hHi, hXi, _, hnc⟩
+    refine ⟨hHi, hXi, ?_,
+      fieldStrength_mem_localizedSubalgebra (hP i hi) hHi hXi,
+      ymCurrent_mem_localizedSubalgebra (hP i hi) hHi hXi,
+      fun t ↦ gaugeTransform_mem_localizedSubalgebra (hP i hi) hHi (hevol i hi t).1 hXi⟩
+    intro h0
+    exact hnc ((fieldStrength_eq_zero_iff (H i) (X i)).mp h0).eq
+  · exact ⟨fieldStrength_eq_zero_of_orthogonal_proj (hP i hi) (hP j hj) (horth i hi j hj hij)
+        (hloc i hi).1 (hloc j hj).2.1,
+      ymCurrent_eq_zero_of_orthogonal_proj (hP i hi) (hP j hj) (horth i hi j hj hij)
+        (hloc i hi).1 (hloc j hj).2.1,
+      fun ω ↦ ymAction_eq_zero_of_orthogonal_proj ω (hP i hi) (hP j hj) (horth i hi j hj hij)
+        (hloc i hi).1 (hloc j hj).2.1⟩
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, a `Ψ`-odd centralizer Higgs vacuum `D`
+(`D ^ 2 = 1`) minimizing the Mexican-hat spectral action at `-1`, an anticommuting massless
+Goldstone mode `δG` with purely quartic fluctuation `-1 + t ^ 4`, a commuting radial Higgs mode `δH`
+with quadratic mass `4`, and a `Ψ`-odd zero-mean matter source `ρ_src` solving the coupled
+spectral–matter equation with virial elimination `spectralMatterAction ω 1 1 1 ρ_src D = -4`. -/
+theorem exists_spectral_action_higgs_and_goldstone_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (Ψ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (D δG δH ρ_src : B.Alg),
+      ω 1 = 1 ∧
+      (∀ x : B.Alg, ω (Ψ x) = ω x) ∧
+      D ∈ stateCentralizer ω ∧ IsSelfAdjoint D ∧ Ψ D = -D ∧ D ^ 2 = (1 : B.Alg) ∧
+      IsSelfAdjoint δG ∧ δG ≠ 0 ∧ D * δG + δG * D = 0 ∧
+      IsSelfAdjoint δH ∧ δH ≠ 0 ∧ Commute D δH ∧
+      spectralAction ω (-2) 1 D = -1 ∧
+      (∀ t : ℝ, spectralAction ω (-2) 1 (D + (t : ℂ) • δG) = -1 + t ^ 4) ∧
+      purity ω (D * δH + δH * D) = 4 ∧
+      IsSelfAdjoint ρ_src ∧ ρ_src ≠ 0 ∧ Ψ ρ_src = -ρ_src ∧ ω ρ_src = 0 ∧
+      (2 * 1 : ℂ) • D + (4 * 1 : ℂ) • D ^ 3 + (1 : ℂ) • ρ_src = 0 ∧
+      2 * 1 * purity ω D + 4 * 1 * purity ω (D ^ 2) + 1 * (expectation ω ρ_src D).re = 0 ∧
+      spectralMatterAction ω 1 1 1 ρ_src D = -4 ∧
+      (∀ δD : B.Alg, star δD = δD →
+        HasDerivAt (fun t : ℝ ↦ spectralMatterAction ω 1 1 1 ρ_src (D + (t : ℂ) • δD)) 0 0) := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, flipAut, _, X, _, Z, hω1, hωflip, _, _, _, hZ_cent, hX_sa, _, hZ_sa,
+      hXsq, _, hZsq, _, _, _, hZXanti, _, _, hflipZ, _, _, _, _, _, hωZ⟩
+  have hZsq_pow : Z ^ 2 = (1 : B.Alg) := by rw [sq, hZsq]
+  have hZvac : Z ^ 2 = ((1 ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by simp [hZsq_pow]
+  have hX_ne : X ≠ 0 := by
+    intro h0
+    have h1 : X * X = 0 := by rw [h0, zero_mul]
+    rw [hXsq] at h1
+    exact one_ne_zero h1
+  have hZ_ne : Z ≠ 0 := by
+    intro h0
+    have h1 : Z * Z = 0 := by rw [h0, zero_mul]
+    rw [hZsq] at h1
+    exact one_ne_zero h1
+  have hmin : spectralAction ω (-2) 1 Z = -1 := by
+    simpa using spectralAction_mexicanHat_eq_min_of_sq hω1 1 1 hZ_sa hZvac
+  have hpur_X2 : purity ω (X ^ 2) = 1 := by
+    unfold purity
+    rw [sq, hXsq, star_one, mul_one, hω1, Complex.one_re]
+  have hpur_Z : purity ω Z = 1 := by
+    unfold purity
+    rw [hZ_sa.star_eq, hZsq, hω1, Complex.one_re]
+  have hpur_Z2 : purity ω (Z ^ 2) = 1 := by
+    unfold purity
+    rw [hZsq_pow, star_one, mul_one, hω1, Complex.one_re]
+  have hgold : ∀ t : ℝ, spectralAction ω (-2) 1 (Z + (t : ℂ) • X) = -1 + t ^ 4 := fun t ↦ by
+    have h := goldstone_mode_quartic_only hω1 1 1 hZ_sa hX_sa hZvac hZXanti t
+    rw [hpur_X2] at h
+    simpa using h
+  have hhiggs_mass : purity ω (Z * Z + Z * Z) = 4 := by
+    have h := higgs_commuting_mode_mass ω 1 hZ_sa hZvac (Commute.refl Z)
+    rw [hpur_Z] at h
+    simpa using h
+  let ρ_src : B.Alg := (-6 : ℂ) • Z
+  have hρ_sa : IsSelfAdjoint ρ_src := by
+    change star ((-6 : ℂ) • Z) = (-6 : ℂ) • Z
+    rw [star_smul, hZ_sa.star_eq, star_neg]
+    have h6 : star (6 : ℂ) = (6 : ℂ) := by
+      rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
+    rw [h6]
+  have hρ_ne : ρ_src ≠ 0 := by
+    intro h0
+    exact hZ_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
+  have hZ3 : Z ^ 3 = Z := by
+    rw [pow_succ, hZsq_pow, one_mul]
+  have hsol : (2 * (1 : ℝ) : ℂ) • Z + (4 * (1 : ℝ) : ℂ) • Z ^ 3 + ((1 : ℝ) : ℂ) • ρ_src = 0 := by
+    rw [hZ3]
+    dsimp only [ρ_src]
+    rw [smul_smul, ← add_smul, ← add_smul]
+    have hc : (2 * (1 : ℝ) : ℂ) + (4 * (1 : ℝ) : ℂ) + ((1 : ℝ) : ℂ) * (-6 : ℂ) = 0 := by norm_num
+    rw [hc, zero_smul]
+  have hpar := aut_odd_source_posMap_eq_zero_of_spectralMatter hωflip (by norm_num : (1 : ℝ) ≠ 0)
+    hflipZ hsol
+  have hvir := virial_spectralMatterAction ω 1 1 1 hZ_sa hsol
+  have honshell : spectralMatterAction ω 1 1 1 ρ_src Z = -4 := by
+    rw [onShell_spectralMatterAction_eq ω 1 1 1 hZ_sa hsol, hpur_Z, hpur_Z2]
+    norm_num
+  have hstat : ∀ δD : B.Alg, star δD = δD →
+      HasDerivAt (fun t : ℝ ↦ spectralMatterAction ω 1 1 1 ρ_src (Z + (t : ℂ) • δD)) 0 0 := by
+    have hpur0 : purity ω ((2 * (1 : ℝ) : ℂ) • Z + (4 * (1 : ℝ) : ℂ) • Z ^ 3 +
+        ((1 : ℝ) : ℂ) • ρ_src) = 0 := by
+      rw [hsol]
+      simp [purity]
+    exact (purity_spectralMatter_grad_eq_zero_iff_stationary 1 1 1 hZ_cent hρ_sa hZ_sa).mp hpur0
+  refine ⟨ω, flipAut, Z, X, Z, ρ_src, hω1, hωflip, hZ_cent, hZ_sa, hflipZ, hZsq_pow,
+    hX_sa, hX_ne, hZXanti, hZ_sa, hZ_ne, Commute.refl Z, hmin, hgold, hhiggs_mass,
+    hρ_sa, hρ_ne, hpar.1, hpar.2, ?_, hvir, honshell, hstat⟩
+  simpa using hsol
+
+/-- Every `BoundedSystem` admits a normalized state `ω`, a centralizer Higgs vacuum `Φ`
+(`Φ ^ 2 = 1`) with chiral projections `P₁ = higgsPosProj 1 Φ` and `P₂ = higgsNegProj 1 Φ`, and
+non-commuting gauge fields `X, Y` witnessing unbroken/broken splitting via `binaryPinch`, Proca
+mass generation `ymAction ω Φ (X + Φ) = 2`, a stationary BPS vacuum `(P₁, P₂, Φ)` achieving
+`ymHiggsAction ω 1 1 P₁ P₂ Φ = -1`, and a strictly excited broken configuration with
+`ymHiggsAction ω 1 1 X Y Φ = 5` invariant under centralizer unitary conjugation. -/
+theorem exists_ym_higgs_bps_and_proca_mass_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Φ U : B.Alg),
+      ω 1 = 1 ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint Φ ∧ Φ ∈ stateCentralizer ω ∧
+      Φ ^ 2 = (1 : B.Alg) ∧
+      U ∈ stateCentralizer ω ∧ star U * U = 1 ∧ U ≠ 1 ∧
+      IsProjection (higgsPosProj 1 Φ) ∧
+      higgsPosProj 1 Φ + higgsNegProj 1 Φ = 1 ∧
+      higgsPosProj 1 Φ * higgsNegProj 1 Φ = 0 ∧
+      higgsEvenPart 1 Φ (X + Φ) = binaryPinch (higgsPosProj 1 Φ) (X + Φ) ∧
+      higgsEvenPart 1 Φ (X + Φ) = Φ ∧
+      higgsOddPart 1 Φ (X + Φ) = X ∧
+      ymAction ω Φ (X + Φ) = 2 ∧
+      ymHiggsAction ω 1 1 (higgsPosProj 1 Φ) (higgsNegProj 1 Φ) Φ = -1 ∧
+      (∀ δa : B.Alg, star δa = δa →
+        HasDerivAt (fun t : ℝ ↦
+          ymHiggsAction ω 1 1 (higgsPosProj 1 Φ) (higgsNegProj 1 Φ + (t : ℂ) • δa) Φ) 0 0) ∧
+      ymHiggsAction ω 1 1 X Y Φ = 5 ∧
+      ymHiggsAction ω 1 1 (U * X * star U) (U * Y * star U) (U * Φ * star U) =
+        ymHiggsAction ω 1 1 X Y Φ := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, _, hY_cent, hZ_cent, hX_sa, hY_sa, hZ_sa,
+      hXsq, hYsq, hZsq, hXY, hZX, _, hZXanti, _, _, _, _, _, _, _, hωY, _⟩
+  have hZsq_pow : Z ^ 2 = (1 : B.Alg) := by rw [sq, hZsq]
+  have hZvac : Z ^ 2 = ((1 ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by simp [hZsq_pow]
+  have hU1 : star Y * Y = 1 := by rw [hY_sa.star_eq, hYsq]
+  have hU_ne : Y ≠ 1 := by
+    intro h1
+    have h := congrArg ω h1
+    rw [hωY, hω1] at h
+    exact zero_ne_one h
+  have hP₁ : IsProjection (higgsPosProj 1 Z) :=
+    isProjection_higgsPosProj (by norm_num) hZ_sa hZvac
+  have hP₁_cent : higgsPosProj 1 Z ∈ stateCentralizer ω := by
+    unfold higgsPosProj
+    exact SMulMemClass.smul_mem _ (add_mem (one_mem _) (SMulMemClass.smul_mem _ hZ_cent))
+  have hP₂_sa : IsSelfAdjoint (higgsNegProj 1 Z) := by
+    change star ((2⁻¹ : ℂ) • (1 - (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)) =
+      (2⁻¹ : ℂ) • (1 - (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)
+    have h2s : star (2⁻¹ : ℂ) = (2⁻¹ : ℂ) := by
+      rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+    rw [star_smul, h2s, star_sub, star_one, star_smul, hZ_sa.star_eq, Complex.star_def,
+      Complex.conj_ofReal]
+  have hP₁_P₂ : higgsPosProj 1 Z * higgsNegProj 1 Z = 0 :=
+    higgsPosProj_mul_negProj (by norm_num) hZvac
+  have hP₂_P₁ : higgsNegProj 1 Z * higgsPosProj 1 Z = 0 := by
+    have h := congrArg star hP₁_P₂
+    simpa [star_mul, hP₁.2.star_eq, hP₂_sa.star_eq] using h
+  have hcomm_P : Commute (higgsPosProj 1 Z) (higgsNegProj 1 Z) := by
+    change higgsPosProj 1 Z * higgsNegProj 1 Z = higgsNegProj 1 Z * higgsPosProj 1 Z
+    rw [hP₁_P₂, hP₂_P₁]
+  have hcomm_ZP₁ : Commute Z (higgsPosProj 1 Z) := by
+    change Z * ((2⁻¹ : ℂ) • (1 + (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)) =
+      ((2⁻¹ : ℂ) • (1 + (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)) * Z
+    simp only [mul_smul_comm, smul_mul_assoc, mul_add, add_mul, mul_one, one_mul]
+  have hcomm_ZP₂ : Commute Z (higgsNegProj 1 Z) := by
+    change Z * ((2⁻¹ : ℂ) • (1 - (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)) =
+      ((2⁻¹ : ℂ) • (1 - (((1 : ℝ)⁻¹ : ℝ) : ℂ) • Z)) * Z
+    simp only [mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul, mul_one, one_mul]
+  have hZXZ : Z * X * Z = -X := by
+    have hXZ : X * Z = -(Z * X) := by
+      calc
+        X * Z = (Z * X + X * Z) - Z * X := by abel
+        _ = -(Z * X) := by rw [hZXanti, zero_sub]
+    calc
+      Z * X * Z = Z * (X * Z) := by rw [mul_assoc]
+      _ = Z * (-(Z * X)) := by rw [hXZ]
+      _ = -((Z * Z) * X) := by rw [mul_neg, mul_assoc]
+      _ = -X := by rw [hZsq, one_mul]
+  have hZZZ : Z * Z * Z = Z := by rw [hZsq, one_mul]
+  have heven : higgsEvenPart 1 Z (X + Z) = Z := by
+    simp only [higgsEvenPart, one_pow, inv_one, Complex.ofReal_one, one_smul, mul_add, add_mul,
+      hZXZ, hZZZ]
+    have hsum : X + Z + (-X + Z) = (2 : ℂ) • Z := by rw [two_smul]; abel
+    rw [hsum, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have hodd : higgsOddPart 1 Z (X + Z) = X := by
+    simp only [higgsOddPart, one_pow, inv_one, Complex.ofReal_one, one_smul, mul_add, add_mul,
+      hZXZ, hZZZ]
+    have hsub : X + Z - (-X + Z) = (2 : ℂ) • X := by rw [two_smul]; abel
+    rw [hsub, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have hpur_X : purity ω X = 1 := by
+    unfold purity
+    rw [hX_sa.star_eq, hXsq, hω1, Complex.one_re]
+  have hproca : ymAction ω Z (X + Z) = 2 := by
+    rw [ymAction_eq_broken_mass ω (by norm_num : (1 : ℝ) ≠ 0) hZ_sa hZvac (X + Z), hodd, hpur_X]
+    norm_num
+  have hbps : ymHiggsAction ω 1 1 (higgsPosProj 1 Z) (higgsNegProj 1 Z) Z = -1 := by
+    simpa using ymHiggsAction_eq_min_of_flat_unbroken hω1 1 1 hZ_sa hcomm_P hcomm_ZP₁ hcomm_ZP₂
+      hZvac
+  have hbps_stat : ∀ δa : B.Alg, star δa = δa →
+      HasDerivAt (fun t : ℝ ↦
+        ymHiggsAction ω 1 1 (higgsPosProj 1 Z) (higgsNegProj 1 Z + (t : ℂ) • δa) Z) 0 0 := by
+    have hJ1 : ymCurrent (higgsPosProj 1 Z) (higgsNegProj 1 Z) = 0 := by
+      simp [ymCurrent, (fieldStrength_eq_zero_iff _ _).mpr hcomm_P]
+    have hJ2 : ymCurrent Z (higgsNegProj 1 Z) = 0 := by
+      simp [ymCurrent, (fieldStrength_eq_zero_iff _ _).mpr hcomm_ZP₂]
+    have hpur0 : purity ω (ymCurrent (higgsPosProj 1 Z) (higgsNegProj 1 Z) +
+        ymCurrent Z (higgsNegProj 1 Z)) = 0 := by
+      rw [hJ1, hJ2, add_zero]
+      simp [purity]
+    exact (purity_ymHiggs_grad_eq_zero_iff_stationary 1 1 hP₁_cent hZ_cent hP₁.2 hP₂_sa hZ_sa).mp
+      hpur0
+  have hact_XY : ymAction ω X Y = 2 :=
+    ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hZ_sa hZsq
+      (fieldStrength_pauli hX_sa hY_sa hZ_sa hXY)
+  have hact_ZX : ymAction ω Z X = 2 :=
+    ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hY_sa hYsq
+      (fieldStrength_pauli hZ_sa hX_sa hY_sa hZX)
+  have hZY : Z * Y = Complex.I • X := by
+    calc
+      Z * Y = (Complex.I • (X * Y)) * Y := by
+        rw [hXY, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
+      _ = Complex.I • (X * (Y * Y)) := by rw [smul_mul_assoc, mul_assoc]
+      _ = Complex.I • X := by rw [hYsq, mul_one]
+  have hYZ : Y * Z = (-Complex.I) • X := by
+    have h := congrArg star hZY
+    rw [star_mul, hY_sa.star_eq, hZ_sa.star_eq, star_smul, hX_sa.star_eq, Complex.star_def,
+      Complex.conj_I] at h
+    exact h
+  have hact_ZY : ymAction ω Z Y = 2 := by
+    rw [ymAction_symm]
+    exact ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hX_sa hXsq
+      (fieldStrength_pauli hY_sa hZ_sa hX_sa hYZ)
+  have hspec_Z : spectralAction ω (-2) 1 Z = -1 := by
+    simpa using spectralAction_mexicanHat_eq_min_of_sq hω1 1 1 hZ_sa hZvac
+  have hexc : ymHiggsAction ω 1 1 X Y Z = 5 := by
+    rw [ymHiggsAction, hact_XY, hact_ZX, hact_ZY]
+    have hsp : spectralAction ω (-2 * 1 * 1 ^ 2) 1 Z = -1 := by simpa using hspec_Z
+    rw [hsp]
+    norm_num
+  exact ⟨ω, X, Y, Z, Y, hω1, hX_sa, hY_sa, hZ_sa, hZ_cent, hZsq_pow, hY_cent, hU1, hU_ne,
+    hP₁, higgsPosProj_add_negProj 1 Z, hP₁_P₂,
+    higgsEvenPart_eq_binaryPinch 1 Z (X + Z), heven, hodd, hproca, hbps, hbps_stat, hexc,
+    ymHiggsAction_unitary_conj hY_cent hU1 1 1 X Y Z⟩
 
 end BoundedSystem
