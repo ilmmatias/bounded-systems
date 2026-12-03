@@ -27,96 +27,23 @@ open scoped ComplexOrder
 
 universe u
 
-section BinaryShannonEntropy
-
-/-- Binary Shannon entropy `H(p) = -p log p - (1 - p) log (1 - p)` with `0 log 0 = 0`. -/
-noncomputable def binaryShannonEntropy (p : ℝ) : ℝ :=
-  -(p * Real.log p) - (1 - p) * Real.log (1 - p)
-
-@[simp]
-theorem binaryShannonEntropy_zero : binaryShannonEntropy 0 = 0 := by
-  simp [binaryShannonEntropy]
-
-@[simp]
-theorem binaryShannonEntropy_one : binaryShannonEntropy 1 = 0 := by
-  simp [binaryShannonEntropy]
-
-theorem binaryShannonEntropy_symm (p : ℝ) :
-    binaryShannonEntropy (1 - p) = binaryShannonEntropy p := by
-  unfold binaryShannonEntropy
-  have h : 1 - (1 - p) = p := by ring
-  rw [h]
-  ring
-
-theorem binaryShannonEntropy_half : binaryShannonEntropy (1 / 2 : ℝ) = Real.log 2 := by
-  unfold binaryShannonEntropy
-  have h1 : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
-  rw [h1, one_div, Real.log_inv]
-  ring
-
-theorem binaryShannonEntropy_nonneg {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
-    0 ≤ binaryShannonEntropy p := by
-  unfold binaryShannonEntropy
-  have h1 : p * Real.log p ≤ 0 := by
-    by_cases h0 : p = 0
-    · simp [h0]
-    · exact mul_nonpos_of_nonneg_of_nonpos hp0 (Real.log_nonpos hp0 hp1)
-  have h2 : (1 - p) * Real.log (1 - p) ≤ 0 := by
-    have hq0 : 0 ≤ 1 - p := by linarith
-    have hq1 : 1 - p ≤ 1 := by linarith
-    exact mul_nonpos_of_nonneg_of_nonpos hq0 (Real.log_nonpos hq0 hq1)
-  linarith
-
-theorem binaryShannonEntropy_le_log_two {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
-    binaryShannonEntropy p ≤ Real.log 2 := by
-  by_cases h0 : p = 0
-  · rw [h0, binaryShannonEntropy_zero]
-    exact Real.log_nonneg (by norm_num)
-  by_cases h1 : p = 1
-  · rw [h1, binaryShannonEntropy_one]
-    exact Real.log_nonneg (by norm_num)
-  have hp_pos : 0 < p := lt_of_le_of_ne hp0 (Ne.symm h0)
-  have hq_pos : 0 < 1 - p := lt_of_le_of_ne (by linarith) (by intro h; exact h1 (by linarith))
-  have hlog1 : Real.log (1 / (2 * p)) ≤ 1 / (2 * p) - 1 :=
-    Real.log_le_sub_one_of_pos (by positivity)
-  have hlog2 : Real.log (1 / (2 * (1 - p))) ≤ 1 / (2 * (1 - p)) - 1 :=
-    Real.log_le_sub_one_of_pos (by positivity)
-  have hm1 : p * Real.log (1 / (2 * p)) ≤ p * (1 / (2 * p) - 1) :=
-    mul_le_mul_of_nonneg_left hlog1 hp0
-  have hm2 : (1 - p) * Real.log (1 / (2 * (1 - p))) ≤ (1 - p) * (1 / (2 * (1 - p)) - 1) :=
-    mul_le_mul_of_nonneg_left hlog2 (by linarith)
-  have hr1 : p * (1 / (2 * p) - 1) = 1 / 2 - p := by field_simp
-  have hr2 : (1 - p) * (1 / (2 * (1 - p)) - 1) = 1 / 2 - (1 - p) := by field_simp
-  have hl1 : Real.log (1 / (2 * p)) = -Real.log 2 - Real.log p := by
-    rw [one_div, Real.log_inv, Real.log_mul (by norm_num) (ne_of_gt hp_pos)]
-    ring
-  have hl2 : Real.log (1 / (2 * (1 - p))) = -Real.log 2 - Real.log (1 - p) := by
-    rw [one_div, Real.log_inv, Real.log_mul (by norm_num) (ne_of_gt hq_pos)]
-    ring
-  rw [hl1, hr1] at hm1
-  rw [hl2, hr2] at hm2
-  unfold binaryShannonEntropy
-  linarith
-
-end BinaryShannonEntropy
-
 section GeneralEntropy
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- Hilbert–Schmidt purity `(ω (star ρ * ρ)).re` relative to any positive functional `ω`. -/
-noncomputable def purity (ω : A →ₚ[ℂ] ℂ) (ρ : A) : ℝ :=
+noncomputable def purity (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : ℝ :=
   (ω (star ρ * ρ)).re
 
 /-- Squared Hilbert–Schmidt distance `(ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re` relative to `ω`. -/
-noncomputable def hsDistSq (ω : A →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : A) : ℝ :=
+noncomputable def hsDistSq (ω : B.Alg →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : B.Alg) : ℝ :=
   (ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re
 
-theorem purity_nonneg (ω : A →ₚ[ℂ] ℂ) (ρ : A) : 0 ≤ purity ω ρ := by
+theorem purity_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : 0 ≤ purity ω ρ := by
   have h := posMap_nonneg ω (star_mul_self_nonneg ρ)
   exact (Complex.le_def.mp h).1
 
-theorem purity_le_norm_sq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : A) :
+theorem purity_le_norm_sq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : B.Alg) :
     purity ω ρ ≤ ‖ρ‖ ^ 2 := by
   unfold purity
   calc
@@ -124,12 +51,11 @@ theorem purity_le_norm_sq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : A) :
     _ ≤ ‖star ρ * ρ‖ := norm_posMap_le_of_state h1 _
     _ = ‖ρ‖ ^ 2 := by rw [CStarRing.norm_star_mul_self, sq]
 
-theorem hsDistSq_nonneg (ω : A →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : A) : 0 ≤ hsDistSq ω ρ₁ ρ₂ := by
+theorem hsDistSq_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : B.Alg) : 0 ≤ hsDistSq ω ρ₁ ρ₂ := by
   have h := posMap_nonneg ω (star_mul_self_nonneg (ρ₁ - ρ₂))
   exact (Complex.le_def.mp h).1
 
-omit [StarOrderedRing A] in
-theorem purity_sub_one_eq_hsDistSq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : A}
+theorem purity_sub_one_eq_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
     (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
     purity ω ρ - 1 = hsDistSq ω ρ 1 := by
   unfold purity hsDistSq
@@ -142,64 +68,107 @@ theorem purity_sub_one_eq_hsDistSq {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ 
   simp
   ring
 
-theorem one_le_purity {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : A}
+theorem one_le_purity {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
     (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
     1 ≤ purity ω ρ := by
   have h := purity_sub_one_eq_hsDistSq h1 hsa hωρ
   linarith [hsDistSq_nonneg ω ρ 1]
 
-theorem purity_heisenbergEvol_of_mem_stateCentralizer {ω : A →ₚ[ℂ] ℂ} {H : A}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ : A) :
+theorem purity_heisenbergEvol_of_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ : B.Alg) :
     purity ω (heisenbergEvol H hH t ρ) = purity ω ρ := by
   unfold purity
   rw [← map_star, ← map_mul, posMap_heisenbergEvol_of_mem_stateCentralizer hH_cent]
 
-omit [StarOrderedRing A] in
-theorem purity_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
-    (hinv : ∀ x : A, ω (Φ x) = ω x) (ρ : A) :
+theorem purity_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ : B.Alg) :
     purity ω (Φ ρ) = purity ω ρ := by
   unfold purity
   rw [← map_star, ← map_mul, hinv]
 
 /-- Binary projection entropy `H(Re (ω P))` relative to any positive functional `ω`. -/
-noncomputable def projectionEntropy (ω : A →ₚ[ℂ] ℂ) (P : A) : ℝ :=
-  binaryShannonEntropy (ω P).re
+noncomputable def projectionEntropy (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) : ℝ :=
+  -((ω P).re * Real.log (ω P).re) - (1 - (ω P).re) * Real.log (1 - (ω P).re)
 
-omit [StarOrderedRing A] in
-theorem projectionEntropy_heisenbergEvol_of_commute (ω : A →ₚ[ℂ] ℂ)
-    {H P : A} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
+theorem projectionEntropy_heisenbergEvol_of_commute (ω : B.Alg →ₚ[ℂ] ℂ)
+    {H P : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
     projectionEntropy ω (heisenbergEvol H hH t P) = projectionEntropy ω P := by
   unfold projectionEntropy
   rw [heisenbergEvol_eq_of_commute hH hcomm t]
 
-theorem posMap_proj_re_nonneg (ω : A →ₚ[ℂ] ℂ) {P : A} (hP : IsProjection P) :
+theorem posMap_proj_re_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) {P : B.Alg} (hP : IsProjection P) :
     0 ≤ (ω P).re := by
   have hmul : star P * P = P := by rw [hP.2.star_eq, hP.1]
   have hpos : (0 : ℂ) ≤ ω P := by
     simpa [hmul] using posMap_nonneg ω (star_mul_self_nonneg P)
   exact (Complex.le_def.mp hpos).1
 
-theorem posMap_proj_re_le_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {P : A} (hP : IsProjection P) :
+theorem posMap_proj_re_le_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {P : B.Alg} (hP : IsProjection P) :
     (ω P).re ≤ 1 := by
   have hc := posMap_proj_re_nonneg ω hP.complement
   rw [map_sub, h1, Complex.sub_re, Complex.one_re] at hc
   linarith
 
-theorem projectionEntropy_proj_nonneg {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
-    {P : A} (hP : IsProjection P) :
-    0 ≤ projectionEntropy ω P :=
-  binaryShannonEntropy_nonneg (posMap_proj_re_nonneg ω hP) (posMap_proj_re_le_one h1 hP)
+theorem projectionEntropy_proj_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {P : B.Alg} (hP : IsProjection P) :
+    0 ≤ projectionEntropy ω P := by
+  have hp0 : 0 ≤ (ω P).re := posMap_proj_re_nonneg ω hP
+  have hp1 : (ω P).re ≤ 1 := posMap_proj_re_le_one h1 hP
+  unfold projectionEntropy
+  have h1' : (ω P).re * Real.log (ω P).re ≤ 0 := by
+    by_cases h0 : (ω P).re = 0
+    · simp [h0]
+    · exact mul_nonpos_of_nonneg_of_nonpos hp0 (Real.log_nonpos hp0 hp1)
+  have h2' : (1 - (ω P).re) * Real.log (1 - (ω P).re) ≤ 0 := by
+    by_cases h0 : 1 - (ω P).re = 0
+    · simp [h0]
+    · exact mul_nonpos_of_nonneg_of_nonpos (by linarith) (Real.log_nonpos (by linarith)
+      (by linarith))
+  linarith
 
-theorem projectionEntropy_proj_le_log_two {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
-    {P : A} (hP : IsProjection P) :
-    projectionEntropy ω P ≤ Real.log 2 :=
-  binaryShannonEntropy_le_log_two (posMap_proj_re_nonneg ω hP) (posMap_proj_re_le_one h1 hP)
+theorem projectionEntropy_proj_le_log_two {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {P : B.Alg} (hP : IsProjection P) :
+    projectionEntropy ω P ≤ Real.log 2 := by
+  have hp0 : 0 ≤ (ω P).re := posMap_proj_re_nonneg ω hP
+  have hp1 : (ω P).re ≤ 1 := posMap_proj_re_le_one h1 hP
+  unfold projectionEntropy
+  by_cases h0 : (ω P).re = 0
+  · rw [h0, zero_mul, neg_zero, sub_zero, Real.log_one, mul_zero, sub_zero]
+    exact Real.log_nonneg (by norm_num)
+  · by_cases h1' : (ω P).re = 1
+    · rw [h1', Real.log_one, mul_zero, neg_zero, sub_self, zero_mul, sub_zero]
+      exact Real.log_nonneg (by norm_num)
+    · have hp_pos : 0 < (ω P).re := lt_of_le_of_ne hp0 (Ne.symm h0)
+      have hq_pos : 0 < 1 - (ω P).re := sub_pos.mpr (lt_of_le_of_ne hp1 h1')
+      have h1a : Real.log ((1 / 2 : ℝ) / (ω P).re) ≤ (1 / 2 : ℝ) / (ω P).re - 1 :=
+        Real.log_le_sub_one_of_pos (div_pos (by norm_num) hp_pos)
+      have h2a : Real.log ((1 / 2 : ℝ) / (1 - (ω P).re)) ≤ (1 / 2 : ℝ) / (1 - (ω P).re) - 1 :=
+        Real.log_le_sub_one_of_pos (div_pos (by norm_num) hq_pos)
+      have hm1 : (ω P).re * Real.log ((1 / 2 : ℝ) / (ω P).re) ≤ (1 / 2 : ℝ) - (ω P).re := by
+        have hm := mul_le_mul_of_nonneg_left h1a hp_pos.le
+        have hmul : (ω P).re * ((1 / 2 : ℝ) / (ω P).re - 1) = (1 / 2 : ℝ) - (ω P).re := by
+          field_simp [hp_pos.ne']
+        linarith
+      have hm2 : (1 - (ω P).re) * Real.log ((1 / 2 : ℝ) / (1 - (ω P).re)) ≤
+          (1 / 2 : ℝ) - (1 - (ω P).re) := by
+        have hm := mul_le_mul_of_nonneg_left h2a hq_pos.le
+        have hmul : (1 - (ω P).re) * ((1 / 2 : ℝ) / (1 - (ω P).re) - 1) =
+            (1 / 2 : ℝ) - (1 - (ω P).re) := by
+          field_simp [hq_pos.ne']
+        linarith
+      have hlog1 : Real.log ((1 / 2 : ℝ) / (ω P).re) = -Real.log 2 - Real.log (ω P).re := by
+        rw [Real.log_div (by norm_num) hp_pos.ne', one_div, Real.log_inv]
+      have hlog2 : Real.log ((1 / 2 : ℝ) / (1 - (ω P).re)) =
+          -Real.log 2 - Real.log (1 - (ω P).re) := by
+        rw [Real.log_div (by norm_num) hq_pos.ne', one_div, Real.log_inv]
+      rw [hlog1] at hm1
+      rw [hlog2] at hm2
+      linarith
 
-omit [StarOrderedRing A] in
 /-- Any observable `P` summing with its `Φ`-image to `1` (`P + Φ P = 1`) carries weight `1 / 2` in
 every `Φ`-invariant normalized state `ω`. -/
-theorem posMap_eq_half_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {Φ : A ≃⋆ₐ[ℂ] A}
-    (hinv : ∀ x : A, ω (Φ x) = ω x) {P : A} (hsum : P + Φ P = 1) :
+theorem posMap_eq_half_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) {P : B.Alg} (hsum : P + Φ P = 1) :
     ω P = (2 : ℂ)⁻¹ := by
   have hvac : ω P + ω (Φ P) = 1 := by
     rw [← map_add, hsum, h1]
@@ -208,24 +177,26 @@ theorem posMap_eq_half_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1
   rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at hmul
   exact hmul
 
-omit [StarOrderedRing A] in
 /-- Any observable `P` summing with its `Φ`-image to `1` carries projection entropy `Real.log 2` in
 every `Φ`-invariant normalized state `ω`. -/
-theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
-    {Φ : A ≃⋆ₐ[ℂ] A} (hinv : ∀ x : A, ω (Φ x) = ω x) {P : A} (hsum : P + Φ P = 1) :
+theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) {P : B.Alg} (hsum : P + Φ P = 1) :
     projectionEntropy ω P = Real.log 2 := by
   unfold projectionEntropy
   rw [posMap_eq_half_of_add_aut_eq_one h1 hinv hsum]
   have hre : ((2 : ℂ)⁻¹).re = (1 / 2 : ℝ) := by norm_num
-  rw [hre, binaryShannonEntropy_half]
+  rw [hre]
+  have h1' : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
+  rw [h1', one_div, Real.log_inv]
+  ring
 
 /-- Pythagorean purity-drop identity under `projPinch P n` for any state `ω` whose centralizer
 contains the orthogonal projection partition `P`. -/
-theorem purity_projPinch_add_hsDistSq {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
+theorem purity_projPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
     (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
-    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
     purity ω (projPinch P n ρ) + hsDistSq ω ρ (projPinch P n ρ) = purity ω ρ := by
   have hEρ : IsSelfAdjoint (projPinch P n ρ) := isSelfAdjoint_projPinch hP hρ
   have hcross1 : ω (ρ * projPinch P n ρ) = ω (projPinch P n ρ * projPinch P n ρ) := by
@@ -246,11 +217,11 @@ theorem purity_projPinch_add_hsDistSq {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {
   ring
 
 /-- Projective measurement `projPinch P n` never increases Hilbert–Schmidt purity. -/
-theorem purity_projPinch_le {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
+theorem purity_projPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
     (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
-    {ρ : A} (hρ : IsSelfAdjoint ρ) :
+    {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
     purity ω (projPinch P n ρ) ≤ purity ω ρ := by
   linarith [purity_projPinch_add_hsDistSq hP horth hcent hρ, hsDistSq_nonneg ω ρ (projPinch P n ρ)]
 

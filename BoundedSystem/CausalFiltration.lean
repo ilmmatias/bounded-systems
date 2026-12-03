@@ -25,19 +25,19 @@ universe u
 
 section GeneralCausalFiltration
 
-variable {A : Type*} [Ring A]
+variable {B : BoundedSystem.{u}}
 
 /-- Past filtration projection at threshold `j` for a partition `P` of size `n`, summing `P i` over
 `j ≤ i < n`. -/
-def pastProj (P : ℕ → A) (n j : ℕ) : A :=
+def pastProj (P : ℕ → B.Alg) (n j : ℕ) : B.Alg :=
   ∑ i ∈ (Finset.range n).filter (fun i ↦ j ≤ i), P i
 
 /-- Future filtration projection at threshold `j` for a partition `P` of size `n`, summing `P i`
 over `i + j < n`. -/
-def futureProj (P : ℕ → A) (n j : ℕ) : A :=
+def futureProj (P : ℕ → B.Alg) (n j : ℕ) : B.Alg :=
   ∑ i ∈ (Finset.range n).filter (fun i ↦ i + j < n), P i
 
-theorem pastProj_zero {P : ℕ → A} {n : ℕ} (hsum : ∑ i ∈ Finset.range n, P i = 1) :
+theorem pastProj_zero {P : ℕ → B.Alg} {n : ℕ} (hsum : ∑ i ∈ Finset.range n, P i = 1) :
     pastProj P n 0 = 1 := by
   unfold pastProj
   have hfilt : (Finset.range n).filter (fun i ↦ 0 ≤ i) = Finset.range n := by
@@ -45,7 +45,7 @@ theorem pastProj_zero {P : ℕ → A} {n : ℕ} (hsum : ∑ i ∈ Finset.range n
     simp
   rw [hfilt, hsum]
 
-theorem futureProj_zero {P : ℕ → A} {n : ℕ} (hsum : ∑ i ∈ Finset.range n, P i = 1) :
+theorem futureProj_zero {P : ℕ → B.Alg} {n : ℕ} (hsum : ∑ i ∈ Finset.range n, P i = 1) :
     futureProj P n 0 = 1 := by
   unfold futureProj
   have hfilt : (Finset.range n).filter (fun i ↦ i + 0 < n) = Finset.range n := by
@@ -53,7 +53,7 @@ theorem futureProj_zero {P : ℕ → A} {n : ℕ} (hsum : ∑ i ∈ Finset.range
     simp
   rw [hfilt, hsum]
 
-theorem pastProj_eq_zero_of_le (P : ℕ → A) {n j : ℕ} (hj : n ≤ j) :
+theorem pastProj_eq_zero_of_le (P : ℕ → B.Alg) {n j : ℕ} (hj : n ≤ j) :
     pastProj P n j = 0 := by
   unfold pastProj
   have hfilt : (Finset.range n).filter (fun i ↦ j ≤ i) = ∅ := by
@@ -62,7 +62,7 @@ theorem pastProj_eq_zero_of_le (P : ℕ → A) {n j : ℕ} (hj : n ≤ j) :
     omega
   rw [hfilt, Finset.sum_empty]
 
-theorem futureProj_eq_zero_of_le (P : ℕ → A) {n j : ℕ} (hj : n ≤ j) :
+theorem futureProj_eq_zero_of_le (P : ℕ → B.Alg) {n j : ℕ} (hj : n ≤ j) :
     futureProj P n j = 0 := by
   unfold futureProj
   have hfilt : (Finset.range n).filter (fun i ↦ i + j < n) = ∅ := by
@@ -72,7 +72,7 @@ theorem futureProj_eq_zero_of_le (P : ℕ → A) {n j : ℕ} (hj : n ≤ j) :
   rw [hfilt, Finset.sum_empty]
 
 /-- Successive difference `pastProj P n j - pastProj P n (j + 1)` recovers `P j`. -/
-theorem pastProj_sub_succ (P : ℕ → A) {n j : ℕ} (hj : j < n) :
+theorem pastProj_sub_succ (P : ℕ → B.Alg) {n j : ℕ} (hj : j < n) :
     pastProj P n j - pastProj P n (j + 1) = P j := by
   unfold pastProj
   have hins : (Finset.range n).filter (fun i ↦ j ≤ i) =
@@ -85,30 +85,30 @@ theorem pastProj_sub_succ (P : ℕ → A) {n j : ℕ} (hj : j < n) :
   rw [hins, Finset.sum_insert hnot, add_sub_cancel_right]
 
 /-- Causal time operator `∑ j < n, (futureProj P n j - pastProj P n j)` of a size-`n` partition. -/
-def causalTimeOp (P : ℕ → A) (n : ℕ) : A :=
+def causalTimeOp (P : ℕ → B.Alg) (n : ℕ) : B.Alg :=
   ∑ j ∈ Finset.range n, (futureProj P n j - pastProj P n j)
 
 end GeneralCausalFiltration
 
 section GeneralCausalFiltrationStar
 
-variable {A : Type*} [Ring A] [StarRing A]
+variable {B : BoundedSystem.{u}}
 
-theorem star_pastProj {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) (j : ℕ) :
+theorem star_pastProj {P : ℕ → B.Alg} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) (j : ℕ) :
     star (pastProj P n j) = pastProj P n j := by
   unfold pastProj
   rw [star_sum]
   exact Finset.sum_congr rfl fun i hi ↦
     (hP i (Finset.mem_range.mp (Finset.mem_filter.mp hi).1)).2.star_eq
 
-theorem star_futureProj {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) (j : ℕ) :
+theorem star_futureProj {P : ℕ → B.Alg} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) (j : ℕ) :
     star (futureProj P n j) = futureProj P n j := by
   unfold futureProj
   rw [star_sum]
   exact Finset.sum_congr rfl fun i hi ↦
     (hP i (Finset.mem_range.mp (Finset.mem_filter.mp hi).1)).2.star_eq
 
-theorem pastProj_mul {P : ℕ → A} {n : ℕ}
+theorem pastProj_mul {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j l : ℕ) :
     pastProj P n j * pastProj P n l = pastProj P n (max j l) := by
@@ -136,7 +136,7 @@ theorem pastProj_mul {P : ℕ → A} {n : ℕ}
     simp only [Finset.mem_filter, Finset.mem_range, max_le_iff]
     tauto
 
-theorem futureProj_mul {P : ℕ → A} {n : ℕ}
+theorem futureProj_mul {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j l : ℕ) :
     futureProj P n j * futureProj P n l = futureProj P n (max j l) := by
@@ -168,56 +168,56 @@ theorem futureProj_mul {P : ℕ → A} {n : ℕ}
     · rintro ⟨hi1, hi2⟩
       exact ⟨⟨hi1, by omega⟩, by omega⟩
 
-theorem isProjection_pastProj {P : ℕ → A} {n : ℕ}
+theorem isProjection_pastProj {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j : ℕ) :
     IsProjection (pastProj P n j) :=
   ⟨by rw [pastProj_mul hP horth, max_self], star_pastProj hP j⟩
 
-theorem isProjection_futureProj {P : ℕ → A} {n : ℕ}
+theorem isProjection_futureProj {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j : ℕ) :
     IsProjection (futureProj P n j) :=
   ⟨by rw [futureProj_mul hP horth, max_self], star_futureProj hP j⟩
 
-theorem commute_pastProj {P : ℕ → A} {n : ℕ}
+theorem commute_pastProj {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j l : ℕ) :
     Commute (pastProj P n j) (pastProj P n l) := by
   change pastProj P n j * pastProj P n l = pastProj P n l * pastProj P n j
   rw [pastProj_mul hP horth, pastProj_mul hP horth, max_comm]
 
-theorem commute_futureProj {P : ℕ → A} {n : ℕ}
+theorem commute_futureProj {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0) (j l : ℕ) :
     Commute (futureProj P n j) (futureProj P n l) := by
   change futureProj P n j * futureProj P n l = futureProj P n l * futureProj P n j
   rw [futureProj_mul hP horth, futureProj_mul hP horth, max_comm]
 
-theorem star_causalTimeOp {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) :
+theorem star_causalTimeOp {P : ℕ → B.Alg} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) :
     star (causalTimeOp P n) = causalTimeOp P n := by
   rw [causalTimeOp, star_sum]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [star_sub, star_futureProj hP, star_pastProj hP]
 
-theorem isSelfAdjoint_causalTimeOp {P : ℕ → A} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) :
+theorem isSelfAdjoint_causalTimeOp {P : ℕ → B.Alg} {n : ℕ} (hP : ∀ i < n, IsProjection (P i)) :
     IsSelfAdjoint (causalTimeOp P n) :=
   star_causalTimeOp hP
 
 /-- Shift chain `∑ i < n - 1, V i * star (V (i + 1))` built from `n` orthogonal isometries. -/
-def nilpotentChain (V : ℕ → A) (n : ℕ) : A :=
+def nilpotentChain (V : ℕ → B.Alg) (n : ℕ) : B.Alg :=
   ∑ i ∈ Finset.range (n - 1), V i * star (V (i + 1))
 
 @[simp]
-theorem nilpotentChain_zero (V : ℕ → A) : nilpotentChain V 0 = 0 := by
+theorem nilpotentChain_zero (V : ℕ → B.Alg) : nilpotentChain V 0 = 0 := by
   simp [nilpotentChain]
 
 @[simp]
-theorem nilpotentChain_one (V : ℕ → A) : nilpotentChain V 1 = 0 := by
+theorem nilpotentChain_one (V : ℕ → B.Alg) : nilpotentChain V 1 = 0 := by
   simp [nilpotentChain]
 
 /-- Explicit power formula for `nilpotentChain V n ^ r` when `1 ≤ r < n`. -/
-theorem nilpotentChain_pow {V : ℕ → A} {n : ℕ}
+theorem nilpotentChain_pow {V : ℕ → B.Alg} {n : ℕ}
     (h1 : ∀ i < n, star (V i) * V i = 1)
     (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
     {r : ℕ} (hr : 1 ≤ r) (hrn : r < n) :
@@ -275,7 +275,7 @@ theorem nilpotentChain_pow {V : ℕ → A} {n : ℕ}
       rw [hfilt]
 
 /-- `nilpotentChain V n` is nilpotent of index `n` for every `1 ≤ n`. -/
-theorem nilpotentChain_pow_nilpotent {V : ℕ → A} {n : ℕ} (hn : 1 ≤ n)
+theorem nilpotentChain_pow_nilpotent {V : ℕ → B.Alg} {n : ℕ} (hn : 1 ≤ n)
     (h1 : ∀ i < n, star (V i) * V i = 1)
     (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0) :
     nilpotentChain V n ^ n = 0 := by
@@ -299,7 +299,7 @@ theorem nilpotentChain_pow_nilpotent {V : ℕ → A} {n : ℕ} (hn : 1 ≤ n)
       _ = 0 := by rw [h2 (n - 1) (by omega) j (by omega) (by omega), mul_zero, zero_mul]
 
 /-- The `r`-th power of `nilpotentChain V n` couples cell `i` exclusively to cell `i + r`. -/
-theorem proj_mul_nilpotentChain_pow_mul_proj_eq_zero {V : ℕ → A} {n : ℕ}
+theorem proj_mul_nilpotentChain_pow_mul_proj_eq_zero {V : ℕ → B.Alg} {n : ℕ}
     (h1 : ∀ i < n, star (V i) * V i = 1)
     (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
     {i j r : ℕ} (hi : i < n) (hj : j < n) (hr : 1 ≤ r) (hne : j ≠ i + r) :
@@ -331,10 +331,10 @@ end GeneralCausalFiltrationStar
 
 section GeneralCausalFiltrationCStar
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- Every power `nilpotentChain V n ^ r` (`r < n`) is a partial isometry of unit norm. -/
-theorem norm_nilpotentChain_pow [Nontrivial A] {V : ℕ → A} {n : ℕ}
+theorem norm_nilpotentChain_pow {V : ℕ → B.Alg} {n : ℕ}
     (h1 : ∀ i < n, star (V i) * V i = 1)
     (h2 : ∀ i < n, ∀ j < n, i ≠ j → star (V i) * V j = 0)
     {r : ℕ} (hrn : r < n) :
@@ -343,7 +343,7 @@ theorem norm_nilpotentChain_pow [Nontrivial A] {V : ℕ → A} {n : ℕ}
   | zero => simp
   | succ r =>
     have hpow := nilpotentChain_pow h1 h2 (Nat.succ_pos r) hrn
-    let X : A := star (nilpotentChain V n ^ (r + 1)) * nilpotentChain V n ^ (r + 1)
+    let X : B.Alg := star (nilpotentChain V n ^ (r + 1)) * nilpotentChain V n ^ (r + 1)
     have hX_eq : X = ∑ i ∈ Finset.range (n - (r + 1)),
         V (i + (r + 1)) * star (V (i + (r + 1))) := by
       change star (nilpotentChain V n ^ (r + 1)) * nilpotentChain V n ^ (r + 1) = _
@@ -394,7 +394,7 @@ theorem norm_nilpotentChain_pow [Nontrivial A] {V : ℕ → A} {n : ℕ}
       rw [star_mul, star_star]
     have hX_ne : X ≠ 0 := by
       intro h0
-      have h1' := congrArg (fun u : A ↦ star (V (r + 1)) * u * V (r + 1)) h0
+      have h1' := congrArg (fun u : B.Alg ↦ star (V (r + 1)) * u * V (r + 1)) h0
       simp only [mul_zero, zero_mul] at h1'
       rw [hX_eq, Finset.mul_sum, Finset.sum_mul, Finset.sum_eq_single 0] at h1'
       · have heq : star (V (r + 1)) * (V (0 + (r + 1)) * star (V (0 + (r + 1)))) *
@@ -432,23 +432,23 @@ theorem norm_nilpotentChain_pow [Nontrivial A] {V : ℕ → A} {n : ℕ}
 
 /-- Any observable fixed by an automorphism that flips a nonzero element generates a strictly proper
 C⋆-subalgebra. -/
-theorem elemental_ne_top_of_aut_fixed (Φ : A ≃⋆ₐ[ℂ] A) {x y : A}
+theorem elemental_ne_top_of_aut_fixed (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {x y : B.Alg}
     (hx : Φ x = x) (hy : y ≠ 0) (hodd : Φ y = -y) :
     StarAlgebra.elemental ℂ x ≠ ⊤ := by
   intro htop
-  let S : StarSubalgebra ℂ A :=
-    { carrier := { u : A | Φ u = u }
+  let S : StarSubalgebra ℂ B.Alg :=
+    { carrier := { u : B.Alg | Φ u = u }
       mul_mem' := fun {a b} ha hb ↦ by change Φ (a * b) = a * b; rw [map_mul, ha, hb]
       one_mem' := map_one Φ
       add_mem' := fun {a b} ha hb ↦ by change Φ (a + b) = a + b; rw [map_add, ha, hb]
       zero_mem' := map_zero Φ
       algebraMap_mem' := fun c ↦ by
-        change Φ (algebraMap ℂ A c) = algebraMap ℂ A c
+        change Φ (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
         rw [Algebra.algebraMap_eq_smul_one, map_smul, map_one]
       star_mem' := fun {a} ha ↦ by change Φ (star a) = star a; rw [map_star, ha] }
-  have hS_closed : IsClosed (S : Set A) :=
+  have hS_closed : IsClosed (S : Set B.Alg) :=
     isClosed_eq (StarAlgEquiv.isometry Φ).continuous continuous_id
-  have hadj : StarAlgebra.adjoin ℂ ({x} : Set A) ≤ S := by
+  have hadj : StarAlgebra.adjoin ℂ ({x} : Set B.Alg) ≤ S := by
     rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
     exact hx
   have hle : StarAlgebra.elemental ℂ x ≤ S :=
@@ -464,45 +464,45 @@ theorem elemental_ne_top_of_aut_fixed (Φ : A ≃⋆ₐ[ℂ] A) {x y : A}
 
 /-- In any noncommutative C⋆-algebra, a self-adjoint element generates a strictly proper
 C⋆-subalgebra because `StarAlgebra.elemental ℂ x` is commutative. -/
-theorem elemental_ne_top_of_isSelfAdjoint {x a b : A} (hx : IsSelfAdjoint x)
+theorem elemental_ne_top_of_isSelfAdjoint {x a b : B.Alg} (hx : IsSelfAdjoint x)
     (hnc : ¬ Commute a b) : StarAlgebra.elemental ℂ x ≠ ⊤ := by
   intro htop
-  let S₁ : StarSubalgebra ℂ A :=
-    { carrier := { u : A | Commute u x }
+  let S₁ : StarSubalgebra ℂ B.Alg :=
+    { carrier := { u : B.Alg | Commute u x }
       mul_mem' := fun {u v} hu hv ↦ hu.mul_left hv
       one_mem' := Commute.one_left x
       add_mem' := fun {u v} hu hv ↦ hu.add_left hv
       zero_mem' := Commute.zero_left x
       algebraMap_mem' := fun c ↦ by
-        change algebraMap ℂ A c * x = x * algebraMap ℂ A c
+        change algebraMap ℂ B.Alg c * x = x * algebraMap ℂ B.Alg c
         rw [Algebra.commutes]
       star_mem' := fun {u} hu ↦ by
         change star u * x = x * star u
         have h := congrArg star hu.eq
         rw [star_mul, star_mul, hx.star_eq] at h
         exact h.symm }
-  have hS₁_closed : IsClosed (S₁ : Set A) :=
+  have hS₁_closed : IsClosed (S₁ : Set B.Alg) :=
     isClosed_eq (continuous_id.mul continuous_const) (continuous_const.mul continuous_id)
   have hle₁ : StarAlgebra.elemental ℂ x ≤ S₁ :=
     StarSubalgebra.topologicalClosure_minimal
       (by rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]; exact Commute.refl x) hS₁_closed
-  let S₂ : StarSubalgebra ℂ A :=
-    { carrier := { v : A | ∀ u ∈ StarAlgebra.elemental ℂ x, Commute v u }
+  let S₂ : StarSubalgebra ℂ B.Alg :=
+    { carrier := { v : B.Alg | ∀ u ∈ StarAlgebra.elemental ℂ x, Commute v u }
       mul_mem' := fun {v w} hv hw u hu ↦ (hv u hu).mul_left (hw u hu)
       one_mem' := fun u _ ↦ Commute.one_left u
       add_mem' := fun {v w} hv hw u hu ↦ (hv u hu).add_left (hw u hu)
       zero_mem' := fun u _ ↦ Commute.zero_left u
       algebraMap_mem' := fun c u _ ↦ by
-        change algebraMap ℂ A c * u = u * algebraMap ℂ A c
+        change algebraMap ℂ B.Alg c * u = u * algebraMap ℂ B.Alg c
         rw [Algebra.commutes]
       star_mem' := fun {v} hv u hu ↦ by
         change star v * u = u * star v
         have h := congrArg star (hv (star u) (star_mem hu)).eq
         rw [star_mul, star_mul, star_star] at h
         exact h.symm }
-  have hS₂_closed : IsClosed (S₂ : Set A) := by
-    have hcar : (S₂ : Set A) = ⋂ u ∈ (StarAlgebra.elemental ℂ x : Set A),
-        { v : A | v * u = u * v } := by
+  have hS₂_closed : IsClosed (S₂ : Set B.Alg) := by
+    have hcar : (S₂ : Set B.Alg) = ⋂ u ∈ (StarAlgebra.elemental ℂ x : Set B.Alg),
+        { v : B.Alg | v * u = u * v } := by
       ext v
       simp [S₂, Commute, SemiconjBy]
     rw [hcar]
@@ -521,9 +521,9 @@ end GeneralCausalFiltrationCStar
 
 section CausalFiltrationStates
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A]
+variable {B : BoundedSystem.{u}}
 
-theorem posMap_pastProj_eq_future {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+theorem posMap_pastProj_eq_future {P : ℕ → B.Alg} {n : ℕ} {ω : B.Alg →ₚ[ℂ] ℂ}
     (hrev : ∀ i j : ℕ, i + j + 1 = n → ω (P i) = ω (P j)) (j : ℕ) :
     ω (pastProj P n j) = ω (futureProj P n j) := by
   unfold pastProj futureProj
@@ -547,7 +547,7 @@ theorem posMap_pastProj_eq_future {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] 
     exact hrev i (n - 1 - i) (by omega)
 
 /-- Every reflection-symmetric state assigns mean causal time `0` to `causalTimeOp P n`. -/
-theorem posMap_causalTimeOp_eq_zero {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+theorem posMap_causalTimeOp_eq_zero {P : ℕ → B.Alg} {n : ℕ} {ω : B.Alg →ₚ[ℂ] ℂ}
     (hrev : ∀ i j : ℕ, i + j + 1 = n → ω (P i) = ω (P j)) :
     ω (causalTimeOp P n) = 0 := by
   unfold causalTimeOp

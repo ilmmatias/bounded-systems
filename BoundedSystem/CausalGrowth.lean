@@ -24,19 +24,19 @@ universe u
 
 section GeneralCausalGrowth
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- Submultiplicative upper bound `‖f ^ m‖ ≤ ‖f‖ ^ m` for every `f : A` and `m : ℕ`. -/
-theorem norm_pow_le_pow_norm [Nontrivial A] (f : A) (m : ℕ) : ‖f ^ m‖ ≤ ‖f‖ ^ m := by
+theorem norm_pow_le_pow_norm (f : B.Alg) (m : ℕ) : ‖f ^ m‖ ≤ ‖f‖ ^ m := by
   cases m with
   | zero => simp
   | succ m => exact norm_pow_le' f (Nat.succ_pos m)
 
 /-- 2-step branching fraction `1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ∈ [0, 1]` of `f : A`. -/
-noncomputable def branchingFraction (f : A) : ℝ :=
+noncomputable def branchingFraction (f : B.Alg) : ℝ :=
   1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4
 
-theorem branchingFraction_nonneg [Nontrivial A] (f : A) : 0 ≤ branchingFraction f := by
+theorem branchingFraction_nonneg (f : B.Alg) : 0 ≤ branchingFraction f := by
   unfold branchingFraction
   by_cases hf : f = 0
   · simp [hf]
@@ -49,33 +49,33 @@ theorem branchingFraction_nonneg [Nontrivial A] (f : A) : 0 ≤ branchingFractio
     have hdiv : ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ≤ 1 := (div_le_one hpos).mpr hle
     linarith
 
-theorem branchingFraction_le_one (f : A) : branchingFraction f ≤ 1 := by
+theorem branchingFraction_le_one (f : B.Alg) : branchingFraction f ≤ 1 := by
   unfold branchingFraction
   have hnn : 0 ≤ ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 := by positivity
   linarith
 
 /-- `m`-step survival ratio `σ_m(f) = ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m) ∈ [0, 1]`. -/
-noncomputable def survivalRatio (f : A) (m : ℕ) : ℝ :=
+noncomputable def survivalRatio (f : B.Alg) (m : ℕ) : ℝ :=
   ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m)
 
 @[simp]
-theorem survivalRatio_zero [Nontrivial A] (f : A) : survivalRatio f 0 = 1 := by
+theorem survivalRatio_zero (f : B.Alg) : survivalRatio f 0 = 1 := by
   simp [survivalRatio]
 
-theorem survivalRatio_one {f : A} (hf : f ≠ 0) : survivalRatio f 1 = 1 := by
+theorem survivalRatio_one {f : B.Alg} (hf : f ≠ 0) : survivalRatio f 1 = 1 := by
   unfold survivalRatio
   have hpos : ‖f‖ ^ 2 ≠ 0 := pow_ne_zero 2 (norm_ne_zero_iff.mpr hf)
   simpa [pow_one] using div_self hpos
 
-theorem survivalRatio_two (f : A) : survivalRatio f 2 = 1 - branchingFraction f := by
+theorem survivalRatio_two (f : B.Alg) : survivalRatio f 2 = 1 - branchingFraction f := by
   unfold survivalRatio branchingFraction
   ring
 
-theorem survivalRatio_nonneg (f : A) (m : ℕ) : 0 ≤ survivalRatio f m := by
+theorem survivalRatio_nonneg (f : B.Alg) (m : ℕ) : 0 ≤ survivalRatio f m := by
   unfold survivalRatio
   positivity
 
-theorem survivalRatio_le_one [Nontrivial A] (f : A) (m : ℕ) : survivalRatio f m ≤ 1 := by
+theorem survivalRatio_le_one (f : B.Alg) (m : ℕ) : survivalRatio f m ≤ 1 := by
   cases m with
   | zero => rw [survivalRatio_zero]
   | succ m =>
@@ -92,7 +92,7 @@ theorem survivalRatio_le_one [Nontrivial A] (f : A) (m : ℕ) : survivalRatio f 
       rw [h3] at h2
       exact (div_le_one hpos).mpr h2
 
-theorem survivalRatio_pos_of_pow_ne_zero [Nontrivial A] {f : A} {m : ℕ} (hne : f ^ m ≠ 0) :
+theorem survivalRatio_pos_of_pow_ne_zero {f : B.Alg} {m : ℕ} (hne : f ^ m ≠ 0) :
     0 < survivalRatio f m := by
   cases m with
   | zero => rw [survivalRatio_zero]; exact zero_lt_one
@@ -102,7 +102,7 @@ theorem survivalRatio_pos_of_pow_ne_zero [Nontrivial A] {f : A} {m : ℕ} (hne :
     exact div_pos (sq_pos_of_pos (norm_pos_iff.mpr hne)) (pow_pos (norm_pos_iff.mpr hf) _)
 
 /-- Submultiplicativity of the multi-step survival ratio `σ_{j+m}(f) ≤ σ_j(f) * σ_m(f)`. -/
-theorem survivalRatio_add_le [Nontrivial A] (f : A) (j m : ℕ) :
+theorem survivalRatio_add_le (f : B.Alg) (j m : ℕ) :
     survivalRatio f (j + m) ≤ survivalRatio f j * survivalRatio f m := by
   rcases Nat.eq_zero_or_pos j with rfl | hj
   · rw [zero_add, survivalRatio_zero, one_mul]
@@ -128,20 +128,20 @@ theorem survivalRatio_add_le [Nontrivial A] (f : A) (j m : ℕ) :
     simpa [mul_pow] using hsq
 
 /-- Cumulative branching-rate functional `-log (σ_m(f)) ≥ 0`. -/
-noncomputable def branchingRate (f : A) (m : ℕ) : ℝ :=
+noncomputable def branchingRate (f : B.Alg) (m : ℕ) : ℝ :=
   -Real.log (survivalRatio f m)
 
 @[simp]
-theorem branchingRate_zero [Nontrivial A] (f : A) : branchingRate f 0 = 0 := by
+theorem branchingRate_zero (f : B.Alg) : branchingRate f 0 = 0 := by
   simp [branchingRate]
 
-theorem branchingRate_nonneg [Nontrivial A] (f : A) (m : ℕ) : 0 ≤ branchingRate f m := by
+theorem branchingRate_nonneg (f : B.Alg) (m : ℕ) : 0 ≤ branchingRate f m := by
   unfold branchingRate
   have hle := Real.log_nonpos (survivalRatio_nonneg f m) (survivalRatio_le_one f m)
   linarith
 
 /-- Superadditivity of `branchingRate f` whenever `f ^ (j + m) ≠ 0`. -/
-theorem branchingRate_superadditive [Nontrivial A] {f : A} {j m : ℕ} (hne : f ^ (j + m) ≠ 0) :
+theorem branchingRate_superadditive {f : B.Alg} {j m : ℕ} (hne : f ^ (j + m) ≠ 0) :
     branchingRate f j + branchingRate f m ≤ branchingRate f (j + m) := by
   unfold branchingRate
   have hjne : f ^ j ≠ 0 := fun h0 ↦ hne (by rw [pow_add, h0, zero_mul])
@@ -156,7 +156,7 @@ theorem branchingRate_superadditive [Nontrivial A] {f : A} {j m : ℕ} (hne : f 
   linarith
 
 /-- Repeated superadditivity on multiples `q * m` whenever `f ^ (q * m) ≠ 0`. -/
-theorem mul_branchingRate_le [Nontrivial A] {f : A} {q m : ℕ} (hne : f ^ (q * m) ≠ 0) :
+theorem mul_branchingRate_le {f : B.Alg} {q m : ℕ} (hne : f ^ (q * m) ≠ 0) :
     (q : ℝ) * branchingRate f m ≤ branchingRate f (q * m) := by
   induction q with
   | zero => simp
@@ -171,7 +171,7 @@ theorem mul_branchingRate_le [Nontrivial A] {f : A} {q m : ℕ} (hne : f ^ (q * 
 
 /-- Fekete lower bound bounding the intensive branching rate `branchingRate f k / k` from below by
 `(1 - m / k) * (branchingRate f m / m)` whenever `f ^ k ≠ 0`. -/
-theorem branchingRate_div_ge_of_pos [Nontrivial A] {f : A} {m k : ℕ} (hm : 0 < m) (hk0 : 0 < k)
+theorem branchingRate_div_ge_of_pos {f : B.Alg} {m k : ℕ} (hm : 0 < m) (hk0 : 0 < k)
     (hne : f ^ k ≠ 0) :
     (1 - (m : ℝ) / (k : ℝ)) * (branchingRate f m / (m : ℝ)) ≤
       branchingRate f k / (k : ℝ) := by
@@ -211,7 +211,7 @@ theorem branchingRate_div_ge_of_pos [Nontrivial A] {f : A} {m k : ℕ} (hm : 0 <
     _ ≤ branchingRate f k / (k : ℝ) := div_le_div_of_nonneg_right hq_le hk_pos.le
 
 /-- Exponential identity expressing `‖f ^ m‖` via `‖f‖ ^ m` and `branchingRate f m`. -/
-theorem norm_pow_eq_mul_exp_branchingRate [Nontrivial A] {f : A} {m : ℕ} (hne : f ^ m ≠ 0) :
+theorem norm_pow_eq_mul_exp_branchingRate {f : B.Alg} {m : ℕ} (hne : f ^ m ≠ 0) :
     ‖f ^ m‖ = ‖f‖ ^ m * Real.exp (-branchingRate f m / 2) := by
   cases m with
   | zero => simp
@@ -238,7 +238,7 @@ theorem norm_pow_eq_mul_exp_branchingRate [Nontrivial A] {f : A} {m : ℕ} (hne 
 
 /-- Whenever `‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * m))`, the block contraction
 `‖z‖ ^ m * ‖f ^ m‖ < 1` holds. -/
-theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate [Nontrivial A] {f : A} {m : ℕ} (hm : 0 < m)
+theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m)
     (hne : f ^ m ≠ 0) {z : ℂ}
     (hz : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ)))) :
     ‖z‖ ^ m * ‖f ^ m‖ < 1 := by
@@ -257,21 +257,21 @@ theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate [Nontrivial A] {f : A} {m : 
 
 /-- Any unit-norm operator whose `r`-th power also has unit norm carries unit survival ratio and
 zero branching rate at step `r`. -/
-theorem survivalRatio_eq_one_of_norm_pow_eq_one {f : A} {r : ℕ}
+theorem survivalRatio_eq_one_of_norm_pow_eq_one {f : B.Alg} {r : ℕ}
     (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
     survivalRatio f r = 1 := by
   unfold survivalRatio
   rw [h1, hr]
   norm_num
 
-theorem branchingRate_eq_zero_of_norm_pow_eq_one {f : A} {r : ℕ}
+theorem branchingRate_eq_zero_of_norm_pow_eq_one {f : B.Alg} {r : ℕ}
     (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
     branchingRate f r = 0 := by
   rw [branchingRate, survivalRatio_eq_one_of_norm_pow_eq_one h1 hr, Real.log_one, neg_zero]
 
 /-- Propagator mass-gap bound in terms of `branchingRate f m`, uniform over all truncation block
 counts `Q`. -/
-theorem norm_dirPropagator_le_of_branchingRate [Nontrivial A] {f : A} {m : ℕ} (hm : 0 < m)
+theorem norm_dirPropagator_le_of_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m)
     (hne : f ^ m ≠ 0) (Q : ℕ) {z : ℂ}
     (hz : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ)))) :
     ‖dirPropagator f (Q * m) z‖ ≤
@@ -291,7 +291,7 @@ theorem norm_dirPropagator_le_of_branchingRate [Nontrivial A] {f : A} {m : ℕ} 
 
 /-- Positive branching rate `0 < branchingRate f m` yields a finite uniform propagator bound at the
 critical coupling `‖z‖ * ‖f‖ = 1`. -/
-theorem norm_dirPropagator_critical_le_of_branchingRate_pos [Nontrivial A] {f : A} {m : ℕ}
+theorem norm_dirPropagator_critical_le_of_branchingRate_pos {f : B.Alg} {m : ℕ}
     (hm : 0 < m) (hne : f ^ m ≠ 0) (hpos : 0 < branchingRate f m) (Q : ℕ) {z : ℂ}
     (hz : ‖z‖ * ‖f‖ = 1) :
     ‖dirPropagator f (Q * m) z‖ ≤ (m : ℝ) * (1 - Real.exp (-branchingRate f m / 2))⁻¹ := by

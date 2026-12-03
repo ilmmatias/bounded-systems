@@ -1,8 +1,6 @@
 module
 
 public import BoundedSystem.CausalDiamonds
-public import Mathlib.LinearAlgebra.Matrix.Trace
-public import Mathlib.LinearAlgebra.Dimension.Finrank
 
 /-!
 This module proves foliation invariance, centralizer vs full slice-transfer contrast, and
@@ -27,11 +25,11 @@ universe u
 
 section GeneralFoliation
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- Any partial isometry `V ∈ stateCentralizer ω` transferring `P = star V * V` to `Q = V * star V`
 forces equal weight `ω P = ω Q`. -/
-theorem posMap_eq_of_centralizer_partial_isometry {ω : A →ₚ[ℂ] ℂ} {V P Q : A}
+theorem posMap_eq_of_centralizer_partial_isometry {ω : B.Alg →ₚ[ℂ] ℂ} {V P Q : B.Alg}
     (hV : V ∈ stateCentralizer ω) (hsrc : star V * V = P) (htgt : V * star V = Q) :
     ω P = ω Q := by
   rw [← hsrc, ← htgt]
@@ -39,15 +37,14 @@ theorem posMap_eq_of_centralizer_partial_isometry {ω : A →ₚ[ℂ] ℂ} {V P 
 
 /-- Two projections of distinct `ω`-weight cannot be linked by a partial isometry inside
 `stateCentralizer ω`. -/
-theorem not_exists_centralizer_partial_isometry_of_ne {ω : A →ₚ[ℂ] ℂ} {P Q : A}
+theorem not_exists_centralizer_partial_isometry_of_ne {ω : B.Alg →ₚ[ℂ] ℂ} {P Q : B.Alg}
     (hne : ω P ≠ ω Q) :
-    ¬ ∃ V : A, V ∈ stateCentralizer ω ∧ star V * V = P ∧ V * star V = Q := by
+    ¬ ∃ V : B.Alg, V ∈ stateCentralizer ω ∧ star V * V = P ∧ V * star V = Q := by
   rintro ⟨V, hV, hsrc, htgt⟩
   exact hne (posMap_eq_of_centralizer_partial_isometry hV hsrc htgt)
 
-omit [StarOrderedRing A] in
 /-- The `ω`-weights of any projection partition of `1` sum to `1` in every normalized state. -/
-theorem sum_posMap_proj_partition {P : ℕ → A} {n : ℕ} {ω : A →ₚ[ℂ] ℂ}
+theorem sum_posMap_proj_partition {P : ℕ → B.Alg} {n : ℕ} {ω : B.Alg →ₚ[ℂ] ℂ}
     (hsum : ∑ i ∈ Finset.range n, P i = 1) (h1 : ω 1 = 1) :
     ∑ i ∈ Finset.range n, ω (P i) = 1 := by
   rw [← map_sum, hsum, h1]
@@ -98,17 +95,3 @@ theorem exists_scale_transfer_isometry (k m : ℕ) (hk : 2 ≤ k) (hm : 1 ≤ m)
   exact ⟨ω, V m 0, hω1, hiso, hproj, hwt, hne, hnotcent⟩
 
 end BoundedSystem
-
-open scoped Matrix
-
-theorem eq_of_unitary_transfer {m n : ℕ} (U : Matrix (Fin m) (Fin n) ℂ)
-    (hleft : Uᴴ * U = 1) (hright : U * Uᴴ = 1) : m = n := by
-  have htr : Matrix.trace (Uᴴ * U) = Matrix.trace (U * Uᴴ) :=
-    Matrix.trace_mul_comm Uᴴ U
-  rw [hleft, hright, Matrix.trace_one, Matrix.trace_one, Fintype.card_fin, Fintype.card_fin] at htr
-  exact Nat.cast_injective htr.symm
-
-theorem not_exists_unitary_transfer_of_ne {m n : ℕ} (hne : m ≠ n) :
-    ¬ ∃ U : Matrix (Fin m) (Fin n) ℂ, Uᴴ * U = 1 ∧ U * Uᴴ = 1 := by
-  rintro ⟨U, h1, h2⟩
-  exact hne (eq_of_unitary_transfer U h1 h2)

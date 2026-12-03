@@ -25,47 +25,48 @@ universe u
 
 section GeneralSpectralSymmetry
 
-variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+variable {B : BoundedSystem.{u}}
 
 /-- Any `*-algebra` automorphism reversing the sign of `x` (`Φ x = -x`) forces the spectrum of `x`
 to be symmetric about `0`. -/
-theorem spectrum_neg_mem_iff_of_map_neg (Φ : A ≃⋆ₐ[ℂ] A) {x : A} (hneg : Φ x = -x) (μ : ℂ) :
+theorem spectrum_neg_mem_iff_of_map_neg (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {x : B.Alg} (hneg :
+    Φ x = -x) (μ : ℂ) :
     -μ ∈ spectrum ℂ x ↔ μ ∈ spectrum ℂ x := by
-  have hunit : IsUnit (algebraMap ℂ A (-μ) - x) ↔ IsUnit (algebraMap ℂ A μ - x) := by
-    have hmap : Φ (algebraMap ℂ A μ - x) = -(algebraMap ℂ A (-μ) - x) := by
+  have hunit : IsUnit (algebraMap ℂ B.Alg (-μ) - x) ↔ IsUnit (algebraMap ℂ B.Alg μ - x) := by
+    have hmap : Φ (algebraMap ℂ B.Alg μ - x) = -(algebraMap ℂ B.Alg (-μ) - x) := by
       rw [Algebra.algebraMap_eq_smul_one, Algebra.algebraMap_eq_smul_one,
         map_sub, map_smul, map_one, hneg, neg_smul]
       abel
     constructor
     · intro hu
-      have hneg_u : IsUnit (-(algebraMap ℂ A (-μ) - x)) := hu.neg
+      have hneg_u : IsUnit (-(algebraMap ℂ B.Alg (-μ) - x)) := hu.neg
       rw [← hmap] at hneg_u
-      have hback : IsUnit (Φ.symm (Φ (algebraMap ℂ A μ - x))) :=
+      have hback : IsUnit (Φ.symm (Φ (algebraMap ℂ B.Alg μ - x))) :=
         hneg_u.map Φ.symm.toRingHom
       rwa [Φ.symm_apply_apply] at hback
     · intro hu
-      have hfwd : IsUnit (Φ (algebraMap ℂ A μ - x)) := hu.map Φ.toRingHom
+      have hfwd : IsUnit (Φ (algebraMap ℂ B.Alg μ - x)) := hu.map Φ.toRingHom
       rw [hmap] at hfwd
       have h := hfwd.neg
       rwa [neg_neg] at h
   simp only [spectrum.mem_iff, hunit]
 
 /-- Spectral reflection symmetry of `symGenOf f` for any `Φ`-odd `f`. -/
-theorem spectrum_symGenOf_neg_iff (Φ : A ≃⋆ₐ[ℂ] A) {f : A} (hf : Φ f = -f) (μ : ℂ) :
+theorem spectrum_symGenOf_neg_iff (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} (hf : Φ f = -f) (μ : ℂ) :
     -μ ∈ spectrum ℂ (symGenOf f) ↔ μ ∈ spectrum ℂ (symGenOf f) := by
   refine spectrum_neg_mem_iff_of_map_neg Φ ?_ μ
   rw [symGenOf, map_add, map_star, hf, star_neg, neg_add]
 
 /-- Spectral reflection symmetry of `fluxGenOf f` whenever `Φ f = star f`. -/
-theorem spectrum_fluxGenOf_neg_iff (Φ : A ≃⋆ₐ[ℂ] A) {f : A} (hf : Φ f = star f) (μ : ℂ) :
+theorem spectrum_fluxGenOf_neg_iff (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} (hf : Φ f = star f) (μ :
+    ℂ) :
     -μ ∈ spectrum ℂ (fluxGenOf f) ↔ μ ∈ spectrum ℂ (fluxGenOf f) := by
   refine spectrum_neg_mem_iff_of_map_neg Φ ?_ μ
   rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
 
-omit [StarRing A] in
 /-- Any element `x` satisfying `x * x = (c * c) • 1` has spectrum contained in `{c, -c}`. -/
-theorem spectrum_subset_pair_of_mul_self_eq_smul_one {x : A} {c : ℂ}
-    (hsq : x * x = (c * c) • (1 : A)) :
+theorem spectrum_subset_pair_of_mul_self_eq_smul_one {x : B.Alg} {c : ℂ}
+    (hsq : x * x = (c * c) • (1 : B.Alg)) :
     spectrum ℂ x ⊆ ({c, -c} : Set ℂ) := by
   intro μ hμ
   by_contra hnot
@@ -75,52 +76,52 @@ theorem spectrum_subset_pair_of_mul_self_eq_smul_one {x : A} {c : ℂ}
     have hfac : μ * μ - c * c = (μ - c) * (μ + c) := by ring
     rw [hfac]
     exact mul_ne_zero (sub_ne_zero.mpr h1) (fun h ↦ h2 (eq_neg_of_add_eq_zero_left h))
-  let inv : A := (μ * μ - c * c)⁻¹ • (algebraMap ℂ A μ + x)
-  have hmul_r : (algebraMap ℂ A μ - x) * inv = 1 := by
+  let inv : B.Alg := (μ * μ - c * c)⁻¹ • (algebraMap ℂ B.Alg μ + x)
+  have hmul_r : (algebraMap ℂ B.Alg μ - x) * inv = 1 := by
     simp only [inv, mul_smul_comm]
     rw [Algebra.algebraMap_eq_smul_one, sub_mul, mul_add, mul_add,
       smul_mul_smul_comm, mul_one, smul_mul_assoc, one_mul, mul_smul_comm, mul_one, hsq]
-    have hcomb : ((μ * μ) • (1 : A) + μ • x) - (μ • x + (c * c) • (1 : A)) =
-        (μ * μ - c * c) • (1 : A) := by
+    have hcomb : ((μ * μ) • (1 : B.Alg) + μ • x) - (μ • x + (c * c) • (1 : B.Alg)) =
+        (μ * μ - c * c) • (1 : B.Alg) := by
       rw [sub_smul]
       abel
     rw [hcomb, smul_smul, inv_mul_cancel₀ hden, one_smul]
-  have hmul_l : inv * (algebraMap ℂ A μ - x) = 1 := by
+  have hmul_l : inv * (algebraMap ℂ B.Alg μ - x) = 1 := by
     simp only [inv, smul_mul_assoc]
     rw [Algebra.algebraMap_eq_smul_one, add_mul, mul_sub, mul_sub,
       smul_mul_smul_comm, mul_one, smul_mul_assoc, one_mul, mul_smul_comm, mul_one, hsq]
-    have hcomb : ((μ * μ) • (1 : A) - μ • x) + (μ • x - (c * c) • (1 : A)) =
-        (μ * μ - c * c) • (1 : A) := by
+    have hcomb : ((μ * μ) • (1 : B.Alg) - μ • x) + (μ • x - (c * c) • (1 : B.Alg)) =
+        (μ * μ - c * c) • (1 : B.Alg) := by
       rw [sub_smul]
       abel
     rw [hcomb, smul_smul, inv_mul_cancel₀ hden, one_smul]
   rw [spectrum.mem_iff] at hμ
-  exact hμ ⟨⟨algebraMap ℂ A μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
+  exact hμ ⟨⟨algebraMap ℂ B.Alg μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
 
 /-- Any element `x` in a nontrivial algebra satisfying `x * x = (c * c) • 1` (`c ≠ 0`) with a
 sign-reversing automorphism `Φ x = -x` has 2-point spectrum `spectrum ℂ x = {c, -c}`. -/
-theorem spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg [Nontrivial A] (Φ : A ≃⋆ₐ[ℂ] A)
-    {x : A} {c : ℂ} (hc : c ≠ 0) (hsq : x * x = (c * c) • (1 : A)) (hneg : Φ x = -x) :
+theorem spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    {x : B.Alg} {c : ℂ} (hc : c ≠ 0) (hsq : x * x = (c * c) • (1 : B.Alg)) (hneg : Φ x = -x) :
     spectrum ℂ x = ({c, -c} : Set ℂ) := by
   refine Set.Subset.antisymm (spectrum_subset_pair_of_mul_self_eq_smul_one hsq) ?_
   have hc_mem : c ∈ spectrum ℂ x := by
     rw [spectrum.mem_iff]
     intro hu
     rcases hu with ⟨u, hu⟩
-    have hprod : (algebraMap ℂ A c - x) * (algebraMap ℂ A c + x) = 0 := by
+    have hprod : (algebraMap ℂ B.Alg c - x) * (algebraMap ℂ B.Alg c + x) = 0 := by
       rw [Algebra.algebraMap_eq_smul_one, sub_mul, mul_add, mul_add,
         smul_mul_smul_comm, mul_one, smul_mul_assoc, one_mul, mul_smul_comm, mul_one, hsq]
       abel
-    have hadd0 : algebraMap ℂ A c + x = 0 := by
+    have hadd0 : algebraMap ℂ B.Alg c + x = 0 := by
       calc
-        algebraMap ℂ A c + x = (u⁻¹ : Aˣ) * ((u : A) * (algebraMap ℂ A c + x)) := by
+        algebraMap ℂ B.Alg c + x = (u⁻¹ : B.Algˣ) * ((u : B.Alg) * (algebraMap ℂ B.Alg c + x)) := by
             rw [← mul_assoc, Units.inv_mul, one_mul]
-        _ = (u⁻¹ : Aˣ) * ((algebraMap ℂ A c - x) * (algebraMap ℂ A c + x)) := by rw [hu]
+        _ = (u⁻¹ : B.Algˣ) * ((algebraMap ℂ B.Alg c - x) * (algebraMap ℂ B.Alg c + x)) := by rw [hu]
         _ = 0 := by rw [hprod, mul_zero]
-    have hx_eq : x = -(c • (1 : A)) := by
+    have hx_eq : x = -(c • (1 : B.Alg)) := by
       rw [Algebra.algebraMap_eq_smul_one] at hadd0
       exact eq_neg_of_add_eq_zero_right hadd0
-    have hmap : Φ x = -(c • (1 : A)) := by
+    have hmap : Φ x = -(c • (1 : B.Alg)) := by
       rw [hx_eq, map_neg, map_smul, map_one]
     have hx_neg : -x = x := by rw [← hneg, hmap, ← hx_eq]
     have hx0 : x = 0 := by
@@ -129,14 +130,14 @@ theorem spectrum_eq_pair_of_mul_self_eq_smul_one_of_map_neg [Nontrivial A] (Φ :
         calc
           x + x = -x + x := by rw [hx_neg]
           _ = 0 := neg_add_cancel x
-      have hinv := congrArg (fun a : A ↦ ((2 : ℂ)⁻¹) • a) h2
+      have hinv := congrArg (fun a : B.Alg ↦ ((2 : ℂ)⁻¹) • a) h2
       simp only [smul_smul, smul_zero] at hinv
       have h2ne : (2 : ℂ) ≠ 0 := by norm_num
       rw [inv_mul_cancel₀ h2ne, one_smul] at hinv
       exact hinv
     rw [hx0, zero_mul] at hsq
-    have h1 : (1 : A) = 0 := by
-      have hinv := congrArg (fun a : A ↦ (c * c)⁻¹ • a) hsq.symm
+    have h1 : (1 : B.Alg) = 0 := by
+      have hinv := congrArg (fun a : B.Alg ↦ (c * c)⁻¹ • a) hsq.symm
       simp only [smul_smul, smul_zero, inv_mul_cancel₀ (mul_ne_zero hc hc), one_smul] at hinv
       exact hinv
     exact one_ne_zero h1
@@ -151,16 +152,16 @@ end GeneralSpectralSymmetry
 
 section CStarSpectralSymmetry
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- Any self-adjoint involution `X * X = 1` anticommuting with a self-adjoint involution `Y * Y = 1`
 in a nontrivial C⋆-algebra has 2-point spectrum `{1, -1}`. -/
-theorem spectrum_eq_pair_of_anticommute_involution [Nontrivial A] {X Y : A}
+theorem spectrum_eq_pair_of_anticommute_involution {X Y : B.Alg}
     (hY : IsSelfAdjoint Y) (hXsq : X * X = 1) (hYsq : Y * Y = 1) (hanti : Y * X + X * Y = 0) :
     spectrum ℂ X = ({(1 : ℂ), -1} : Set ℂ) := by
   have hYl : star Y * Y = 1 := by rw [hY.star_eq, hYsq]
   have hYr : Y * star Y = 1 := by rw [hY.star_eq, hYsq]
-  let conjY : A ≃⋆ₐ[ℂ] A := innerStarAlgEquiv hYl hYr
+  let conjY : B.Alg ≃⋆ₐ[ℂ] B.Alg := innerStarAlgEquiv hYl hYr
   have hneg : conjY X = -X := by
     change Y * X * star Y = -X
     rw [hY.star_eq, eq_neg_of_add_eq_zero_left hanti, neg_mul, mul_assoc, hYsq, mul_one]

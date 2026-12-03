@@ -24,9 +24,9 @@ universe u
 
 section AdjointDerivationBounds
 
-variable {A : Type*} [NormedRing A] [NormedAlgebra ℂ A]
+variable {B : BoundedSystem.{u}}
 
-def adOp (H : A) : A →ₗ[ℂ] A where
+def adOp (H : B.Alg) : B.Alg →ₗ[ℂ] B.Alg where
   toFun X := H * X - X * H
   map_add' X Y := by
     rw [mul_add, add_mul]
@@ -35,16 +35,16 @@ def adOp (H : A) : A →ₗ[ℂ] A where
     simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, smul_sub]
 
 @[simp]
-theorem adOp_apply (H X : A) : adOp H X = H * X - X * H :=
+theorem adOp_apply (H X : B.Alg) : adOp H X = H * X - X * H :=
   rfl
 
-theorem norm_adOp_le (H X : A) : ‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖ := by
+theorem norm_adOp_le (H X : B.Alg) : ‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖ := by
   calc
     ‖H * X - X * H‖ ≤ ‖H * X‖ + ‖X * H‖ := norm_sub_le _ _
     _ ≤ ‖H‖ * ‖X‖ + ‖X‖ * ‖H‖ := add_le_add (norm_mul_le H X) (norm_mul_le X H)
     _ = 2 * ‖H‖ * ‖X‖ := by ring
 
-theorem norm_adOp_pow_le (H X : A) (k : ℕ) :
+theorem norm_adOp_pow_le (H X : B.Alg) (k : ℕ) :
     ‖(adOp H ^ k) X‖ ≤ (2 * ‖H‖) ^ k * ‖X‖ := by
   induction k with
   | zero => simp
@@ -56,7 +56,7 @@ theorem norm_adOp_pow_le (H X : A) (k : ℕ) :
         mul_le_mul_of_nonneg_left ih (by positivity)
       _ = (2 * ‖H‖) ^ (k + 1) * ‖X‖ := by rw [pow_succ']; ring
 
-theorem adOp_pow_eq_zero_of_commute {H X : A} (hcomm : Commute H X) (k : ℕ) :
+theorem adOp_pow_eq_zero_of_commute {H X : B.Alg} (hcomm : Commute H X) (k : ℕ) :
     (adOp H ^ (k + 1)) X = 0 := by
   induction k with
   | zero =>
@@ -64,8 +64,9 @@ theorem adOp_pow_eq_zero_of_commute {H X : A} (hcomm : Commute H X) (k : ℕ) :
   | succ k ih =>
     rw [pow_succ', mul_apply_eq_comp, ih, map_zero]
 
-private theorem adOp_pow_mem_span (x y : A) (k : ℕ) :
-    (adOp x ^ k) y ∈ Submodule.span ℂ { z : A | ∃ i j : ℕ, i + j = k ∧ z = x ^ i * y * x ^ j } := by
+private theorem adOp_pow_mem_span (x y : B.Alg) (k : ℕ) :
+    (adOp x ^ k) y ∈ Submodule.span ℂ { z : B.Alg | ∃ i j :
+      ℕ, i + j = k ∧ z = x ^ i * y * x ^ j } := by
   induction k with
   | zero =>
     rw [pow_zero, one_apply_eq_self]
@@ -73,7 +74,7 @@ private theorem adOp_pow_mem_span (x y : A) (k : ℕ) :
   | succ k ih =>
     rw [pow_succ', mul_apply_eq_comp]
     refine Submodule.span_induction (p := fun w _ ↦
-      adOp x w ∈ Submodule.span ℂ { z : A | ∃ i j : ℕ, i + j = k + 1 ∧ z = x ^ i * y * x ^ j })
+      adOp x w ∈ Submodule.span ℂ { z : B.Alg | ∃ i j : ℕ, i + j = k + 1 ∧ z = x ^ i * y * x ^ j })
       ?_ (by rw [map_zero]; exact Submodule.zero_mem _)
       (fun u v _ _ hu hv ↦ by rw [map_add]; exact Submodule.add_mem _ hu hv)
       (fun c u _ hu ↦ by rw [map_smul]; exact Submodule.smul_mem _ c hu) ih
@@ -85,11 +86,11 @@ private theorem adOp_pow_mem_span (x y : A) (k : ℕ) :
     · refine Submodule.subset_span ⟨i, j + 1, by omega, ?_⟩
       rw [pow_succ, mul_assoc]
 
-theorem adOp_pow_eq_zero_of_pow_eq_zero {x : A} {d : ℕ} (hd : x ^ d = 0) (y : A) :
+theorem adOp_pow_eq_zero_of_pow_eq_zero {x : B.Alg} {d : ℕ} (hd : x ^ d = 0) (y : B.Alg) :
     (adOp x ^ (2 * d - 1)) y = 0 := by
   have hmem := adOp_pow_mem_span x y (2 * d - 1)
   have hbot : Submodule.span ℂ
-      { z : A | ∃ i j : ℕ, i + j = 2 * d - 1 ∧ z = x ^ i * y * x ^ j } = ⊥ := by
+      { z : B.Alg | ∃ i j : ℕ, i + j = 2 * d - 1 ∧ z = x ^ i * y * x ^ j } = ⊥ := by
     rw [Submodule.span_eq_bot]
     rintro z ⟨i, j, hij, rfl⟩
     rcases Nat.eq_zero_or_pos d with rfl | hdpos
@@ -111,25 +112,27 @@ end AdjointDerivationBounds
 
 section GeneralCausalCutoff
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- Automorphism covariance of `adOp`. -/
-theorem aut_adOp (Φ : A ≃⋆ₐ[ℂ] A) (H X : A) :
+theorem aut_adOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (H X : B.Alg) :
     Φ (adOp H X) = adOp (Φ H) (Φ X) := by
   simp only [adOp_apply, map_sub, map_mul]
 
 /-- Observables localized on orthogonal projections (`P * Q = 0`) have vanishing commutators at all
 orders. -/
-theorem adOp_pow_eq_zero_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
-    (horth : P * Q = 0) {H X : A} (hH : H ∈ localizedSubalgebra P hP)
+theorem adOp_pow_eq_zero_of_orthogonal_proj {P Q : B.Alg} (hP : IsProjection P) (hQ :
+    IsProjection Q)
+    (horth : P * Q = 0) {H X : B.Alg} (hH : H ∈ localizedSubalgebra P hP)
     (hX : X ∈ localizedSubalgebra Q hQ) (n : ℕ) :
     (adOp H ^ (n + 1)) X = 0 :=
   adOp_pow_eq_zero_of_commute (localizedSubalgebra_subset_algComplement hP hQ horth hH X hX).symm n
 
 /-- Any self-adjoint Hamiltonian localized in `localizedSubalgebra P hP` leaves every observable in
 an orthogonal `localizedSubalgebra Q hQ` (`P * Q = 0`) invariant. -/
-theorem heisenbergEvol_eq_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
-    (horth : P * Q = 0) {H X : A} (hH : IsSelfAdjoint H) (hHmem : H ∈ localizedSubalgebra P hP)
+theorem heisenbergEvol_eq_of_orthogonal_proj {P Q : B.Alg} (hP : IsProjection P) (hQ :
+    IsProjection Q)
+    (horth : P * Q = 0) {H X : B.Alg} (hH : IsSelfAdjoint H) (hHmem : H ∈ localizedSubalgebra P hP)
     (hXmem : X ∈ localizedSubalgebra Q hQ) (s : ℝ) :
     heisenbergEvol H hH s X = X :=
   heisenbergEvol_eq_of_commute hH
@@ -137,8 +140,8 @@ theorem heisenbergEvol_eq_of_orthogonal_proj {P Q : A} (hP : IsProjection P) (hQ
 
 /-- Whenever `P * c ^ r * Q = 0`, every corner observable on `P` has zero `r`-step coupling to every
 corner observable on `Q`. -/
-theorem corner_mul_pow_mul_eq_zero_of_uncoupled {P Q c : A} {r : ℕ}
-    (h0 : P * c ^ r * Q = 0) (x y : A) :
+theorem corner_mul_pow_mul_eq_zero_of_uncoupled {P Q c : B.Alg} {r : ℕ}
+    (h0 : P * c ^ r * Q = 0) (x y : B.Alg) :
     (P * x * P) * c ^ r * (Q * y * Q) = 0 := by
   calc
     (P * x * P) * c ^ r * (Q * y * Q)
@@ -147,7 +150,7 @@ theorem corner_mul_pow_mul_eq_zero_of_uncoupled {P Q c : A} {r : ℕ}
 
 /-- Whenever `P * c ^ r * Q = 0` for all `r < N`, the truncated propagator `dirPropagator c N z`
 decouples `P` from `Q`. -/
-theorem proj_mul_dirPropagator_eq_zero_of_uncoupled {P Q c : A} {N : ℕ}
+theorem proj_mul_dirPropagator_eq_zero_of_uncoupled {P Q c : B.Alg} {N : ℕ}
     (h0 : ∀ r < N, P * c ^ r * Q = 0) (z : ℂ) :
     P * dirPropagator c N z * Q = 0 := by
   rw [dirPropagator_eq_sum, Finset.mul_sum, Finset.sum_mul]
@@ -156,7 +159,7 @@ theorem proj_mul_dirPropagator_eq_zero_of_uncoupled {P Q c : A} {N : ℕ}
 
 /-- For any nilpotent operator `c ^ d = 0` and projections `P, Q`, there is a unique minimal causal
 step `s ≤ d` coupling `Q` to `P` (with `s = d` when `P * c ^ r * Q = 0` for all `r`). -/
-theorem existsUnique_min_causal_step {P Q c : A} {d : ℕ} (hc : c ^ d = 0) :
+theorem existsUnique_min_causal_step {P Q c : B.Alg} {d : ℕ} (hc : c ^ d = 0) :
     ∃! s : ℕ,
       (s = d ∧ ∀ r : ℕ, P * c ^ r * Q = 0) ∨
       (s < d ∧ P * c ^ s * Q ≠ 0 ∧ ∀ r < s, P * c ^ r * Q = 0) := by

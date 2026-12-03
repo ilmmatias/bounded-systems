@@ -32,44 +32,45 @@ universe u
 
 section GeneralAlgebraicGeometry
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- Left multiplication by an isometry `star U * U = 1` preserves the C⋆-norm on `A`. -/
-theorem norm_unitary_mul {U : A} (hU : star U * U = 1) (x : A) : ‖U * x‖ = ‖x‖ := by
+theorem norm_unitary_mul {U : B.Alg} (hU : star U * U = 1) (x : B.Alg) : ‖U * x‖ = ‖x‖ := by
   have hsq : ‖U * x‖ * ‖U * x‖ = ‖x‖ * ‖x‖ := by
     rw [← CStarRing.norm_star_mul_self, ← CStarRing.norm_star_mul_self, star_mul, mul_assoc,
       ← mul_assoc (star U) U, hU, one_mul]
   nlinarith [norm_nonneg (U * x), norm_nonneg x]
 
 /-- Conjugation `U * x * star U` by an isometry `star U * U = 1` is an isometry of `A`. -/
-theorem norm_unitary_conj {U : A} (hU : star U * U = 1) (x : A) : ‖U * x * star U‖ = ‖x‖ := by
+theorem norm_unitary_conj {U : B.Alg} (hU : star U * U = 1) (x : B.Alg) :
+    ‖U * x * star U‖ = ‖x‖ := by
   have h1 : ‖U * x * star U‖ = ‖star (U * x * star U)‖ := (norm_star _).symm
   rw [h1, star_mul, star_mul, star_star, norm_unitary_mul hU, ← star_mul, norm_star,
     norm_unitary_mul hU]
 
 /-- Commutator Lipschitz seminorm `‖[D, a]‖` induced by a Dirac operator `D : A`. -/
-noncomputable def lipNorm (D a : A) : ℝ :=
+noncomputable def lipNorm (D a : B.Alg) : ℝ :=
   ‖adOp D a‖
 
-theorem lipNorm_nonneg (D a : A) : 0 ≤ lipNorm D a :=
+theorem lipNorm_nonneg (D a : B.Alg) : 0 ≤ lipNorm D a :=
   norm_nonneg _
 
 @[simp]
-theorem lipNorm_zero (D : A) : lipNorm D 0 = 0 := by
+theorem lipNorm_zero (D : B.Alg) : lipNorm D 0 = 0 := by
   simp [lipNorm]
 
 @[simp]
-theorem lipNorm_smul_one (D : A) (c : ℂ) : lipNorm D (c • (1 : A)) = 0 := by
+theorem lipNorm_smul_one (D : B.Alg) (c : ℂ) : lipNorm D (c • (1 : B.Alg)) = 0 := by
   simp [lipNorm, adOp_apply]
 
-theorem lipNorm_add_le (D a b : A) : lipNorm D (a + b) ≤ lipNorm D a + lipNorm D b := by
+theorem lipNorm_add_le (D a b : B.Alg) : lipNorm D (a + b) ≤ lipNorm D a + lipNorm D b := by
   simp only [lipNorm, map_add]
   exact norm_add_le _ _
 
-theorem lipNorm_neg (D a : A) : lipNorm D (-a) = lipNorm D a := by
+theorem lipNorm_neg (D a : B.Alg) : lipNorm D (-a) = lipNorm D a := by
   simp only [lipNorm, map_neg, norm_neg]
 
-theorem lipNorm_star {D : A} (hD : IsSelfAdjoint D) (a : A) :
+theorem lipNorm_star {D : B.Alg} (hD : IsSelfAdjoint D) (a : B.Alg) :
     lipNorm D (star a) = lipNorm D a := by
   have h : adOp D (star a) = -star (adOp D a) := by
     simp only [adOp_apply, star_sub, star_mul, hD.star_eq, neg_sub]
@@ -77,7 +78,7 @@ theorem lipNorm_star {D : A} (hD : IsSelfAdjoint D) (a : A) :
   rfl
 
 /-- Leibniz inequality for the commutator Lipschitz seminorm `lipNorm D`. -/
-theorem lipNorm_mul_le (D a b : A) :
+theorem lipNorm_mul_le (D a b : B.Alg) :
     lipNorm D (a * b) ≤ lipNorm D a * ‖b‖ + ‖a‖ * lipNorm D b := by
   have hleib : adOp D (a * b) = adOp D a * b + a * adOp D b := by
     simp only [adOp_apply]
@@ -89,7 +90,7 @@ theorem lipNorm_mul_le (D a b : A) :
       add_le_add (norm_mul_le _ _) (norm_mul_le _ _)
 
 /-- The commutator Lipschitz seminorm is invariant under isometric conjugation `U * · * star U`. -/
-theorem lipNorm_unitary_conj {U : A} (hU : star U * U = 1) (D a : A) :
+theorem lipNorm_unitary_conj {U : B.Alg} (hU : star U * U = 1) (D a : B.Alg) :
     lipNorm (U * D * star U) (U * a * star U) = lipNorm D a := by
   have had : adOp (U * D * star U) (U * a * star U) = U * adOp D a * star U := by
     simp only [adOp_apply, mul_assoc]
@@ -99,7 +100,7 @@ theorem lipNorm_unitary_conj {U : A} (hU : star U * U = 1) (D a : A) :
   rfl
 
 /-- The commutator Lipschitz seminorm is invariant under every `*-algebra` automorphism. -/
-theorem lipNorm_aut (Φ : A ≃⋆ₐ[ℂ] A) (D a : A) : lipNorm (Φ D) (Φ a) = lipNorm D a := by
+theorem lipNorm_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (D a : B.Alg) : lipNorm (Φ D) (Φ a) = lipNorm D a := by
   have had : adOp (Φ D) (Φ a) = Φ (adOp D a) := by
     simp [adOp_apply, map_sub, map_mul]
   rw [lipNorm, had, StarAlgEquiv.norm_map, lipNorm]
@@ -107,17 +108,17 @@ theorem lipNorm_aut (Φ : A ≃⋆ₐ[ℂ] A) (D a : A) : lipNorm (Φ D) (Φ a) 
 /-- Incremental causal focusing defect
 `branchingRate f (j + r) - (branchingRate f j + branchingRate f r)` measuring non-abelian causal
 curvature between consecutive causal steps along `f : A`. -/
-noncomputable def causalFocusingDefect (f : A) (j r : ℕ) : ℝ :=
+noncomputable def causalFocusingDefect (f : B.Alg) (j r : ℕ) : ℝ :=
   branchingRate f (j + r) - (branchingRate f j + branchingRate f r)
 
 /-- The causal focusing defect is non-negative whenever `f ^ (j + r) ≠ 0`. -/
-theorem causalFocusingDefect_nonneg [Nontrivial A] {f : A} {j r : ℕ} (hne : f ^ (j + r) ≠ 0) :
+theorem causalFocusingDefect_nonneg {f : B.Alg} {j r : ℕ} (hne : f ^ (j + r) ≠ 0) :
     0 ≤ causalFocusingDefect f j r :=
   sub_nonneg.mpr (branchingRate_superadditive hne)
 
 /-- Any unit-norm operator whose powers at `j`, `r`, and `j + r` all have unit norm has zero causal
 focusing defect. -/
-theorem causalFocusingDefect_eq_zero_of_norm_pow_eq_one {f : A} {j r : ℕ}
+theorem causalFocusingDefect_eq_zero_of_norm_pow_eq_one {f : B.Alg} {j r : ℕ}
     (h1 : ‖f‖ = 1) (hj : ‖f ^ j‖ = 1) (hr : ‖f ^ r‖ = 1) (hjr : ‖f ^ (j + r)‖ = 1) :
     causalFocusingDefect f j r = 0 := by
   rw [causalFocusingDefect, branchingRate_eq_zero_of_norm_pow_eq_one h1 hjr,
@@ -126,7 +127,7 @@ theorem causalFocusingDefect_eq_zero_of_norm_pow_eq_one {f : A} {j r : ℕ}
 
 /-- For any self-adjoint Pauli triple satisfying `Z * X = (-i) • Y` and `Y * Y = 1` in a nontrivial
 C⋆-algebra, `lipNorm X Z = 2`. -/
-theorem lipNorm_pauli_eq_two [Nontrivial A] {X Y Z : A} (hX : IsSelfAdjoint X)
+theorem lipNorm_pauli_eq_two {X Y Z : B.Alg} (hX : IsSelfAdjoint X)
     (hY : IsSelfAdjoint Y) (hZ : IsSelfAdjoint Z) (hYsq : Y * Y = 1)
     (hZX : Z * X = (-Complex.I) • Y) :
     lipNorm X Z = 2 := by
@@ -150,17 +151,17 @@ end GeneralAlgebraicGeometry
 
 section StateCovariantGR
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- Any positive functional `ω` is invariant under conjugation by any isometry
 `U ∈ stateCentralizer ω` with `star U * U = 1`. -/
-theorem posMap_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
-    (hU : star U * U = 1) (x : A) : ω (U * x * star U) = ω x := by
+theorem posMap_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (x : B.Alg) : ω (U * x * star U) = ω x := by
   rw [← (star_mem hU_cent) (U * x), ← mul_assoc, hU, one_mul]
 
 /-- `purity ω` is invariant under conjugation by any centralizer isometry `star U * U = 1`. -/
-theorem purity_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
-    (hU : star U * U = 1) (ρ : A) : purity ω (U * ρ * star U) = purity ω ρ := by
+theorem purity_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (ρ : B.Alg) : purity ω (U * ρ * star U) = purity ω ρ := by
   have hmul : star (U * ρ * star U) * (U * ρ * star U) = U * (star ρ * ρ) * star U := by
     simp only [star_mul, star_star, mul_assoc]
     rw [← mul_assoc (star U) U, hU, one_mul]
@@ -169,42 +170,40 @@ theorem purity_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ st
   rfl
 
 /-- `hsDistSq ω` is invariant under centralizer isometric conjugation. -/
-theorem hsDistSq_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
-    (hU : star U * U = 1) (ρ₁ ρ₂ : A) :
+theorem hsDistSq_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (ρ₁ ρ₂ : B.Alg) :
     hsDistSq ω (U * ρ₁ * star U) (U * ρ₂ * star U) = hsDistSq ω ρ₁ ρ₂ := by
   have hsub : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by noncomm_ring
   change purity ω (U * ρ₁ * star U - U * ρ₂ * star U) = purity ω (ρ₁ - ρ₂)
   rw [hsub, purity_unitary_conj hU_cent hU]
 
 /-- `projectionEntropy ω` is invariant under centralizer isometric conjugation. -/
-theorem projectionEntropy_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
-    (hU : star U * U = 1) (P : A) :
+theorem projectionEntropy_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent :
+    U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (P : B.Alg) :
     projectionEntropy ω (U * P * star U) = projectionEntropy ω P := by
   simp only [projectionEntropy, posMap_unitary_conj hU_cent hU]
 
 /-- State-covariant Connes spectral distance between internal states `ρ₁, ρ₂ : A` relative to a
 Dirac operator `D : A` and positive functional `ω : A →ₚ[ℂ] ℂ`, valued in `ENNReal`. -/
-noncomputable def spectralDist (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ : A) : ENNReal :=
-  ⨆ (a : A) (_ : lipNorm D a ≤ 1), ENNReal.ofReal ‖ω ((ρ₁ - ρ₂) * a)‖
+noncomputable def spectralDist (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ : B.Alg) : ENNReal :=
+  ⨆ (a : B.Alg) (_ : lipNorm D a ≤ 1), ENNReal.ofReal ‖ω ((ρ₁ - ρ₂) * a)‖
 
-omit [StarOrderedRing A] in
 @[simp]
-theorem spectralDist_self (ω : A →ₚ[ℂ] ℂ) (D ρ : A) : spectralDist ω D ρ ρ = 0 := by
+theorem spectralDist_self (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ : B.Alg) : spectralDist ω D ρ ρ = 0 := by
   refine le_antisymm ?_ bot_le
   refine iSup₂_le fun a _ ↦ ?_
   simp
 
-omit [StarOrderedRing A] in
-theorem spectralDist_symm (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ : A) :
+theorem spectralDist_symm (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ : B.Alg) :
     spectralDist ω D ρ₁ ρ₂ = spectralDist ω D ρ₂ ρ₁ := by
-  have hneg : ∀ a : A, ‖ω ((ρ₁ - ρ₂) * a)‖ = ‖ω ((ρ₂ - ρ₁) * a)‖ := by
+  have hneg : ∀ a : B.Alg, ‖ω ((ρ₁ - ρ₂) * a)‖ = ‖ω ((ρ₂ - ρ₁) * a)‖ := by
     intro a
     rw [← neg_sub ρ₂ ρ₁, neg_mul, map_neg, norm_neg]
   simp only [spectralDist, hneg]
 
-omit [StarOrderedRing A] in
 /-- Triangle inequality for the Connes spectral distance `spectralDist ω D`. -/
-theorem spectralDist_triangle (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ ρ₃ : A) :
+theorem spectralDist_triangle (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ ρ₃ : B.Alg) :
     spectralDist ω D ρ₁ ρ₃ ≤ spectralDist ω D ρ₁ ρ₂ + spectralDist ω D ρ₂ ρ₃ := by
   refine iSup₂_le fun a ha ↦ ?_
   have hsplit : (ρ₁ - ρ₃) * a = (ρ₁ - ρ₂) * a + (ρ₂ - ρ₃) * a := by noncomm_ring
@@ -220,14 +219,14 @@ theorem spectralDist_triangle (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ ρ₃ : A)
     _ ≤ spectralDist ω D ρ₁ ρ₂ + spectralDist ω D ρ₂ ρ₃ :=
         add_le_add (le_iSup₂_of_le a ha le_rfl) (le_iSup₂_of_le a ha le_rfl)
 
-omit [StarOrderedRing A] in
 /-- Lower bound on `spectralDist ω D` from any non-commuting test observable `a`. -/
-theorem ofReal_div_lipNorm_le_spectralDist (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : A) (ha : lipNorm D a ≠ 0) :
+theorem ofReal_div_lipNorm_le_spectralDist (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : B.Alg) (ha :
+    lipNorm D a ≠ 0) :
     ENNReal.ofReal (‖ω ((ρ₁ - ρ₂) * a)‖ / lipNorm D a) ≤ spectralDist ω D ρ₁ ρ₂ := by
   have hpos : 0 < lipNorm D a := lt_of_le_of_ne (lipNorm_nonneg D a) (Ne.symm ha)
   let c : ℝ := lipNorm D a
   have hc_pos : 0 < c := hpos
-  let a' : A := ((c⁻¹ : ℝ) : ℂ) • a
+  let a' : B.Alg := ((c⁻¹ : ℝ) : ℂ) • a
   have ha'_lip : lipNorm D a' ≤ 1 := by
     have hscale : lipNorm D a' = c⁻¹ * c := by
       simp only [lipNorm, a', map_smul, norm_smul, Complex.norm_real, Real.norm_eq_abs,
@@ -241,9 +240,8 @@ theorem ofReal_div_lipNorm_le_spectralDist (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ�
   rw [← hval]
   exact le_iSup₂_of_le a' ha'_lip le_rfl
 
-omit [StarOrderedRing A] in
 /-- If `a` commutes with `D` and distinguishes `ρ₁` from `ρ₂`, then `spectralDist ω D ρ₁ ρ₂ = ⊤`. -/
-theorem spectralDist_eq_top_of_commute_ne (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : A)
+theorem spectralDist_eq_top_of_commute_ne (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : B.Alg)
     (hcomm : Commute D a) (hne : ω ((ρ₁ - ρ₂) * a) ≠ 0) :
     spectralDist ω D ρ₁ ρ₂ = ⊤ := by
   rw [eq_top_iff]
@@ -252,7 +250,7 @@ theorem spectralDist_eq_top_of_commute_ne (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ�
     intro r
     let t : ℝ := max r 0 / ‖ω ((ρ₁ - ρ₂) * a)‖
     have ht0 : 0 ≤ t := div_nonneg (le_max_right r 0) hpos.le
-    let b : A := (t : ℂ) • a
+    let b : B.Alg := (t : ℂ) • a
     have hb_lip : lipNorm D b ≤ 1 := by
       have h0 : adOp D b = 0 := by
         simp only [b, map_smul, adOp_apply, hcomm.eq, sub_self, smul_zero]
@@ -275,9 +273,8 @@ theorem spectralDist_eq_top_of_commute_ne (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ�
     exact ENNReal.lt_add_right hfin one_ne_zero
   exact not_le_of_gt hlt' hbound
 
-omit [StarOrderedRing A] in
 /-- Any observable `a` with `ω ((ρ₁ - ρ₂) * a) ≠ 0` gives `0 < spectralDist ω D ρ₁ ρ₂`. -/
-theorem spectralDist_pos_of_posMap_ne (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : A)
+theorem spectralDist_pos_of_posMap_ne (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : B.Alg)
     (hne : ω ((ρ₁ - ρ₂) * a) ≠ 0) : 0 < spectralDist ω D ρ₁ ρ₂ := by
   by_cases ha : lipNorm D a = 0
   · have hcomm : Commute D a := sub_eq_zero.mp (norm_eq_zero.mp ha)
@@ -290,13 +287,13 @@ theorem spectralDist_pos_of_posMap_ne (ω : A →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a 
       (ofReal_div_lipNorm_le_spectralDist ω D ρ₁ ρ₂ a ha)
 
 /-- Centralizer two-sided unitary gauge invariance of `spectralDist ω D`. -/
-theorem spectralDist_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
-    (hU1 : star U * U = 1) (hU2 : U * star U = 1) (D ρ₁ ρ₂ : A) :
+theorem spectralDist_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU1 : star U * U = 1) (hU2 : U * star U = 1) (D ρ₁ ρ₂ : B.Alg) :
     spectralDist ω (U * D * star U) (U * ρ₁ * star U) (U * ρ₂ * star U) =
       spectralDist ω D ρ₁ ρ₂ := by
   refine le_antisymm ?_ ?_
   · refine iSup₂_le fun a ha ↦ ?_
-    let b : A := star U * a * U
+    let b : B.Alg := star U * a * U
     have hUb : U * b * star U = a := by
       simp only [b, mul_assoc]
       rw [← mul_assoc U (star U), hU2, one_mul, mul_one]
@@ -315,7 +312,7 @@ theorem spectralDist_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U 
     rw [hvac]
     exact le_iSup₂_of_le b hb_lip le_rfl
   · refine iSup₂_le fun a ha ↦ ?_
-    let b : A := U * a * star U
+    let b : B.Alg := U * a * star U
     have hb_lip : lipNorm (U * D * star U) b ≤ 1 := by
       rw [lipNorm_unitary_conj hU1 D a]
       exact ha
@@ -330,17 +327,16 @@ theorem spectralDist_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U 
     rw [← hvac]
     exact le_iSup₂_of_le b hb_lip le_rfl
 
-omit [StarOrderedRing A] in
 /-- Any `ω`-preserving `*-algebra` automorphism fixing `D` is an isometry of `spectralDist ω D`. -/
-theorem spectralDist_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ[ℂ] A}
-    (hinv : ∀ x : A, ω (Φ x) = ω x) {D : A} (hD : Φ D = D) (ρ₁ ρ₂ : A) :
+theorem spectralDist_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) {D : B.Alg} (hD : Φ D = D) (ρ₁ ρ₂ : B.Alg) :
     spectralDist ω D (Φ ρ₁) (Φ ρ₂) = spectralDist ω D ρ₁ ρ₂ := by
-  have hlip : ∀ a : A, lipNorm D (Φ a) = lipNorm D a := fun a ↦ by
+  have hlip : ∀ a : B.Alg, lipNorm D (Φ a) = lipNorm D a := fun a ↦ by
     conv_lhs => rw [← hD]
     exact lipNorm_aut Φ D a
-  have hlip_symm : ∀ a : A, lipNorm D (Φ.symm a) = lipNorm D a := fun a ↦ by
+  have hlip_symm : ∀ a : B.Alg, lipNorm D (Φ.symm a) = lipNorm D a := fun a ↦ by
     rw [← hlip (Φ.symm a), Φ.apply_symm_apply]
-  have hvac : ∀ a : A, ω ((Φ ρ₁ - Φ ρ₂) * Φ a) = ω ((ρ₁ - ρ₂) * a) := fun a ↦ by
+  have hvac : ∀ a : B.Alg, ω ((Φ ρ₁ - Φ ρ₂) * Φ a) = ω ((ρ₁ - ρ₂) * a) := fun a ↦ by
     rw [← map_sub Φ, ← map_mul Φ, hinv]
   refine le_antisymm ?_ ?_
   · refine iSup₂_le fun a ha ↦ ?_
@@ -355,10 +351,10 @@ theorem spectralDist_aut_of_invariant {ω : A →ₚ[ℂ] ℂ} {Φ : A ≃⋆ₐ
     rw [← hvac a]
     exact le_iSup₂_of_le (Φ a) hb le_rfl
 
-omit [StarOrderedRing A] in
 /-- State-independent lower bound `1 ≤ spectralDist ω D ρ₁ ρ₂` whenever `ρ₁ - ρ₂ = 2 • Z` for an
 involution `Z * Z = 1` with `lipNorm D Z = 2`, valid in every normalized state `ω`. -/
-theorem one_le_spectralDist_of_involution_diff {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {D Z ρ₁ ρ₂ : A}
+theorem one_le_spectralDist_of_involution_diff {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {D Z ρ₁ ρ₂ :
+    B.Alg}
     (hZ : Z * Z = 1) (hdiff : ρ₁ - ρ₂ = (2 : ℂ) • Z) (hlip : lipNorm D Z = 2) :
     (1 : ENNReal) ≤ spectralDist ω D ρ₁ ρ₂ := by
   have hω : ω ((ρ₁ - ρ₂) * Z) = 2 := by
@@ -367,7 +363,7 @@ theorem one_le_spectralDist_of_involution_diff {ω : A →ₚ[ℂ] ℂ} (h1 : ω
   rw [hω, hlip, Complex.norm_ofNat, div_self (by norm_num : (2 : ℝ) ≠ 0), ENNReal.ofReal_one] at hlb
   exact hlb
 
-private theorem hsDistSq_uniform_horizon_eq {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
+private theorem hsDistSq_uniform_horizon_eq {ω : B.Alg →ₚ[ℂ] ℂ} {P ρ : B.Alg}
     (hP : IsProjection P) (hP_pos : 0 < (ω P).re) (hρ_sa : IsSelfAdjoint ρ)
     (hρ_ω : ω ρ = 1) (hsupp : P * ρ = ρ) :
     hsDistSq ω ρ ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = purity ω ρ - (ω P).re⁻¹ := by
@@ -382,7 +378,7 @@ private theorem hsDistSq_uniform_horizon_eq {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
   have hρP : ρ * P = ρ := by
     have h := congrArg star hsupp
     simpa [star_mul, hP.2.star_eq, hρ_sa.star_eq] using h
-  let δ : A := ρ - ((p⁻¹ : ℝ) : ℂ) • P
+  let δ : B.Alg := ρ - ((p⁻¹ : ℝ) : ℂ) • P
   have hδ_sa : IsSelfAdjoint δ := by
     change star (ρ - ((p⁻¹ : ℝ) : ℂ) • P) = ρ - ((p⁻¹ : ℝ) : ℂ) • P
     rw [star_sub, star_smul, hρ_sa.star_eq, hP.2.star_eq, Complex.star_def, Complex.conj_ofReal]
@@ -409,7 +405,7 @@ private theorem hsDistSq_uniform_horizon_eq {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
 
 /-- Every normalized self-adjoint state `ρ` supported inside a projection `P` with positive weight
 satisfies the holographic horizon capacity bound `1 ≤ (ω P).re * purity ω ρ`. -/
-theorem one_le_posMap_mul_purity_of_supported {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
+theorem one_le_posMap_mul_purity_of_supported {ω : B.Alg →ₚ[ℂ] ℂ} {P ρ : B.Alg}
     (hP : IsProjection P) (hP_pos : 0 < (ω P).re) (hρ_sa : IsSelfAdjoint ρ)
     (hρ_ω : ω ρ = 1) (hsupp : P * ρ = ρ) :
     1 ≤ (ω P).re * purity ω ρ := by
@@ -421,7 +417,7 @@ theorem one_le_posMap_mul_purity_of_supported {ω : A →ₚ[ℂ] ℂ} {P ρ : A
 
 /-- Equality in the holographic horizon capacity bound holds if and only if `ρ` has zero
 Hilbert–Schmidt distance from the uniform horizon state `(ω P).re⁻¹ • P`. -/
-theorem posMap_mul_purity_eq_one_iff_hsDistSq_zero {ω : A →ₚ[ℂ] ℂ} {P ρ : A}
+theorem posMap_mul_purity_eq_one_iff_hsDistSq_zero {ω : B.Alg →ₚ[ℂ] ℂ} {P ρ : B.Alg}
     (hP : IsProjection P) (hP_pos : 0 < (ω P).re) (hρ_sa : IsSelfAdjoint ρ)
     (hρ_ω : ω ρ = 1) (hsupp : P * ρ = ρ) :
     (ω P).re * purity ω ρ = 1 ↔ hsDistSq ω ρ ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = 0 := by
@@ -440,7 +436,7 @@ theorem posMap_mul_purity_eq_one_iff_hsDistSq_zero {ω : A →ₚ[ℂ] ℂ} {P �
     rw [hpur, mul_inv_cancel₀ hp_ne]
 
 /-- Quadratic expansion of `purity ω` along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
-theorem purity_perturb_eq (ω : A →ₚ[ℂ] ℂ) {ρ₀ δρ : A} (h0 : IsSelfAdjoint ρ₀)
+theorem purity_perturb_eq (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
     (hδ : IsSelfAdjoint δρ) (t : ℝ) :
     purity ω (ρ₀ + (t : ℂ) • δρ) =
       purity ω ρ₀ + (2 * (ω (ρ₀ * δρ)).re) * t + purity ω δρ * t ^ 2 := by
@@ -472,7 +468,7 @@ theorem purity_perturb_eq (ω : A →ₚ[ℂ] ℂ) {ρ₀ δρ : A} (h0 : IsSelf
   ring
 
 /-- Linearized first law of purity along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
-theorem hasDerivAt_purity_perturb (ω : A →ₚ[ℂ] ℂ) {ρ₀ δρ : A} (h0 : IsSelfAdjoint ρ₀)
+theorem hasDerivAt_purity_perturb (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
     (hδ : IsSelfAdjoint δρ) :
     HasDerivAt (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • δρ)) (2 * (ω (ρ₀ * δρ)).re) 0 := by
   have hfun : (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • δρ)) =
@@ -492,16 +488,17 @@ theorem hasDerivAt_purity_perturb (ω : A →ₚ[ℂ] ℂ) {ρ₀ δρ : A} (h0 
 
 /-- At the reference density `1`, every zero-mean self-adjoint perturbation has zero first-order
 purity variation. -/
-theorem hasDerivAt_purity_reference {ω : A →ₚ[ℂ] ℂ} {δρ : A} (hδ : IsSelfAdjoint δρ)
+theorem hasDerivAt_purity_reference {ω : B.Alg →ₚ[ℂ] ℂ} {δρ : B.Alg} (hδ : IsSelfAdjoint δρ)
     (hω : ω δρ = 0) :
     HasDerivAt (fun t : ℝ ↦ purity ω (1 + (t : ℂ) • δρ)) 0 0 := by
-  have h := hasDerivAt_purity_perturb ω (star_one A) hδ
+  have h := hasDerivAt_purity_perturb ω (star_one B.Alg) hδ
   simpa [one_mul, hω] using h
 
 /-- `purity ω` has zero time derivative along every centralizer Schrödinger evolution
 `schrodingerEvol H t ρ`. -/
-theorem hasDerivAt_purity_schrodingerEvol {ω : A →ₚ[ℂ] ℂ} {H : A} (hH_cent : H ∈ stateCentralizer ω)
-    (hH : IsSelfAdjoint H) (ρ : A) (t : ℝ) :
+theorem hasDerivAt_purity_schrodingerEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg} (hH_cent :
+    H ∈ stateCentralizer ω)
+    (hH : IsSelfAdjoint H) (ρ : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ purity ω (schrodingerEvol H s ρ)) 0 t := by
   have hconst : (fun s : ℝ ↦ purity ω (schrodingerEvol H s ρ)) = fun _ ↦ purity ω ρ := by
     funext s

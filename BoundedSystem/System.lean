@@ -31,30 +31,63 @@ open scoped ComplexOrder Topology
 
 universe u
 
+/-- A bounded system formalized from Axioms 1–5. -/
+structure BoundedSystem : Type (u + 1) where
+  /-- The closed unital C⋆-algebra of all internal observables (Axiom 1). -/
+  Alg : Type u
+  /-- C⋆-algebra structure on `Alg`. -/
+  [cstar : CStarAlgebra Alg]
+  /-- Spectral partial order on `Alg`. -/
+  [partialOrder : PartialOrder Alg]
+  /-- Star-ordered ring structure on `Alg`. -/
+  [starOrdered : StarOrderedRing Alg]
+  /-- Non-triviality distinguishing a bounded system from the null system (Axiom 2). -/
+  [nontrivial : Nontrivial Alg]
+  /-- Closed directed-communication subspace of forward transitions inside `Alg` (Axiom 4). -/
+  Dir : Submodule ℂ Alg
+  /-- Topological closure of `Dir` inside `Alg`. -/
+  dir_closed : IsClosed (Dir : Set Alg)
+  /-- Generating recursive node-edge scale covariance making multiplicity indistinguishable from
+  `1`, leaving no hidden internal fibers outside the recursion, and defining `Dir` as the least
+  closed subspace fixed by `Dir = s₁ Dir s₁* + s₂ Dir s₂* + s₁ Alg s₂*` (Axioms 1, 3, 4, and derived
+  acyclicity via minimality). -/
+  dir_recursive :
+    ∃ s₁ s₂ : Alg,
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤ ∧
+      (∀ x : Alg, x ∈ Dir ↔
+        star s₁ * x * s₁ ∈ Dir ∧ star s₂ * x * s₂ ∈ Dir ∧ star s₂ * x * s₁ = 0) ∧
+      (∀ S : Submodule ℂ Alg, IsClosed (S : Set Alg) →
+        (∀ x ∈ S, s₁ * x * star s₁ ∈ S) →
+        (∀ x ∈ S, s₂ * x * star s₂ ∈ S) →
+        (∀ a : Alg, s₁ * a * star s₂ ∈ S) →
+        Dir ≤ S)
+
+attribute [instance] BoundedSystem.cstar BoundedSystem.partialOrder
+  BoundedSystem.starOrdered BoundedSystem.nontrivial
+
 section SelfAdjointGenerators
 
-variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A] [StarModule ℂ A]
+variable {B : BoundedSystem.{u}}
 
 /-- Symmetrized self-adjoint observable `f + star f`. -/
-def symGenOf (f : A) : A :=
+def symGenOf (f : B.Alg) : B.Alg :=
   f + star f
 
 /-- Signed-flux self-adjoint observable `Complex.I • (f - star f)`. -/
-def fluxGenOf (f : A) : A :=
+def fluxGenOf (f : B.Alg) : B.Alg :=
   Complex.I • (f - star f)
 
-omit [Algebra ℂ A] [StarModule ℂ A] in
-theorem isSelfAdjoint_symGenOf (f : A) : IsSelfAdjoint (symGenOf f) := by
+theorem isSelfAdjoint_symGenOf (f : B.Alg) : IsSelfAdjoint (symGenOf f) := by
   change star (f + star f) = f + star f
   rw [star_add, star_star, add_comm]
 
-theorem isSelfAdjoint_fluxGenOf (f : A) : IsSelfAdjoint (fluxGenOf f) := by
+theorem isSelfAdjoint_fluxGenOf (f : B.Alg) : IsSelfAdjoint (fluxGenOf f) := by
   change star (Complex.I • (f - star f)) = Complex.I • (f - star f)
   rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
     neg_sub]
 
-omit [StarModule ℂ A] in
-theorem eq_half_symGenOf_sub_fluxGenOf (f : A) :
+theorem eq_half_symGenOf_sub_fluxGenOf (f : B.Alg) :
     f = ((2 : ℂ)⁻¹) • (symGenOf f - Complex.I • fluxGenOf f) := by
   rw [symGenOf, fluxGenOf, smul_smul, Complex.I_mul_I, neg_one_smul, sub_neg_eq_add]
   have h : (f + star f) + (f - star f) = (2 : ℂ) • f := by
@@ -66,31 +99,31 @@ end SelfAdjointGenerators
 
 section PrivatePairCoarse
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
-private def pairWord (s₁ s₂ : A) : List Bool → A
+private def pairWord (s₁ s₂ : B.Alg) : List Bool → B.Alg
   | [] => 1
   | false :: l => s₁ * pairWord s₁ s₂ l
   | true :: l => s₂ * pairWord s₁ s₂ l
 
-private def pairStarWord (s₁ s₂ : A) : List Bool → A
+private def pairStarWord (s₁ s₂ : B.Alg) : List Bool → B.Alg
   | [] => 1
   | false :: l => star s₁ * pairStarWord s₁ s₂ l
   | true :: l => star s₂ * pairStarWord s₁ s₂ l
 
-private theorem pairWord_append (s₁ s₂ : A) (l₁ l₂ : List Bool) :
+private theorem pairWord_append (s₁ s₂ : B.Alg) (l₁ l₂ : List Bool) :
     pairWord s₁ s₂ (l₁ ++ l₂) = pairWord s₁ s₂ l₁ * pairWord s₁ s₂ l₂ := by
   induction l₁ with
   | nil => simp [pairWord]
   | cons b l₁ ih => cases b <;> simp [pairWord, ih, mul_assoc]
 
-private theorem pairStarWord_append (s₁ s₂ : A) (l₁ l₂ : List Bool) :
+private theorem pairStarWord_append (s₁ s₂ : B.Alg) (l₁ l₂ : List Bool) :
     pairStarWord s₁ s₂ (l₁ ++ l₂) = pairStarWord s₁ s₂ l₁ * pairStarWord s₁ s₂ l₂ := by
   induction l₁ with
   | nil => simp [pairStarWord]
   | cons b l₁ ih => cases b <;> simp [pairStarWord, ih, mul_assoc]
 
-private theorem star_pairWord (s₁ s₂ : A) (l : List Bool) :
+private theorem star_pairWord (s₁ s₂ : B.Alg) (l : List Bool) :
     star (pairWord s₁ s₂ l) = pairStarWord s₁ s₂ l.reverse := by
   induction l with
   | nil => simp [pairWord, pairStarWord]
@@ -98,10 +131,10 @@ private theorem star_pairWord (s₁ s₂ : A) (l : List Bool) :
     cases b <;>
       simp [pairWord, star_mul, ih, List.reverse_cons, pairStarWord_append, pairStarWord]
 
-private theorem pair_star_left_mul_right {s₁ s₂ : A}
+private theorem pair_star_left_mul_right {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
     star s₁ * s₂ = 0 := by
-  have h := congrArg (fun u : A ↦ star s₁ * u * s₂) hsum
+  have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) hsum
   rw [mul_one, mul_add, add_mul] at h
   have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
     rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
@@ -110,13 +143,13 @@ private theorem pair_star_left_mul_right {s₁ s₂ : A}
   rw [ha, hb] at h
   exact add_eq_left.mp h
 
-private theorem pair_star_right_mul_left {s₁ s₂ : A}
+private theorem pair_star_right_mul_left {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
     star s₂ * s₁ = 0 := by
   have h := congrArg star (pair_star_left_mul_right h1 h2 hsum)
   simpa [star_mul] using h
 
-private theorem star_pairWord_mul_pairWord {s₁ s₂ : A}
+private theorem star_pairWord_mul_pairWord {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (l₁ l₂ : List Bool) :
     star (pairWord s₁ s₂ l₁) * pairWord s₁ s₂ l₂ = 0 ∨
@@ -152,23 +185,23 @@ private theorem star_pairWord_mul_pairWord {s₁ s₂ : A}
         rw [hmul, h2, mul_one]
         exact ih l₂
 
-private noncomputable def pairCoarseMap (s₁ s₂ : A) : A →L[ℂ] A :=
+private noncomputable def pairCoarseMap (s₁ s₂ : B.Alg) : B.Alg →L[ℂ] B.Alg :=
   ((2 : ℂ)⁻¹) •
-    ((ContinuousLinearMap.mul ℂ A (star s₁)).comp ((ContinuousLinearMap.mul ℂ A).flip s₁) +
-     (ContinuousLinearMap.mul ℂ A (star s₂)).comp ((ContinuousLinearMap.mul ℂ A).flip s₂))
+    ((ContinuousLinearMap.mul ℂ B.Alg (star s₁)).comp ((ContinuousLinearMap.mul ℂ B.Alg).flip s₁) +
+     (ContinuousLinearMap.mul ℂ B.Alg (star s₂)).comp ((ContinuousLinearMap.mul ℂ B.Alg).flip s₂))
 
-private theorem pairCoarseMap_apply (s₁ s₂ x : A) :
+private theorem pairCoarseMap_apply (s₁ s₂ x : B.Alg) :
     pairCoarseMap s₁ s₂ x = ((2 : ℂ)⁻¹) • (star s₁ * x * s₁ + star s₂ * x * s₂) := by
   simp [pairCoarseMap, mul_assoc]
 
-private theorem pairCoarseMap_one {s₁ s₂ : A} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) :
+private theorem pairCoarseMap_one {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) :
     pairCoarseMap s₁ s₂ 1 = 1 := by
   rw [pairCoarseMap_apply, mul_one, mul_one, h1, h2]
-  have h : (1 : A) + 1 = (2 : ℂ) • (1 : A) := (two_smul ℂ (1 : A)).symm
+  have h : (1 : B.Alg) + 1 = (2 : ℂ) • (1 : B.Alg) := (two_smul ℂ (1 : B.Alg)).symm
   rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
 
-private theorem norm_pairCoarseMap_le [Nontrivial A] {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (x : A) :
+private theorem norm_pairCoarseMap_le {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (x : B.Alg) :
     ‖pairCoarseMap s₁ s₂ x‖ ≤ ‖x‖ := by
   have hn1 : ‖s₁‖ ≤ 1 := by
     have hsq : ‖s₁‖ * ‖s₁‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
@@ -176,7 +209,7 @@ private theorem norm_pairCoarseMap_le [Nontrivial A] {s₁ s₂ : A}
   have hn2 : ‖s₂‖ ≤ 1 := by
     have hsq : ‖s₂‖ * ‖s₂‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h2, norm_one]
     nlinarith [norm_nonneg s₂]
-  have hterm : ∀ s : A, ‖s‖ ≤ 1 → ‖star s * x * s‖ ≤ ‖x‖ := fun s hs ↦ by
+  have hterm : ∀ s : B.Alg, ‖s‖ ≤ 1 → ‖star s * x * s‖ ≤ ‖x‖ := fun s hs ↦ by
     calc
       ‖star s * x * s‖ ≤ ‖star s * x‖ * ‖s‖ := norm_mul_le _ _
       _ ≤ (‖star s‖ * ‖x‖) * ‖s‖ := mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
@@ -197,8 +230,8 @@ private theorem norm_pairCoarseMap_le [Nontrivial A] {s₁ s₂ : A}
       mul_le_mul_of_nonneg_left hadd (by norm_num)
     _ = ‖x‖ := by ring
 
-private theorem norm_pairCoarseMap_pow_le [Nontrivial A] {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (n : ℕ) (x : A) :
+private theorem norm_pairCoarseMap_pow_le {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (n : ℕ) (x : B.Alg) :
     ‖(pairCoarseMap s₁ s₂ ^ n) x‖ ≤ ‖x‖ := by
   induction n generalizing x with
   | zero => simp
@@ -206,13 +239,13 @@ private theorem norm_pairCoarseMap_pow_le [Nontrivial A] {s₁ s₂ : A}
     rw [pow_succ']
     exact (norm_pairCoarseMap_le h1 h2 _).trans (ih x)
 
-private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (g : StrongDual ℂ A) :
-    ∃ φ : StrongDual ℂ A,
+private theorem exists_pairCoarseMap_invariant {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (g : StrongDual ℂ B.Alg) :
+    ∃ φ : StrongDual ℂ B.Alg,
       ‖φ‖ ≤ ‖g‖ ∧
-      (∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x) ∧
-      (∀ x : A, pairCoarseMap s₁ s₂ x = x → φ x = g x) := by
-  let cesaro : ℕ → StrongDual ℂ A := fun n ↦
+      (∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x) ∧
+      (∀ x : B.Alg, pairCoarseMap s₁ s₂ x = x → φ x = g x) := by
+  let cesaro : ℕ → StrongDual ℂ B.Alg := fun n ↦
     (((n + 1 : ℕ) : ℂ)⁻¹) • ∑ j ∈ Finset.range (n + 1), g.comp (pairCoarseMap s₁ s₂ ^ j)
   have hcesaro_norm : ∀ n : ℕ, ‖cesaro n‖ ≤ ‖g‖ := by
     intro n
@@ -235,7 +268,7 @@ private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
         ≤ ((n + 1 : ℕ) : ℝ)⁻¹ * (((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖)) :=
           mul_le_mul_of_nonneg_left hsum (inv_nonneg.mpr hn_pos.le)
       _ = ‖g‖ * ‖x‖ := by rw [← mul_assoc, inv_mul_cancel₀ hn_pos.ne', one_mul]
-  have hcesaro_diff : ∀ (n : ℕ) (x : A),
+  have hcesaro_diff : ∀ (n : ℕ) (x : B.Alg),
       ‖cesaro n (pairCoarseMap s₁ s₂ x) - cesaro n x‖ ≤
         (2 * ‖g‖ * ‖x‖) * ((n + 1 : ℕ) : ℝ)⁻¹ := by
     intro n x
@@ -262,30 +295,31 @@ private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
         _ = 2 * ‖g‖ * ‖x‖ := by ring
     rw [mul_comm]
     exact mul_le_mul_of_nonneg_right hsub (inv_nonneg.mpr (Nat.cast_nonneg _))
-  let seq : ℕ → WeakDual ℂ A := fun n ↦ WeakDual.toStrongDual.symm (cesaro n)
+  let seq : ℕ → WeakDual ℂ B.Alg := fun n ↦ WeakDual.toStrongDual.symm (cesaro n)
   have hmem_ball : ∀ n : ℕ,
-      seq n ∈ WeakDual.toStrongDual ⁻¹' Metric.closedBall (0 : StrongDual ℂ A) ‖g‖ := by
+      seq n ∈ WeakDual.toStrongDual ⁻¹' Metric.closedBall (0 : StrongDual ℂ B.Alg) ‖g‖ := by
     intro n
     simp only [Set.mem_preimage, Metric.mem_closedBall, dist_zero_right, seq,
       LinearEquiv.apply_symm_apply]
     exact hcesaro_norm n
   have hcomp_ball :
-      IsCompact (WeakDual.toStrongDual ⁻¹' Metric.closedBall (0 : StrongDual ℂ A) ‖g‖) :=
-    WeakDual.isCompact_closedBall (0 : StrongDual ℂ A) ‖g‖
+      IsCompact (WeakDual.toStrongDual ⁻¹' Metric.closedBall (0 : StrongDual ℂ B.Alg) ‖g‖) :=
+    WeakDual.isCompact_closedBall (0 : StrongDual ℂ B.Alg) ‖g‖
   obtain ⟨φ₀, hφ₀_ball, hcp⟩ :=
     hcomp_ball.exists_mapClusterPt (f := atTop)
       (Filter.tendsto_principal.mpr (Filter.Eventually.of_forall hmem_ball))
-  let φ : StrongDual ℂ A := WeakDual.toStrongDual φ₀
+  let φ : StrongDual ℂ B.Alg := WeakDual.toStrongDual φ₀
   have hφ_norm : ‖φ‖ ≤ ‖g‖ := by
     simpa [Metric.mem_closedBall, dist_zero_right, φ] using hφ₀_ball
-  have hcluster_eval : ∀ (y : A) (c : ℂ), Tendsto (fun n ↦ cesaro n y) atTop (𝓝 c) → φ y = c := by
+  have hcluster_eval : ∀ (y : B.Alg) (c :
+    ℂ), Tendsto (fun n ↦ cesaro n y) atTop (𝓝 c) → φ y = c := by
     intro y c htend
-    have hcont : Continuous (fun ψ : WeakDual ℂ A ↦ ψ y) :=
-      WeakBilin.eval_continuous (topDualPairing ℂ A) y
+    have hcont : Continuous (fun ψ : WeakDual ℂ B.Alg ↦ ψ y) :=
+      WeakBilin.eval_continuous (topDualPairing ℂ B.Alg) y
     have hcp_y : ClusterPt (φ y) (Filter.map (fun n ↦ cesaro n y) atTop) :=
       hcp.map hcont.continuousAt Filter.tendsto_map
     exact eq_of_nhds_neBot (hcp_y.neBot.mono (inf_le_inf_left _ htend))
-  have hφ_coarse : ∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x := by
+  have hφ_coarse : ∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x := by
     intro x
     have h0 : φ (pairCoarseMap s₁ s₂ x - x) = 0 := by
       refine hcluster_eval (pairCoarseMap s₁ s₂ x - x) 0 ?_
@@ -297,7 +331,7 @@ private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
       simpa using hinv.const_mul (2 * ‖g‖ * ‖x‖)
     rw [map_sub, sub_eq_zero] at h0
     exact h0
-  have hφ_fix : ∀ x : A, pairCoarseMap s₁ s₂ x = x → φ x = g x := by
+  have hφ_fix : ∀ x : B.Alg, pairCoarseMap s₁ s₂ x = x → φ x = g x := by
     intro x hx
     have hpow : ∀ j : ℕ, (pairCoarseMap s₁ s₂ ^ j) x = x := by
       intro j
@@ -316,9 +350,9 @@ private theorem exists_pairCoarseMap_invariant [Nontrivial A] {s₁ s₂ : A}
     exact hcluster_eval x (g x) (by simp_rw [hconst]; exact tendsto_const_nhds)
   exact ⟨φ, hφ_norm, hφ_coarse, hφ_fix⟩
 
-private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
+private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    {φ : StrongDual ℂ A} (hφ : ∀ x : A, φ (pairCoarseMap s₁ s₂ x) = φ x) :
+    {φ : StrongDual ℂ B.Alg} (hφ : ∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x) :
     ∀ l₁ l₂ : List Bool,
       φ (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂)) =
         (if l₁ = l₂ then ((2 : ℂ)⁻¹) ^ l₁.length else 0) * φ 1 := by
@@ -326,7 +360,7 @@ private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
   have h21 := pair_star_right_mul_left h1 h2 hsum
   have hgen : ∀ b : Bool, (if b then s₂ else s₁) = match b with | false => s₁ | true => s₂ :=
     fun b ↦ by cases b <;> rfl
-  let g : Bool → A := fun b ↦ if b then s₂ else s₁
+  let g : Bool → B.Alg := fun b ↦ if b then s₂ else s₁
   have hg_isom : ∀ b : Bool, star (g b) * g b = 1 := fun b ↦ by cases b <;> simp [g, h1, h2]
   have hg_orth : ∀ a b : Bool, a ≠ b → star (g a) * g b = 0 := fun a b hne ↦ by
     cases a <;> cases b
@@ -334,7 +368,7 @@ private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
     · simpa [g] using h12
     · simpa [g] using h21
     · exact absurd rfl hne
-  have hconj : ∀ a b : Bool, ∀ y : A,
+  have hconj : ∀ a b : Bool, ∀ y : B.Alg,
       φ (g a * y * star (g b)) = if a = b then (2 : ℂ)⁻¹ * φ y else 0 := by
     intro a b y
     rw [← hφ, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
@@ -383,7 +417,7 @@ private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
             simp only [mul_assoc]
           _ = y := by rw [h2, one_mul, mul_one]
       simp [g, ha, hb]
-  have hkmsL : ∀ b : Bool, ∀ y : A, φ (g b * y) = (2 : ℂ)⁻¹ * φ (y * g b) := by
+  have hkmsL : ∀ b : Bool, ∀ y : B.Alg, φ (g b * y) = (2 : ℂ)⁻¹ * φ (y * g b) := by
     intro b y
     have hdecomp : g b * y = g b * (y * g false) * star (g false) +
         g b * (y * g true) * star (g true) := by
@@ -393,7 +427,7 @@ private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
             simp only [g, mul_add, mul_assoc]; simp
     rw [hdecomp, map_add, hconj b false, hconj b true]
     cases b <;> simp
-  have hkmsR : ∀ b : Bool, ∀ y : A, φ (star (g b) * y) = 2 * φ (y * star (g b)) := by
+  have hkmsR : ∀ b : Bool, ∀ y : B.Alg, φ (star (g b) * y) = 2 * φ (y * star (g b)) := by
     intro b y
     have hdecomp : y * star (g b) = g false * (star (g false) * y) * star (g b) +
         g true * (star (g true) * y) * star (g b) := by
@@ -512,16 +546,16 @@ private theorem pairCoarseMap_invariant_eval_word {s₁ s₂ : A}
       · have hne : (a :: l₁) ≠ (b :: l₂) := fun h ↦ hab (List.cons.inj h).1
         rw [ite_eq_right hab, ite_eq_right hne, zero_mul]
 
-private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : A}
+private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
-    {φ₁ φ₂ : StrongDual ℂ A}
-    (hφ₁ : ∀ x : A, φ₁ (pairCoarseMap s₁ s₂ x) = φ₁ x)
-    (hφ₂ : ∀ x : A, φ₂ (pairCoarseMap s₁ s₂ x) = φ₂ x) (h21 : φ₂ 1 = 1) :
-    ∀ x : A, φ₁ x = φ₁ 1 * φ₂ x := by
-  let Wset : Set A :=
-    { x : A | ∃ l₁ l₂ : List Bool, x = pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂) }
-  let W : Submodule ℂ A := Submodule.span ℂ Wset
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
+    {φ₁ φ₂ : StrongDual ℂ B.Alg}
+    (hφ₁ : ∀ x : B.Alg, φ₁ (pairCoarseMap s₁ s₂ x) = φ₁ x)
+    (hφ₂ : ∀ x : B.Alg, φ₂ (pairCoarseMap s₁ s₂ x) = φ₂ x) (h21 : φ₂ 1 = 1) :
+    ∀ x : B.Alg, φ₁ x = φ₁ 1 * φ₂ x := by
+  let Wset : Set B.Alg :=
+    { x : B.Alg | ∃ l₁ l₂ : List Bool, x = pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂) }
+  let W : Submodule ℂ B.Alg := Submodule.span ℂ Wset
   have hW_mul : ∀ x ∈ W, ∀ y ∈ W, x * y ∈ W := by
     intro x hx
     refine Submodule.span_induction (p := fun u _ ↦ ∀ y ∈ W, u * y ∈ W)
@@ -556,8 +590,8 @@ private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : A}
     rintro u ⟨l₁, l₂, rfl⟩
     rw [star_mul, star_star]
     exact Submodule.subset_span ⟨l₂, l₁, rfl⟩
-  let Wsa : StarSubalgebra ℂ A :=
-    { carrier := (W : Set A)
+  let Wsa : StarSubalgebra ℂ B.Alg :=
+    { carrier := (W : Set B.Alg)
       mul_mem' := fun hx hy ↦ hW_mul _ hx _ hy
       one_mem' := Submodule.subset_span ⟨[], [], by simp [pairWord]⟩
       add_mem' := fun hx hy ↦ W.add_mem hx hy
@@ -566,15 +600,15 @@ private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : A}
         rw [Algebra.algebraMap_eq_smul_one]
         exact W.smul_mem c (Submodule.subset_span ⟨[], [], by simp [pairWord]⟩)
       star_mem' := fun hx ↦ hW_star _ hx }
-  have hgen_le : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A) ≤ Wsa := by
+  have hgen_le : StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) ≤ Wsa := by
     rw [StarAlgebra.adjoin_le_iff]
     rintro x (rfl | rfl)
     · exact Submodule.subset_span ⟨[false], [], by simp [pairWord]⟩
     · exact Submodule.subset_span ⟨[true], [], by simp [pairWord]⟩
-  let EqSet : Set A := { x : A | φ₁ x = φ₁ 1 * φ₂ x }
+  let EqSet : Set B.Alg := { x : B.Alg | φ₁ x = φ₁ 1 * φ₂ x }
   have hEq_closed : IsClosed EqSet :=
     isClosed_eq φ₁.continuous (continuous_const.mul φ₂.continuous)
-  have hW_sub : (W : Set A) ⊆ EqSet := by
+  have hW_sub : (W : Set B.Alg) ⊆ EqSet := by
     intro x hx
     refine Submodule.span_induction (p := fun u _ ↦ φ₁ u = φ₁ 1 * φ₂ u)
       ?_ (by simp)
@@ -583,50 +617,16 @@ private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : A}
     rintro u ⟨l₁, l₂, rfl⟩
     rw [pairCoarseMap_invariant_eval_word h1 h2 hsum hφ₁ l₁ l₂,
       pairCoarseMap_invariant_eval_word h1 h2 hsum hφ₂ l₁ l₂, h21, mul_one, mul_comm]
-  have hcl_sub : (StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) :
-      Set A) ⊆ EqSet :=
+  have hcl_sub : (StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) :
+      Set B.Alg) ⊆ EqSet :=
     closure_minimal (fun x hx ↦ hW_sub (hgen_le hx)) hEq_closed
   intro x
-  have hx : x ∈ StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) := by
+  have hx : x ∈ StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) :=
+    by
     rw [hgen]; trivial
   exact hcl_sub hx
 
 end PrivatePairCoarse
-
-/-- A bounded system formalized from Axioms 1–5. -/
-structure BoundedSystem : Type (u + 1) where
-  /-- The closed unital C⋆-algebra of all internal observables (Axiom 1). -/
-  Alg : Type u
-  /-- C⋆-algebra structure on `Alg`. -/
-  [cstar : CStarAlgebra Alg]
-  /-- Spectral partial order on `Alg`. -/
-  [partialOrder : PartialOrder Alg]
-  /-- Star-ordered ring structure on `Alg`. -/
-  [starOrdered : StarOrderedRing Alg]
-  /-- Non-triviality distinguishing a bounded system from the null system (Axiom 2). -/
-  [nontrivial : Nontrivial Alg]
-  /-- Closed directed-communication subspace of forward transitions inside `Alg` (Axiom 4). -/
-  Dir : Submodule ℂ Alg
-  /-- Topological closure of `Dir` inside `Alg`. -/
-  dir_closed : IsClosed (Dir : Set Alg)
-  /-- Generating recursive node-edge scale covariance making multiplicity indistinguishable from
-  `1`, leaving no hidden internal fibers outside the recursion, and defining `Dir` as the least
-  closed subspace fixed by `Dir = s₁ Dir s₁* + s₂ Dir s₂* + s₁ Alg s₂*` (Axioms 1, 3, 4, and derived
-  acyclicity via minimality). -/
-  dir_recursive :
-    ∃ s₁ s₂ : Alg,
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤ ∧
-      (∀ x : Alg, x ∈ Dir ↔
-        star s₁ * x * s₁ ∈ Dir ∧ star s₂ * x * s₂ ∈ Dir ∧ star s₂ * x * s₁ = 0) ∧
-      (∀ S : Submodule ℂ Alg, IsClosed (S : Set Alg) →
-        (∀ x ∈ S, s₁ * x * star s₁ ∈ S) →
-        (∀ x ∈ S, s₂ * x * star s₂ ∈ S) →
-        (∀ a : Alg, s₁ * a * star s₂ ∈ S) →
-        Dir ≤ S)
-
-attribute [instance] BoundedSystem.cstar BoundedSystem.partialOrder
-  BoundedSystem.starOrdered BoundedSystem.nontrivial
 
 namespace BoundedSystem
 

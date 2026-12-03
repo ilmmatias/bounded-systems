@@ -18,13 +18,13 @@ universe u
 
 section AlgebraicProjections
 
-variable {A : Type*} [Ring A] [StarRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- An algebraic orthogonal projection `P` in a `*-ring` (`P * P = P` and `star P = P`). -/
-def IsProjection (P : A) : Prop :=
+def IsProjection (P : B.Alg) : Prop :=
   P * P = P ∧ IsSelfAdjoint P
 
-theorem IsProjection.complement {P : A} (hP : IsProjection P) : IsProjection (1 - P) := by
+theorem IsProjection.complement {P : B.Alg} (hP : IsProjection P) : IsProjection (1 - P) := by
   refine ⟨?_, ?_⟩
   · calc
       (1 - P) * (1 - P) = 1 - P - P + P * P := by noncomm_ring
@@ -33,19 +33,19 @@ theorem IsProjection.complement {P : A} (hP : IsProjection P) : IsProjection (1 
   · change star (1 - P) = 1 - P
     rw [star_sub, star_one, hP.2.star_eq]
 
-theorem IsProjection.mul_complement {P : A} (hP : IsProjection P) : P * (1 - P) = 0 := by
+theorem IsProjection.mul_complement {P : B.Alg} (hP : IsProjection P) : P * (1 - P) = 0 := by
   rw [mul_sub, mul_one, hP.1, sub_self]
 
-theorem IsProjection.complement_mul {P : A} (hP : IsProjection P) : (1 - P) * P = 0 := by
+theorem IsProjection.complement_mul {P : B.Alg} (hP : IsProjection P) : (1 - P) * P = 0 := by
   rw [sub_mul, one_mul, hP.1, sub_self]
 
-theorem isProjection_zero : IsProjection (0 : A) :=
-  ⟨zero_mul 0, star_zero A⟩
+theorem isProjection_zero : IsProjection (0 : B.Alg) :=
+  ⟨zero_mul 0, star_zero B.Alg⟩
 
-theorem isProjection_one : IsProjection (1 : A) :=
-  ⟨one_mul 1, star_one A⟩
+theorem isProjection_one : IsProjection (1 : B.Alg) :=
+  ⟨one_mul 1, star_one B.Alg⟩
 
-theorem IsProjection.add_of_mul_eq_zero {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+theorem IsProjection.add_of_mul_eq_zero {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
     (hPQ : P * Q = 0) (hQP : Q * P = 0) : IsProjection (P + Q) := by
   refine ⟨?_, ?_⟩
   · calc
@@ -54,7 +54,7 @@ theorem IsProjection.add_of_mul_eq_zero {P Q : A} (hP : IsProjection P) (hQ : Is
   · change star (P + Q) = P + Q
     rw [star_add, hP.2.star_eq, hQ.2.star_eq]
 
-theorem IsProjection.mul_of_commute {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+theorem IsProjection.mul_of_commute {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
     (hcomm : Commute P Q) : IsProjection (P * Q) := by
   refine ⟨?_, ?_⟩
   · calc
@@ -65,7 +65,7 @@ theorem IsProjection.mul_of_commute {P Q : A} (hP : IsProjection P) (hQ : IsProj
   · change star (P * Q) = P * Q
     rw [star_mul, hP.2.star_eq, hQ.2.star_eq, hcomm.symm.eq]
 
-theorem projection_compression_defect {P U : A} (hP : IsProjection P) (hU : star U * U = 1) :
+theorem projection_compression_defect {P U : B.Alg} (hP : IsProjection P) (hU : star U * U = 1) :
     P - star (P * U * P) * (P * U * P) = star ((1 - P) * U * P) * ((1 - P) * U * P) := by
   have hPc := hP.complement
   have h1 : star (P * U * P) * (P * U * P) = P * star U * P * U * P := by
@@ -82,8 +82,8 @@ theorem projection_compression_defect {P U : A} (hP : IsProjection P) (hU : star
       = P * (star U * U) * P - P * star U * P * U * P := by rw [hU, mul_one, hP.1]
     _ = P * star U * (1 - P) * U * P := by noncomm_ring
 
-theorem projection_compression_isometric_iff {R : Type*} [NormedRing R] [StarRing R] [CStarRing R]
-    {P U : R} (hP : IsProjection P) (hU : star U * U = 1) :
+theorem projection_compression_isometric_iff
+    {P U : B.Alg} (hP : IsProjection P) (hU : star U * U = 1) :
     star (P * U * P) * (P * U * P) = P ↔ (1 - P) * U * P = 0 := by
   constructor
   · intro hiso

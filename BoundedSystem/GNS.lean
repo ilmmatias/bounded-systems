@@ -24,19 +24,19 @@ universe u
 
 section GeneralGNS
 
-variable {A A₁ A₂ : Type*}
-  [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
-  [CStarAlgebra A₁] [PartialOrder A₁] [StarOrderedRing A₁]
-  [CStarAlgebra A₂] [PartialOrder A₂] [StarOrderedRing A₂]
+variable {B : BoundedSystem.{u}}
+ 
+ 
+ 
 
 /-- The cyclic vector `Ω_ω ∈ ω.GNS` obtained from the unit `1 ∈ A` of a unital C⋆-algebra equipped
 with a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
-noncomputable def gnsCyclicVector (ω : A →ₚ[ℂ] ℂ) : ω.GNS :=
-  (ω.toPreGNS (1 : A) : ω.GNS)
+noncomputable def gnsCyclicVector (ω : B.Alg →ₚ[ℂ] ℂ) : ω.GNS :=
+  (ω.toPreGNS (1 : B.Alg) : ω.GNS)
 
 /-- `⟪Ω_ω, π_ω(a) Ω_ω⟫_ℂ = ω a` for every `a : A`. -/
 @[simp]
-theorem gns_expectation (ω : A →ₚ[ℂ] ℂ) (a : A) :
+theorem gns_expectation (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
     ⟪gnsCyclicVector ω, ω.gnsStarAlgHom a (gnsCyclicVector ω)⟫_ℂ = ω a := by
   unfold gnsCyclicVector
   change ⟪(ω.toPreGNS 1 : ω.GNS), (ω.gnsNonUnitalStarAlgHom a) (ω.toPreGNS 1 : ω.GNS)⟫_ℂ = ω a
@@ -45,26 +45,26 @@ theorem gns_expectation (ω : A →ₚ[ℂ] ℂ) (a : A) :
   simp [PositiveLinearMap.leftMulMapPreGNS]
 
 /-- Squared norm of the GNS cyclic vector equals `(ω 1).re`. -/
-theorem gns_cyclicVector_norm_sq (ω : A →ₚ[ℂ] ℂ) :
+theorem gns_cyclicVector_norm_sq (ω : B.Alg →ₚ[ℂ] ℂ) :
     ‖gnsCyclicVector ω‖ ^ 2 = (ω 1).re := by
-  have h := congrArg Complex.re (PositiveLinearMap.preGNS_norm_sq ω (ω.toPreGNS (1 : A)))
+  have h := congrArg Complex.re (PositiveLinearMap.preGNS_norm_sq ω (ω.toPreGNS (1 : B.Alg)))
   unfold gnsCyclicVector
   rw [Completion.norm_coe]
   rw [← Complex.ofReal_pow, Complex.ofReal_re] at h
   simpa using h
 
 /-- If `ω` is a state (`ω 1 = 1`), the GNS cyclic vector `Ω_ω` has unit norm `‖Ω_ω‖ = 1`. -/
-theorem gns_cyclicVector_norm_eq_one (ω : A →ₚ[ℂ] ℂ) (hstate : ω 1 = 1) :
+theorem gns_cyclicVector_norm_eq_one (ω : B.Alg →ₚ[ℂ] ℂ) (hstate : ω 1 = 1) :
     ‖gnsCyclicVector ω‖ = 1 := by
   have hsq : ‖gnsCyclicVector ω‖ ^ 2 = 1 := by
     rw [gns_cyclicVector_norm_sq, hstate, Complex.one_re]
   nlinarith [norm_nonneg (gnsCyclicVector ω)]
 
 /-- The orbit `{π_ω(a) Ω_ω | a : A}` is dense in `ω.GNS`. -/
-theorem gns_cyclicVector_denseRange (ω : A →ₚ[ℂ] ℂ) :
-    DenseRange (fun a : A ↦ ω.gnsStarAlgHom a (gnsCyclicVector ω)) := by
-  have hfun : (fun a : A ↦ ω.gnsStarAlgHom a (gnsCyclicVector ω)) =
-      (fun a : A ↦ (ω.toPreGNS a : ω.GNS)) := by
+theorem gns_cyclicVector_denseRange (ω : B.Alg →ₚ[ℂ] ℂ) :
+    DenseRange (fun a : B.Alg ↦ ω.gnsStarAlgHom a (gnsCyclicVector ω)) := by
+  have hfun : (fun a : B.Alg ↦ ω.gnsStarAlgHom a (gnsCyclicVector ω)) =
+      (fun a : B.Alg ↦ (ω.toPreGNS a : ω.GNS)) := by
     funext a
     unfold gnsCyclicVector
     change (ω.gnsNonUnitalStarAlgHom a) (ω.toPreGNS 1 : ω.GNS) = (ω.toPreGNS a : ω.GNS)
@@ -76,7 +76,7 @@ theorem gns_cyclicVector_denseRange (ω : A →ₚ[ℂ] ℂ) :
     (Completion.continuous_coe _)
 
 /-- Any unital ⋆-algebra homomorphism between star-ordered C⋆-algebras is monotone. -/
-theorem starAlgHom_monotone (f : A₁ →⋆ₐ[ℂ] A₂) : Monotone f := by
+theorem starAlgHom_monotone (f : B.Alg →⋆ₐ[ℂ] B.Alg) : Monotone f := by
   intro x y hxy
   rw [StarOrderedRing.le_iff] at hxy ⊢
   rcases hxy with ⟨p, hp, rfl⟩
@@ -94,17 +94,17 @@ theorem starAlgHom_monotone (f : A₁ →⋆ₐ[ℂ] A₂) : Monotone f := by
 
 /-- Pullback of a positive linear functional `ω₂ : A₂ →ₚ[ℂ] ℂ` along any unital ⋆-algebra
 homomorphism `Φ : A₁ →⋆ₐ[ℂ] A₂`. -/
-noncomputable def pullbackPosMap (Φ : A₁ →⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) : A₁ →ₚ[ℂ] ℂ where
+noncomputable def pullbackPosMap (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap := ω₂.toLinearMap.comp Φ.toLinearMap
   monotone' := ω₂.monotone'.comp (starAlgHom_monotone Φ)
 
 @[simp]
-theorem pullbackPosMap_apply (Φ : A₁ →⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) (x : A₁) :
+theorem pullbackPosMap_apply (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) :
     pullbackPosMap Φ ω₂ x = ω₂ (Φ x) :=
   rfl
 
 /-- Pre-GNS linear isometry induced by a unital ⋆-algebra equivalence `Φ : A₁ ≃⋆ₐ[ℂ] A₂`. -/
-noncomputable def preGNSLinearIsometry (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) :
+noncomputable def preGNSLinearIsometry (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) :
     (pullbackPosMap Φ.toStarAlgHom ω₂).PreGNS →ₗᵢ[ℂ] ω₂.PreGNS where
   toLinearMap :=
     ω₂.toPreGNS.toLinearMap ∘ₗ Φ.toStarAlgHom.toLinearMap ∘ₗ
@@ -117,7 +117,7 @@ noncomputable def preGNSLinearIsometry (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : 
     rw [map_mul Φ, map_star Φ]
 
 /-- Inverse pre-GNS linear isometry induced by `Φ.symm`. -/
-noncomputable def preGNSLinearIsometrySymm (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) :
+noncomputable def preGNSLinearIsometrySymm (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) :
     ω₂.PreGNS →ₗᵢ[ℂ] (pullbackPosMap Φ.toStarAlgHom ω₂).PreGNS where
   toLinearMap :=
     (pullbackPosMap Φ.toStarAlgHom ω₂).toPreGNS.toLinearMap ∘ₗ
@@ -132,7 +132,7 @@ noncomputable def preGNSLinearIsometrySymm (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω�
 /-- Pulling back any positive linear functional `ω₂` along a unital ⋆-algebra isomorphism
 `Φ : A₁ ≃⋆ₐ[ℂ] A₂` yields a surjective linear isometry (unitary equivalence)
 `U : (pullbackPosMap Φ ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS`. -/
-noncomputable def gnsIntertwiner (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) :
+noncomputable def gnsIntertwiner (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) :
     (pullbackPosMap Φ.toStarAlgHom ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS where
   toFun := (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion
   map_add' := (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.map_add'
@@ -174,7 +174,7 @@ noncomputable def gnsIntertwiner (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ �
       exact (preGNSLinearIsometry Φ ω₂).norm_map a
 
 @[simp]
-theorem gnsIntertwiner_apply_coe (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ)
+theorem gnsIntertwiner_apply_coe (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ)
     (a : (pullbackPosMap Φ.toStarAlgHom ω₂).PreGNS) :
     gnsIntertwiner Φ ω₂ (a : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) =
       (preGNSLinearIsometry Φ ω₂ a : ω₂.GNS) :=
@@ -182,7 +182,7 @@ theorem gnsIntertwiner_apply_coe (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ �
 
 /-- The unitary intertwiner maps the cyclic vector `Ω_{ω₂ ∘ Φ}` to `Ω_{ω₂}`. -/
 @[simp]
-theorem gnsIntertwiner_cyclicVector (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ) :
+theorem gnsIntertwiner_cyclicVector (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) :
     gnsIntertwiner Φ ω₂ (gnsCyclicVector (pullbackPosMap Φ.toStarAlgHom ω₂)) =
       gnsCyclicVector ω₂ := by
   unfold gnsCyclicVector
@@ -192,8 +192,8 @@ theorem gnsIntertwiner_cyclicVector (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A�
 
 /-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable `x : A₁` and every state vector
 `ψ : (ω₂ ∘ Φ).GNS`. -/
-theorem gnsIntertwiner_intertwines (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂ →ₚ[ℂ] ℂ)
-    (x : A₁) (ψ : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) :
+theorem gnsIntertwiner_intertwines (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ)
+    (x : B.Alg) (ψ : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) :
     gnsIntertwiner Φ ω₂ ((pullbackPosMap Φ.toStarAlgHom ω₂).gnsStarAlgHom x ψ) =
       ω₂.gnsStarAlgHom (Φ x) (gnsIntertwiner Φ ω₂ ψ) := by
   induction ψ using Completion.induction_on with
@@ -212,11 +212,11 @@ theorem gnsIntertwiner_intertwines (Φ : A₁ ≃⋆ₐ[ℂ] A₂) (ω₂ : A₂
     simp [preGNSLinearIsometry, PositiveLinearMap.leftMulMapPreGNS]
 
 /-- A positive linear functional `ω` is faithful if `ω (star x * x) = 0 → x = 0`. -/
-def IsFaithful (ω : A →ₚ[ℂ] ℂ) : Prop :=
-  ∀ x : A, ω (star x * x) = 0 → x = 0
+def IsFaithful (ω : B.Alg →ₚ[ℂ] ℂ) : Prop :=
+  ∀ x : B.Alg, ω (star x * x) = 0 → x = 0
 
 /-- The GNS representation of a faithful positive linear functional is injective. -/
-theorem gnsStarAlgHom_injective_of_isFaithful {ω : A →ₚ[ℂ] ℂ} (hf : IsFaithful ω) :
+theorem gnsStarAlgHom_injective_of_isFaithful {ω : B.Alg →ₚ[ℂ] ℂ} (hf : IsFaithful ω) :
     Function.Injective ω.gnsStarAlgHom := by
   intro x y hxy
   have hsub : ω.gnsStarAlgHom (x - y) = 0 := by

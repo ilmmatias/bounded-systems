@@ -23,19 +23,19 @@ universe u
 
 section GeneralLocalizedNet
 
-variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A] [StarModule ℂ A]
+variable {B : BoundedSystem.{u}}
 
 /-- Any nontrivial projection `P ≠ 0, 1` carries a strictly non-scalar localized subalgebra. -/
-theorem bot_lt_localizedSubalgebra {P : A} (hP : IsProjection P) (h0 : P ≠ 0) (h1 : P ≠ 1) :
+theorem bot_lt_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) (h0 : P ≠ 0) (h1 : P ≠ 1) :
     ⊥ < localizedSubalgebra P hP := by
   refine lt_of_le_of_ne bot_le ?_
   intro hbot
-  have hmem : P ∈ (⊥ : StarSubalgebra ℂ A) := hbot ▸ self_mem_localizedSubalgebra hP
+  have hmem : P ∈ (⊥ : StarSubalgebra ℂ B.Alg) := hbot ▸ self_mem_localizedSubalgebra hP
   rw [StarSubalgebra.mem_bot, Set.mem_range] at hmem
   rcases hmem with ⟨c, hc⟩
   rw [Algebra.algebraMap_eq_smul_one] at hc
-  have hidem : (c * c - c) • (1 : A) = 0 := by
-    have hsq : (c • (1 : A)) * (c • (1 : A)) = c • (1 : A) := by
+  have hidem : (c * c - c) • (1 : B.Alg) = 0 := by
+    have hsq : (c • (1 : B.Alg)) * (c • (1 : B.Alg)) = c • (1 : B.Alg) := by
       rw [hc]; exact hP.1
     rw [smul_mul_smul_comm, mul_one] at hsq
     rw [sub_smul, hsq, sub_self]
@@ -49,30 +49,30 @@ theorem bot_lt_localizedSubalgebra {P : A} (hP : IsProjection P) (h0 : P ≠ 0) 
         rcases mul_eq_zero.mp hmul with rfl | h'
         · exact hc0 rfl
         · exact hc1 (sub_eq_zero.mp h')
-      have h10 : (1 : A) = 0 := by
+      have h10 : (1 : B.Alg) = 0 := by
         have h := congrArg ((c * c - c)⁻¹ • ·) hidem
         rwa [smul_smul, inv_mul_cancel₀ hne, one_smul, smul_zero] at h
       exact h0 (by rw [← mul_one P, h10, mul_zero])
 
 /-- Complementary projections carry mutually commuting localized subalgebras. -/
-theorem localizedSubalgebra_einstein_local_complement {P : A} (hP : IsProjection P) :
-    (localizedSubalgebra P hP : Set A) ⊆
-      algComplement (localizedSubalgebra (1 - P) hP.complement : Set A) :=
+theorem localizedSubalgebra_einstein_local_complement {P : B.Alg} (hP : IsProjection P) :
+    (localizedSubalgebra P hP : Set B.Alg) ⊆
+      algComplement (localizedSubalgebra (1 - P) hP.complement : Set B.Alg) :=
   localizedSubalgebra_subset_algComplement hP hP.complement hP.mul_complement
 
 /-- If some observable fails to commute with `P`, the supremum of `localizedSubalgebra P hP` and
 its complement `localizedSubalgebra (1 - P) hP.complement` is strictly smaller than `⊤`. -/
-theorem localizedSubalgebra_sup_ne_top_of_not_commute {P x : A} (hP : IsProjection P)
+theorem localizedSubalgebra_sup_ne_top_of_not_commute {P x : B.Alg} (hP : IsProjection P)
     (hnc : ¬ Commute x P) :
     localizedSubalgebra P hP ⊔ localizedSubalgebra (1 - P) hP.complement ≠ ⊤ := by
-  let C : StarSubalgebra ℂ A :=
-    { carrier := { a : A | Commute a P }
+  let C : StarSubalgebra ℂ B.Alg :=
+    { carrier := { a : B.Alg | Commute a P }
       mul_mem' := fun {a b} ha hb ↦ ha.mul_left hb
       one_mem' := Commute.one_left P
       add_mem' := fun {a b} ha hb ↦ ha.add_left hb
       zero_mem' := Commute.zero_left P
       algebraMap_mem' := fun c ↦ by
-        change algebraMap ℂ A c * P = P * algebraMap ℂ A c
+        change algebraMap ℂ B.Alg c * P = P * algebraMap ℂ B.Alg c
         rw [Algebra.commutes]
       star_mem' := fun {a} ha ↦ by
         change star a * P = P * star a
@@ -95,19 +95,19 @@ theorem localizedSubalgebra_sup_ne_top_of_not_commute {P x : A} (hP : IsProjecti
 /-- If an observable fails to commute with one projection `P k` of an orthogonal family, the
 supremum of the localized subalgebras `localizedSubalgebra (P i) (hP i hi)` is strictly smaller than
 `⊤`. -/
-theorem iSup_localizedSubalgebra_ne_top_of_not_commute {P : ℕ → A} {n : ℕ}
+theorem iSup_localizedSubalgebra_ne_top_of_not_commute {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
-    {k : ℕ} (hk : k < n) {x : A} (hnc : ¬ Commute x (P k)) :
+    {k : ℕ} (hk : k < n) {x : B.Alg} (hnc : ¬ Commute x (P k)) :
     (⨆ (i : ℕ) (hi : i < n), localizedSubalgebra (P i) (hP i hi)) ≠ ⊤ := by
-  let C : StarSubalgebra ℂ A :=
-    { carrier := { a : A | Commute a (P k) }
+  let C : StarSubalgebra ℂ B.Alg :=
+    { carrier := { a : B.Alg | Commute a (P k) }
       mul_mem' := fun {a b} ha hb ↦ ha.mul_left hb
       one_mem' := Commute.one_left (P k)
       add_mem' := fun {a b} ha hb ↦ ha.add_left hb
       zero_mem' := Commute.zero_left (P k)
       algebraMap_mem' := fun c ↦ by
-        change algebraMap ℂ A c * P k = P k * algebraMap ℂ A c
+        change algebraMap ℂ B.Alg c * P k = P k * algebraMap ℂ B.Alg c
         rw [Algebra.commutes]
       star_mem' := fun {a} ha ↦ by
         change star a * P k = P k * star a

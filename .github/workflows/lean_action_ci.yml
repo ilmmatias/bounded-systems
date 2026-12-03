@@ -18,8 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: leanprover/lean-action@v1
-      - name: Audit axioms
-        run: lake env lean AuditAxioms.lean
-      - name: Audit hypotheses
-        run: lake env lean AuditHypotheses.lean
+      - name: Audit project
+        run: lake env lean AuditProject.lean
       - uses: leanprover-community/docgen-action@v1

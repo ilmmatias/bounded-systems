@@ -30,21 +30,21 @@ universe u
 
 section GeneralQuantumMechanics
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- Every positive element `0 ≤ x` in `A` is self-adjoint. -/
-theorem isSelfAdjoint_of_nonneg {x : A} (hx : 0 ≤ x) : IsSelfAdjoint x := by
+theorem isSelfAdjoint_of_nonneg {x : B.Alg} (hx : 0 ≤ x) : IsSelfAdjoint x := by
   rw [StarOrderedRing.nonneg_iff] at hx
   induction hx using AddSubmonoid.closure_induction with
   | mem u hu =>
     rcases hu with ⟨s, rfl⟩
     change star (star s * s) = star s * s
     rw [star_mul, star_star]
-  | zero => exact IsSelfAdjoint.zero A
+  | zero => exact IsSelfAdjoint.zero B.Alg
   | add u v _ _ ihu ihv => exact ihu.add ihv
 
 /-- Congruence invariance of the positive cone (`0 ≤ ρ → 0 ≤ star a * ρ * a`). -/
-theorem star_mul_nonneg_of_nonneg (a : A) {ρ : A} (hρ : 0 ≤ ρ) :
+theorem star_mul_nonneg_of_nonneg (a : B.Alg) {ρ : B.Alg} (hρ : 0 ≤ ρ) :
     0 ≤ star a * ρ * a := by
   rw [StarOrderedRing.nonneg_iff] at hρ ⊢
   induction hρ using AddSubmonoid.closure_induction with
@@ -65,57 +65,58 @@ theorem star_mul_nonneg_of_nonneg (a : A) {ρ : A} (hρ : 0 ≤ ρ) :
     exact AddSubmonoid.add_mem _ ihu ihv
 
 /-- Compression of any positive element `0 ≤ ρ` by an orthogonal projection `P` is positive. -/
-theorem proj_mul_nonneg_of_nonneg {P ρ : A} (hP : IsProjection P) (hρ : 0 ≤ ρ) :
+theorem proj_mul_nonneg_of_nonneg {P ρ : B.Alg} (hP : IsProjection P) (hρ : 0 ≤ ρ) :
     0 ≤ P * ρ * P := by
   simpa [hP.2.star_eq] using star_mul_nonneg_of_nonneg P hρ
 
 /-- Linear orbit map `a ↦ π_ω(a) Ω_ω` into the GNS Hilbert space `ω.GNS`. -/
-noncomputable def gnsOrbitMap (ω : A →ₚ[ℂ] ℂ) : A →ₗ[ℂ] ω.GNS where
+noncomputable def gnsOrbitMap (ω : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₗ[ℂ] ω.GNS where
   toFun a := ω.gnsStarAlgHom a (gnsCyclicVector ω)
   map_add' a b := by rw [map_add, add_apply]
   map_smul' c a := by rw [map_smul, smul_apply, RingHom.id_apply]
 
 @[simp]
-theorem gnsOrbitMap_apply (ω : A →ₚ[ℂ] ℂ) (a : A) :
+theorem gnsOrbitMap_apply (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
     gnsOrbitMap ω a = ω.gnsStarAlgHom a (gnsCyclicVector ω) :=
   rfl
 
-theorem gnsOrbitMap_denseRange (ω : A →ₚ[ℂ] ℂ) : DenseRange (gnsOrbitMap ω) :=
+theorem gnsOrbitMap_denseRange (ω : B.Alg →ₚ[ℂ] ℂ) : DenseRange (gnsOrbitMap ω) :=
   gns_cyclicVector_denseRange ω
 
 /-- A quantum density state relative to `ω : A →ₚ[ℂ] ℂ` is a positive element
 `ρ ∈ stateCentralizer ω` normalized by `ω ρ = 1`. -/
-def IsDensityState (ω : A →ₚ[ℂ] ℂ) (ρ : A) : Prop :=
+def IsDensityState (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : Prop :=
   ρ ∈ stateCentralizer ω ∧ 0 ≤ ρ ∧ ω ρ = 1
 
-theorem IsDensityState.mem_centralizer {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) :
+theorem IsDensityState.mem_centralizer {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     ρ ∈ stateCentralizer ω :=
   hρ.1
 
-theorem IsDensityState.nonneg {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) : 0 ≤ ρ :=
+theorem IsDensityState.nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) : 0 ≤ ρ :=
   hρ.2.1
 
-theorem IsDensityState.posMap_eq_one {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) :
+theorem IsDensityState.posMap_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     ω ρ = 1 :=
   hρ.2.2
 
-theorem IsDensityState.isSelfAdjoint {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) :
+theorem IsDensityState.isSelfAdjoint {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     IsSelfAdjoint ρ :=
   isSelfAdjoint_of_nonneg hρ.2.1
 
-theorem IsDensityState.ne_zero {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) : ρ ≠ 0 := by
+theorem IsDensityState.ne_zero {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
+    ρ ≠ 0 := by
   intro h0
   have h1 := hρ.2.2
   rw [h0, map_zero] at h1
   exact zero_ne_one h1
 
 /-- The reference density `1 : A` is a density state for every normalized state `ω`. -/
-theorem isDensityState_one {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) : IsDensityState ω 1 :=
+theorem isDensityState_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) : IsDensityState ω 1 :=
   ⟨one_mem (stateCentralizer ω), zero_le_one, h1⟩
 
 /-- Any centralizer projection `P` with positive real weight `ω P = (c : ℂ)⁻¹` (`0 < c`) yields a
 normalized density state `(c : ℂ) • P`. -/
-theorem isDensityState_scaled_proj {ω : A →ₚ[ℂ] ℂ} {P : A} {c : ℝ}
+theorem isDensityState_scaled_proj {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg} {c : ℝ}
     (hP : IsProjection P) (hP_cent : P ∈ stateCentralizer ω) (hc : 0 < c)
     (hwt : ω P = (c : ℂ)⁻¹) :
     IsDensityState ω ((c : ℂ) • P) := by
@@ -131,18 +132,18 @@ theorem isDensityState_scaled_proj {ω : A →ₚ[ℂ] ℂ} {P : A} {c : ℝ}
   · rw [map_smul, hwt, smul_eq_mul, mul_inv_cancel₀ (Complex.ofReal_ne_zero.mpr hc.ne')]
 
 /-- Quantum expectation value `⟨x⟩_ρ = ω (ρ * x)` relative to `ω`. -/
-def expectation (ω : A →ₚ[ℂ] ℂ) (ρ x : A) : ℂ :=
+def expectation (ω : B.Alg →ₚ[ℂ] ℂ) (ρ x : B.Alg) : ℂ :=
   ω (ρ * x)
 
 @[simp]
-theorem expectation_one {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) :
+theorem expectation_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     expectation ω ρ 1 = 1 := by
   rw [expectation, mul_one, hρ.2.2]
 
 /-- Bundled positive linear functional `x ↦ expectation ω ρ x` induced by any positive density
 `ρ ∈ stateCentralizer ω`. -/
-noncomputable def densityPosMap (ω : A →ₚ[ℂ] ℂ) (ρ : A) (hρ_cent : ρ ∈ stateCentralizer ω)
-    (hρ : 0 ≤ ρ) : A →ₚ[ℂ] ℂ where
+noncomputable def densityPosMap (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) (hρ_cent : ρ ∈ stateCentralizer ω)
+    (hρ : 0 ≤ ρ) : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
     { toFun := expectation ω ρ
       map_add' := fun x y ↦ by simp only [expectation, mul_add, map_add]
@@ -154,7 +155,7 @@ noncomputable def densityPosMap (ω : A →ₚ[ℂ] ℂ) (ρ : A) (hρ_cent : ρ
     change ω (ρ * x) ≤ ω (ρ * (x + p))
     rw [mul_add, map_add]
     have hfp : (0 : ℂ) ≤ ω (ρ * p) := by
-      have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : A ↦ star s * s),
+      have hmem : ∀ z ∈ AddSubmonoid.closure (Set.range fun s : B.Alg ↦ star s * s),
           (0 : ℂ) ≤ ω (ρ * z) := by
         intro z hz
         induction hz using AddSubmonoid.closure_induction with
@@ -170,13 +171,13 @@ noncomputable def densityPosMap (ω : A →ₚ[ℂ] ℂ) (ρ : A) (hρ_cent : ρ
     exact le_add_of_nonneg_right hfp
 
 @[simp]
-theorem densityPosMap_apply (ω : A →ₚ[ℂ] ℂ) (ρ : A) (hρ_cent : ρ ∈ stateCentralizer ω)
-    (hρ : 0 ≤ ρ) (x : A) :
+theorem densityPosMap_apply (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) (hρ_cent : ρ ∈ stateCentralizer ω)
+    (hρ : 0 ≤ ρ) (x : B.Alg) :
     densityPosMap ω ρ hρ_cent hρ x = expectation ω ρ x :=
   rfl
 
 /-- Expectations of self-adjoint observables in any positive centralizer density are real. -/
-theorem expectation_im_eq_zero_of_isSelfAdjoint {ω : A →ₚ[ℂ] ℂ} {ρ x : A}
+theorem expectation_im_eq_zero_of_isSelfAdjoint {ω : B.Alg →ₚ[ℂ] ℂ} {ρ x : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hx : IsSelfAdjoint x) :
     (expectation ω ρ x).im = 0 := by
   have hst := posMap_star (densityPosMap ω ρ hρ_cent hρ) x
@@ -186,66 +187,66 @@ theorem expectation_im_eq_zero_of_isSelfAdjoint {ω : A →ₚ[ℂ] ℂ} {ρ x :
   linarith
 
 /-- Born-rule probability `p_ρ(P) = Re (ω (ρ * P))` of outcome `P` in state `ρ`. -/
-noncomputable def bornProb (ω : A →ₚ[ℂ] ℂ) (ρ P : A) : ℝ :=
+noncomputable def bornProb (ω : B.Alg →ₚ[ℂ] ℂ) (ρ P : B.Alg) : ℝ :=
   (ω (ρ * P)).re
 
-theorem posMap_mul_proj_eq_compressed {ω : A →ₚ[ℂ] ℂ} {P : A}
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (ρ : A) :
+theorem posMap_mul_proj_eq_compressed {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
+    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (ρ : B.Alg) :
     ω (ρ * P) = ω (P * ρ * P) := by
   calc
     ω (ρ * P) = ω (ρ * (P * P)) := by rw [hP.1]
     _ = ω ((ρ * P) * P) := by rw [mul_assoc]
     _ = ω (P * ρ * P) := by rw [← hP_cent (ρ * P), mul_assoc]
 
-theorem posMap_mul_proj_nonneg {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem posMap_mul_proj_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
     (0 : ℂ) ≤ ω (ρ * P) := by
   have hmul : P = star P * P := by rw [hP.2.star_eq, hP.1]
   rw [hmul]
   exact posMap_nonneg_mul_star_mul_self_of_mem_stateCentralizer hρ_cent hρ P
 
-theorem posMap_mul_proj_eq_bornProb {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem posMap_mul_proj_eq_bornProb {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
     ω (ρ * P) = (bornProb ω ρ P : ℂ) := by
   have hnn := posMap_mul_proj_nonneg hρ_cent hρ hP
   have him : (ω (ρ * P)).im = 0 := (Complex.le_def.mp hnn).2.symm
   exact Complex.ext rfl him
 
-omit [StarOrderedRing A] in
 @[simp]
-theorem bornProb_zero (ω : A →ₚ[ℂ] ℂ) (ρ : A) : bornProb ω ρ 0 = 0 := by
+theorem bornProb_zero (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : bornProb ω ρ 0 = 0 := by
   simp [bornProb]
 
 @[simp]
-theorem bornProb_one {ω : A →ₚ[ℂ] ℂ} {ρ : A} (hρ : IsDensityState ω ρ) : bornProb ω ρ 1 = 1 := by
+theorem bornProb_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
+    bornProb ω ρ 1 = 1 := by
   simp [bornProb, hρ.2.2]
 
-theorem bornProb_nonneg {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem bornProb_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
     0 ≤ bornProb ω ρ P :=
   (Complex.le_def.mp (posMap_mul_proj_nonneg hρ_cent hρ hP)).1
 
-theorem bornProb_complement {ω : A →ₚ[ℂ] ℂ} {ρ P : A} (hρ : IsDensityState ω ρ) :
+theorem bornProb_complement {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hρ : IsDensityState ω ρ) :
     bornProb ω ρ (1 - P) = 1 - bornProb ω ρ P := by
   unfold bornProb
   rw [mul_sub, mul_one, map_sub, hρ.2.2, Complex.sub_re, Complex.one_re]
 
-theorem bornProb_le_one {ω : A →ₚ[ℂ] ℂ} {ρ P : A} (hρ : IsDensityState ω ρ) (hP : IsProjection P) :
+theorem bornProb_le_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hρ : IsDensityState ω ρ) (hP :
+    IsProjection P) :
     bornProb ω ρ P ≤ 1 := by
   have hc := bornProb_nonneg hρ.1 hρ.2.1 hP.complement
   rw [bornProb_complement hρ] at hc
   linarith
 
-omit [StarOrderedRing A] in
 /-- Finite additivity of Born probabilities on projections. -/
-theorem bornProb_add {ω : A →ₚ[ℂ] ℂ} {ρ P Q : A} :
+theorem bornProb_add {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P Q : B.Alg} :
     bornProb ω ρ (P + Q) = bornProb ω ρ P + bornProb ω ρ Q := by
   unfold bornProb
   rw [mul_add, map_add, Complex.add_re]
 
 /-- Born-probability normalization across any partition of `1`. -/
-theorem sum_bornProb_proj_partition {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
-    (hsum : ∑ i ∈ Finset.range n, P i = 1) {ρ : A} (hρ : IsDensityState ω ρ) :
+theorem sum_bornProb_proj_partition {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
+    (hsum : ∑ i ∈ Finset.range n, P i = 1) {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     ∑ i ∈ Finset.range n, bornProb ω ρ (P i) = 1 := by
   unfold bornProb
   have htot : ∑ i ∈ Finset.range n, (ω (ρ * P i)).re =
@@ -253,18 +254,15 @@ theorem sum_bornProb_proj_partition {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n 
     rw [Finset.mul_sum, map_sum, Complex.re_sum]
   rw [htot, hsum, mul_one, hρ.2.2, Complex.one_re]
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Schrödinger-picture evolution `ρ(t) = U_H(-t) * ρ * U_H(t)`, dual to `heisenbergEvol`. -/
-noncomputable def schrodingerEvol (H : A) (t : ℝ) (ρ : A) : A :=
+noncomputable def schrodingerEvol (H : B.Alg) (t : ℝ) (ρ : B.Alg) : B.Alg :=
   unitaryEvol H (-t) * ρ * unitaryEvol H t
 
-omit [PartialOrder A] [StarOrderedRing A] in
 @[simp]
-theorem schrodingerEvol_zero (H ρ : A) : schrodingerEvol H 0 ρ = ρ := by
+theorem schrodingerEvol_zero (H ρ : B.Alg) : schrodingerEvol H 0 ρ = ρ := by
   simp [schrodingerEvol]
 
-omit [PartialOrder A] [StarOrderedRing A] in
-theorem schrodingerEvol_add (H : A) (s t : ℝ) (ρ : A) :
+theorem schrodingerEvol_add (H : B.Alg) (s t : ℝ) (ρ : B.Alg) :
     schrodingerEvol H (s + t) ρ = schrodingerEvol H s (schrodingerEvol H t ρ) := by
   unfold schrodingerEvol
   have hneg : -(s + t) = -s + -t := by ring
@@ -272,7 +270,7 @@ theorem schrodingerEvol_add (H : A) (s t : ℝ) (ρ : A) :
   simp only [mul_assoc]
 
 /-- `schrodingerEvol` preserves density states for any self-adjoint `H ∈ stateCentralizer ω`. -/
-theorem isDensityState_schrodingerEvol {ω : A →ₚ[ℂ] ℂ} {H ρ : A}
+theorem isDensityState_schrodingerEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H ρ : B.Alg}
     (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (hρ : IsDensityState ω ρ) (t : ℝ) :
     IsDensityState ω (schrodingerEvol H t ρ) := by
   refine ⟨?_, ?_, ?_⟩
@@ -288,8 +286,8 @@ theorem isDensityState_schrodingerEvol {ω : A →ₚ[ℂ] ℂ} {H ρ : A}
       ← mul_assoc, unitaryEvol_mul_neg, one_mul, hρ.2.2]
 
 /-- Schrödinger–Heisenberg expectation duality for any self-adjoint `H ∈ stateCentralizer ω`. -/
-theorem expectation_schrodingerEvol_eq_heisenbergEvol {ω : A →ₚ[ℂ] ℂ} {H : A}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ X : A) :
+theorem expectation_schrodingerEvol_eq_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ X : B.Alg) :
     expectation ω (schrodingerEvol H t ρ) X = expectation ω ρ (heisenbergEvol H hH t X) := by
   unfold expectation schrodingerEvol
   rw [heisenbergEvol_apply]
@@ -302,23 +300,22 @@ theorem expectation_schrodingerEvol_eq_heisenbergEvol {ω : A →ₚ[ℂ] ℂ} {
 
 /-- Schrödinger–Heisenberg Born-probability duality for any self-adjoint
 `H ∈ stateCentralizer ω`. -/
-theorem bornProb_schrodingerEvol_eq_heisenbergEvol {ω : A →ₚ[ℂ] ℂ} {H : A}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ P : A) :
+theorem bornProb_schrodingerEvol_eq_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ P : B.Alg) :
     bornProb ω (schrodingerEvol H t ρ) P = bornProb ω ρ (heisenbergEvol H hH t P) :=
   congrArg Complex.re (expectation_schrodingerEvol_eq_heisenbergEvol hH_cent hH t ρ P)
 
 /-- Unitary Schrödinger evolution conserves Hilbert–Schmidt purity `purity ω`. -/
-theorem purity_schrodingerEvol {ω : A →ₚ[ℂ] ℂ} {H : A} (hH_cent : H ∈ stateCentralizer ω)
-    (hH : IsSelfAdjoint H) (t : ℝ) (ρ : A) :
+theorem purity_schrodingerEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg} (hH_cent : H ∈ stateCentralizer ω)
+    (hH : IsSelfAdjoint H) (t : ℝ) (ρ : B.Alg) :
     purity ω (schrodingerEvol H t ρ) = purity ω ρ := by
   have heq : schrodingerEvol H t ρ = heisenbergEvol H hH (-t) ρ := by
     rw [heisenbergEvol_apply, neg_neg]
     rfl
   rw [heq, purity_heisenbergEvol_of_mem_stateCentralizer hH_cent]
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Left propagator derivative `(d/dt) U_H(t) = (i • H) * U_H(t)`. -/
-theorem hasDerivAt_unitaryEvol_left (H : A) (t : ℝ) :
+theorem hasDerivAt_unitaryEvol_left (H : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ unitaryEvol H s) ((Complex.I • H) * unitaryEvol H t) t := by
   have hC : HasDerivAt (fun z : ℂ ↦ NormedSpace.exp (z • (Complex.I • H)))
       ((Complex.I • H) * NormedSpace.exp ((t : ℂ) • (Complex.I • H))) (t : ℂ) :=
@@ -340,9 +337,8 @@ theorem hasDerivAt_unitaryEvol_left (H : A) (t : ℝ) :
     rw [Complex.ofRealCLM_apply, Complex.ofReal_one, one_smul, smul_smul]
   simpa only [Function.comp_def, hfun, hval] using hcomp
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Right propagator derivative `(d/dt) U_H(t) = U_H(t) * (i • H)`. -/
-theorem hasDerivAt_unitaryEvol_right (H : A) (t : ℝ) :
+theorem hasDerivAt_unitaryEvol_right (H : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ unitaryEvol H s) (unitaryEvol H t * (Complex.I • H)) t := by
   have hcomm : (Complex.I • H) * unitaryEvol H t = unitaryEvol H t * (Complex.I • H) := by
     unfold unitaryEvol
@@ -350,22 +346,19 @@ theorem hasDerivAt_unitaryEvol_right (H : A) (t : ℝ) :
   rw [← hcomm]
   exact hasDerivAt_unitaryEvol_left H t
 
-omit [PartialOrder A] [StarOrderedRing A] in
-private theorem hasDerivAt_unitaryEvol_neg_right (H : A) (t : ℝ) :
+private theorem hasDerivAt_unitaryEvol_neg_right (H : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ unitaryEvol H (-s)) (-(unitaryEvol H (-t) * (Complex.I • H))) t := by
   have h1 := HasDerivAt.scomp (𝕜 := ℝ) t (hasDerivAt_unitaryEvol_right H (-t)) (hasDerivAt_neg t)
   simpa [Function.comp_def] using h1
 
-omit [PartialOrder A] [StarOrderedRing A] in
-private theorem hasDerivAt_unitaryEvol_neg_left (H : A) (t : ℝ) :
+private theorem hasDerivAt_unitaryEvol_neg_left (H : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ unitaryEvol H (-s)) (-((Complex.I • H) * unitaryEvol H (-t))) t := by
   have h1 := HasDerivAt.scomp (𝕜 := ℝ) t (hasDerivAt_unitaryEvol_left H (-t)) (hasDerivAt_neg t)
   simpa [Function.comp_def] using h1
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Differential Liouville–von Neumann equation
 `(d/dt) ρ(t) = -innerDeriv H (ρ(t)) = -i • (H * ρ(t) - ρ(t) * H)`. -/
-theorem hasDerivAt_schrodingerEvol (H ρ : A) (t : ℝ) :
+theorem hasDerivAt_schrodingerEvol (H ρ : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ schrodingerEvol H s ρ) (-innerDeriv H (schrodingerEvol H t ρ)) t := by
   have hL : HasDerivAt (fun s : ℝ ↦ unitaryEvol H (-s) * ρ)
       ((-((Complex.I • H) * unitaryEvol H (-t))) * ρ) t :=
@@ -383,10 +376,9 @@ theorem hasDerivAt_schrodingerEvol (H ρ : A) (t : ℝ) :
     abel
   rwa [hval] at hprod
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Differential Heisenberg equation of motion
 `(d/dt) X(t) = innerDeriv H (X(t)) = i • (H * X(t) - X(t) * H)`. -/
-theorem hasDerivAt_heisenbergEvol {H : A} (hH : IsSelfAdjoint H) (X : A) (t : ℝ) :
+theorem hasDerivAt_heisenbergEvol {H : B.Alg} (hH : IsSelfAdjoint H) (X : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ heisenbergEvol H hH s X)
       (innerDeriv H (heisenbergEvol H hH t X)) t := by
   have hL : HasDerivAt (fun s : ℝ ↦ unitaryEvol H s * X)
@@ -406,21 +398,21 @@ theorem hasDerivAt_heisenbergEvol {H : A} (hH : IsSelfAdjoint H) (X : A) (t : �
 
 /-- Ehrenfest expectation theorem `(d/dt) ⟨X(t)⟩_ρ = ⟨innerDeriv H (X(t))⟩_ρ` for every positive
 linear functional `ω : A →ₚ[ℂ] ℂ`. -/
-theorem hasDerivAt_expectation_heisenbergEvol (ω : A →ₚ[ℂ] ℂ) {H : A} (hH : IsSelfAdjoint H)
-    (ρ X : A) (t : ℝ) :
+theorem hasDerivAt_expectation_heisenbergEvol (ω : B.Alg →ₚ[ℂ] ℂ) {H : B.Alg} (hH : IsSelfAdjoint H)
+    (ρ X : B.Alg) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ expectation ω ρ (heisenbergEvol H hH s X))
       (expectation ω ρ (innerDeriv H (heisenbergEvol H hH t X))) t := by
-  let Lc : A →L[ℝ] ℂ :=
-    ((posMapCLM ω).comp (ContinuousLinearMap.mul ℂ A ρ)).restrictScalars ℝ
+  let Lc : B.Alg →L[ℝ] ℂ :=
+    ((posMapCLM ω).comp (ContinuousLinearMap.mul ℂ B.Alg ρ)).restrictScalars ℝ
   exact Lc.hasFDerivAt.comp_hasDerivAt t (hasDerivAt_heisenbergEvol hH X t)
 
 /-- Selective Lüders post-measurement state `(ω (ρ * P))⁻¹ • (P * ρ * P)`. -/
-noncomputable def ludersUpdate (ω : A →ₚ[ℂ] ℂ) (P ρ : A) : A :=
+noncomputable def ludersUpdate (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ : B.Alg) : B.Alg :=
   (ω (ρ * P))⁻¹ • (P * ρ * P)
 
 /-- Whenever `0 < bornProb ω ρ P` for `P, ρ ∈ stateCentralizer ω`, `ludersUpdate ω P ρ` is a valid
 normalized density state. -/
-theorem isDensityState_ludersUpdate {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem isDensityState_ludersUpdate {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
     IsDensityState ω (ludersUpdate ω P ρ) := by
@@ -445,7 +437,7 @@ theorem isDensityState_ludersUpdate {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
     rw [map_smul, ← posMap_mul_proj_eq_compressed hP_cent hP ρ, smul_eq_mul, inv_mul_cancel₀ hp_ne]
 
 /-- Measuring `P` immediately after obtaining `P` yields probability `1`. -/
-theorem bornProb_ludersUpdate_self {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem bornProb_ludersUpdate_self {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
     bornProb ω (ludersUpdate ω P ρ) P = 1 := by
@@ -456,15 +448,14 @@ theorem bornProb_ludersUpdate_self {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
   rw [smul_mul_assoc, mul_assoc, hP.1, map_smul, ← posMap_mul_proj_eq_compressed hP_cent hP ρ,
     smul_eq_mul, inv_mul_cancel₀ hp_ne, Complex.one_re]
 
-omit [StarOrderedRing A] in
 /-- Measuring the orthogonal complement `1 - P` immediately after obtaining `P` yields `0`. -/
-theorem bornProb_ludersUpdate_complement {ω : A →ₚ[ℂ] ℂ} {ρ P : A} (hP : IsProjection P) :
+theorem bornProb_ludersUpdate_complement {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hP : IsProjection P) :
     bornProb ω (ludersUpdate ω P ρ) (1 - P) = 0 := by
   unfold bornProb ludersUpdate
   rw [smul_mul_assoc, mul_assoc, hP.mul_complement, mul_zero, smul_zero, map_zero, Complex.zero_re]
 
 /-- Idempotence of selective Lüders state collapse. -/
-theorem ludersUpdate_idem {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem ludersUpdate_idem {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
     ludersUpdate ω P (ludersUpdate ω P ρ) = ludersUpdate ω P ρ := by
@@ -482,7 +473,7 @@ theorem ludersUpdate_idem {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
     _ = P * ρ * P := by rw [hP.1]
 
 /-- Sequential Born / Bayes rule for compatible (commuting) centralizer projections. -/
-theorem bornProb_mul_of_commute {ω : A →ₚ[ℂ] ℂ} {ρ P Q : A}
+theorem bornProb_mul_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P Q : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hQ : IsProjection Q)
     (hcomm : Commute P Q) (hpos : 0 < bornProb ω ρ P) :
@@ -510,7 +501,7 @@ theorem bornProb_mul_of_commute {ω : A →ₚ[ℂ] ℂ} {ρ P Q : A}
 
 /-- Weighted Lüders identity `(bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ = P * ρ * P` whenever
 `0 < bornProb ω ρ P`. -/
-theorem bornProb_smul_ludersUpdate {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem bornProb_smul_ludersUpdate {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
     (bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ = P * ρ * P := by
@@ -521,13 +512,12 @@ theorem bornProb_smul_ludersUpdate {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
   unfold ludersUpdate
   rw [← hp_eq, smul_smul, mul_inv_cancel₀ hp_ne, one_smul]
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- Binary non-selective measurement channel `P * x * P + (1 - P) * x * (1 - P)`. -/
-def binaryPinch (P x : A) : A :=
+def binaryPinch (P x : B.Alg) : B.Alg :=
   P * x * P + (1 - P) * x * (1 - P)
 
 /-- Equivalence between the Born-weighted two-outcome Lüders ensemble and `binaryPinch P ρ`. -/
-theorem sum_ludersUpdate_eq_binaryPinch {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
+theorem sum_ludersUpdate_eq_binaryPinch {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
     (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) (hposc : 0 < bornProb ω ρ (1 - P)) :
     (bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ +
@@ -539,11 +529,11 @@ theorem sum_ludersUpdate_eq_binaryPinch {ω : A →ₚ[ℂ] ℂ} {ρ P : A}
 
 /-- Non-selective pinching `projPinch P n` preserves `IsDensityState ω` whenever the partition
 lies in `stateCentralizer ω`. -/
-theorem isDensityState_projPinch {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : ℕ}
+theorem isDensityState_projPinch {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
     (hP : ∀ i < n, IsProjection (P i))
     (hsum : ∑ i ∈ Finset.range n, P i = 1)
     (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
-    {ρ : A} (hρ : IsDensityState ω ρ) :
+    {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     IsDensityState ω (projPinch P n ρ) := by
   refine ⟨?_, ?_, ?_⟩
   · unfold projPinch
@@ -555,17 +545,16 @@ theorem isDensityState_projPinch {ω : A →ₚ[ℂ] ℂ} {P : ℕ → A} {n : �
 
 /-- Robertson–Heisenberg uncertainty relation in any positive centralizer density state `ρ` for
 arbitrary self-adjoint observables `x, y : A`. -/
-theorem density_robertson_heisenberg_uncertainty {ω : A →ₚ[ℂ] ℂ} {ρ x y : A}
+theorem density_robertson_heisenberg_uncertainty {ω : B.Alg →ₚ[ℂ] ℂ} {ρ x y : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
     ‖expectation ω ρ (x * y - y * x)‖ ^ 2 ≤
       4 * stateVariance (densityPosMap ω ρ hρ_cent hρ) x *
         stateVariance (densityPosMap ω ρ hρ_cent hρ) y :=
   robertson_heisenberg_uncertainty (densityPosMap ω ρ hρ_cent hρ) hx hy
 
-omit [PartialOrder A] [StarOrderedRing A] in
 /-- A binary projective measurement `binaryPinch P` leaves `x` undisturbed if and only if `P` and
 `x` commute. -/
-theorem binaryPinch_eq_self_iff_commute {P x : A} (hP : IsProjection P) :
+theorem binaryPinch_eq_self_iff_commute {P x : B.Alg} (hP : IsProjection P) :
     binaryPinch P x = x ↔ Commute P x := by
   constructor
   · intro heq

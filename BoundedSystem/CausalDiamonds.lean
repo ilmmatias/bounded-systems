@@ -22,46 +22,46 @@ universe u
 
 section AlgebraicCausalComplement
 
-variable {A : Type*} [Monoid A]
+variable {B : BoundedSystem.{u}}
 
-def algComplement (S : Set A) : Set A :=
+def algComplement (S : Set B.Alg) : Set B.Alg :=
   Set.centralizer S
 
-def algCompletion (S : Set A) : Set A :=
+def algCompletion (S : Set B.Alg) : Set B.Alg :=
   algComplement (algComplement S)
 
-theorem subset_algCompletion (S : Set A) : S ⊆ algCompletion S := by
+theorem subset_algCompletion (S : Set B.Alg) : S ⊆ algCompletion S := by
   intro x hx y hy
   exact (hy x hx).symm
 
-theorem algComplement_antitone {S₁ S₂ : Set A} (h : S₁ ⊆ S₂) :
+theorem algComplement_antitone {S₁ S₂ : Set B.Alg} (h : S₁ ⊆ S₂) :
     algComplement S₂ ⊆ algComplement S₁ :=
   fun _ hx y hy ↦ hx y (h hy)
 
-theorem algCompletion_mono {S₁ S₂ : Set A} (h : S₁ ⊆ S₂) :
+theorem algCompletion_mono {S₁ S₂ : Set B.Alg} (h : S₁ ⊆ S₂) :
     algCompletion S₁ ⊆ algCompletion S₂ :=
   algComplement_antitone (algComplement_antitone h)
 
 @[simp]
-theorem algComplement_algCompletion (S : Set A) :
+theorem algComplement_algCompletion (S : Set B.Alg) :
     algComplement (algCompletion S) = algComplement S :=
   Set.Subset.antisymm (algComplement_antitone (subset_algCompletion S))
     (subset_algCompletion (algComplement S))
 
 @[simp]
-theorem algCompletion_algCompletion (S : Set A) :
+theorem algCompletion_algCompletion (S : Set B.Alg) :
     algCompletion (algCompletion S) = algCompletion S := by
   rw [algCompletion, algComplement_algCompletion]
   rfl
 
-theorem commute_of_mem_algCompletion_of_mem_algComplement {S : Set A} {x y : A}
+theorem commute_of_mem_algCompletion_of_mem_algComplement {S : Set B.Alg} {x y : B.Alg}
     (hx : x ∈ algCompletion S) (hy : y ∈ algComplement S) : Commute x y :=
   (hx y hy).symm
 
 end AlgebraicCausalComplement
 
-theorem algComplement_image_equiv {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    (Φ : A ≃⋆ₐ[ℂ] A) (S : Set A) :
+theorem algComplement_image_equiv {B : BoundedSystem.{u}}
+    (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (S : Set B.Alg) :
     algComplement (Φ '' S) = Φ '' (algComplement S) := by
   ext x
   constructor
@@ -73,20 +73,20 @@ theorem algComplement_image_equiv {A : Type*} [Ring A] [StarRing A] [Algebra ℂ
   · rintro ⟨y, hy, rfl⟩ z ⟨w, hw, rfl⟩
     rw [← map_mul, ← map_mul, hy w hw]
 
-theorem algCompletion_image_equiv {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    (Φ : A ≃⋆ₐ[ℂ] A) (S : Set A) :
+theorem algCompletion_image_equiv {B : BoundedSystem.{u}}
+    (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (S : Set B.Alg) :
     algCompletion (Φ '' S) = Φ '' (algCompletion S) := by
   rw [algCompletion, algComplement_image_equiv, algComplement_image_equiv]
   rfl
 
 section GeneralLocalizedSubalgebra
 
-variable {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A] [StarModule ℂ A]
+variable {B : BoundedSystem.{u}}
 
 /-- The unital `StarSubalgebra` of observables localized on an orthogonal projection `P`, consisting
 of elements acting as a scalar multiple of `1 - P` on the complementary subspace on both sides. -/
-def localizedSubalgebra (P : A) (hP : IsProjection P) : StarSubalgebra ℂ A where
-  carrier := { a : A | ∃ c : ℂ, (1 - P) * a = c • (1 - P) ∧ a * (1 - P) = c • (1 - P) }
+def localizedSubalgebra (P : B.Alg) (hP : IsProjection P) : StarSubalgebra ℂ B.Alg where
+  carrier := { a : B.Alg | ∃ c : ℂ, (1 - P) * a = c • (1 - P) ∧ a * (1 - P) = c • (1 - P) }
   mul_mem' := by
     rintro a b ⟨ca, hla, hra⟩ ⟨cb, hlb, hrb⟩
     refine ⟨ca * cb, ?_, ?_⟩
@@ -109,18 +109,18 @@ def localizedSubalgebra (P : A) (hP : IsProjection P) : StarSubalgebra ℂ A whe
     · have h := congrArg star hla
       rwa [star_mul, star_smul, hPc] at h
 
-theorem self_mem_localizedSubalgebra {P : A} (hP : IsProjection P) :
+theorem self_mem_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) :
     P ∈ localizedSubalgebra P hP :=
   ⟨0, by rw [hP.complement_mul, zero_smul], by rw [hP.mul_complement, zero_smul]⟩
 
-theorem corner_mem_localizedSubalgebra {P : A} (hP : IsProjection P) (x : A) :
+theorem corner_mem_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
     P * x * P ∈ localizedSubalgebra P hP := by
   refine ⟨0, ?_, ?_⟩
   · rw [zero_smul, ← mul_assoc, ← mul_assoc, hP.complement_mul, zero_mul, zero_mul]
   · rw [zero_smul, mul_assoc, hP.mul_complement, mul_zero]
 
 /-- Every observable in `localizedSubalgebra P hP` commutes with `P`. -/
-theorem commute_of_mem_localizedSubalgebra {P x : A} (hP : IsProjection P)
+theorem commute_of_mem_localizedSubalgebra {P x : B.Alg} (hP : IsProjection P)
     (hx : x ∈ localizedSubalgebra P hP) : Commute x P := by
   rcases hx with ⟨c, hl, hr⟩
   have hsub : (1 - P) * x = x * (1 - P) := hl.trans hr.symm
@@ -129,7 +129,7 @@ theorem commute_of_mem_localizedSubalgebra {P x : A} (hP : IsProjection P)
   exact (sub_right_inj.mp hsub).symm
 
 /-- Isotony of localized subalgebras under projection order `P * Q = P`. -/
-theorem localizedSubalgebra_mono {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+theorem localizedSubalgebra_mono {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
     (hPQ : P * Q = P) :
     localizedSubalgebra P hP ≤ localizedSubalgebra Q hQ := by
   have hQP : Q * P = P := by
@@ -162,17 +162,18 @@ theorem localizedSubalgebra_mono {P Q : A} (hP : IsProjection P) (hQ : IsProject
 
 /-- If `P * Q = 0`, every observable localized on `P` lies in the algebraic causal complement of the
 subalgebra localized on `Q`. -/
-theorem localizedSubalgebra_subset_algComplement {P Q : A}
+theorem localizedSubalgebra_subset_algComplement {P Q : B.Alg}
     (hP : IsProjection P) (hQ : IsProjection Q) (hPQ : P * Q = 0) :
-    (localizedSubalgebra P hP : Set A) ⊆ algComplement (localizedSubalgebra Q hQ : Set A) := by
+    (localizedSubalgebra P hP : Set B.Alg) ⊆ algComplement (localizedSubalgebra Q hQ :
+      Set B.Alg) := by
   have hQP : Q * P = 0 := by
     have h := congrArg star hPQ
     rwa [star_mul, hP.2.star_eq, hQ.2.star_eq, star_zero] at h
   rintro a ⟨ca, hla, hra⟩ b ⟨cb, hlb, hrb⟩
-  let a₀ : A := a - ca • (1 : A)
-  let b₀ : A := b - cb • (1 : A)
-  have ha : a = ca • (1 : A) + a₀ := by simp [a₀]
-  have hb : b = cb • (1 : A) + b₀ := by simp [b₀]
+  let a₀ : B.Alg := a - ca • (1 : B.Alg)
+  let b₀ : B.Alg := b - cb • (1 : B.Alg)
+  have ha : a = ca • (1 : B.Alg) + a₀ := by simp [a₀]
+  have hb : b = cb • (1 : B.Alg) + b₀ := by simp [b₀]
   have haP : a₀ * P = a₀ := by
     have h : a₀ * (1 - P) = 0 := by
       rw [sub_mul, hra, smul_mul_assoc, one_mul, sub_self]
@@ -204,37 +205,37 @@ theorem localizedSubalgebra_subset_algComplement {P Q : A}
       _ = b₀ * (Q * P) * a₀ := by simp only [mul_assoc]
       _ = 0 := by rw [hQP, mul_zero, zero_mul]
   calc
-    b * a = (cb • (1 : A) + b₀) * (ca • (1 : A) + a₀) := by rw [← ha, ← hb]
-    _ = (cb * ca) • (1 : A) + cb • a₀ + (ca • b₀ + b₀ * a₀) := by
+    b * a = (cb • (1 : B.Alg) + b₀) * (ca • (1 : B.Alg) + a₀) := by rw [← ha, ← hb]
+    _ = (cb * ca) • (1 : B.Alg) + cb • a₀ + (ca • b₀ + b₀ * a₀) := by
           rw [add_mul, mul_add, mul_add, smul_mul_smul_comm, mul_one,
             smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
-    _ = (ca * cb) • (1 : A) + ca • b₀ + (cb • a₀ + a₀ * b₀) := by
+    _ = (ca * cb) • (1 : B.Alg) + ca • b₀ + (cb • a₀ + a₀ * b₀) := by
           rw [hba0, hab0, mul_comm cb ca]; abel
-    _ = (ca • (1 : A) + a₀) * (cb • (1 : A) + b₀) := by
+    _ = (ca • (1 : B.Alg) + a₀) * (cb • (1 : B.Alg) + b₀) := by
           rw [add_mul, mul_add, mul_add, smul_mul_smul_comm, mul_one,
             smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
     _ = a * b := by rw [← ha, ← hb]
 
 theorem localizedSubalgebra_zero :
-    localizedSubalgebra (0 : A) isProjection_zero = ⊥ := by
+    localizedSubalgebra (0 : B.Alg) isProjection_zero = ⊥ := by
   apply le_antisymm
   · rintro a ⟨c, hla, _⟩
     rw [sub_zero, one_mul] at hla
     rw [hla, ← Algebra.algebraMap_eq_smul_one]
-    exact (⊥ : StarSubalgebra ℂ A).algebraMap_mem' c
+    exact (⊥ : StarSubalgebra ℂ B.Alg).algebraMap_mem' c
   · exact bot_le
 
 theorem localizedSubalgebra_one :
-    localizedSubalgebra (1 : A) isProjection_one = ⊤ := by
+    localizedSubalgebra (1 : B.Alg) isProjection_one = ⊤ := by
   apply top_unique
   intro a _
   exact ⟨0, by rw [sub_self, zero_mul, smul_zero], by rw [sub_self, mul_zero, smul_zero]⟩
 
-theorem localizedSubalgebra_congr {P Q : A} (hP : IsProjection P) (hQ : IsProjection Q)
+theorem localizedSubalgebra_congr {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
     (h : P = Q) : localizedSubalgebra P hP = localizedSubalgebra Q hQ := by
   subst h; rfl
 
-theorem localizedSubalgebra_map_equiv (Φ : A ≃⋆ₐ[ℂ] A) {P : A} (hP : IsProjection P)
+theorem localizedSubalgebra_map_equiv (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {P : B.Alg} (hP : IsProjection P)
     (hFP : IsProjection (Φ P)) :
     (localizedSubalgebra P hP).map Φ.toStarAlgHom = localizedSubalgebra (Φ P) hFP := by
   ext x

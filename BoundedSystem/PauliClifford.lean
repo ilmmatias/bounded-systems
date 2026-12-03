@@ -25,55 +25,55 @@ universe u
 
 section GeneralInvolutionDynamics
 
-variable {A : Type*} [CStarAlgebra A]
+variable {B : BoundedSystem.{u}}
 
 /-- For any involution `S * S = 1`, `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S`. -/
-theorem unitaryEvol_of_mul_self_eq_one {S : A} (hS : S * S = 1) (θ : ℝ) :
+theorem unitaryEvol_of_mul_self_eq_one {S : B.Alg} (hS : S * S = 1) (θ : ℝ) :
     unitaryEvol S θ =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : A) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
-  let _ : Module ℚ A := Module.compHom A (algebraMap ℚ ℂ)
-  let _ : IsScalarTower ℚ ℂ A := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
-  let _ : NormedAlgebra ℚ A := NormedAlgebra.restrictScalars ℚ ℂ A
-  let Ep : A := ((2 : ℂ)⁻¹) • ((1 : A) + S)
-  let Em : A := ((2 : ℂ)⁻¹) • ((1 : A) - S)
+      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
+  let _ : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
+  let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
+  let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
+  let Ep : B.Alg := ((2 : ℂ)⁻¹) • ((1 : B.Alg) + S)
+  let Em : B.Alg := ((2 : ℂ)⁻¹) • ((1 : B.Alg) - S)
   have h2ne : (2 : ℂ) ≠ 0 := by norm_num
   have hEpEm_add : Ep + Em = 1 := by
     rw [← smul_add]
-    have h : ((1 : A) + S) + ((1 : A) - S) = (2 : ℂ) • (1 : A) := by
+    have h : ((1 : B.Alg) + S) + ((1 : B.Alg) - S) = (2 : ℂ) • (1 : B.Alg) := by
       rw [two_smul]
       abel
     rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
   have hEpEm_sub : Ep - Em = S := by
     rw [← smul_sub]
-    have h : ((1 : A) + S) - ((1 : A) - S) = (2 : ℂ) • S := by
+    have h : ((1 : B.Alg) + S) - ((1 : B.Alg) - S) = (2 : ℂ) • S := by
       rw [two_smul]
       abel
     rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
   have hEp_sq : Ep * Ep = Ep := by
     rw [smul_mul_smul_comm]
-    have h : ((1 : A) + S) * ((1 : A) + S) = (2 : ℂ) • ((1 : A) + S) := by
+    have h : ((1 : B.Alg) + S) * ((1 : B.Alg) + S) = (2 : ℂ) • ((1 : B.Alg) + S) := by
       simp only [add_mul, mul_add, mul_one, one_mul, hS, two_smul]
       abel
     rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one]
   have hEm_sq : Em * Em = Em := by
     rw [smul_mul_smul_comm]
-    have h : ((1 : A) - S) * ((1 : A) - S) = (2 : ℂ) • ((1 : A) - S) := by
+    have h : ((1 : B.Alg) - S) * ((1 : B.Alg) - S) = (2 : ℂ) • ((1 : B.Alg) - S) := by
       simp only [sub_mul, mul_sub, mul_one, one_mul, hS, two_smul]
       abel
     rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one]
   have hEpEm : Ep * Em = 0 := by
     rw [smul_mul_smul_comm]
-    have h : ((1 : A) + S) * ((1 : A) - S) = 0 := by
+    have h : ((1 : B.Alg) + S) * ((1 : B.Alg) - S) = 0 := by
       simp only [add_mul, mul_sub, mul_one, one_mul, hS]
       abel
     rw [h, smul_zero]
   have hEmEp : Em * Ep = 0 := by
     rw [smul_mul_smul_comm]
-    have h : ((1 : A) - S) * ((1 : A) + S) = 0 := by
+    have h : ((1 : B.Alg) - S) * ((1 : B.Alg) + S) = 0 := by
       simp only [sub_mul, mul_add, mul_one, one_mul, hS]
       abel
     rw [h, smul_zero]
-  let φ : ℂ × ℂ →+* A :=
+  let φ : ℂ × ℂ →+* B.Alg :=
     { toFun := fun p ↦ p.1 • Ep + p.2 • Em
       map_one' := by
         change (1 : ℂ) • Ep + (1 : ℂ) • Em = 1
@@ -126,16 +126,16 @@ theorem unitaryEvol_of_mul_self_eq_one {S : A} (hS : S * S = 1) (θ : ℝ) :
   calc
     unitaryEvol S θ = NormedSpace.exp (z • S) := rfl
     _ = Complex.exp z • Ep + Complex.exp (-z) • Em := hmap.symm
-    _ = ((Complex.exp z + Complex.exp (-z)) * (2 : ℂ)⁻¹) • (1 : A) +
+    _ = ((Complex.exp z + Complex.exp (-z)) * (2 : ℂ)⁻¹) • (1 : B.Alg) +
           ((Complex.exp z - Complex.exp (-z)) * (2 : ℂ)⁻¹) • S := by
         simp only [Ep, Em, smul_add, smul_sub, smul_smul, add_mul, sub_mul, add_smul, sub_smul]
         abel
-    _ = ((Real.cos θ : ℝ) : ℂ) • (1 : A) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
+    _ = ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
         rw [hcos, hsin]
 
 /-- For any self-adjoint involution `S * S = 1` anticommuting with `T`,
 `heisenbergEvol S hS θ T = cos(2θ) • T + (i * sin(2θ)) • (S * T)`. -/
-theorem heisenbergEvol_of_anticommute {S T : A} (hS_sa : IsSelfAdjoint S) (hS : S * S = 1)
+theorem heisenbergEvol_of_anticommute {S T : B.Alg} (hS_sa : IsSelfAdjoint S) (hS : S * S = 1)
     (hanti : S * T + T * S = 0) (θ : ℝ) :
     heisenbergEvol S hS_sa θ T =
       ((Real.cos (2 * θ) : ℝ) : ℂ) • T +
@@ -143,7 +143,7 @@ theorem heisenbergEvol_of_anticommute {S T : A} (hS_sa : IsSelfAdjoint S) (hS : 
   have hTS : T * S = -(S * T) := eq_neg_of_add_eq_zero_right hanti
   have hU := unitaryEvol_of_mul_self_eq_one hS θ
   have hUneg : unitaryEvol S (-θ) =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : A) - (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
+      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) - (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
     rw [unitaryEvol_of_mul_self_eq_one hS (-θ), Real.cos_neg, Real.sin_neg,
       Complex.ofReal_neg, mul_neg, neg_smul, sub_eq_add_neg]
   have hTU : T * unitaryEvol S (-θ) =
@@ -191,14 +191,14 @@ theorem heisenbergEvol_of_anticommute {S T : A} (hS_sa : IsSelfAdjoint S) (hS : 
 
 /-- Closed-form Heisenberg Rabi oscillation for any scaled self-adjoint involution
 `H ^ 2 = r ^ 2 • 1` (`r ≠ 0`) anticommuting with `T`. -/
-theorem heisenbergEvol_of_sq_eq_smul_one_of_anticommute {H T : A} {r : ℝ}
-    (hH : IsSelfAdjoint H) (hr : r ≠ 0) (hHsq : H ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : A))
+theorem heisenbergEvol_of_sq_eq_smul_one_of_anticommute {H T : B.Alg} {r : ℝ}
+    (hH : IsSelfAdjoint H) (hr : r ≠ 0) (hHsq : H ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
     (hanti : H * T + T * H = 0) (t : ℝ) :
     heisenbergEvol H hH t T =
       ((Real.cos (2 * (t * r)) : ℝ) : ℂ) • T +
         (Complex.I * ((Real.sin (2 * (t * r)) * r⁻¹ : ℝ) : ℂ)) • (H * T) := by
   have hrC : (r : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hr
-  let S : A := ((r⁻¹ : ℝ) : ℂ) • H
+  let S : B.Alg := ((r⁻¹ : ℝ) : ℂ) • H
   have hS_sa : IsSelfAdjoint S := by
     change star S = S
     simp only [S, star_smul, Complex.star_def, Complex.conj_ofReal, hH.star_eq]
@@ -225,7 +225,7 @@ theorem heisenbergEvol_of_sq_eq_smul_one_of_anticommute {H T : A} {r : ℝ}
   simp only [S, smul_mul_assoc, smul_smul, Complex.ofReal_mul, mul_assoc]
 
 /-- Self-adjoint elements satisfying `X * Y = (-i) • Z` automatically anticommute. -/
-theorem pauli_anticommute_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+theorem pauli_anticommute_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
     (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
     X * Y + Y * X = 0 := by
   have hYX : Y * X = Complex.I • Z := by
@@ -236,7 +236,7 @@ theorem pauli_anticommute_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelf
   rw [hXY, hYX, neg_smul, neg_add_cancel]
 
 /-- Self-adjoint elements satisfying `X * Y = (-i) • Z` obey `X * Y - Y * X = (-2i) • Z`. -/
-theorem pauli_comm_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+theorem pauli_comm_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
     (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
     X * Y - Y * X = ((-2 : ℂ) * Complex.I) • Z := by
   have hYX : Y * X = Complex.I • Z := by
@@ -250,7 +250,7 @@ theorem pauli_comm_of_mul {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint
 
 /-- Rabi oscillation of `Y` under `X` for any self-adjoint Pauli triple `X * Y = (-i) • Z` with
 `X * X = 1`. -/
-theorem heisenbergEvol_pauli_rabi {X Y Z : A} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+theorem heisenbergEvol_pauli_rabi {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
     (hZ : IsSelfAdjoint Z) (hXsq : X * X = 1) (hXY : X * Y = (-Complex.I) • Z) (θ : ℝ) :
     heisenbergEvol X hX θ Y =
       ((Real.cos (2 * θ) : ℝ) : ℂ) • Y + ((Real.sin (2 * θ) : ℝ) : ℂ) • Z := by

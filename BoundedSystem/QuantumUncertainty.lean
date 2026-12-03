@@ -27,10 +27,10 @@ universe u
 
 section GeneralUncertainty
 
-variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+variable {B : BoundedSystem.{u}}
 
 /-- GNS inner product between `π_ω(a) Ω_ω` and `π_ω(b) Ω_ω` equals `ω (star a * b)`. -/
-theorem gns_inner_star_mul (ω : A →ₚ[ℂ] ℂ) (a b : A) :
+theorem gns_inner_star_mul (ω : B.Alg →ₚ[ℂ] ℂ) (a b : B.Alg) :
     ⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ =
       ω (star a * b) := by
   rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint, ← map_star]
@@ -39,7 +39,7 @@ theorem gns_inner_star_mul (ω : A →ₚ[ℂ] ℂ) (a b : A) :
   rw [← map_mul, gns_expectation]
 
 /-- Norm squared of `π_ω(a) Ω_ω` in `ω.GNS` equals `(ω (star a * a)).re`. -/
-theorem gns_norm_sq (ω : A →ₚ[ℂ] ℂ) (a : A) :
+theorem gns_norm_sq (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
     ‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ ^ 2 = (ω (star a * a)).re := by
   have h := gns_inner_star_mul ω a a
   have hre := congrArg Complex.re h
@@ -49,7 +49,7 @@ theorem gns_norm_sq (ω : A →ₚ[ℂ] ℂ) (a : A) :
   exact hre
 
 /-- GNS Cauchy–Schwarz inequality for positive linear functionals on a unital C⋆-algebra. -/
-theorem gns_cauchy_schwarz (ω : A →ₚ[ℂ] ℂ) (a b : A) :
+theorem gns_cauchy_schwarz (ω : B.Alg →ₚ[ℂ] ℂ) (a b : B.Alg) :
     ‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re := by
   rw [← gns_inner_star_mul ω a b, ← gns_norm_sq ω a, ← gns_norm_sq ω b]
   have hcs : ‖⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ‖ ≤
@@ -62,30 +62,29 @@ theorem gns_cauchy_schwarz (ω : A →ₚ[ℂ] ℂ) (a b : A) :
   simpa [mul_pow] using hsq
 
 /-- Variance of an observable `x : A` in a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
-noncomputable def stateVariance (ω : A →ₚ[ℂ] ℂ) (x : A) : ℝ :=
-  (ω (star (x - ω x • (1 : A)) * (x - ω x • (1 : A)))).re
+noncomputable def stateVariance (ω : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) : ℝ :=
+  (ω (star (x - ω x • (1 : B.Alg)) * (x - ω x • (1 : B.Alg)))).re
 
-theorem stateVariance_nonneg (ω : A →ₚ[ℂ] ℂ) (x : A) : 0 ≤ stateVariance ω x := by
+theorem stateVariance_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) : 0 ≤ stateVariance ω x := by
   unfold stateVariance
   rw [← gns_norm_sq]
   positivity
 
-omit [StarOrderedRing A] in
 /-- Any centered self-adjoint involution (`ω x = 0`, `x * x = 1`) has unit variance in a normalized
 state `ω`. -/
-theorem stateVariance_eq_one_of_centered_involution {ω : A →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
-    {x : A} (hx : IsSelfAdjoint x) (h0 : ω x = 0) (hsq : x * x = 1) :
+theorem stateVariance_eq_one_of_centered_involution {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {x : B.Alg} (hx : IsSelfAdjoint x) (h0 : ω x = 0) (hsq : x * x = 1) :
     stateVariance ω x = 1 := by
   unfold stateVariance
   rw [h0, zero_smul, sub_zero, hx.star_eq, hsq, h1, Complex.one_re]
 
 /-- Robertson–Heisenberg uncertainty relation for any positive functional `ω` and any two
 self-adjoint observables `x, y : A`. -/
-theorem robertson_heisenberg_uncertainty (ω : A →ₚ[ℂ] ℂ) {x y : A}
+theorem robertson_heisenberg_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) {x y : B.Alg}
     (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
     ‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y := by
-  let dx : A := x - ω x • (1 : A)
-  let dy : A := y - ω y • (1 : A)
+  let dx : B.Alg := x - ω x • (1 : B.Alg)
+  let dy : B.Alg := y - ω y • (1 : B.Alg)
   have hwx : star (ω x) = ω x := by rw [← posMap_star, hx.star_eq]
   have hwy : star (ω y) = ω y := by rw [← posMap_star, hy.star_eq]
   have hdx : star dx = dx := by
@@ -116,14 +115,13 @@ theorem robertson_heisenberg_uncertainty (ω : A →ₚ[ℂ] ℂ) {x y : A}
     simpa [stateVariance, dx, dy, hdx, hdy] using h
   linarith
 
-omit [StarOrderedRing A] in
 /-- Saturation of the Robertson–Heisenberg uncertainty relation for any centered anticommuting
 scaled involutions `x, y` in a normalized state `ω` with `‖ω (x * y)‖ = r ^ 2`. -/
-theorem robertson_heisenberg_uncertainty_eq_of_anticommute (ω : A →ₚ[ℂ] ℂ)
-    {x y : A} {r : ℝ} (h1 : ω 1 = 1) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y)
+theorem robertson_heisenberg_uncertainty_eq_of_anticommute (ω : B.Alg →ₚ[ℂ] ℂ)
+    {x y : B.Alg} {r : ℝ} (h1 : ω 1 = 1) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y)
     (hωx : ω x = 0) (hωy : ω y = 0)
-    (hxsq : x ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : A))
-    (hysq : y ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : A))
+    (hxsq : x ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
+    (hysq : y ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
     (hanti : x * y + y * x = 0) (hxy : ‖ω (x * y)‖ = r ^ 2) :
     ‖ω (x * y - y * x)‖ ^ 2 = 4 * stateVariance ω x * stateVariance ω y := by
   have hvarx : stateVariance ω x = r ^ 2 := by
