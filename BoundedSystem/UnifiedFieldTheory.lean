@@ -37,8 +37,13 @@ into coupled cross-domain equations and global consistency constraints for any `
   (`exists_spacelike_gauge_decoupling`), Mexican-hat Goldstone/Higgs splitting and virial
   elimination (`exists_spectral_action_higgs_and_goldstone_witness`), Yang–Mills–Higgs BPS vacua
   and Proca mass (`exists_ym_higgs_bps_and_proca_mass_witness`), Klein-4 CPT-like unified symmetry
-  (`exists_klein4_cpt_unified_symmetry`), and multi-scale holographic gauge nets
-  (`exists_multiscale_holographic_gauge_net`).
+  (`exists_klein4_cpt_unified_symmetry`), multi-scale holographic gauge nets
+  (`exists_multiscale_holographic_gauge_net`), universal strict properness of every normalized
+  state's centralizer (`exists_state_and_forall_stateCentralizer_lt_top`), Bogoliubov
+  `U(2) → U(1) × U(1)` causal-direction rigidity (`exists_bogoliubov_dir_rigidity`), higher-Clifford
+  `spinBivector` `so(d)` / chirality algebra, multi-direction Yang–Mills `D = 4` scale-invariance
+  rigidity (`scaled_multiYmAction_eq_iff_dim_four`), and closed-universe unimodularity
+  (`hasDerivAt_posMap_unitaryEvol_zero_of_sourced_ym`, `exists_spin3_and_dim4_ym_scaling_witness`).
 -/
 
 @[expose] public section
@@ -345,6 +350,314 @@ theorem aut_fieldStrength (Φ : A ≃⋆ₐ[ℂ] A) (X Y : A) :
 theorem aut_ymCurrent (Φ : A ≃⋆ₐ[ℂ] A) (X Y : A) :
     Φ (ymCurrent X Y) = ymCurrent (Φ X) (Φ Y) := by
   simp [ymCurrent, aut_fieldStrength, adOp_apply, map_smul, map_sub, map_mul]
+
+/-- Any Bogoliubov `*-automorphism` acting linearly on a Cuntz pair `(s₁, s₂)` that preserves the
+upper-triangular causal block condition `s₂* Φ(s₁ s₂*) s₁ = 0` is forced into the diagonal
+`U(1) × U(1)` torus (`u₁₂ = u₂₁ = 0`, `|u₁₁| = |u₂₂| = 1`). -/
+theorem bogoliubov_dir_preserving_diagonal [Nontrivial A] {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (h12 : star s₁ * s₂ = 0) (h21 : star s₂ * s₁ = 0)
+    (Φ : A ≃⋆ₐ[ℂ] A) {u₁₁ u₁₂ u₂₁ u₂₂ : ℂ}
+    (hΦ1 : Φ s₁ = u₁₁ • s₁ + u₂₁ • s₂) (hΦ2 : Φ s₂ = u₁₂ • s₁ + u₂₂ • s₂)
+    (hupper : star s₂ * Φ (s₁ * star s₂) * s₁ = 0) :
+    u₁₂ = 0 ∧ u₂₁ = 0 ∧ star u₁₁ * u₁₁ = 1 ∧ star u₂₂ * u₂₂ = 1 := by
+  have hscalar_one : ∀ c : ℂ, c • (1 : A) = (1 : A) → c = 1 := fun c hc ↦ by
+    have h0 : (c - 1) • (1 : A) = 0 := by rw [sub_smul, one_smul, hc, sub_self]
+    exact sub_eq_zero.mp ((smul_eq_zero.mp h0).resolve_right one_ne_zero)
+  have hscalar_zero : ∀ c : ℂ, c • (1 : A) = (0 : A) → c = 0 := fun c hc ↦
+    (smul_eq_zero.mp hc).resolve_right one_ne_zero
+  have hu1 : star u₁₁ * u₁₁ + star u₂₁ * u₂₁ = 1 := by
+    apply hscalar_one
+    have hΦ11 : star (Φ s₁) * Φ s₁ = 1 := by
+      rw [← map_star Φ, ← map_mul Φ, h1, map_one]
+    rw [hΦ1, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ11
+    exact hΦ11
+  have hu2 : star u₁₂ * u₁₂ + star u₂₂ * u₂₂ = 1 := by
+    apply hscalar_one
+    have hΦ22 : star (Φ s₂) * Φ s₂ = 1 := by
+      rw [← map_star Φ, ← map_mul Φ, h2, map_one]
+    rw [hΦ2, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ22
+    exact hΦ22
+  have hu12 : star u₁₁ * u₁₂ + star u₂₁ * u₂₂ = 0 := by
+    apply hscalar_zero
+    have hΦ12 : star (Φ s₁) * Φ s₂ = 0 := by
+      rw [← map_star Φ, ← map_mul Φ, h12, map_zero]
+    rw [hΦ1, hΦ2, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ12
+    exact hΦ12
+  have hprod : u₂₁ * star u₁₂ = 0 := by
+    apply hscalar_zero
+    have hL : star s₂ * Φ s₁ = u₂₁ • (1 : A) := by
+      rw [hΦ1, mul_add, mul_smul_comm, mul_smul_comm, h21, h2, smul_zero, zero_add]
+    have hR : star (Φ s₂) * s₁ = star u₁₂ • (1 : A) := by
+      rw [hΦ2, star_add, star_smul, star_smul, add_mul, smul_mul_assoc, smul_mul_assoc,
+        h1, h21, smul_zero, add_zero]
+    have hmul : star s₂ * Φ (s₁ * star s₂) * s₁ = (u₂₁ * star u₁₂) • (1 : A) := by
+      rw [map_mul, map_star, ← mul_assoc, mul_assoc (star s₂ * Φ s₁), hL, hR,
+        smul_mul_assoc, mul_smul_comm, mul_one, smul_smul]
+    rw [← hmul]
+    exact hupper
+  rcases mul_eq_zero.mp hprod with h21z | h12sz
+  · have h11 : star u₁₁ * u₁₁ = 1 := by
+      rw [h21z, star_zero, zero_mul, add_zero] at hu1
+      exact hu1
+    have h11ne : star u₁₁ ≠ 0 := fun h0 ↦ by rw [h0, zero_mul] at h11; exact zero_ne_one h11
+    have h12z : u₁₂ = 0 := by
+      rw [h21z, star_zero, zero_mul, add_zero] at hu12
+      exact (mul_eq_zero.mp hu12).resolve_left h11ne
+    have h22 : star u₂₂ * u₂₂ = 1 := by
+      rw [h12z, star_zero, zero_mul, zero_add] at hu2
+      exact hu2
+    exact ⟨h12z, h21z, h11, h22⟩
+  · have h12z : u₁₂ = 0 := by
+      have h := congrArg star h12sz
+      rwa [star_star, star_zero] at h
+    have h22 : star u₂₂ * u₂₂ = 1 := by
+      rw [h12z, star_zero, zero_mul, zero_add] at hu2
+      exact hu2
+    have h22ne : u₂₂ ≠ 0 := fun h0 ↦ by rw [h0, mul_zero] at h22; exact zero_ne_one h22
+    have h21sz : star u₂₁ = 0 := by
+      rw [h12z, mul_zero, zero_add] at hu12
+      exact (mul_eq_zero.mp hu12).resolve_right h22ne
+    have h21z : u₂₁ = 0 := by
+      have h := congrArg star h21sz
+      rwa [star_star, star_zero] at h
+    have h11 : star u₁₁ * u₁₁ = 1 := by
+      rw [h21z, star_zero, zero_mul, add_zero] at hu1
+      exact hu1
+    exact ⟨h12z, h21z, h11, h22⟩
+
+/-- Any Bogoliubov `*-automorphism` acting linearly on a Cuntz pair `(s₁, s₂)` that reverses the
+upper-triangular causal block (`s₂* (Φ(s₁ s₂*))* s₁ = 0`) is forced into the anti-diagonal
+`U(1) × U(1)` swap sector (`u₁₁ = u₂₂ = 0`, `|u₁₂| = |u₂₁| = 1`). -/
+theorem bogoliubov_dir_reversing_antidiagonal [Nontrivial A] {s₁ s₂ : A}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (h12 : star s₁ * s₂ = 0) (h21 : star s₂ * s₁ = 0)
+    (Φ : A ≃⋆ₐ[ℂ] A) {u₁₁ u₁₂ u₂₁ u₂₂ : ℂ}
+    (hΦ1 : Φ s₁ = u₁₁ • s₁ + u₂₁ • s₂) (hΦ2 : Φ s₂ = u₁₂ • s₁ + u₂₂ • s₂)
+    (hrev : star s₂ * star (Φ (s₁ * star s₂)) * s₁ = 0) :
+    u₁₁ = 0 ∧ u₂₂ = 0 ∧ star u₁₂ * u₁₂ = 1 ∧ star u₂₁ * u₂₁ = 1 := by
+  have hscalar_one : ∀ c : ℂ, c • (1 : A) = (1 : A) → c = 1 := fun c hc ↦ by
+    have h0 : (c - 1) • (1 : A) = 0 := by rw [sub_smul, one_smul, hc, sub_self]
+    exact sub_eq_zero.mp ((smul_eq_zero.mp h0).resolve_right one_ne_zero)
+  have hscalar_zero : ∀ c : ℂ, c • (1 : A) = (0 : A) → c = 0 := fun c hc ↦
+    (smul_eq_zero.mp hc).resolve_right one_ne_zero
+  have hu1 : star u₁₁ * u₁₁ + star u₂₁ * u₂₁ = 1 := by
+    apply hscalar_one
+    have hΦ11 : star (Φ s₁) * Φ s₁ = 1 := by
+      rw [← map_star Φ, ← map_mul Φ, h1, map_one]
+    rw [hΦ1, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ11
+    exact hΦ11
+  have hu2 : star u₁₂ * u₁₂ + star u₂₂ * u₂₂ = 1 := by
+    apply hscalar_one
+    have hΦ22 : star (Φ s₂) * Φ s₂ = 1 := by
+      rw [← map_star Φ, ← map_mul Φ, h2, map_one]
+    rw [hΦ2, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ22
+    exact hΦ22
+  have hu12 : star u₁₁ * u₁₂ + star u₂₁ * u₂₂ = 0 := by
+    apply hscalar_zero
+    have hΦ12 : star (Φ s₁) * Φ s₂ = 0 := by
+      rw [← map_star Φ, ← map_mul Φ, h12, map_zero]
+    rw [hΦ1, hΦ2, star_add, star_smul, star_smul, add_mul, mul_add, mul_add,
+      smul_mul_assoc, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+      mul_smul_comm, mul_smul_comm, mul_smul_comm, mul_smul_comm,
+      smul_smul, smul_smul, smul_smul, smul_smul,
+      h1, h2, h12, h21, smul_zero, smul_zero, add_zero, zero_add, ← add_smul] at hΦ12
+    exact hΦ12
+  have hprod : u₂₂ * star u₁₁ = 0 := by
+    apply hscalar_zero
+    have hL : star s₂ * Φ s₂ = u₂₂ • (1 : A) := by
+      rw [hΦ2, mul_add, mul_smul_comm, mul_smul_comm, h21, h2, smul_zero, zero_add]
+    have hR : star (Φ s₁) * s₁ = star u₁₁ • (1 : A) := by
+      rw [hΦ1, star_add, star_smul, star_smul, add_mul, smul_mul_assoc, smul_mul_assoc,
+        h1, h21, smul_zero, add_zero]
+    have hmul : star s₂ * star (Φ (s₁ * star s₂)) * s₁ = (u₂₂ * star u₁₁) • (1 : A) := by
+      rw [map_mul, map_star, star_mul, star_star, ← mul_assoc, mul_assoc (star s₂ * Φ s₂), hL, hR,
+        smul_mul_assoc, mul_smul_comm, mul_one, smul_smul]
+    rw [← hmul]
+    exact hrev
+  rcases mul_eq_zero.mp hprod with h22z | h11sz
+  · have h12u : star u₁₂ * u₁₂ = 1 := by
+      rw [h22z, star_zero, zero_mul, add_zero] at hu2
+      exact hu2
+    have h12ne : u₁₂ ≠ 0 := fun h0 ↦ by rw [h0, mul_zero] at h12u; exact zero_ne_one h12u
+    have h11sz : star u₁₁ = 0 := by
+      rw [h22z, mul_zero, add_zero] at hu12
+      exact (mul_eq_zero.mp hu12).resolve_right h12ne
+    have h11z : u₁₁ = 0 := by
+      have h := congrArg star h11sz
+      rwa [star_star, star_zero] at h
+    have h21u : star u₂₁ * u₂₁ = 1 := by
+      rw [h11z, star_zero, zero_mul, zero_add] at hu1
+      exact hu1
+    exact ⟨h11z, h22z, h12u, h21u⟩
+  · have h11z : u₁₁ = 0 := by
+      have h := congrArg star h11sz
+      rwa [star_star, star_zero] at h
+    have h21u : star u₂₁ * u₂₁ = 1 := by
+      rw [h11z, star_zero, zero_mul, zero_add] at hu1
+      exact hu1
+    have h21ne : star u₂₁ ≠ 0 := fun h0 ↦ by rw [h0, zero_mul] at h21u; exact zero_ne_one h21u
+    have h22z : u₂₂ = 0 := by
+      rw [h11z, star_zero, zero_mul, zero_add] at hu12
+      exact (mul_eq_zero.mp hu12).resolve_left h21ne
+    have h12u : star u₁₂ * u₁₂ = 1 := by
+      rw [h22z, star_zero, zero_mul, add_zero] at hu2
+      exact hu2
+    exact ⟨h11z, h22z, h12u, h21u⟩
+
+/-- Clifford/Spin bivector generator `(i / 2) • (E₁ * E₂)` for anticommuting involutions. -/
+noncomputable def spinBivector (E₁ E₂ : A) : A :=
+  ((2 : ℂ)⁻¹ * Complex.I) • (E₁ * E₂)
+
+/-- Even-Clifford chirality grading `(-i) • (E₁ * E₂)` for a pair of anticommuting involutions. -/
+noncomputable def chiralGrading (E₁ E₂ : A) : A :=
+  (-Complex.I) • (E₁ * E₂)
+
+theorem isSelfAdjoint_spinBivector {E₁ E₂ : A} (hE₁ : IsSelfAdjoint E₁) (hE₂ : IsSelfAdjoint E₂)
+    (hanti : E₁ * E₂ + E₂ * E₁ = 0) : IsSelfAdjoint (spinBivector E₁ E₂) := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
+  change star (((2 : ℂ)⁻¹ * Complex.I) • (E₁ * E₂)) = ((2 : ℂ)⁻¹ * Complex.I) • (E₁ * E₂)
+  rw [star_smul, star_mul, h2s, Complex.star_def, Complex.conj_I, star_mul, hE₁.star_eq,
+    hE₂.star_eq, h21, smul_neg, ← neg_smul]
+  congr 1
+  ring
+
+theorem spinBivector_sq {E₁ E₂ : A} (h1 : E₁ * E₁ = 1) (h2 : E₂ * E₂ = 1)
+    (hanti : E₁ * E₂ + E₂ * E₁ = 0) :
+    spinBivector E₁ E₂ * spinBivector E₁ E₂ = ((4 : ℂ)⁻¹) • (1 : A) := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  have hprod : (E₁ * E₂) * (E₁ * E₂) = -(1 : A) := by
+    calc
+      (E₁ * E₂) * (E₁ * E₂) = E₁ * (E₂ * E₁) * E₂ := by simp only [mul_assoc]
+      _ = E₁ * (-(E₁ * E₂)) * E₂ := by rw [h21]
+      _ = -((E₁ * E₁) * (E₂ * E₂)) := by simp only [mul_neg, neg_mul, mul_assoc]
+      _ = -(1 : A) := by rw [h1, h2, mul_one]
+  simp only [spinBivector, smul_mul_assoc, mul_smul_comm, smul_smul, hprod, smul_neg]
+  rw [← neg_smul]
+  congr 1
+  have hi : Complex.I * Complex.I = -1 := Complex.I_mul_I
+  calc
+    -(((2 : ℂ)⁻¹ * Complex.I) * ((2 : ℂ)⁻¹ * Complex.I))
+      = -((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹ * (Complex.I * Complex.I)) := by ring
+    _ = (4 : ℂ)⁻¹ := by rw [hi]; norm_num
+
+/-- Shared-index `so(d)` / `spin(d)` Lie bracket `[S₁₂, S₂₃] = i • S₁₃` for three pairwise
+anticommuting involutions. -/
+theorem spinBivector_comm_shared {E₁ E₂ E₃ : A} (h2 : E₂ * E₂ = 1)
+    (h12 : E₁ * E₂ + E₂ * E₁ = 0) (h23 : E₂ * E₃ + E₃ * E₂ = 0) (h13 : E₁ * E₃ + E₃ * E₁ = 0) :
+    adOp (spinBivector E₁ E₂) (spinBivector E₂ E₃) = Complex.I • spinBivector E₁ E₃ := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right h12
+  have h32 : E₃ * E₂ = -(E₂ * E₃) := eq_neg_of_add_eq_zero_right h23
+  have h31 : E₃ * E₁ = -(E₁ * E₃) := eq_neg_of_add_eq_zero_right h13
+  have hL : (E₁ * E₂) * (E₂ * E₃) = E₁ * E₃ := by
+    calc
+      (E₁ * E₂) * (E₂ * E₃) = E₁ * (E₂ * E₂) * E₃ := by simp only [mul_assoc]
+      _ = E₁ * E₃ := by rw [h2, mul_one]
+  have hR : (E₂ * E₃) * (E₁ * E₂) = -(E₁ * E₃) := by
+    calc
+      (E₂ * E₃) * (E₁ * E₂) = E₂ * (E₃ * E₁) * E₂ := by simp only [mul_assoc]
+      _ = -(E₂ * E₁ * E₃ * E₂) := by rw [h31]; simp only [mul_neg, neg_mul, mul_assoc]
+      _ = E₁ * E₂ * (E₃ * E₂) := by rw [h21]; simp only [neg_mul, neg_neg, mul_assoc]
+      _ = -(E₁ * (E₂ * E₂) * E₃) := by rw [h32]; simp only [mul_neg, mul_assoc]
+      _ = -(E₁ * E₃) := by rw [h2, mul_one]
+  rw [adOp_apply]
+  simp only [spinBivector, smul_mul_assoc, mul_smul_comm, smul_smul, hL, hR, smul_neg,
+    sub_neg_eq_add, ← add_smul]
+  congr 1
+  have hi : Complex.I * Complex.I = -1 := Complex.I_mul_I
+  calc
+    ((2 : ℂ)⁻¹ * Complex.I) * ((2 : ℂ)⁻¹ * Complex.I) +
+        ((2 : ℂ)⁻¹ * Complex.I) * ((2 : ℂ)⁻¹ * Complex.I)
+      = (2 : ℂ) * ((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹) * (Complex.I * Complex.I) := by ring
+    _ = Complex.I * ((2 : ℂ)⁻¹ * Complex.I) := by
+      have h1 : Complex.I * ((2 : ℂ)⁻¹ * Complex.I) = (2 : ℂ)⁻¹ * (Complex.I * Complex.I) := by
+        ring
+      rw [h1, hi]
+      norm_num
+
+/-- Disjoint-index `so(d)` / `spin(d)` commutativity `[S₁₂, S₃₄] = 0` for four pairwise
+anticommuting Clifford generators. -/
+theorem spinBivector_comm_disjoint {E₁ E₂ E₃ E₄ : A}
+    (h13 : E₁ * E₃ + E₃ * E₁ = 0) (h14 : E₁ * E₄ + E₄ * E₁ = 0)
+    (h23 : E₂ * E₃ + E₃ * E₂ = 0) (h24 : E₂ * E₄ + E₄ * E₂ = 0) :
+    Commute (spinBivector E₁ E₂) (spinBivector E₃ E₄) := by
+  have h31 : E₃ * E₁ = -(E₁ * E₃) := eq_neg_of_add_eq_zero_right h13
+  have h41 : E₄ * E₁ = -(E₁ * E₄) := eq_neg_of_add_eq_zero_right h14
+  have h32 : E₃ * E₂ = -(E₂ * E₃) := eq_neg_of_add_eq_zero_right h23
+  have h42 : E₄ * E₂ = -(E₂ * E₄) := eq_neg_of_add_eq_zero_right h24
+  have hcomm : (E₃ * E₄) * (E₁ * E₂) = (E₁ * E₂) * (E₃ * E₄) := by
+    calc
+      (E₃ * E₄) * (E₁ * E₂) = E₃ * (E₄ * E₁) * E₂ := by simp only [mul_assoc]
+      _ = -(E₃ * E₁ * (E₄ * E₂)) := by rw [h41]; simp only [mul_neg, neg_mul, mul_assoc]
+      _ = E₃ * E₁ * (E₂ * E₄) := by rw [h42]; simp only [mul_neg, neg_neg, mul_assoc]
+      _ = -(E₁ * (E₃ * E₂) * E₄) := by rw [h31]; simp only [neg_mul, mul_assoc]
+      _ = (E₁ * E₂) * (E₃ * E₄) := by rw [h32]; simp only [mul_neg, neg_mul, neg_neg, mul_assoc]
+  change spinBivector E₁ E₂ * spinBivector E₃ E₄ = spinBivector E₃ E₄ * spinBivector E₁ E₂
+  simp only [spinBivector, smul_mul_assoc, mul_smul_comm, smul_smul, hcomm]
+
+theorem isSelfAdjoint_chiralGrading {E₁ E₂ : A} (hE₁ : IsSelfAdjoint E₁) (hE₂ : IsSelfAdjoint E₂)
+    (hanti : E₁ * E₂ + E₂ * E₁ = 0) : IsSelfAdjoint (chiralGrading E₁ E₂) := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  change star ((-Complex.I) • (E₁ * E₂)) = (-Complex.I) • (E₁ * E₂)
+  rw [star_smul, star_neg, Complex.star_def, Complex.conj_I, neg_neg, star_mul, hE₁.star_eq,
+    hE₂.star_eq, h21, smul_neg, ← neg_smul]
+
+theorem chiralGrading_sq {E₁ E₂ : A} (h1 : E₁ * E₁ = 1) (h2 : E₂ * E₂ = 1)
+    (hanti : E₁ * E₂ + E₂ * E₁ = 0) : chiralGrading E₁ E₂ * chiralGrading E₁ E₂ = 1 := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  have hprod : (E₁ * E₂) * (E₁ * E₂) = -(1 : A) := by
+    calc
+      (E₁ * E₂) * (E₁ * E₂) = E₁ * (E₂ * E₁) * E₂ := by simp only [mul_assoc]
+      _ = E₁ * (-(E₁ * E₂)) * E₂ := by rw [h21]
+      _ = -((E₁ * E₁) * (E₂ * E₂)) := by simp only [mul_neg, neg_mul, mul_assoc]
+      _ = -(1 : A) := by rw [h1, h2, mul_one]
+  simp only [chiralGrading, smul_mul_assoc, mul_smul_comm, smul_smul, hprod, smul_neg, neg_mul,
+    mul_neg, neg_neg, Complex.I_mul_I, neg_one_smul, neg_neg]
+
+theorem chiralGrading_anticommute_left {E₁ E₂ : A} (hanti : E₁ * E₂ + E₂ * E₁ = 0) :
+    chiralGrading E₁ E₂ * E₁ + E₁ * chiralGrading E₁ E₂ = 0 := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  simp only [chiralGrading, smul_mul_assoc, mul_smul_comm, ← smul_add]
+  have h0 : E₁ * E₂ * E₁ + E₁ * (E₁ * E₂) = 0 := by
+    rw [mul_assoc E₁ E₂ E₁, h21, mul_neg, ← mul_assoc, neg_add_cancel]
+  rw [h0, smul_zero]
+
+theorem chiralGrading_anticommute_right {E₁ E₂ : A} (hanti : E₁ * E₂ + E₂ * E₁ = 0) :
+    chiralGrading E₁ E₂ * E₂ + E₂ * chiralGrading E₁ E₂ = 0 := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  simp only [chiralGrading, smul_mul_assoc, mul_smul_comm, ← smul_add]
+  have h0 : E₁ * E₂ * E₂ + E₂ * (E₁ * E₂) = 0 := by
+    rw [← mul_assoc E₂ E₁ E₂, h21, neg_mul, add_neg_cancel]
+  rw [h0, smul_zero]
+
+theorem commute_chiralGrading_spinBivector (E₁ E₂ : A) :
+    Commute (chiralGrading E₁ E₂) (spinBivector E₁ E₂) := by
+  change chiralGrading E₁ E₂ * spinBivector E₁ E₂ = spinBivector E₁ E₂ * chiralGrading E₁ E₂
+  simp only [chiralGrading, spinBivector, smul_mul_assoc, mul_smul_comm, smul_smul]
+  congr 1
+  ring
 
 end GeneralUnifiedAlgebra
 
@@ -1281,6 +1594,129 @@ theorem spacelike_gauge_and_causal_decoupling (ω : A →ₚ[ℂ] ℂ) (Φ : A �
     _ = P * a * (P * causalPropagator Φ c m z * Q) * b * Q := by simp only [mul_assoc]
     _ = 0 := by rw [hprop, mul_zero, zero_mul, zero_mul]
 
+/-- Multi-direction Yang–Mills action `∑_{i < n} ∑_{j < n} ymAction ω (X i) (X j)`. -/
+noncomputable def multiYmAction (ω : A →ₚ[ℂ] ℂ) (n : ℕ) (X : ℕ → A) : ℝ :=
+  ∑ i ∈ Finset.range n, ∑ j ∈ Finset.range n, ymAction ω (X i) (X j)
+
+theorem multiYmAction_nonneg (ω : A →ₚ[ℂ] ℂ) (n : ℕ) (X : ℕ → A) :
+    0 ≤ multiYmAction ω n X :=
+  Finset.sum_nonneg fun _ _ ↦ Finset.sum_nonneg fun _ _ ↦ ymAction_nonneg ω _ _
+
+theorem multiYmAction_unitary_conj {ω : A →ₚ[ℂ] ℂ} {U : A} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (n : ℕ) (X : ℕ → A) :
+    multiYmAction ω n (fun i ↦ U * X i * star U) = multiYmAction ω n X := by
+  unfold multiYmAction
+  refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
+  exact ymAction_unitary_conj hU_cent hU (X i) (X j)
+
+omit [StarOrderedRing A] in
+/-- Exact quartic scaling `ymAction ω (λ • X) (λ • Y) = λ ^ 4 * ymAction ω X Y`. -/
+theorem ymAction_smul (ω : A →ₚ[ℂ] ℂ) (lam : ℝ) (X Y : A) :
+    ymAction ω ((lam : ℂ) • X) ((lam : ℂ) • Y) = lam ^ 4 * ymAction ω X Y := by
+  have hF : fieldStrength ((lam : ℂ) • X) ((lam : ℂ) • Y) =
+      ((lam ^ 2 : ℝ) : ℂ) • fieldStrength X Y := by
+    simp only [fieldStrength, adOp_apply, smul_mul_assoc, mul_smul_comm, smul_smul, ← smul_sub]
+    congr 1
+    push_cast
+    ring
+  have hpur : purity ω (((lam ^ 2 : ℝ) : ℂ) • fieldStrength X Y) =
+      lam ^ 4 * purity ω (fieldStrength X Y) := by
+    change (ω (star (((lam ^ 2 : ℝ) : ℂ) • fieldStrength X Y) *
+      (((lam ^ 2 : ℝ) : ℂ) • fieldStrength X Y))).re = _
+    rw [star_smul, smul_mul_assoc, mul_smul_comm, smul_smul, Complex.star_def,
+      Complex.conj_ofReal, ← Complex.ofReal_mul, map_smul, smul_eq_mul, Complex.mul_re,
+      Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    change (lam ^ 2 * lam ^ 2) * purity ω (fieldStrength X Y) = _
+    ring
+  rw [ymAction, ymAction, hF, hpur]
+  ring
+
+omit [StarOrderedRing A] in
+/-- Exact quartic scaling of `multiYmAction ω n`. -/
+theorem multiYmAction_smul (ω : A →ₚ[ℂ] ℂ) (n : ℕ) (lam : ℝ) (X : ℕ → A) :
+    multiYmAction ω n (fun i ↦ (lam : ℂ) • X i) = lam ^ 4 * multiYmAction ω n X := by
+  unfold multiYmAction
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [Finset.mul_sum]
+  exact Finset.sum_congr rfl fun j _ ↦ ymAction_smul ω lam (X i) (X j)
+
+private theorem eq_of_pow_eq_of_pos_ne_one {lam : ℝ} (hpos : 0 < lam) (hne : lam ≠ 1)
+    {a b : ℕ} (heq : lam ^ a = lam ^ b) : a = b := by
+  have hpow_ne_one : ∀ k : ℕ, lam ^ (k + 1) ≠ 1 := by
+    intro k
+    rcases lt_or_gt_of_ne hne with hlt | hgt
+    · have h1 : lam ^ (k + 1) < 1 := by
+        induction k with
+        | zero => simpa using hlt
+        | succ k ih =>
+          rw [pow_succ]
+          nlinarith [pow_pos hpos (k + 1)]
+      exact h1.ne
+    · have h1 : 1 < lam ^ (k + 1) := by
+        induction k with
+        | zero => simpa using hgt
+        | succ k ih =>
+          rw [pow_succ]
+          nlinarith
+      exact h1.ne'
+  rcases lt_trichotomy a b with hlt | rfl | hgt
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt hlt
+    have hmul : lam ^ a * 1 = lam ^ a * lam ^ (k + 1) := by
+      rw [mul_one, ← pow_add]
+      simpa [add_assoc] using heq
+    have h1 : lam ^ (k + 1) = 1 := (mul_left_cancel₀ (pow_ne_zero a hpos.ne') hmul).symm
+    exact absurd h1 (hpow_ne_one k)
+  · rfl
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt hgt
+    have hmul : lam ^ b * lam ^ (k + 1) = lam ^ b * 1 := by
+      rw [mul_one, ← pow_add]
+      simpa [add_assoc] using heq
+    have h1 : lam ^ (k + 1) = 1 := mul_left_cancel₀ (pow_ne_zero b hpos.ne') hmul
+    exact absurd h1 (hpow_ne_one k)
+
+omit [StarOrderedRing A] in
+/-- Volume-weighted multi-direction Yang–Mills action `(lam ^ D)⁻¹ * multiYmAction ω n (lam • X)`
+is scale-invariant (`lam > 0`, `lam ≠ 1`) on any nonzero curvature configuration if and only if
+the spacetime dimension is `D = 4`. -/
+theorem scaled_multiYmAction_eq_iff_dim_four (ω : A →ₚ[ℂ] ℂ) (n : ℕ) (X : ℕ → A)
+    {lam : ℝ} (hlam_pos : 0 < lam) (hlam_ne : lam ≠ 1) (D : ℕ)
+    (hpos : 0 < multiYmAction ω n X) :
+    (lam ^ D)⁻¹ * multiYmAction ω n (fun i ↦ (lam : ℂ) • X i) = multiYmAction ω n X ↔ D = 4 := by
+  rw [multiYmAction_smul]
+  constructor
+  · intro hinv
+    have hcoeff : (lam ^ D)⁻¹ * lam ^ 4 = 1 := by
+      have hmul : ((lam ^ D)⁻¹ * lam ^ 4) * multiYmAction ω n X = 1 * multiYmAction ω n X := by
+        rw [one_mul, mul_assoc]
+        exact hinv
+      exact mul_right_cancel₀ hpos.ne' hmul
+    have hpow : lam ^ 4 = lam ^ D := by
+      have h := congrArg (lam ^ D * ·) hcoeff
+      rwa [← mul_assoc, mul_inv_cancel₀ (pow_ne_zero D hlam_pos.ne'), one_mul, mul_one] at h
+    exact eq_of_pow_eq_of_pos_ne_one hlam_pos hlam_ne hpow.symm
+  · rintro rfl
+    rw [← mul_assoc, inv_mul_cancel₀ (pow_ne_zero 4 hlam_pos.ne'), one_mul]
+
+/-- Every centralizer gauge generator `H` sourced by a Yang–Mills current
+(`ymCurrent X Y + g • H = 0`, `g ≠ 0`) induces zero linear phase drift
+`(d/dt)|_{t=0} ω (unitaryEvol H t) = 0`. -/
+theorem hasDerivAt_posMap_unitaryEvol_zero_of_sourced_ym {ω : A →ₚ[ℂ] ℂ} {g : ℝ} (hg : g ≠ 0)
+    {H X Y : A} (hX_cent : X ∈ stateCentralizer ω)
+    (hsol : ymCurrent X Y + (g : ℂ) • H = 0) :
+    HasDerivAt (fun t : ℝ ↦ ω (unitaryEvol H t)) 0 0 := by
+  have hωH : ω H = 0 := gauss_law_closed_universe hg hX_cent hsol
+  let Lc : A →L[ℝ] ℂ := (posMapCLM ω).restrictScalars ℝ
+  have hd : HasDerivAt (fun t : ℝ ↦ ω (unitaryEvol H t))
+      (ω ((Complex.I • H) * unitaryEvol H 0)) 0 :=
+    Lc.hasFDerivAt.comp_hasDerivAt 0 (hasDerivAt_unitaryEvol_left H 0)
+  have hval : ω ((Complex.I • H) * unitaryEvol H 0) = 0 := by
+    have h0 : unitaryEvol H 0 = 1 := by
+      unfold unitaryEvol
+      simp
+    rw [h0, mul_one, map_smul, smul_eq_mul, hωH, mul_zero]
+  rwa [hval] at hd
+
 end StateCovariantUnifiedFieldTheory
 
 namespace BoundedSystem
@@ -2046,5 +2482,137 @@ theorem exists_multiscale_holographic_gauge_net (k : ℕ) (hk : 2 ≤ k) :
           (hH_loc m i hi) (hX_loc m j hj),
         ymAction_eq_zero_of_orthogonal_proj ω (hP m i hi) (hP m j hj) (hP_orth m i hi j hj hij)
           (hH_loc m i hi) (hX_loc m j hj)⟩⟩
+
+/-- Every `BoundedSystem` admits a normalized state, and for every normalized state `ω`, its tracial
+gauge centralizer `stateCentralizer ω` is a strictly proper closed `*-subalgebra` of `B.Alg`. -/
+theorem exists_state_and_forall_stateCentralizer_lt_top :
+    (∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1) ∧
+    ∀ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 → stateCentralizer ω < ⊤ := by
+  refine ⟨?_, fun ω hω1 ↦ lt_top_iff_ne_top.mpr fun htop ↦ B.not_exists_tracial_linearMap ?_⟩
+  · rcases B.exists_state with ⟨ω, hω1, _⟩
+    exact ⟨ω, hω1⟩
+  · refine ⟨ω.toLinearMap, hω1, fun x y ↦ ?_⟩
+    have hx : x ∈ stateCentralizer ω := by
+      rw [htop]
+      trivial
+    exact hx y
+
+/-- Every `BoundedSystem` admits a Cuntz pair `(s₁, s₂)` with `s₁ * star s₂ ∈ B.Dir` for which every
+Bogoliubov `*-automorphism` preserving the causal upper-triangular block is forced into the diagonal
+`U(1) × U(1)` torus, and every Bogoliubov `*-automorphism` reversing it is forced into the
+anti-diagonal `U(1) × U(1)` swap sector. -/
+theorem exists_bogoliubov_dir_rigidity :
+    ∃ s₁ s₂ : B.Alg,
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      s₁ * star s₂ ∈ B.Dir ∧
+      (∀ Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg, ∀ u₁₁ u₁₂ u₂₁ u₂₂ : ℂ,
+        Φ s₁ = u₁₁ • s₁ + u₂₁ • s₂ →
+        Φ s₂ = u₁₂ • s₁ + u₂₂ • s₂ →
+        star s₂ * Φ (s₁ * star s₂) * s₁ = 0 →
+        u₁₂ = 0 ∧ u₂₁ = 0 ∧ star u₁₁ * u₁₁ = 1 ∧ star u₂₂ * u₂₂ = 1) ∧
+      (∀ Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg, ∀ u₁₁ u₁₂ u₂₁ u₂₂ : ℂ,
+        Φ s₁ = u₁₁ • s₁ + u₂₁ • s₂ →
+        Φ s₂ = u₁₂ • s₁ + u₂₂ • s₂ →
+        star s₂ * star (Φ (s₁ * star s₂)) * s₁ = 0 →
+        u₁₁ = 0 ∧ u₂₂ = 0 ∧ star u₁₂ * u₁₂ = 1 ∧ star u₂₁ * u₂₁ = 1) := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨_, s₁, s₂, _, _, _, _, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, hdir, _⟩
+  exact ⟨s₁, s₂, h1, h2, hsum, hdir,
+    fun Φ u₁₁ u₁₂ u₂₁ u₂₂ hΦ1 hΦ2 hup ↦
+      bogoliubov_dir_preserving_diagonal h1 h2 h12 h21 Φ hΦ1 hΦ2 hup,
+    fun Φ u₁₁ u₁₂ u₂₁ u₂₂ hΦ1 hΦ2 hrev ↦
+      bogoliubov_dir_reversing_antidiagonal h1 h2 h12 h21 Φ hΦ1 hΦ2 hrev⟩
+
+/-- Every `BoundedSystem` admits a state `ω`, a centralizer Clifford triple `E 0, E 1, E 2`
+generating the `spin(3) ≅ su(2)` bivector algebra and chiral grading `chiralGrading (E 0) (E 1)`, a
+nonzero multi-direction Yang–Mills action `multiYmAction ω 3 E = 12` whose volume-weighted scaling
+invariance selects `D = 4` uniquely, and a sourced unimodular gauge generator `J` with `ω J = 0` and
+zero linear phase drift `(d/dt)|_{t=0} ω (unitaryEvol J t) = 0`. -/
+theorem exists_spin3_and_dim4_ym_scaling_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (E : ℕ → B.Alg) (J : B.Alg),
+      ω 1 = 1 ∧
+      IsSelfAdjoint (spinBivector (E 0) (E 1)) ∧
+      spinBivector (E 0) (E 1) * spinBivector (E 0) (E 1) = ((4 : ℂ)⁻¹) • (1 : B.Alg) ∧
+      adOp (spinBivector (E 0) (E 1)) (spinBivector (E 1) (E 2)) =
+        Complex.I • spinBivector (E 0) (E 2) ∧
+      IsSelfAdjoint (chiralGrading (E 0) (E 1)) ∧
+      chiralGrading (E 0) (E 1) * chiralGrading (E 0) (E 1) = 1 ∧
+      chiralGrading (E 0) (E 1) * E 0 + E 0 * chiralGrading (E 0) (E 1) = 0 ∧
+      chiralGrading (E 0) (E 1) * E 1 + E 1 * chiralGrading (E 0) (E 1) = 0 ∧
+      Commute (chiralGrading (E 0) (E 1)) (spinBivector (E 0) (E 1)) ∧
+      multiYmAction ω 3 E = 12 ∧
+      (∀ lam : ℝ, 0 < lam → lam ≠ 1 → ∀ D : ℕ,
+        (lam ^ D)⁻¹ * multiYmAction ω 3 (fun i ↦ (lam : ℂ) • E i) = multiYmAction ω 3 E ↔
+          D = 4) ∧
+      ymCurrent (E 0) (E 1) + (1 : ℂ) • J = 0 ∧
+      ω J = 0 ∧
+      HasDerivAt (fun t : ℝ ↦ ω (unitaryEvol J t)) 0 0 := by
+  rcases B.exists_pauli_triple with
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, _, _, hX_sa, hY_sa, hZ_sa,
+      hXsq, hYsq, hZsq, hXY, hZX, hXYanti, hZXanti, _⟩
+  have hZY : Z * Y = Complex.I • X := by
+    calc
+      Z * Y = (Complex.I • (X * Y)) * Y := by
+        rw [hXY, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
+      _ = Complex.I • (X * (Y * Y)) := by rw [smul_mul_assoc, mul_assoc]
+      _ = Complex.I • X := by rw [hYsq, mul_one]
+  have hYZ : Y * Z = (-Complex.I) • X := by
+    have h := congrArg star hZY
+    rw [star_mul, hY_sa.star_eq, hZ_sa.star_eq, star_smul, hX_sa.star_eq, Complex.star_def,
+      Complex.conj_I] at h
+    exact h
+  have hYZanti : Y * Z + Z * Y = 0 := by
+    rw [hYZ, hZY, neg_smul, neg_add_cancel]
+  have hXZanti : X * Z + Z * X = 0 := by
+    rw [add_comm]
+    exact hZXanti
+  let E : ℕ → B.Alg := fun i ↦ if i = 0 then X else if i = 1 then Y else Z
+  have hE0 : E 0 = X := rfl
+  have hE1 : E 1 = Y := rfl
+  have hE2 : E 2 = Z := rfl
+  have hact_XY : ymAction ω X Y = 2 :=
+    ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hZ_sa hZsq
+      (fieldStrength_pauli hX_sa hY_sa hZ_sa hXY)
+  have hact_ZX : ymAction ω Z X = 2 :=
+    ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hY_sa hYsq
+      (fieldStrength_pauli hZ_sa hX_sa hY_sa hZX)
+  have hact_YZ : ymAction ω Y Z = 2 :=
+    ymAction_eq_two_of_fieldStrength_eq_two_smul hω1 hX_sa hXsq
+      (fieldStrength_pauli hY_sa hZ_sa hX_sa hYZ)
+  have hmulti : multiYmAction ω 3 E = 12 := by
+    unfold multiYmAction
+    simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, hE0, hE1, hE2,
+      ymAction_eq_zero_of_commute ω (Commute.refl X),
+      ymAction_eq_zero_of_commute ω (Commute.refl Y),
+      ymAction_eq_zero_of_commute ω (Commute.refl Z),
+      hact_XY, hact_ZX, hact_YZ]
+    rw [ymAction_symm ω X Y, ymAction_symm ω Z X, ymAction_symm ω Y Z, hact_XY, hact_ZX, hact_YZ]
+    norm_num
+  have hmulti_pos : 0 < multiYmAction ω 3 E := by rw [hmulti]; norm_num
+  have hXsq' : X ^ 2 = ((1 ^ 2 : ℝ) : ℂ) • (1 : B.Alg) := by rw [sq, hXsq]; simp
+  have hJ_cur : ymCurrent X Y = (4 : ℂ) • Y := by
+    simpa using higgs_broken_mode_ymCurrent 1 hXsq' hXYanti
+  let J : B.Alg := (-4 : ℂ) • Y
+  have hsol : ymCurrent X Y + ((1 : ℝ) : ℂ) • J = 0 := by
+    rw [hJ_cur, Complex.ofReal_one, one_smul]
+    dsimp only [J]
+    rw [← add_smul]
+    norm_num
+  have hωJ : ω J = 0 := gauss_law_closed_universe (by norm_num : (1 : ℝ) ≠ 0) hX_cent hsol
+  have hdrift : HasDerivAt (fun t : ℝ ↦ ω (unitaryEvol J t)) 0 0 :=
+    hasDerivAt_posMap_unitaryEvol_zero_of_sourced_ym (by norm_num : (1 : ℝ) ≠ 0) hX_cent hsol
+  refine ⟨ω, E, J, hω1,
+    isSelfAdjoint_spinBivector hX_sa hY_sa hXYanti,
+    spinBivector_sq hXsq hYsq hXYanti,
+    spinBivector_comm_shared hYsq hXYanti hYZanti hXZanti,
+    isSelfAdjoint_chiralGrading hX_sa hY_sa hXYanti,
+    chiralGrading_sq hXsq hYsq hXYanti,
+    chiralGrading_anticommute_left hXYanti,
+    chiralGrading_anticommute_right hXYanti,
+    commute_chiralGrading_spinBivector X Y,
+    hmulti,
+    fun lam hpos hne D ↦ scaled_multiYmAction_eq_iff_dim_four ω 3 E hpos hne D hmulti_pos,
+    ?_, hωJ, hdrift⟩
+  simpa [hE0, hE1] using hsol
 
 end BoundedSystem

@@ -32,12 +32,12 @@ def allowedSystemHypConstants : NameSet :=
 /-- Lean/Mathlib typeclasses forced in nested `∀`-binders inside `BoundedSystem` conclusions. -/
 def allowedSystemNestedClasses : NameSet :=
   { `Add, `AddCommMonoid, `AddGroupWithOne, `AddMonoidWithOne, `Algebra, `CStarAlgebra,
-    `CommSemiring, `DFunLike, `Distrib, `HAdd, `HMul, `HPow, `InvolutiveStar, `IsClosed, `LE, `LT,
-    `Membership, `Module, `Monoid, `Mul, `NatCast, `NonAssocRing, `NonUnitalCStarAlgebra,
-    `NonUnitalNonAssocSemiring, `NonUnitalSeminormedRing, `Norm, `NormedAlgebra, `NormedField,
-    `NormedRing, `NormedSpace, `OfNat, `One, `PartialOrder, `Pow, `PseudoMetricSpace, `Ring,
-    `Semifield, `SeminormedAddCommGroup, `SeminormedRing, `Semiring, `SetLike, `Star,
-    `StarAddMonoid, `StarRing, `UniformSpace, `Zero }
+    `CommSemiring, `DFunLike, `Distrib, `HAdd, `HMul, `HPow, `HSMul, `InvolutiveStar, `IsClosed,
+    `LE, `LT, `Membership, `Module, `Monoid, `Mul, `MulZeroClass, `NatCast, `NonAssocRing,
+    `NonUnitalCStarAlgebra, `NonUnitalNonAssocSemiring, `NonUnitalSeminormedRing, `Norm,
+    `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace, `OfNat, `One, `PartialOrder, `Pow,
+    `PseudoMetricSpace, `Ring, `Semifield, `SeminormedAddCommGroup, `SeminormedRing, `Semiring,
+    `SetLike, `Star, `StarAddMonoid, `StarRing, `UniformSpace, `Zero }
 
 /-- Non-class constants forced in nested `∀`-binders inside `BoundedSystem` conclusions. -/
 def allowedSystemNestedConstants : NameSet :=
@@ -70,11 +70,14 @@ def allowedExternalHypConstants : NameSet :=
 
 /-- Lean/Mathlib typeclasses forced inside framework data definition bodies. -/
 def allowedDefClassesExtra : NameSet :=
-  { `AddCommMagma, `AddCommSemigroup, `CommCStarAlgebra, `CompleteLinearOrder,
-    `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
+  { `AddCommMagma, `AddCommSemigroup, `AddZero, `AddZeroClass, `CommCStarAlgebra,
+    `CompleteLinearOrder, `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
     `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `Decidable,
-    `EquivLike, `InnerProductSpace, `MulOne, `MulOneClass, `MulZeroOneClass, `NonAssocSemiring,
-    `NonUnitalSeminormedCommRing, `NormedAddCommGroup, `RCLike, `SMul, `SeminormedCommRing, `Sub }
+    `DistribSMul, `DivisionRing, `EquivLike, `Field, `InnerProductSpace, `IsStarNormal,
+    `IsTopologicalDivisionRing, `IsTopologicalRing, `MetricSpace, `MulOne, `MulOneClass,
+    `MulZeroOneClass, `NonAssocSemiring, `NonUnitalIsometricContinuousFunctionalCalculus,
+    `NonUnitalSeminormedCommRing, `NormedAddCommGroup, `NormedDivisionRing, `RCLike, `SMul,
+    `SMulZeroClass, `SeminormedCommRing, `Sub }
 
 /-- Lean/Mathlib non-class constants forced inside framework data definition bodies. -/
 def allowedDefExternalConstants : NameSet :=
@@ -82,17 +85,18 @@ def allowedDefExternalConstants : NameSet :=
     `ContinuousLinearMap, `ContinuousLinearMap.completion, `ContinuousLinearMap.funLike, `ENNReal,
     `ENNReal.ofReal, `Eq, `Equiv.mk, `EquivLike.toFunLike, `Exists, `Finset.filter, `Finset.range,
     `Finset.sum, `IsSelfAdjoint, `LinearEquiv, `LinearEquiv.mk, `LinearEquiv.toLinearMap,
-    `LinearIsometry.mk, `LinearIsometry.toContinuousLinearMap, `LinearIsometryEquiv.mk, `LinearMap,
-    `LinearMap.comp, `LinearMap.instFunLike, `LinearMap.mk, `LinearMap.mkContinuous, `Nat,
-    `NormedSpace.exp, `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
+    `LinearIsometry, `LinearIsometry.mk, `LinearIsometry.toContinuousLinearMap,
+    `LinearIsometryEquiv, `LinearIsometryEquiv.mk, `LinearMap, `LinearMap.comp,
+    `LinearMap.instFunLike, `LinearMap.mk, `LinearMap.mkContinuous, `Nat, `NormedSpace.exp,
+    `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
     `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
     `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS,
     `Real, `Real.log, `RingEquiv.mk, `RingHom.id, `Set, `Set.centralizer, `Set.ofPred,
     `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgEquiv.symm,
     `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom,
-    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `Subalgebra.mk, `Submonoid.mk,
-    `Subsemigroup.mk, `Subsemiring.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe',
-    `iSup }
+    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `StrongDual, `Subalgebra.mk,
+    `Submonoid.mk, `Subsemigroup.mk, `Subsemiring.mk, `UniformSpace.Completion,
+    `UniformSpace.Completion.coe', `iSup }
 
 /-- Concrete model and counterexample modules allowed to reference `ℓ²` witness constructors. -/
 def witnessModules : NameSet :=
@@ -269,26 +273,34 @@ private partial def splitConjuncts (e : Expr) : List Expr :=
   else
     [e]
 
-/-- Recursively check nested `And`, `Exists`, and `∀` conclusions for disallowed hypothesis
-constants and system-only side constraints. -/
+/-- Recursively check nested `And`, `Iff`, `Or`, `Not`, `Exists`, `ExistsUnique`, `let`, and `∀`
+conclusions for disallowed hypothesis constants and system-only side constraints. -/
 private partial def auditNestedBody (env : Environment) (root modName declName : Name)
     (skipPureLocal allowWitness : Bool) (okClasses okConsts : NameSet)
     (systemIds otherIds : Array FVarId) (e : Expr) :
     MetaM (Array (Name × Name × Name × List Name × String) ×
       Array (Name × Name × Name × String) × NameSet × NameSet) := do
-  if e.isAppOfArity ``And 2 then
+  if e.isAppOfArity ``And 2 || e.isAppOfArity ``Iff 2 || e.isAppOfArity ``Or 2 then
     let (b1, s1, uc1, uk1) ← auditNestedBody env root modName declName skipPureLocal allowWitness
       okClasses okConsts systemIds otherIds (e.getArg! 0)
     let (b2, s2, uc2, uk2) ← auditNestedBody env root modName declName skipPureLocal allowWitness
       okClasses okConsts systemIds otherIds (e.getArg! 1)
     pure (b1 ++ b2, s1 ++ s2, uc1.union uc2, uk1.union uk2)
-  else if e.isAppOfArity ``Exists 2 then
+  else if e.isAppOfArity ``Not 1 then
+    auditNestedBody env root modName declName skipPureLocal allowWitness okClasses okConsts
+      systemIds otherIds (e.getArg! 0)
+  else if e.isAppOfArity ``Exists 2 || e.isAppOfArity ``ExistsUnique 2 then
     lambdaTelescope (e.getArg! 1) fun fvars body => do
       let mut oIds := otherIds
       for fv in fvars do
         oIds := oIds.push fv.fvarId!
       auditNestedBody env root modName declName skipPureLocal allowWitness okClasses okConsts
         systemIds oIds body
+  else if let .letE n t v b _ := e then
+    withLetDecl n t v fun fv => do
+      let oIds := otherIds.push fv.fvarId!
+      auditNestedBody env root modName declName skipPureLocal allowWitness okClasses okConsts
+        systemIds oIds (b.instantiate1 fv)
   else if e.isForall then
     forallTelescope e fun fvars body => do
       let mut hypCount := fvars.size
@@ -384,6 +396,8 @@ def auditHypotheses (root : Name) : MetaM Unit := do
   let mut dependentData : Array (Name × Name × Name × String) := #[]
   let mut externalData : Array (Name × Name × Name × String) := #[]
   let mut chosenSystemDataHits : Array (Name × Name × String) := #[]
+  let mut extraInductHits : Array (Name × Name) := #[]
+  let mut opaqueHits : Array (Name × Name) := #[]
 
   let mut usedSysTopCls : NameSet := ∅
   let mut usedSysTopCst : NameSet := ∅
@@ -411,8 +425,9 @@ def auditHypotheses (root : Name) : MetaM Unit := do
 
         match env.find? declName with
         | some (.defnInfo info) =>
-          let (isDataDef, isPredDef) ← forallTelescope info.type fun _ body => do
-            pure (!(← isProp body) && !body.isSort, body == .sort .zero)
+          let (isDataDef, isPredDef, isTypeDef) ← forallTelescope info.type fun _ body => do
+            pure (!(← isProp body) && !body.isSort, body == .sort .zero,
+              body.isSort && body != .sort .zero)
 
           if isPredDef then
             checkedPreds := checkedPreds + 1
@@ -427,16 +442,21 @@ def auditHypotheses (root : Name) : MetaM Unit := do
             unless badPred.isEmpty do
               disallowedPredHits := disallowedPredHits.push (modName, declName, badPred)
 
-          if isDataDef then
+          if isDataDef || isTypeDef then
             let okC := if isWitness then witClasses else defClasses
             let okK := if isWitness then witConsts else allowedDefExternalConstants
             let (badDef, uC, uK) ← inspectConsts env root true isWitness okC okK info.value
+            let (badRet, rC, rK) ← forallTelescope info.type fun _ retBody =>
+              inspectConsts env root true isWitness okC okK retBody
             if isWitness then
-              usedWitCls := usedWitCls.union uC; usedWitCst := usedWitCst.union uK
+              usedWitCls := usedWitCls.union uC |>.union rC
+              usedWitCst := usedWitCst.union uK |>.union rK
             else
-              usedDefCls := usedDefCls.union uC; usedDefCst := usedDefCst.union uK
-            unless badDef.isEmpty do
-              disallowedDefHits := disallowedDefHits.push (modName, declName, badDef)
+              usedDefCls := usedDefCls.union uC |>.union rC
+              usedDefCst := usedDefCst.union uK |>.union rK
+            let badAll := (badDef ++ badRet).eraseDups
+            unless badAll.isEmpty do
+              disallowedDefHits := disallowedDefHits.push (modName, declName, badAll)
 
             let localChosenData ← forallTelescope info.type fun fvars body => do
               let mut systemIds : Array FVarId := #[]
@@ -620,7 +640,25 @@ def auditHypotheses (root : Name) : MetaM Unit := do
             systemSideHyps := systemSideHyps ++ localSide
             dependentData := dependentData ++ localDep
             externalData := externalData ++ localExt
+        | some (.inductInfo _) =>
+          if declName != `BoundedSystem && !isWitness then
+            extraInductHits := extraInductHits.push (modName, declName)
+        | some (.opaqueInfo _) =>
+          opaqueHits := opaqueHits.push (modName, declName)
         | _ => pure ()
+
+  unless extraInductHits.isEmpty do
+    let listing := String.intercalate "\n"
+      (extraInductHits.toList.map fun (modName, declName) =>
+        s!"  ({modName}) {declName} is an unapproved inductive/structure declaration")
+    throwError m!"hypothesis audit `{root}`: {extraInductHits.size} extra inductive/structure \
+      declaration(s):\n{listing}"
+
+  unless opaqueHits.isEmpty do
+    let listing := String.intercalate "\n"
+      (opaqueHits.toList.map fun (modName, declName) =>
+        s!"  ({modName}) {declName} is an opaque declaration")
+    throwError m!"hypothesis audit `{root}`: {opaqueHits.size} opaque declaration(s):\n{listing}"
 
   unless disallowedDefHits.isEmpty do
     let listing := String.intercalate "\n"
