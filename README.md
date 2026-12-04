@@ -35,6 +35,6 @@ The fields map to the axioms like this:
 * `Alg / cstar / partialOrder / starOrdered` correspond to A1 (keeping the bounded system closed, so that nothing can enter, nothing can leave, no operations can force you out of the system, and no operations from "outside the system" can somehow force you into the system).
 * `nontrivial` corresponds to A2 (keeping the bounded system distinct from the null system).
 * `cuntz_gen` encodes A3 (making multiplicity indistinguishable from 1 and leaving no hidden internal fibers outside the recursion).
-* A4 and A5 don't need their own fields, as any splitting `(s₁, s₂)` defines its own frame-relative directed subspace `dirOf s₁ s₂` directly inside `Alg`, with directed communication (`dirOf_mem_iff`) and acyclicity (`dirOf_acyclic`) proved as theorems rather than carried as extra data (so, `cuntz_gen` is absorbing A4+A5 through scale invariance).
+* A4 and A5 don't need their own fields, as any splitting `(s₁, s₂)` defines its own frame-relative directed subspace `dirOf s₁ s₂` inside `Alg`, with directed communication (`dirOf_mem_iff`) and acyclicity (`dirOf_acyclic`) proved as theorems rather than carried as extra data (so, `cuntz_gen` is absorbing A4+A5 through scale invariance).
 
 Overall, as these axioms are unfriendly to natural language, the formalization in [System.lean](BoundedSystem/System.lean) serves as the intended ground truth for their mathematical content alongside the summary above.

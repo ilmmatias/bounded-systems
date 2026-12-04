@@ -404,8 +404,8 @@ private theorem ymAction_eq_zero_of_orthogonal_proj (ω : B.Alg →ₚ[ℂ] ℂ)
     ymAction ω X Y = 0 :=
   ymAction_eq_zero_of_commute ω (localizedSubalgebra_subset_algComplement hP hQ horth hX Y hY).symm
 
-/-- Non-abelian Yang–Mills field strength directly lower-bounds Robertson–Heisenberg quantum
-uncertainty in every positive centralizer density state `ρ ∈ stateCentralizer ω`. -/
+/-- Non-abelian Yang–Mills field strength lower-bounds Robertson–Heisenberg quantum uncertainty in
+every positive centralizer density state `ρ ∈ stateCentralizer ω`. -/
 private theorem uncertainty_lower_bound_by_fieldStrength {ω : B.Alg →ₚ[ℂ] ℂ} {ρ X Y : B.Alg}
     (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) :
     ‖expectation ω ρ (fieldStrength X Y)‖ ^ 2 ≤
