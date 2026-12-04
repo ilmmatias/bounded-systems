@@ -13,12 +13,10 @@ This module develops binary Shannon entropy, Hilbert–Schmidt purity, automorph
 - Binary Shannon entropy `binaryShannonEntropy`, projection entropy `projectionEntropy ω P`,
   Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and purity `purity ω ρ ≥ 1`.
 - Half-weight and `Real.log 2` entropy laws for any `ω`-preserving automorphism `Φ` with
-  `P + Φ P = 1`, realized on `BoundedSystem` (`exists_flipAut_complement_proj`,
-  `exists_log_two_projectionEntropy`).
+  `P + Φ P = 1` (`exists_flipAut_complement_proj`, `exists_log_two_projectionEntropy`).
 - Pythagorean purity-drop identity under `projPinch P n` when the partition lies in
-  `stateCentralizer ω`, with strict drop on `BoundedSystem` (`exists_strict_pinch_purity_drop`).
-- Density of centralizer projection weights in `[0, 1]` on `BoundedSystem`
-  (`exists_continuum_projection_weights`).
+  `stateCentralizer ω` (`exists_strict_pinch_purity_drop`).
+- Density of centralizer projection weights in `[0, 1]` (`exists_continuum_projection_weights`).
 -/
 
 @[expose] public section
@@ -74,12 +72,6 @@ theorem one_le_purity {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
   have h := purity_sub_one_eq_hsDistSq h1 hsa hωρ
   linarith [hsDistSq_nonneg ω ρ 1]
 
-theorem purity_heisenbergEvol_of_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (ρ : B.Alg) :
-    purity ω (heisenbergEvol H hH t ρ) = purity ω ρ := by
-  unfold purity
-  rw [← map_star, ← map_mul, posMap_heisenbergEvol_of_mem_stateCentralizer hH_cent]
-
 theorem purity_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ : B.Alg) :
     purity ω (Φ ρ) = purity ω ρ := by
@@ -89,12 +81,6 @@ theorem purity_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆�
 /-- Binary projection entropy `H(Re (ω P))` relative to any positive functional `ω`. -/
 noncomputable def projectionEntropy (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) : ℝ :=
   -((ω P).re * Real.log (ω P).re) - (1 - (ω P).re) * Real.log (1 - (ω P).re)
-
-theorem projectionEntropy_heisenbergEvol_of_commute (ω : B.Alg →ₚ[ℂ] ℂ)
-    {H P : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H P) (t : ℝ) :
-    projectionEntropy ω (heisenbergEvol H hH t P) = projectionEntropy ω P := by
-  unfold projectionEntropy
-  rw [heisenbergEvol_eq_of_commute hH hcomm t]
 
 theorem posMap_proj_re_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) {P : B.Alg} (hP : IsProjection P) :
     0 ≤ (ω P).re := by
@@ -165,7 +151,7 @@ theorem projectionEntropy_proj_le_log_two {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 
       rw [hlog2] at hm2
       linarith
 
-/-- Any observable `P` summing with its `Φ`-image to `1` (`P + Φ P = 1`) carries weight `1 / 2` in
+/-- Any element `P` summing with its `Φ`-image to `1` (`P + Φ P = 1`) carries weight `1 / 2` in
 every `Φ`-invariant normalized state `ω`. -/
 theorem posMap_eq_half_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) {P : B.Alg} (hsum : P + Φ P = 1) :
@@ -177,7 +163,7 @@ theorem posMap_eq_half_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1
   rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at hmul
   exact hmul
 
-/-- Any observable `P` summing with its `Φ`-image to `1` carries projection entropy `Real.log 2` in
+/-- Any element `P` summing with its `Φ`-image to `1` carries projection entropy `Real.log 2` in
 every `Φ`-invariant normalized state `ω`. -/
 theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
     {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) {P : B.Alg} (hsum : P + Φ P = 1) :
@@ -190,40 +176,62 @@ theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] �
   rw [h1', one_div, Real.log_inv]
   ring
 
-/-- Pythagorean purity-drop identity under `projPinch P n` for any state `ω` whose centralizer
-contains the orthogonal projection partition `P`. -/
-theorem purity_projPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
-    (hP : ∀ i < n, IsProjection (P i))
-    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
-    (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
-    {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
-    purity ω (projPinch P n ρ) + hsDistSq ω ρ (projPinch P n ρ) = purity ω ρ := by
-  have hEρ : IsSelfAdjoint (projPinch P n ρ) := isSelfAdjoint_projPinch hP hρ
-  have hcross1 : ω (ρ * projPinch P n ρ) = ω (projPinch P n ρ * projPinch P n ρ) := by
-    have h2 := posMap_star_mul_projPinch hP hcent ρ (projPinch P n ρ)
-    rw [hρ.star_eq, hEρ.star_eq, projPinch_idem hP horth] at h2
-    exact h2
-  have hcross2 : ω (projPinch P n ρ * ρ) = ω (projPinch P n ρ * projPinch P n ρ) := by
-    have h2 := congrArg star hcross1
-    rw [← posMap_star ω, ← posMap_star ω, star_mul, star_mul, hρ.star_eq, hEρ.star_eq] at h2
-    exact h2
-  have hdiff : ω (star (ρ - projPinch P n ρ) * (ρ - projPinch P n ρ)) =
-      ω (ρ * ρ) - ω (projPinch P n ρ * projPinch P n ρ) := by
-    rw [star_sub, hρ.star_eq, hEρ.star_eq, sub_mul, mul_sub, mul_sub,
-      map_sub, map_sub, map_sub, hcross1, hcross2]
-    ring
+/-- Pythagorean purity identity under binary projective pinching
+`purity ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = purity ω ρ`. -/
+theorem purity_binaryPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
+    (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (ρ : B.Alg) :
+    purity ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = purity ω ρ := by
+  let x := binaryPinch P ρ
+  have hcross1 : ω (star x * ρ) = ω (star x * x) := posMap_star_mul_binaryPinch hP hcent ρ ρ
+  have hcross2 : ω (star ρ * x) = ω (star x * x) := by
+    have h := congrArg star hcross1
+    rw [← posMap_star, ← posMap_star, star_mul, star_star, star_mul, star_star] at h; exact h
+  have hexp :
+      ω (star (ρ - x) * (ρ - x)) = ω (star ρ * ρ) - ω (star x * x) := by
+    have hmul : star (ρ - x) * (ρ - x) =
+        star ρ * ρ - star ρ * x - star x * ρ + star x * x := by
+      rw [star_sub, sub_mul, mul_sub, mul_sub]; abel
+    rw [hmul, map_add, map_sub, map_sub, hcross1, hcross2]; ring
   unfold purity hsDistSq
-  rw [hdiff, hρ.star_eq, hEρ.star_eq, Complex.sub_re]
-  ring
+  rw [hexp, Complex.sub_re]; ring
 
-/-- Projective measurement `projPinch P n` never increases Hilbert–Schmidt purity. -/
-theorem purity_projPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P : ℕ → B.Alg} {n : ℕ}
-    (hP : ∀ i < n, IsProjection (P i))
-    (horth : ∀ i < n, ∀ j < n, i ≠ j → P i * P j = 0)
-    (hcent : ∀ i < n, P i ∈ stateCentralizer ω)
-    {ρ : B.Alg} (hρ : IsSelfAdjoint ρ) :
-    purity ω (projPinch P n ρ) ≤ purity ω ρ := by
-  linarith [purity_projPinch_add_hsDistSq hP horth hcent hρ, hsDistSq_nonneg ω ρ (projPinch P n ρ)]
+/-- Binary projective pinching never increases purity. -/
+theorem purity_binaryPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
+    (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (ρ : B.Alg) :
+    purity ω (binaryPinch P ρ) ≤ purity ω ρ := by
+  have h := purity_binaryPinch_add_hsDistSq hP hcent ρ
+  linarith [hsDistSq_nonneg ω ρ (binaryPinch P ρ)]
+
+/-- Any `ω`-preserving unital `*-endomorphism` `Φ` (including the non-surjective scale shift
+`scaleShift`) preserves `purity ω`, `hsDistSq ω`, and `projectionEntropy ω`. -/
+theorem purity_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (x : B.Alg) :
+    purity ω (Φ x) = purity ω x := by
+  unfold purity
+  rw [← map_star, ← map_mul, hinv]
+
+theorem hsDistSq_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (x y : B.Alg) :
+    hsDistSq ω (Φ x) (Φ y) = hsDistSq ω x y := by
+  unfold hsDistSq
+  rw [← map_sub, ← map_star, ← map_mul, hinv]
+
+theorem projectionEntropy_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (P : B.Alg) :
+    projectionEntropy ω (Φ P) = projectionEntropy ω P := by
+  unfold projectionEntropy
+  rw [hinv]
+
+/-- Compressing `1` onto a single Cuntz branch `s * star s` of weight `2⁻¹` generates one bit of
+binary projection entropy `projectionEntropy ω (s * star s) = Real.log 2` . -/
+theorem projectionEntropy_branch_one {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg}
+    (hwt : ω (s * star s) = (1 + 1 : ℂ)⁻¹) :
+    projectionEntropy ω (s * star s) = Real.log 2 := by
+  unfold projectionEntropy
+  have hre : (ω (s * star s)).re = (2 : ℝ)⁻¹ := by
+    rw [hwt, show (1 + 1 : ℂ)⁻¹ = ((2⁻¹ : ℝ) : ℂ) by norm_num, Complex.ofReal_re]
+  rw [hre, show (1 : ℝ) - 2⁻¹ = 2⁻¹ by norm_num, Real.log_inv]
+  ring
 
 end GeneralEntropy
 
@@ -231,16 +239,15 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a projection `P` summing with its derived causal reversal `Φ P`
-to `1`. -/
 theorem exists_flipAut_complement_proj :
-    ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
-      (∀ x : B.Alg, Φ (Φ x) = x) ∧ (∀ x : B.Alg, x ∈ B.Dir ↔ star (Φ x) ∈ B.Dir) ∧
+    ∃ (s₁ s₂ : B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
+      (∀ x : B.Alg, Φ (Φ x) = x) ∧
+      (∀ x : B.Alg, x ∈ B.dirOf s₁ s₂ ↔ star (Φ x) ∈ B.dirOf s₁ s₂) ∧
       IsProjection P ∧ P + Φ P = 1 := by
   rcases B.exists_symmetric_splitting_witness with
     ⟨_, s₁, s₂, flipAut, _, _, _, hflip_inv, _, _, hflip_dir, _, _, _, _, h1, _, _, _, hsum,
       hflip, _⟩
-  refine ⟨flipAut, s₁ * star s₁, hflip_inv, hflip_dir, ?_, ?_⟩
+  refine ⟨s₁, s₂, flipAut, s₁ * star s₁, hflip_inv, hflip_dir, ?_, ?_⟩
   · refine ⟨?_, ?_⟩
     · calc
         (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
@@ -252,8 +259,9 @@ theorem exists_flipAut_complement_proj :
 /-- Every `BoundedSystem` admits a causal-reversal-invariant normalized state `ω` and a projection
 `P` carrying maximal binary projection entropy `Real.log 2`. -/
 theorem exists_log_two_projectionEntropy :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
-      ω 1 = 1 ∧ (∀ x : B.Alg, Φ (Φ x) = x) ∧ (∀ x : B.Alg, x ∈ B.Dir ↔ star (Φ x) ∈ B.Dir) ∧
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ : B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
+      ω 1 = 1 ∧ (∀ x : B.Alg, Φ (Φ x) = x) ∧
+      (∀ x : B.Alg, x ∈ B.dirOf s₁ s₂ ↔ star (Φ x) ∈ B.dirOf s₁ s₂) ∧
       (∀ x : B.Alg, ω (Φ x) = ω x) ∧
       IsProjection P ∧ P + Φ P = 1 ∧ projectionEntropy ω P = Real.log 2 := by
   rcases B.exists_symmetric_splitting_witness with
@@ -267,186 +275,76 @@ theorem exists_log_two_projectionEntropy :
      by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
   have hadd : s₁ * star s₁ + flipAut (s₁ * star s₁) = 1 := by
     rw [map_mul, map_star, hflip, hsum]
-  exact ⟨ω, flipAut, s₁ * star s₁, hω1, hflip_inv, hflip_dir, hωflip, hP, hadd,
+  exact ⟨ω, s₁, s₂, flipAut, s₁ * star s₁, hω1, hflip_inv, hflip_dir, hωflip, hP, hadd,
     projectionEntropy_eq_log_two_of_add_aut_eq_one hω1 hωflip hadd⟩
 
-/-- For every `k ≥ 2`, `B` admits a normalized state `ω` whose centralizer projections have weights
-dense in `[0, 1]`. -/
-theorem exists_continuum_projection_weights (k : ℕ) (hk : 2 ≤ k) :
-    ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧
-      ∀ x ε : ℝ, 0 ≤ x → x ≤ 1 → 0 < ε →
-        ∃ P : B.Alg, IsProjection P ∧ P ∈ stateCentralizer ω ∧ |(ω P).re - x| < ε := by
-  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, _, hunit, _, _⟩
-  refine ⟨ω, hω1, fun x ε hx0 hx1 hε ↦ ?_⟩
-  have hk_pos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast (show 0 < k by omega)
-  obtain ⟨m, hm⟩ : ∃ m : ℕ, (1 : ℝ) / ((k : ℝ) ^ m) < ε := by
-    obtain ⟨n, hn⟩ := exists_nat_gt (1 / ε)
-    refine ⟨n, ?_⟩
-    have hpow_nat : n < k ^ n := (Nat.lt_two_pow_self (n := n)).trans_le (Nat.pow_le_pow_left hk n)
-    have hpow : (n : ℝ) < (k : ℝ) ^ n := by exact_mod_cast hpow_nat
-    have hpos : (0 : ℝ) < (k : ℝ) ^ n := pow_pos hk_pos n
-    rw [div_lt_iff₀ hpos]
-    have h1' : 1 / ε < (k : ℝ) ^ n := hn.trans hpow
-    rwa [div_lt_iff₀ hε, mul_comm] at h1'
-  let j : ℕ := Nat.floor (x * (k : ℝ) ^ m)
-  have hj_le : j ≤ k ^ m := by
-    refine Nat.floor_le_of_le ?_
-    have hmul : x * (k : ℝ) ^ m ≤ 1 * (k : ℝ) ^ m :=
-      mul_le_mul_of_nonneg_right hx1 (pow_nonneg hk_pos.le m)
-    simpa using hmul
-  let P : B.Alg := ∑ i ∈ Finset.range j, V m i * star (V m i)
-  have hP : IsProjection P := by
-    refine ⟨?_, ?_⟩
-    · change (∑ i ∈ Finset.range j, V m i * star (V m i)) *
-          (∑ i ∈ Finset.range j, V m i * star (V m i)) =
-        ∑ i ∈ Finset.range j, V m i * star (V m i)
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun i hi ↦ ?_
-      have hi_lt : i < j := Finset.mem_range.mp hi
-      rw [Finset.mul_sum, Finset.sum_eq_single i]
-      · calc
-          (V m i * star (V m i)) * (V m i * star (V m i))
-            = V m i * (star (V m i) * V m i) * star (V m i) := by simp only [mul_assoc]
-          _ = V m i * star (V m i) := by rw [hV1 m i (by omega), mul_one]
-      · intro r hr hne
-        have hr_lt : r < j := Finset.mem_range.mp hr
-        calc
-          (V m i * star (V m i)) * (V m r * star (V m r))
-            = V m i * (star (V m i) * V m r) * star (V m r) := by simp only [mul_assoc]
-          _ = 0 := by rw [hV2 m i (by omega) r (by omega) hne.symm, mul_zero, zero_mul]
-      · intro hnot; exact absurd hi hnot
-    · change star (∑ i ∈ Finset.range j, V m i * star (V m i)) =
-        ∑ i ∈ Finset.range j, V m i * star (V m i)
-      rw [star_sum]
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
-      rw [star_mul, star_star]
-  have hP_cent : P ∈ stateCentralizer ω :=
-    sum_mem fun i hi ↦
-      (hunit m i (by have := Finset.mem_range.mp hi; omega) i
-        (by have := Finset.mem_range.mp hi; omega)).1
-  have hωP : (ω P).re = (j : ℝ) / ((k : ℝ) ^ m) := by
-    change (ω (∑ i ∈ Finset.range j, V m i * star (V m i))).re = _
-    rw [map_sum]
-    have hterm : ∀ i ∈ Finset.range j, ω (V m i * star (V m i)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦ by
-      have hi' : i < k ^ m := by have := Finset.mem_range.mp hi; omega
-      simpa using (hunit m i hi' i hi').2
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-    have hcast : ((j : ℂ) * ((k : ℂ) ^ m)⁻¹) = (((j : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
-      push_cast
-      rw [div_eq_mul_inv]
-    rw [hcast, Complex.ofReal_re]
-  have hkmp : (0 : ℝ) < (k : ℝ) ^ m := pow_pos hk_pos m
-  have hj1 : (j : ℝ) ≤ x * (k : ℝ) ^ m := Nat.floor_le (mul_nonneg hx0 hkmp.le)
-  have hj2 : x * (k : ℝ) ^ m < (j : ℝ) + 1 := Nat.lt_floor_add_one _
-  refine ⟨P, hP, hP_cent, ?_⟩
-  rw [hωP]
-  have hsub1 : (j : ℝ) / (k : ℝ) ^ m ≤ x := (div_le_iff₀ hkmp).mpr hj1
-  have hsub2 : x - (j : ℝ) / (k : ℝ) ^ m < 1 / (k : ℝ) ^ m := by
-    rw [sub_lt_iff_lt_add, ← add_div, lt_div_iff₀ hkmp]
-    linarith
-  rw [abs_of_nonpos (sub_nonpos.mpr hsub1), neg_sub]
-  exact hsub2.trans hm
-
-/-- For every `k ≥ 2` and `m ≥ 1`, `B` admits a normalized state `ω`, an orthogonal centralizer
-partition `P` of size `k ^ m`, and a self-adjoint observable `ρ` whose Hilbert–Schmidt purity
-strictly drops under `projPinch P (k ^ m)`. -/
-theorem exists_strict_pinch_purity_drop (k m : ℕ) (hk : 2 ≤ k) (hm : 1 ≤ m) :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P : ℕ → B.Alg) (ρ : B.Alg),
-      ω 1 = 1 ∧
-      (∀ i < k ^ m, IsProjection (P i)) ∧
-      (∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P i * P j = 0) ∧
-      ∑ i ∈ Finset.range (k ^ m), P i = 1 ∧
-      (∀ i < k ^ m, P i ∈ stateCentralizer ω) ∧
-      IsSelfAdjoint ρ ∧
-      purity ω (projPinch P (k ^ m) ρ) < purity ω ρ := by
-  rcases B.exists_k_fold_hierarchy k (by omega) with ⟨ω, V, hω1, hV1, hV2, hVsum, hunit, _, _⟩
-  have hkm : 2 ≤ k ^ m := by
-    calc
-      2 ≤ k := hk
-      _ = k ^ 1 := (pow_one k).symm
-      _ ≤ k ^ m := Nat.pow_le_pow_right (by omega) hm
-  let v : ℕ → B.Alg := V m
-  let P : ℕ → B.Alg := fun i ↦ v i * star (v i)
-  let c : B.Alg := nilpotentChain v (k ^ m)
-  let ρ : B.Alg := c + star c
-  have hP : ∀ i < k ^ m, IsProjection (P i) := fun i hi ↦
-    ⟨by
-      change (v i * star (v i)) * (v i * star (v i)) = v i * star (v i)
-      calc
-        (v i * star (v i)) * (v i * star (v i))
-          = v i * (star (v i) * v i) * star (v i) := by simp only [mul_assoc]
-        _ = v i * star (v i) := by rw [hV1 m i hi, mul_one],
-     by change star (v i * star (v i)) = v i * star (v i); rw [star_mul, star_star]⟩
-  have horth : ∀ i < k ^ m, ∀ j < k ^ m, i ≠ j → P i * P j = 0 := fun i hi j hj hne ↦ by
-    change (v i * star (v i)) * (v j * star (v j)) = 0
-    calc
-      (v i * star (v i)) * (v j * star (v j))
-        = v i * (star (v i) * v j) * star (v j) := by simp only [mul_assoc]
-      _ = 0 := by rw [hV2 m i hi j hj hne, mul_zero, zero_mul]
-  have hcent : ∀ i < k ^ m, P i ∈ stateCentralizer ω := fun i hi ↦ (hunit m i hi i hi).1
-  have hsa : IsSelfAdjoint ρ := by
-    change star (c + star c) = c + star c
-    rw [star_add, star_star, add_comm]
-  have hpinch0 : projPinch P (k ^ m) ρ = 0 := by
-    have hc0 : projPinch P (k ^ m) c = 0 := by
-      simpa [pow_one] using projPinch_nilpotentChain_pow_succ (hV1 m) (hV2 m) 0
-    rw [show ρ = c + star c from rfl, projPinch_add, projPinch_star hP, hc0, star_zero, add_zero]
-  have hc2_vac : ω (c * c) = 0 := by
-    by_cases h2lt : 2 < k ^ m
-    · rw [← sq, nilpotentChain_pow (hV1 m) (hV2 m) (by omega) h2lt, map_sum]
-      refine Finset.sum_eq_zero fun i hi ↦ ?_
-      have hi' := Finset.mem_range.mp hi
-      have hu := (hunit m i (by omega) (i + 2) (by omega)).2
-      rw [ite_eq_right (by omega)] at hu
-      exact hu
-    · have hkm2 : k ^ m = 2 := by omega
-      rw [← sq, ← hkm2, nilpotentChain_pow_nilpotent (by omega) (hV1 m) (hV2 m), map_zero]
-  have hcs2_vac : ω (star c * star c) = 0 := by
-    have h := congrArg star hc2_vac
-    rw [← posMap_star ω, star_mul, star_zero] at h
-    exact h
-  have hsc : star c * c = ∑ i ∈ Finset.range (k ^ m - 1), P (i + 1) := by
-    change star (nilpotentChain v (k ^ m)) * nilpotentChain v (k ^ m) = _
-    unfold nilpotentChain
-    rw [star_sum, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' := Finset.mem_range.mp hi
-    rw [star_mul, star_star, Finset.mul_sum, Finset.sum_eq_single i]
-    · calc
-        v (i + 1) * star (v i) * (v i * star (v (i + 1)))
-          = v (i + 1) * (star (v i) * v i) * star (v (i + 1)) := by simp only [mul_assoc]
-        _ = P (i + 1) := by rw [hV1 m i (by omega), mul_one]
-    · intro j hj hne
-      have hj' := Finset.mem_range.mp hj
-      calc
-        v (i + 1) * star (v i) * (v j * star (v (j + 1)))
-          = v (i + 1) * (star (v i) * v j) * star (v (j + 1)) := by simp only [mul_assoc]
-        _ = 0 := by rw [hV2 m i (by omega) j (by omega) hne.symm, mul_zero, zero_mul]
-    · intro hnot
-      exact absurd hi hnot
-  have hvac_sc : (ω (star c * c)).re = ((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) := by
-    rw [hsc, map_sum]
-    have hterm : ∀ i ∈ Finset.range (k ^ m - 1), ω (P (i + 1)) = ((k : ℂ) ^ m)⁻¹ := fun i hi ↦ by
-      have hi' : i + 1 < k ^ m := by have := Finset.mem_range.mp hi; omega
-      simpa [P] using (hunit m (i + 1) hi' (i + 1) hi').2
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-    have hcast : ((k ^ m - 1 : ℕ) : ℂ) * ((k : ℂ) ^ m)⁻¹ =
-        ((((k ^ m - 1 : ℕ) : ℝ) / ((k : ℝ) ^ m) : ℝ) : ℂ) := by
-      push_cast; rw [div_eq_mul_inv]
-    rw [hcast, Complex.ofReal_re]
-  have hc_cent : c ∈ stateCentralizer ω :=
-    sum_mem fun i hi ↦
-      (hunit m i (by have := Finset.mem_range.mp hi; omega) (i + 1)
-        (by have := Finset.mem_range.mp hi; omega)).1
-  have hvac_cs : ω (c * star c) = ω (star c * c) := hc_cent (star c)
-  refine ⟨ω, P, ρ, hω1, hP, horth, hVsum m, hcent, hsa, ?_⟩
-  rw [hpinch0, show purity ω 0 = 0 by simp [purity]]
-  unfold purity
-  rw [hsa.star_eq, show ρ = c + star c from rfl, add_mul, mul_add, mul_add, map_add, map_add,
-    map_add, hc2_vac, hcs2_vac, hvac_cs, zero_add, add_zero, Complex.add_re, hvac_sc]
-  have hnum_pos : (0 : ℝ) < ((k ^ m - 1 : ℕ) : ℝ) := Nat.cast_pos.mpr (by omega)
-  have hden_pos : (0 : ℝ) < (k : ℝ) ^ m := pow_pos (by exact_mod_cast (show 0 < k by omega)) m
-  have hq : 0 < ((k ^ m - 1 : ℕ) : ℝ) / (k : ℝ) ^ m := div_pos hnum_pos hden_pos
-  linarith
+/-- `B` admits a normalized faithful state `ω`, a centralizer projection `P`, and a self-adjoint
+element `ρ` with `ω ρ = 1` whose binary projective pinching reduces purity
+(`purity ω (binaryPinch P ρ) < purity ω ρ`). -/
+theorem exists_strict_pinch_purity_drop :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ : B.Alg),
+      ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ P ∈ stateCentralizer ω ∧
+      IsSelfAdjoint ρ ∧ ω ρ = 1 ∧
+      binaryPinch P ρ = 1 ∧
+      purity ω (binaryPinch P ρ) < purity ω ρ := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω, s₁, s₂, _, _, hω1, hfaith, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, _,
+      hP1_cent, _, _, _, _, hω12⟩
+  let P : B.Alg := s₁ * star s₁
+  let e : B.Alg := s₁ * star s₂
+  let ρ : B.Alg := 1 + (e + star e)
+  have hP : IsProjection P :=
+    ⟨by calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hcompl : 1 - P = s₂ * star s₂ := by
+    change 1 - s₁ * star s₁ = s₂ * star s₂; rw [← hsum]; abel
+  have hρ_sa : IsSelfAdjoint ρ := by
+    change star (1 + (e + star e)) = 1 + (e + star e)
+    rw [star_add, star_one, star_add, star_star, add_comm (star e) e]
+  have hωe_star : ω (star e) = 0 := by rw [posMap_star, hω12, star_zero]
+  have hωe : ω e = 0 := hω12
+  have hωρ : ω ρ = 1 := by simp only [ρ, map_add, hω1, hωe, hωe_star, add_zero]
+  have hPeP : P * e * P = 0 := by
+    calc (s₁ * star s₁) * (s₁ * star s₂) * (s₁ * star s₁)
+        = s₁ * (star s₁ * s₁) * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hQeQ : (1 - P) * e * (1 - P) = 0 := by
+    rw [hcompl]
+    calc (s₂ * star s₂) * (s₁ * star s₂) * (s₂ * star s₂)
+        = s₂ * (star s₂ * s₁) * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+  have hpinch_e : binaryPinch P e = 0 := by unfold binaryPinch; rw [hPeP, hQeQ, add_zero]
+  have hpinch_es : binaryPinch P (star e) = 0 := by
+    rw [← binaryPinch_star hP, hpinch_e, star_zero]
+  have hpinch_ρ : binaryPinch P ρ = 1 := by
+    simp only [ρ, binaryPinch_add, binaryPinch_one hP, hpinch_e, hpinch_es, add_zero]
+  have hne : e + star e ≠ 0 := by
+    intro h0
+    have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) h0
+    simp only [e, star_mul, star_star, mul_add, add_mul, mul_zero, zero_mul] at h
+    have ha : star s₁ * (s₁ * star s₂) * s₂ = 1 := by
+      calc star s₁ * (s₁ * star s₂) * s₂ = (star s₁ * s₁) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, h2, mul_one]
+    have hb : star s₁ * (s₂ * star s₁) * s₂ = 0 := by
+      calc star s₁ * (s₂ * star s₁) * s₂ = (star s₁ * s₂) * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul]
+    rw [ha, hb, add_zero] at h; exact one_ne_zero h
+  have hdist_pos : 0 < hsDistSq ω ρ (binaryPinch P ρ) := by
+    rw [hpinch_ρ]
+    have hsub : ρ - 1 = e + star e := by simp only [ρ]; abel
+    have hpos_val : 0 ≤ hsDistSq ω ρ 1 := hsDistSq_nonneg ω ρ 1
+    refine lt_of_le_of_ne hpos_val (Ne.symm ?_)
+    intro h0; unfold hsDistSq at h0; rw [hsub] at h0
+    have hnonneg : (0 : ℂ) ≤ ω (star (e + star e) * (e + star e)) :=
+      posMap_nonneg ω (star_mul_self_nonneg _)
+    have him : (ω (star (e + star e) * (e + star e))).im = 0 :=
+      (Complex.nonneg_iff.mp hnonneg).2.symm
+    exact hne (hfaith _ (Complex.ext h0 him))
+  have hpyth := purity_binaryPinch_add_hsDistSq hP hP1_cent ρ
+  exact ⟨ω, P, ρ, hω1, hfaith, hP, hP1_cent, hρ_sa, hωρ, hpinch_ρ, by linarith⟩
 
 end BoundedSystem

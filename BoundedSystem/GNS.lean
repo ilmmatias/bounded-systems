@@ -25,9 +25,6 @@ universe u
 section GeneralGNS
 
 variable {B : BoundedSystem.{u}}
- 
- 
- 
 
 /-- The cyclic vector `Ω_ω ∈ ω.GNS` obtained from the unit `1 ∈ A` of a unital C⋆-algebra equipped
 with a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
@@ -133,45 +130,51 @@ noncomputable def preGNSLinearIsometrySymm (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω
 `Φ : A₁ ≃⋆ₐ[ℂ] A₂` yields a surjective linear isometry (unitary equivalence)
 `U : (pullbackPosMap Φ ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS`. -/
 noncomputable def gnsIntertwiner (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ) :
-    (pullbackPosMap Φ.toStarAlgHom ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS where
-  toFun := (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion
-  map_add' := (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.map_add'
-  map_smul' := (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.map_smul'
-  invFun := (preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion
-  left_inv := fun ψ ↦ by
-    induction ψ using Completion.induction_on with
-    | hp =>
-      exact isClosed_eq
-        ((preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion.continuous.comp
-          (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous)
-        continuous_id
-    | ih a =>
-      rw [ContinuousLinearMap.completion_apply_coe, ContinuousLinearMap.completion_apply_coe]
-      congr 1
-      simp [preGNSLinearIsometry, preGNSLinearIsometrySymm]
-  right_inv := fun ψ ↦ by
-    induction ψ using Completion.induction_on with
-    | hp =>
-      exact isClosed_eq
-        ((preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous.comp
-          (preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion.continuous)
-        continuous_id
-    | ih b =>
-      rw [ContinuousLinearMap.completion_apply_coe, ContinuousLinearMap.completion_apply_coe]
-      congr 1
-      simp [preGNSLinearIsometry, preGNSLinearIsometrySymm]
-  norm_map' ψ := by
-    induction ψ using Completion.induction_on with
-    | hp =>
-      exact isClosed_eq
-        (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous.norm
-        continuous_norm
-    | ih a =>
-      change ‖(preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion
-          (a : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS)‖ =
-        ‖(a : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS)‖
-      rw [ContinuousLinearMap.completion_apply_coe, Completion.norm_coe, Completion.norm_coe]
-      exact (preGNSLinearIsometry Φ ω₂).norm_map a
+    (pullbackPosMap Φ.toStarAlgHom ω₂).GNS ≃ₗᵢ[ℂ] ω₂.GNS :=
+  let fwd : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS →L[ℂ] ω₂.GNS :=
+    (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion
+  let bwd : ω₂.GNS →L[ℂ] (pullbackPosMap Φ.toStarAlgHom ω₂).GNS :=
+    (preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion
+  { toFun := fun ψ ↦ fwd ψ
+    map_add' := fwd.map_add'
+    map_smul' := fwd.map_smul'
+    invFun := fun ψ ↦ bwd ψ
+    left_inv := fun ψ ↦ by
+      induction ψ using Completion.induction_on with
+      | hp =>
+        exact isClosed_eq
+          ((preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion.continuous.comp
+            (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous)
+          continuous_id
+      | ih a =>
+        dsimp only
+        rw [ContinuousLinearMap.completion_apply_coe, ContinuousLinearMap.completion_apply_coe]
+        congr 1
+        simp [preGNSLinearIsometry, preGNSLinearIsometrySymm]
+    right_inv := fun ψ ↦ by
+      induction ψ using Completion.induction_on with
+      | hp =>
+        exact isClosed_eq
+          ((preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous.comp
+            (preGNSLinearIsometrySymm Φ ω₂).toContinuousLinearMap.completion.continuous)
+          continuous_id
+      | ih b =>
+        dsimp only
+        rw [ContinuousLinearMap.completion_apply_coe, ContinuousLinearMap.completion_apply_coe]
+        congr 1
+        simp [preGNSLinearIsometry, preGNSLinearIsometrySymm]
+    norm_map' ψ := by
+      induction ψ using Completion.induction_on with
+      | hp =>
+        exact isClosed_eq
+          (preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion.continuous.norm
+          continuous_norm
+      | ih a =>
+        change ‖(preGNSLinearIsometry Φ ω₂).toContinuousLinearMap.completion
+            (a : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS)‖ =
+          ‖(a : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS)‖
+        rw [ContinuousLinearMap.completion_apply_coe, Completion.norm_coe, Completion.norm_coe]
+        exact (preGNSLinearIsometry Φ ω₂).norm_map a }
 
 @[simp]
 theorem gnsIntertwiner_apply_coe (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ)
@@ -190,7 +193,7 @@ theorem gnsIntertwiner_cyclicVector (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B
   congr 1
   simp [preGNSLinearIsometry]
 
-/-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every observable `x : A₁` and every state vector
+/-- `U (π_{ω₂ ∘ Φ}(x) ψ) = π_{ω₂}(Φ x) (U ψ)` for every element `x : A₁` and every state vector
 `ψ : (ω₂ ∘ Φ).GNS`. -/
 theorem gnsIntertwiner_intertwines (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω₂ : B.Alg →ₚ[ℂ] ℂ)
     (x : B.Alg) (ψ : (pullbackPosMap Φ.toStarAlgHom ω₂).GNS) :
@@ -236,7 +239,7 @@ variable (B : BoundedSystem.{u})
 dispersion-free classical point evaluations. -/
 theorem isEmpty_starAlgHom_complex : IsEmpty (B.Alg →⋆ₐ[ℂ] ℂ) := by
   refine ⟨fun χ ↦ ?_⟩
-  rcases B.dir_recursive with ⟨s₁, s₂, h1, h2, hsum, _, _, _⟩
+  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
   have h1' : χ (s₁ * star s₁) = 1 := by
     rw [map_mul, mul_comm, ← map_mul, h1, map_one]
   have h2' : χ (s₂ * star s₂) = 1 := by

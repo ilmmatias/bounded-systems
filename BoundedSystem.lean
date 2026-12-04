@@ -17,6 +17,7 @@ public import BoundedSystem.Information
 public import BoundedSystem.CausalCutoff
 public import BoundedSystem.CausalGrowth
 public import BoundedSystem.Entropy
+public import BoundedSystem.Dissipation
 public import BoundedSystem.PauliClifford
 public import BoundedSystem.SpectralSymmetry
 public import BoundedSystem.QuantumUncertainty

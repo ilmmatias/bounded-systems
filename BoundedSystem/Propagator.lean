@@ -1,368 +1,265 @@
 module
 
 public import BoundedSystem.System
-public import Mathlib.Algebra.Ring.GeomSum
 
 /-!
-This module develops finite Neumann Green kernels for nilpotent operators and automorphism-covariant
-propagators on unital C⋆-algebras:
+This module derives resolvent propagators on `B.Alg`:
 
-- Finite Neumann expansion `nilpotentPropagator x n = ∑ k ∈ Finset.range n, x ^ k` when `x ^ n = 0`,
-  together with its two-sided inverse, Dyson equations, and resolvent difference identity.
-- Directed propagator `dirPropagator f N z = nilpotentPropagator (z • f) N`, backward propagator
-  `bwdPropagator Φ f N z = Φ (dirPropagator f N z)`, symmetric propagator `symPropagator`, causal
-  propagator `causalPropagator`, and Hermitian causal operator `hermitianCausalOp` for any
-  `Φ : A ≃⋆ₐ[ℂ] A`.
-- Automorphism parity/adjoint covariance and geometric tail and norm bounds whenever
-  `‖z‖ ^ m * ‖f ^ m‖ < 1` at some positive block length `m`.
+- Forward resolvent propagator `dirPropagator f = Ring.inverse (1 - f)` with Dyson equations
+  `dirPropagator f = 1 + f * dirPropagator f = 1 + dirPropagator f * f` and resolvent identity
+  whenever `1 - f` is two-sided invertible.
+- Square-zero evaluation `dirPropagator f = 1 + f` and norm bound `‖dirPropagator f‖ ≤ 1 + ‖f‖` for
+  every `f * f = 0`.
+- Time-reversed backward propagator `bwdPropagator Φ f = Φ (dirPropagator f)`, symmetric propagator
+  `symPropagator`, Pauli–Jordan causal propagator `causalPropagator`, and Hermitian causal operator
+  `hermitianCausalOp` with involution symmetries and self-adjointness.
 -/
 
 @[expose] public section
 
 universe u
 
-section NilpotentPropagator
+section GeneralPropagator
 
 variable {B : BoundedSystem.{u}}
 
-/-- Finite Neumann partial sum `∑ k ∈ Finset.range n, x ^ k`. -/
-def nilpotentPropagator (x : B.Alg) (n : ℕ) : B.Alg :=
-  ∑ k ∈ Finset.range n, x ^ k
+/-- Forward resolvent propagator `Ring.inverse (1 - f)` on `B.Alg`. -/
+noncomputable def dirPropagator (f : B.Alg) : B.Alg :=
+  Ring.inverse (1 - f)
 
-theorem nilpotentPropagator_mul_one_sub {x : B.Alg} {n : ℕ} (hnil : x ^ n = 0) :
-    nilpotentPropagator x n * (1 - x) = 1 := by
-  unfold nilpotentPropagator
-  have h := geom_sum_mul_neg x n
-  rw [hnil, sub_zero] at h
-  exact h
+theorem dirPropagator_zero : dirPropagator (0 : B.Alg) = 1 := by
+  simp [dirPropagator]
 
-theorem one_sub_mul_nilpotentPropagator {x : B.Alg} {n : ℕ} (hnil : x ^ n = 0) :
-    (1 - x) * nilpotentPropagator x n = 1 := by
-  unfold nilpotentPropagator
-  have h := mul_neg_geom_sum x n
-  rw [hnil, sub_zero] at h
-  exact h
+theorem dirPropagator_eq_of_inv {f g : B.Alg}
+    (hL : (1 - f) * g = 1) (hR : g * (1 - f) = 1) :
+    dirPropagator f = g := by
+  let u : B.Algˣ := ⟨1 - f, g, hL, hR⟩
+  change Ring.inverse (u : B.Alg) = (↑u⁻¹ : B.Alg)
+  exact Ring.inverse_unit u
 
-theorem nilpotentPropagator_dyson_left {x : B.Alg} {n : ℕ} (hnil : x ^ n = 0) :
-    nilpotentPropagator x n = 1 + x * nilpotentPropagator x n := by
-  have h := one_sub_mul_nilpotentPropagator hnil
-  rw [sub_mul, one_mul] at h
-  exact eq_add_of_sub_eq h
+theorem dirPropagator_mul_one_sub {f g : B.Alg}
+    (hL : (1 - f) * g = 1) (hR : g * (1 - f) = 1) :
+    dirPropagator f * (1 - f) = 1 := by
+  rw [dirPropagator_eq_of_inv hL hR]; exact hR
 
-theorem nilpotentPropagator_dyson_right {x : B.Alg} {n : ℕ} (hnil : x ^ n = 0) :
-    nilpotentPropagator x n = 1 + nilpotentPropagator x n * x := by
-  have h := nilpotentPropagator_mul_one_sub hnil
-  rw [mul_sub, mul_one] at h
-  exact eq_add_of_sub_eq h
+theorem one_sub_mul_dirPropagator {f g : B.Alg}
+    (hL : (1 - f) * g = 1) (hR : g * (1 - f) = 1) :
+    (1 - f) * dirPropagator f = 1 := by
+  rw [dirPropagator_eq_of_inv hL hR]; exact hL
 
-theorem nilpotentPropagator_sub {x y : B.Alg} {n m : ℕ} (hx : x ^ n = 0) (hy : y ^ m = 0) :
-    nilpotentPropagator x n - nilpotentPropagator y m =
-      nilpotentPropagator x n * (x - y) * nilpotentPropagator y m := by
-  have h1 := nilpotentPropagator_mul_one_sub hx
-  have h2 := one_sub_mul_nilpotentPropagator hy
+theorem dirPropagator_dyson_left {f g : B.Alg}
+    (hL : (1 - f) * g = 1) (hR : g * (1 - f) = 1) :
+    dirPropagator f = 1 + f * dirPropagator f := by
+  have h := one_sub_mul_dirPropagator hL hR
+  rw [sub_mul, one_mul] at h; exact eq_add_of_sub_eq h
+
+theorem dirPropagator_dyson_right {f g : B.Alg}
+    (hL : (1 - f) * g = 1) (hR : g * (1 - f) = 1) :
+    dirPropagator f = 1 + dirPropagator f * f := by
+  have h := dirPropagator_mul_one_sub hL hR
+  rw [mul_sub, mul_one] at h; exact eq_add_of_sub_eq h
+
+theorem dirPropagator_sub {x y gx gy : B.Alg}
+    (hxL : (1 - x) * gx = 1) (hxR : gx * (1 - x) = 1)
+    (hyL : (1 - y) * gy = 1) (hyR : gy * (1 - y) = 1) :
+    dirPropagator x - dirPropagator y =
+      dirPropagator x * (x - y) * dirPropagator y := by
+  have h1 := dirPropagator_mul_one_sub hxL hxR
+  have h2 := one_sub_mul_dirPropagator hyL hyR
+  have hdiff : (1 - y) - (1 - x) = x - y := by abel
   calc
-    nilpotentPropagator x n - nilpotentPropagator y m
-      = nilpotentPropagator x n * ((1 - y) * nilpotentPropagator y m) -
-          (nilpotentPropagator x n * (1 - x)) * nilpotentPropagator y m := by
-        rw [h2, mul_one, h1, one_mul]
-    _ = nilpotentPropagator x n * ((1 - y) - (1 - x)) * nilpotentPropagator y m := by
-        simp only [mul_assoc, mul_sub, sub_mul]
-    _ = nilpotentPropagator x n * (x - y) * nilpotentPropagator y m := by
-        have hsub : (1 - y) - (1 - x) = x - y := by abel
-        rw [hsub]
+    dirPropagator x - dirPropagator y
+      = dirPropagator x * ((1 - y) * dirPropagator y) -
+          (dirPropagator x * (1 - x)) * dirPropagator y := by rw [h1, h2, mul_one, one_mul]
+    _ = dirPropagator x * ((1 - y) - (1 - x)) * dirPropagator y := by noncomm_ring
+    _ = dirPropagator x * (x - y) * dirPropagator y := by rw [hdiff]
 
-end NilpotentPropagator
+theorem inv_one_sub_of_sq_eq_zero {f : B.Alg} (hsq : f * f = 0) :
+    ∃ g : B.Alg, (1 - f) * g = 1 ∧ g * (1 - f) = 1 :=
+  ⟨1 + f,
+    by calc (1 - f) * (1 + f) = 1 - f * f := by noncomm_ring
+        _ = 1 := by rw [hsq, sub_zero],
+    by calc (1 + f) * (1 - f) = 1 - f * f := by noncomm_ring
+        _ = 1 := by rw [hsq, sub_zero]⟩
 
-section DirPropagator
+theorem dirPropagator_eq_one_add_of_sq_eq_zero {f : B.Alg} (hsq : f * f = 0) :
+    dirPropagator f = 1 + f :=
+  dirPropagator_eq_of_inv
+    (by calc (1 - f) * (1 + f) = 1 - f * f := by noncomm_ring
+        _ = 1 := by rw [hsq, sub_zero])
+    (by calc (1 + f) * (1 - f) = 1 - f * f := by noncomm_ring
+        _ = 1 := by rw [hsq, sub_zero])
 
-variable {B : BoundedSystem.{u}}
+theorem norm_dirPropagator_le_of_sq_eq_zero {f : B.Alg} (hsq : f * f = 0) :
+    ‖dirPropagator f‖ ≤ 1 + ‖f‖ := by
+  rw [dirPropagator_eq_one_add_of_sq_eq_zero hsq]
+  calc ‖(1 : B.Alg) + f‖ ≤ ‖(1 : B.Alg)‖ + ‖f‖ := norm_add_le _ _
+    _ = 1 + ‖f‖ := by rw [norm_one]
 
-/-- `N`-term directed Neumann propagator `∑ k < N, z ^ k • f ^ k`. -/
-def dirPropagator (f : B.Alg) (N : ℕ) (z : ℂ) : B.Alg :=
-  nilpotentPropagator (z • f) N
+noncomputable def bwdPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=
+  Φ (dirPropagator f)
 
-theorem dirPropagator_eq_sum (f : B.Alg) (N : ℕ) (z : ℂ) :
-    dirPropagator f N z = ∑ k ∈ Finset.range N, z ^ k • f ^ k := by
-  simp [dirPropagator, nilpotentPropagator, smul_pow]
+noncomputable def symPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=
+  dirPropagator f + bwdPropagator Φ f
 
-@[simp]
-theorem dirPropagator_zero_len (f : B.Alg) (z : ℂ) :
-    dirPropagator f 0 z = 0 := by
-  simp [dirPropagator, nilpotentPropagator]
+noncomputable def causalPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=
+  dirPropagator f - bwdPropagator Φ f
 
-theorem dirPropagator_zero_coupling (f : B.Alg) {N : ℕ} (hN : 1 ≤ N) :
-    dirPropagator f N 0 = 1 := by
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hN
-  rw [dirPropagator_eq_sum, Finset.sum_range_succ']
-  simp
+noncomputable def hermitianCausalOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=
+  Complex.I • causalPropagator Φ f
 
-theorem dirPropagator_mul_one_sub {f : B.Alg} {N : ℕ} (hnil : f ^ N = 0) (z : ℂ) :
-    dirPropagator f N z * (1 - z • f) = 1 :=
-  nilpotentPropagator_mul_one_sub (by rw [smul_pow, hnil, smul_zero])
+theorem bwdPropagator_eq_dirPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) :
+    bwdPropagator Φ f = dirPropagator (Φ f) := by
+  unfold bwdPropagator dirPropagator
+  have h1 : Φ (1 - f) = 1 - Φ f := by rw [map_sub, map_one]
+  by_cases hu : IsUnit (1 - f)
+  · rcases hu with ⟨u, hu⟩
+    have hL : (1 - f) * (↑u⁻¹ : B.Alg) = 1 := by rw [← hu]; exact u.mul_inv
+    have hR : (↑u⁻¹ : B.Alg) * (1 - f) = 1 := by rw [← hu]; exact u.inv_mul
+    have hinv1 : Ring.inverse (1 - f) = (↑u⁻¹ : B.Alg) := by
+      rw [← hu]; exact Ring.inverse_unit u
+    have hL' : (1 - Φ f) * Φ (↑u⁻¹ : B.Alg) = 1 := by
+      rw [← h1, ← map_mul, hL, map_one]
+    have hR' : Φ (↑u⁻¹ : B.Alg) * (1 - Φ f) = 1 := by
+      rw [← h1, ← map_mul, hR, map_one]
+    let v : B.Algˣ := ⟨1 - Φ f, Φ (↑u⁻¹ : B.Alg), hL', hR'⟩
+    rw [hinv1]; exact (Ring.inverse_unit v).symm
+  · have hu' : ¬ IsUnit (1 - Φ f) := by
+      intro ⟨v, hv⟩; apply hu
+      refine ⟨⟨1 - f, Φ.symm (↑v⁻¹ : B.Alg), ?_, ?_⟩, rfl⟩
+      · apply Φ.injective; change Φ _ = Φ _
+        rw [map_mul, map_one, h1, Φ.apply_symm_apply, ← hv]; exact v.mul_inv
+      · apply Φ.injective; change Φ _ = Φ _
+        rw [map_mul, map_one, h1, Φ.apply_symm_apply, ← hv]; exact v.inv_mul
+    rw [Ring.inverse_non_unit _ hu, Ring.inverse_non_unit _ hu', map_zero]
 
-theorem one_sub_mul_dirPropagator {f : B.Alg} {N : ℕ} (hnil : f ^ N = 0) (z : ℂ) :
-    (1 - z • f) * dirPropagator f N z = 1 :=
-  one_sub_mul_nilpotentPropagator (by rw [smul_pow, hnil, smul_zero])
+theorem star_dirPropagator (f : B.Alg) : star (dirPropagator f) = dirPropagator (star f) := by
+  unfold dirPropagator
+  have h1 : star (1 - f) = 1 - star f := by rw [star_sub, star_one]
+  by_cases hu : IsUnit (1 - f)
+  · rcases hu with ⟨u, hu⟩
+    have hL : (1 - f) * (↑u⁻¹ : B.Alg) = 1 := by rw [← hu]; exact u.mul_inv
+    have hR : (↑u⁻¹ : B.Alg) * (1 - f) = 1 := by rw [← hu]; exact u.inv_mul
+    have hinv1 : Ring.inverse (1 - f) = (↑u⁻¹ : B.Alg) := by
+      rw [← hu]; exact Ring.inverse_unit u
+    have hL' : (1 - star f) * star (↑u⁻¹ : B.Alg) = 1 := by
+      rw [← h1, ← star_mul, hR, star_one]
+    have hR' : star (↑u⁻¹ : B.Alg) * (1 - star f) = 1 := by
+      rw [← h1, ← star_mul, hL, star_one]
+    let v : B.Algˣ := ⟨1 - star f, star (↑u⁻¹ : B.Alg), hL', hR'⟩
+    rw [hinv1]; exact (Ring.inverse_unit v).symm
+  · have hu' : ¬ IsUnit (1 - star f) := by
+      intro ⟨v, hv⟩; apply hu
+      refine ⟨⟨1 - f, star (↑v⁻¹ : B.Alg), ?_, ?_⟩, rfl⟩
+      · have h := congrArg star (show (↑v⁻¹ : B.Alg) * (1 - star f) = 1 by
+          rw [← hv]; exact v.inv_mul)
+        simpa [star_mul, star_sub] using h
+      · have h := congrArg star (show (1 - star f) * (↑v⁻¹ : B.Alg) = 1 by
+          rw [← hv]; exact v.mul_inv)
+        simpa [star_mul, star_sub] using h
+    rw [Ring.inverse_non_unit _ hu, Ring.inverse_non_unit _ hu', star_zero]
 
-theorem dirPropagator_dyson_left {f : B.Alg} {N : ℕ} (hnil : f ^ N = 0) (z : ℂ) :
-    dirPropagator f N z = 1 + z • (f * dirPropagator f N z) := by
-  have h := nilpotentPropagator_dyson_left (x := z • f) (by rw [smul_pow, hnil, smul_zero])
-  simpa [dirPropagator, smul_mul_assoc] using h
+theorem aut_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x) (f : B.Alg) :
+    Φ (symPropagator Φ f) = symPropagator Φ f := by
+  unfold symPropagator bwdPropagator; rw [map_add, hinv, add_comm]
 
-theorem dirPropagator_dyson_right {f : B.Alg} {N : ℕ} (hnil : f ^ N = 0) (z : ℂ) :
-    dirPropagator f N z = 1 + z • (dirPropagator f N z * f) := by
-  have h := nilpotentPropagator_dyson_right (x := z • f) (by rw [smul_pow, hnil, smul_zero])
-  simpa [dirPropagator, mul_smul_comm] using h
+theorem aut_causalPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x) (f : B.Alg) :
+    Φ (causalPropagator Φ f) = -causalPropagator Φ f := by
+  unfold causalPropagator bwdPropagator; rw [map_sub, hinv, neg_sub]
 
-theorem dirPropagator_sub_dirPropagator {f : B.Alg} {N : ℕ} (hnil : f ^ N = 0) (z₁ z₂ : ℂ) :
-    dirPropagator f N z₁ - dirPropagator f N z₂ =
-      (z₁ - z₂) • (dirPropagator f N z₁ * f * dirPropagator f N z₂) := by
-  have h := nilpotentPropagator_sub (x := z₁ • f) (y := z₂ • f)
-    (by rw [smul_pow, hnil, smul_zero]) (by rw [smul_pow, hnil, smul_zero])
-  rw [← sub_smul, mul_smul_comm, smul_mul_assoc] at h
-  exact h
+theorem aut_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x) (f : B.Alg) :
+    Φ (hermitianCausalOp Φ f) = -hermitianCausalOp Φ f := by
+  unfold hermitianCausalOp; rw [map_smul, aut_causalPropagator hinv, smul_neg]
 
-theorem dirPropagator_eq_of_le {f : B.Alg} {N M : ℕ} (hnil : f ^ N = 0) (hNM : N ≤ M) (z : ℂ) :
-    dirPropagator f M z = dirPropagator f N z := by
-  rw [dirPropagator_eq_sum, dirPropagator_eq_sum]
-  symm
-  refine Finset.sum_subset (Finset.range_mono hNM) fun k _ hnot ↦ ?_
-  have hge : N ≤ k := by rw [Finset.mem_range] at hnot; omega
-  have hpow : f ^ k = 0 := by rw [← Nat.add_sub_of_le hge, pow_add, hnil, zero_mul]
-  rw [hpow, smul_zero]
+theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) :
+    star (dirPropagator f) = bwdPropagator Φ f := by
+  rw [bwdPropagator_eq_dirPropagator, hf, star_dirPropagator]
 
-end DirPropagator
+theorem star_bwdPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) :
+    star (bwdPropagator Φ f) = dirPropagator f := by
+  have h := congrArg star (star_dirPropagator_of_aut_eq_star hf)
+  simpa only [star_star] using h.symm
 
-section StarPropagators
+theorem isSelfAdjoint_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) :
+    IsSelfAdjoint (symPropagator Φ f) := by
+  change star (dirPropagator f + bwdPropagator Φ f) = dirPropagator f + bwdPropagator Φ f
+  rw [star_add, star_dirPropagator_of_aut_eq_star hf, star_bwdPropagator_of_aut_eq_star hf,
+    add_comm]
 
-variable {B : BoundedSystem.{u}}
-
-/-- Reversed propagator `Φ (dirPropagator f N z)` under a `*-algebra` automorphism `Φ`. -/
-def bwdPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) (N : ℕ) (z : ℂ) : B.Alg :=
-  Φ (dirPropagator f N z)
-
-/-- `Φ`-symmetric propagator `dirPropagator f N z + bwdPropagator Φ f N z`. -/
-def symPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) (N : ℕ) (z : ℂ) : B.Alg :=
-  dirPropagator f N z + bwdPropagator Φ f N z
-
-/-- `Φ`-antisymmetric causal propagator `dirPropagator f N z - bwdPropagator Φ f N z`. -/
-def causalPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) (N : ℕ) (z : ℂ) : B.Alg :=
-  dirPropagator f N z - bwdPropagator Φ f N z
-
-/-- Hermitian causal operator `Complex.I • causalPropagator Φ f N z`. -/
-def hermitianCausalOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) (N : ℕ) (z : ℂ) : B.Alg :=
-  Complex.I • causalPropagator Φ f N z
-
-theorem bwdPropagator_zero_coupling (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) {N : ℕ} (hN : 1 ≤ N) :
-    bwdPropagator Φ f N 0 = 1 := by
-  rw [bwdPropagator, dirPropagator_zero_coupling f hN, map_one]
-
-theorem symPropagator_zero_coupling (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) {N : ℕ} (hN : 1 ≤ N) :
-    symPropagator Φ f N 0 = 2 := by
-  rw [symPropagator, dirPropagator_zero_coupling f hN, bwdPropagator_zero_coupling Φ f hN,
-    one_add_one_eq_two]
-
-theorem causalPropagator_zero_coupling (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) {N : ℕ} (hN : 1 ≤ N) :
-    causalPropagator Φ f N 0 = 0 := by
-  rw [causalPropagator, dirPropagator_zero_coupling f hN, bwdPropagator_zero_coupling Φ f hN,
-    sub_self]
-
-theorem hermitianCausalOp_zero_coupling (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) {N : ℕ} (hN : 1 ≤ N) :
-    hermitianCausalOp Φ f N 0 = 0 := by
-  rw [hermitianCausalOp, causalPropagator_zero_coupling Φ f hN, smul_zero]
-
-theorem bwdPropagator_eq_dirPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) (N : ℕ) (z : ℂ) :
-    bwdPropagator Φ f N z = dirPropagator (Φ f) N z := by
-  rw [bwdPropagator, dirPropagator_eq_sum, dirPropagator_eq_sum, map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_smul, map_pow]
-
-theorem bwdPropagator_mul_one_sub (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} {N : ℕ} (hnil :
-    f ^ N = 0) (z : ℂ) :
-    bwdPropagator Φ f N z * (1 - z • Φ f) = 1 := by
-  have h := congrArg Φ (dirPropagator_mul_one_sub hnil z)
-  simpa [bwdPropagator, map_mul, map_sub, map_one, map_smul] using h
-
-theorem one_sub_mul_bwdPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} {N : ℕ} (hnil :
-    f ^ N = 0) (z : ℂ) :
-    (1 - z • Φ f) * bwdPropagator Φ f N z = 1 := by
-  have h := congrArg Φ (one_sub_mul_dirPropagator hnil z)
-  simpa [bwdPropagator, map_mul, map_sub, map_one, map_smul] using h
-
-theorem aut_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x) (f : B.Alg) (N :
-    ℕ) (z : ℂ) :
-    Φ (symPropagator Φ f N z) = symPropagator Φ f N z := by
-  rw [symPropagator, map_add, bwdPropagator, hinv, add_comm]
-
-theorem aut_causalPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x)
-    (f : B.Alg) (N : ℕ) (z : ℂ) :
-    Φ (causalPropagator Φ f N z) = -causalPropagator Φ f N z := by
-  rw [causalPropagator, map_sub, bwdPropagator, hinv, neg_sub]
-
-theorem aut_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x)
-    (f : B.Alg) (N : ℕ) (z : ℂ) :
-    Φ (hermitianCausalOp Φ f N z) = -hermitianCausalOp Φ f N z := by
-  rw [hermitianCausalOp, map_smul, aut_causalPropagator hinv, smul_neg]
-
-theorem aut_dirPropagator_of_odd {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = -f) (N : ℕ) (z :
-    ℂ) :
-    Φ (dirPropagator f N z) = dirPropagator f N (-z) := by
-  rw [dirPropagator_eq_sum, dirPropagator_eq_sum, map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_smul, map_pow, hf, ← neg_one_smul ℂ f, smul_pow, smul_smul, ← mul_pow, mul_neg_one]
-
-theorem aut_dirPropagator_of_even {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = f) (N : ℕ) (z :
-    ℂ) :
-    Φ (dirPropagator f N z) = dirPropagator f N z := by
-  rw [dirPropagator_eq_sum, map_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [map_smul, map_pow, hf]
-
-theorem comp_aut_dirPropagator_of_odd {Φ₁ Φ₂ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hcomm : ∀ x, Φ₁ (Φ₂ x) = Φ₂ (Φ₁ x)) (hf : Φ₂ f = -f) (N : ℕ) (z : ℂ) :
-    (Φ₁.trans Φ₂) (dirPropagator f N z) = bwdPropagator Φ₁ f N (-z) := by
-  change Φ₂ (Φ₁ (dirPropagator f N z)) = Φ₁ (dirPropagator f N (-z))
-  rw [← hcomm, aut_dirPropagator_of_odd hf N z]
-
-end StarPropagators
-
-section StarModulePropagators
-
-variable {B : BoundedSystem.{u}}
-
-theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f)
-    (N : ℕ) (z : ℂ) :
-    star (dirPropagator f N z) = bwdPropagator Φ f N (star z) := by
-  rw [dirPropagator_eq_sum, bwdPropagator_eq_dirPropagator, dirPropagator_eq_sum, hf, star_sum]
-  refine Finset.sum_congr rfl fun k _ ↦ ?_
-  rw [star_smul, star_pow, star_pow]
-
-theorem star_bwdPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f)
-    (N : ℕ) (z : ℂ) :
-    star (bwdPropagator Φ f N z) = dirPropagator f N (star z) := by
-  have h := congrArg star (star_dirPropagator_of_aut_eq_star hf N (star z))
-  rw [star_star, star_star] at h
-  exact h.symm
-
-theorem isSelfAdjoint_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) (N :
-    ℕ) {z : ℂ}
-    (hz : IsSelfAdjoint z) : IsSelfAdjoint (symPropagator Φ f N z) := by
-  change star (symPropagator Φ f N z) = symPropagator Φ f N z
-  rw [symPropagator, star_add, star_dirPropagator_of_aut_eq_star hf,
-    star_bwdPropagator_of_aut_eq_star hf, hz.star_eq, add_comm]
-
-theorem isSelfAdjoint_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf :
-    Φ f = star f) (N : ℕ)
-    {z : ℂ} (hz : IsSelfAdjoint z) : IsSelfAdjoint (hermitianCausalOp Φ f N z) := by
-  change star (hermitianCausalOp Φ f N z) = hermitianCausalOp Φ f N z
-  rw [hermitianCausalOp, causalPropagator, star_smul, star_sub,
+theorem isSelfAdjoint_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) :
+    IsSelfAdjoint (hermitianCausalOp Φ f) := by
+  change star (Complex.I • (dirPropagator f - bwdPropagator Φ f)) =
+    Complex.I • (dirPropagator f - bwdPropagator Φ f)
+  rw [star_smul, Complex.star_def, Complex.conj_I, star_sub,
     star_dirPropagator_of_aut_eq_star hf, star_bwdPropagator_of_aut_eq_star hf,
-    hz.star_eq, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg, neg_sub]
+    neg_smul, ← smul_neg, neg_sub]
 
-end StarModulePropagators
+/-- Resolvent propagator `Ring.inverse (u - f)` relative to a reference scale `u : B.Alg`. -/
+noncomputable def resolventPropagator (u f : B.Alg) : B.Alg :=
+  Ring.inverse (u - f)
 
-section NormedPropagators
+theorem resolventPropagator_one (f : B.Alg) :
+    resolventPropagator (1 : B.Alg) f = dirPropagator f :=
+  rfl
 
-variable {B : BoundedSystem.{u}}
+/-- `(u - f)⁻¹ = v + v * f * v` for square-zero `f` commuting with `v = u⁻¹`. -/
+theorem resolventPropagator_eq_of_sq_eq_zero {u v f : B.Alg}
+    (huv : u * v = 1) (hvu : v * u = 1) (hcomm : Commute v f) (hsq : f * f = 0) :
+    resolventPropagator u f = v + v * f * v := by
+  have hL : (u - f) * (v + v * f * v) = 1 := by
+    have hfv : f * v = v * f := hcomm.eq.symm
+    calc (u - f) * (v + v * f * v)
+        = u * v + (u * v) * f * v - f * v - (f * v) * f * v := by
+          simp only [sub_mul, mul_add, mul_assoc]; abel
+      _ = 1 + f * v - f * v - v * (f * f) * v := by
+          rw [huv, one_mul, hfv]; simp only [mul_assoc]
+      _ = 1 := by rw [hsq, mul_zero, zero_mul, sub_zero, add_sub_cancel_right]
+  have hR : (v + v * f * v) * (u - f) = 1 := by
+    have hfv : f * v = v * f := hcomm.eq.symm
+    calc (v + v * f * v) * (u - f)
+        = v * u - v * f + v * f * (v * u) - v * (f * v) * f := by
+          simp only [add_mul, mul_sub, mul_assoc]; abel
+      _ = 1 - v * f + v * f - v * v * (f * f) := by
+          rw [hvu, mul_one, hfv]; simp only [mul_assoc]
+      _ = 1 := by rw [hsq, mul_zero, sub_zero, sub_add_cancel]
+  let w : B.Algˣ := ⟨u - f, v + v * f * v, hL, hR⟩
+  exact Ring.inverse_unit w
 
-/-- Submultiplicative block bound `‖f ^ k‖ ≤ ‖f ^ m‖ ^ (k / m) * ‖f ^ (k % m)‖`. -/
-theorem norm_pow_div_mod (f : B.Alg) (k m : ℕ) :
-    ‖f ^ k‖ ≤ ‖f ^ m‖ ^ (k / m) * ‖f ^ (k % m)‖ := by
-  have hdiv : k = m * (k / m) + k % m := (Nat.div_add_mod k m).symm
-  conv_lhs => rw [hdiv, pow_add, pow_mul]
-  exact (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_pow_le _ _) (norm_nonneg _))
+/-- Left Schwinger–Dyson resolvent identity `G = v + v * f * G` for `G = resolventPropagator u f`
+and `v * u = 1`. -/
+theorem resolventPropagator_schwinger_dyson_left {u v f g : B.Alg}
+    (hvu : v * u = 1) (hL : (u - f) * g = 1) (hR : g * (u - f) = 1) :
+    resolventPropagator u f = v + v * f * resolventPropagator u f := by
+  let w : B.Algˣ := ⟨u - f, g, hL, hR⟩
+  have hg : resolventPropagator u f = g := Ring.inverse_unit w
+  rw [hg]
+  have hm := congrArg (v * ·) hL
+  rw [mul_one, ← mul_assoc, mul_sub, hvu, sub_mul, one_mul] at hm
+  exact eq_add_of_sub_eq hm
 
-/-- Norm upper bound for the `N`-term directed propagator via the triangle inequality. -/
-theorem norm_dirPropagator_le (f : B.Alg) (N : ℕ) (z : ℂ) :
-    ‖dirPropagator f N z‖ ≤ ∑ k ∈ Finset.range N, ‖z‖ ^ k * ‖f ^ k‖ := by
-  rw [dirPropagator_eq_sum]
-  refine (norm_sum_le _ _).trans ?_
-  refine Finset.sum_le_sum fun k _ ↦ ?_
-  rw [norm_smul, norm_pow]
+/-- Automorphism covariance of `resolventPropagator u f`. -/
+theorem resolventPropagator_starAlgEquiv (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (u f : B.Alg) :
+    Φ (resolventPropagator u f) = resolventPropagator (Φ u) (Φ f) := by
+  unfold resolventPropagator
+  have h1 : Φ (u - f) = Φ u - Φ f := map_sub Φ u f
+  by_cases hu : IsUnit (u - f)
+  · rcases hu with ⟨w, hw⟩
+    have hL : (u - f) * (↑w⁻¹ : B.Alg) = 1 := by rw [← hw]; exact w.mul_inv
+    have hR : (↑w⁻¹ : B.Alg) * (u - f) = 1 := by rw [← hw]; exact w.inv_mul
+    have hinv1 : Ring.inverse (u - f) = (↑w⁻¹ : B.Alg) := by rw [← hw]; exact Ring.inverse_unit w
+    have hL' : (Φ u - Φ f) * Φ (↑w⁻¹ : B.Alg) = 1 := by rw [← h1, ← map_mul, hL, map_one]
+    have hR' : Φ (↑w⁻¹ : B.Alg) * (Φ u - Φ f) = 1 := by rw [← h1, ← map_mul, hR, map_one]
+    let v : B.Algˣ := ⟨Φ u - Φ f, Φ (↑w⁻¹ : B.Alg), hL', hR'⟩
+    rw [hinv1]
+    exact (Ring.inverse_unit v).symm
+  · have hu' : ¬ IsUnit (Φ u - Φ f) := by
+      intro ⟨v, hv⟩
+      apply hu
+      refine ⟨⟨u - f, Φ.symm (↑v⁻¹ : B.Alg), ?_, ?_⟩, rfl⟩
+      · have hL' : (Φ u - Φ f) * (↑v⁻¹ : B.Alg) = 1 := by rw [← hv]; exact v.mul_inv
+        simpa [map_mul, map_sub, map_one, Φ.symm_apply_apply] using congrArg Φ.symm hL'
+      · have hR' : (↑v⁻¹ : B.Alg) * (Φ u - Φ f) = 1 := by rw [← hv]; exact v.inv_mul
+        simpa [map_mul, map_sub, map_one, Φ.symm_apply_apply] using congrArg Φ.symm hR'
+    rw [Ring.inverse_non_unit _ hu, Ring.inverse_non_unit _ hu', map_zero]
 
-/-- Geometric tail bound for the Neumann partial sums of `f` whenever `‖z‖ ^ m * ‖f ^ m‖ < 1` at
-block length `m`, independent of the upper truncation block count `Q`. -/
-theorem norm_dirPropagator_sub_le (f : B.Alg) (m q Q : ℕ) {z : ℂ} (hz : ‖z‖ ^ m * ‖f ^ m‖ < 1) :
-    ‖dirPropagator f ((q + Q) * m) z - dirPropagator f (q * m) z‖ ≤
-      (∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖f ^ r‖) * (‖z‖ ^ m * ‖f ^ m‖) ^ q *
-        (1 - ‖z‖ ^ m * ‖f ^ m‖)⁻¹ := by
-  have hblock : ∀ K : ℕ,
-      dirPropagator f ((q + K) * m) z - dirPropagator f (q * m) z =
-        ∑ j ∈ Finset.range K, ∑ r ∈ Finset.range m,
-          z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r) := by
-    intro K
-    induction K with
-    | zero => simp
-    | succ K ih =>
-      have hidx : (q + (K + 1)) * m = (q + K) * m + m := by ring
-      rw [Finset.sum_range_succ, ← ih, dirPropagator_eq_sum, hidx, Finset.sum_range_add,
-        ← dirPropagator_eq_sum]
-      abel
-  rw [hblock Q]
-  let ρ : ℝ := ‖z‖ ^ m * ‖f ^ m‖
-  let C : ℝ := ∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖f ^ r‖
-  have hρ0 : 0 ≤ ρ := mul_nonneg (pow_nonneg (norm_nonneg z) m) (norm_nonneg _)
-  have hC0 : 0 ≤ C := Finset.sum_nonneg fun r _ ↦
-    mul_nonneg (pow_nonneg (norm_nonneg z) r) (norm_nonneg _)
-  have h1mρ : 0 < 1 - ρ := sub_pos.mpr hz
-  have hterm : ∀ j r : ℕ,
-      ‖z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r)‖ ≤
-        ρ ^ (q + j) * (‖z‖ ^ r * ‖f ^ r‖) := by
-    intro j r
-    rw [norm_smul, norm_pow, pow_add, pow_add, mul_comm (q + j) m, pow_mul, pow_mul]
-    have hf : ‖(f ^ m) ^ (q + j) * f ^ r‖ ≤ ‖f ^ m‖ ^ (q + j) * ‖f ^ r‖ :=
-      (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_pow_le _ _) (norm_nonneg _))
-    have hmul := mul_le_mul_of_nonneg_left hf
-      (mul_nonneg (pow_nonneg (pow_nonneg (norm_nonneg z) m) (q + j))
-        (pow_nonneg (norm_nonneg z) r))
-    calc
-      (‖z‖ ^ m) ^ (q + j) * ‖z‖ ^ r * ‖(f ^ m) ^ (q + j) * f ^ r‖
-        ≤ (‖z‖ ^ m) ^ (q + j) * ‖z‖ ^ r * (‖f ^ m‖ ^ (q + j) * ‖f ^ r‖) := hmul
-      _ = (‖z‖ ^ m * ‖f ^ m‖) ^ (q + j) * (‖z‖ ^ r * ‖f ^ r‖) := by rw [mul_pow]; ring
-  have hsum_le :
-      ‖∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
-          z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r)‖ ≤
-        C * ρ ^ q * ∑ j ∈ Finset.range Q, ρ ^ j := by
-    calc
-      ‖∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
-          z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r)‖
-        ≤ ∑ j ∈ Finset.range Q, ‖∑ r ∈ Finset.range m,
-            z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r)‖ := norm_sum_le _ _
-      _ ≤ ∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
-            ‖z ^ ((q + j) * m + r) • f ^ ((q + j) * m + r)‖ :=
-          Finset.sum_le_sum fun _ _ ↦ norm_sum_le _ _
-      _ ≤ ∑ j ∈ Finset.range Q, ∑ r ∈ Finset.range m,
-            ρ ^ (q + j) * (‖z‖ ^ r * ‖f ^ r‖) :=
-          Finset.sum_le_sum fun j _ ↦ Finset.sum_le_sum fun r _ ↦ hterm j r
-      _ = ∑ j ∈ Finset.range Q, ρ ^ (q + j) * C :=
-          Finset.sum_congr rfl fun _ _ ↦ by rw [← Finset.mul_sum]
-      _ = C * ρ ^ q * ∑ j ∈ Finset.range Q, ρ ^ j := by
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun _ _ ↦ ?_
-          rw [pow_add]; ring
-  have hgeom : ∑ j ∈ Finset.range Q, ρ ^ j ≤ (1 - ρ)⁻¹ := by
-    have hg : (1 - ρ) * ∑ j ∈ Finset.range Q, ρ ^ j = 1 - ρ ^ Q := by
-      have h := mul_neg_geom_sum ρ Q
-      linarith
-    have hle1 : (1 - ρ) * ∑ j ∈ Finset.range Q, ρ ^ j ≤ 1 := by
-      linarith [pow_nonneg hρ0 Q]
-    have hmul := mul_le_mul_of_nonneg_left hle1 (inv_nonneg.mpr h1mρ.le)
-    rwa [← mul_assoc, inv_mul_cancel₀ h1mρ.ne', one_mul, mul_one] at hmul
-  exact hsum_le.trans (mul_le_mul_of_nonneg_left hgeom (mul_nonneg hC0 (pow_nonneg hρ0 q)))
-
-/-- Uniform norm bound for `dirPropagator f (Q * m) z` whenever `‖z‖ ^ m * ‖f ^ m‖ < 1` at block
-length `m`. -/
-theorem norm_dirPropagator_le_of_mul_norm_pow_lt_one (f : B.Alg) (m Q : ℕ)
-    {z : ℂ} (hz : ‖z‖ ^ m * ‖f ^ m‖ < 1) :
-    ‖dirPropagator f (Q * m) z‖ ≤
-      (∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖f ^ r‖) * (1 - ‖z‖ ^ m * ‖f ^ m‖)⁻¹ := by
-  simpa using norm_dirPropagator_sub_le f m 0 Q hz
-
-/-- Resolvent norm bound `‖dirPropagator f N z‖ ≤ (1 - ‖z‖ * ‖f‖)⁻¹` inside `‖z‖ * ‖f‖ < 1`. -/
-theorem norm_dirPropagator_le_of_mul_norm_lt_one (f : B.Alg) (N : ℕ) {z : ℂ}
-    (hz : ‖z‖ * ‖f‖ < 1) :
-    ‖dirPropagator f N z‖ ≤ (1 - ‖z‖ * ‖f‖)⁻¹ := by
-  have hz1 : ‖z‖ ^ 1 * ‖f ^ 1‖ < 1 := by simpa using hz
-  simpa using norm_dirPropagator_le_of_mul_norm_pow_lt_one f 1 N hz1
-
-end NormedPropagators
+end GeneralPropagator

@@ -7,7 +7,7 @@ public import BoundedSystem.Entropy
 
 /-!
 This module derives the C⋆-algebraic Robertson–Heisenberg uncertainty relation from the GNS
-inner-product structure (`GNS.lean`) and proves saturation on `BoundedSystem`:
+inner-product structure (`GNS.lean`) and proves saturation for any `BoundedSystem`:
 
 - GNS inner-product identities and Cauchy–Schwarz for positive linear functionals `ω : A →ₚ[ℂ] ℂ`,
   `‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re`.
@@ -15,8 +15,8 @@ inner-product structure (`GNS.lean`) and proves saturation on `BoundedSystem`:
 - Robertson–Heisenberg bound for self-adjoint `x, y`,
   `‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y`, together with its
   saturation identity for anticommuting scaled involutions.
-- Existence of a normalized state and non-commuting self-adjoint observables saturating the
-  uncertainty bound with nonzero commutator expectation on every `BoundedSystem`.
+- Existence of a normalized state and non-commuting self-adjoint elements saturating the uncertainty
+  bound with nonzero commutator expectation on every `BoundedSystem`.
 -/
 
 @[expose] public section
@@ -61,7 +61,7 @@ theorem gns_cauchy_schwarz (ω : B.Alg →ₚ[ℂ] ℂ) (a b : B.Alg) :
     pow_le_pow_left₀ (norm_nonneg _) hcs 2
   simpa [mul_pow] using hsq
 
-/-- Variance of an observable `x : A` in a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
+/-- Variance of an element `x : A` in a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
 noncomputable def stateVariance (ω : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) : ℝ :=
   (ω (star (x - ω x • (1 : B.Alg)) * (x - ω x • (1 : B.Alg)))).re
 
@@ -79,7 +79,7 @@ theorem stateVariance_eq_one_of_centered_involution {ω : B.Alg →ₚ[ℂ] ℂ}
   rw [h0, zero_smul, sub_zero, hx.star_eq, hsq, h1, Complex.one_re]
 
 /-- Robertson–Heisenberg uncertainty relation for any positive functional `ω` and any two
-self-adjoint observables `x, y : A`. -/
+self-adjoint elements `x, y : A`. -/
 theorem robertson_heisenberg_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) {x y : B.Alg}
     (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
     ‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y := by
@@ -118,20 +118,15 @@ theorem robertson_heisenberg_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) {x y : B.A
 /-- Saturation of the Robertson–Heisenberg uncertainty relation for any centered anticommuting
 scaled involutions `x, y` in a normalized state `ω` with `‖ω (x * y)‖ = r ^ 2`. -/
 theorem robertson_heisenberg_uncertainty_eq_of_anticommute (ω : B.Alg →ₚ[ℂ] ℂ)
-    {x y : B.Alg} {r : ℝ} (h1 : ω 1 = 1) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y)
+    {x y : B.Alg} (h1 : ω 1 = 1) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y)
     (hωx : ω x = 0) (hωy : ω y = 0)
-    (hxsq : x ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
-    (hysq : y ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
-    (hanti : x * y + y * x = 0) (hxy : ‖ω (x * y)‖ = r ^ 2) :
+    (hxsq : x * x = 1) (hysq : y * y = 1)
+    (hanti : x * y + y * x = 0) (hxy : ‖ω (x * y)‖ = 1) :
     ‖ω (x * y - y * x)‖ ^ 2 = 4 * stateVariance ω x * stateVariance ω y := by
-  have hvarx : stateVariance ω x = r ^ 2 := by
-    unfold stateVariance
-    rw [hωx, zero_smul, sub_zero, hx.star_eq, ← sq, hxsq, map_smul, h1, smul_eq_mul, mul_one,
-      Complex.ofReal_re]
-  have hvary : stateVariance ω y = r ^ 2 := by
-    unfold stateVariance
-    rw [hωy, zero_smul, sub_zero, hy.star_eq, ← sq, hysq, map_smul, h1, smul_eq_mul, mul_one,
-      Complex.ofReal_re]
+  have hvarx : stateVariance ω x = 1 :=
+    stateVariance_eq_one_of_centered_involution h1 hx hωx hxsq
+  have hvary : stateVariance ω y = 1 :=
+    stateVariance_eq_one_of_centered_involution h1 hy hωy hysq
   have hyx : y * x = -(x * y) := eq_neg_of_add_eq_zero_right hanti
   have hcomm : x * y - y * x = (2 : ℂ) • (x * y) := by
     rw [hyx, sub_neg_eq_add, ← two_smul ℂ]
@@ -144,7 +139,7 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` admits a normalized state and two non-commuting self-adjoint observables
+/-- Every `BoundedSystem` admits a normalized state and two non-commuting self-adjoint elements
 saturating the Robertson–Heisenberg uncertainty bound with nonzero commutator expectation. -/
 theorem exists_uncertainty_saturation :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y : B.Alg),
@@ -276,11 +271,12 @@ theorem exists_uncertainty_saturation :
     change (2 : ℂ) * ω₀ (P₁ * Z * P₁) = 1
     rw [hP1Z, hω11]
     norm_num
-  have hψXY : ‖ψ (X * Y)‖ = 1 ^ 2 := by
-    rw [hXY, map_smul, hψZ, smul_eq_mul, mul_one, norm_neg, Complex.norm_I, one_pow]
+  have hψXY : ‖ψ (X * Y)‖ = 1 := by
+    rw [hXY, map_smul, hψZ, smul_eq_mul, mul_one, norm_neg, Complex.norm_I]
   have hsat : ‖ψ (adOp X Y)‖ ^ 2 = 4 * stateVariance ψ X * stateVariance ψ Y := by
     rw [adOp_apply]
-    exact robertson_heisenberg_uncertainty_eq_of_anticommute ψ hψ1 hX_sa hY_sa hψX hψY hXsq hYsq
+    exact robertson_heisenberg_uncertainty_eq_of_anticommute ψ hψ1 hX_sa hY_sa hψX hψY
+      (by simpa [sq] using hXsq) (by simpa [sq] using hYsq)
       hanti hψXY
   refine ⟨ψ, X, Y, hψ1, hX_sa, hY_sa, hsat, ?_⟩
   rw [adOp_apply, pauli_comm_of_mul hX_sa hY_sa hZ_sa hXY, map_smul, hψZ, smul_eq_mul, mul_one]

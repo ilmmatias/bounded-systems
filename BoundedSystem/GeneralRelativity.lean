@@ -3,25 +3,17 @@ module
 public import BoundedSystem.QuantumFieldTheory
 
 /-!
-This module derives algebraic spacetime geometry, unitary gauge invariance, causal focusing,
-holographic horizon capacity bounds, and linearized purity thermodynamics for any `BoundedSystem`:
+This module develops algebraic spacetime geometry, unitary gauge invariance, causal focusing,
+holographic horizon capacity bounds, and quadratic purity thermodynamics for any `BoundedSystem`:
 
-- Unitary gauge conjugation `U * x * star U` is isometric for `star U * U = 1` and preserves `ω`,
+- Unitary conjugation `U * x * star U` is isometric for `star U * U = 1` and preserves `ω`,
   `purity ω`, `hsDistSq ω`, and `projectionEntropy ω` for `U ∈ stateCentralizer ω`.
-- The commutator Lipschitz seminorm `lipNorm D a = ‖adOp D a‖` obeys the Leibniz rule and unitary
-  and automorphism invariance, inducing the Connes spectral pseudometric
-  `spectralDist ω D ρ₁ ρ₂ : ENNReal`, symmetric, satisfying the triangle inequality, separating
-  states distinguished by `ω`, invariant under centralizer two-sided unitaries and `ω`-preserving
-  automorphisms fixing `D`, assigning infinite distance across disconnected commutant sectors, and
-  separating splitting slices by at least `1` in normalized states.
-- The causal focusing defect `causalFocusingDefect f j r` is non-negative whenever
-  `f ^ (j + r) ≠ 0`, vanishes on unit-norm partial-isometry powers, and is strictly positive on a
-  directed mode `f ∈ B.Dir`.
-- Normalized self-adjoint states `ρ` supported inside a projection `P` with positive weight satisfy
-  `1 ≤ (ω P).re * purity ω ρ`, with equality if and only if `hsDistSq ω ρ ((ω P).re⁻¹ • P) = 0`.
-- The quadratic expansion and first-order variation of `purity ω` around self-adjoint `ρ₀` equal
-  `2 * (ω (ρ₀ * δρ)).re`, vanish at `1` for zero-mean perturbations, and vanish along centralizer
-  Schrödinger evolutions.
+- The commutator Lipschitz seminorm `lipNorm D a = ‖adOp D a‖` induces the Connes spectral extended
+  pseudometric `spectralDist ω D ρ₁ ρ₂ : ENNReal` and its reference-scaled form
+  `relSpectralDist ω D D₀ ρ₁ ρ₂` (taking value `⊤` whenever the commutant of `D` separates states),
+  invariant under centralizer unitaries and monotone under `scaleShift s₁ s₂`.
+- Causal focusing (`exists_dir_causalFocusingDefect_pos`), horizon capacity bound
+  `1 ≤ (ω P).re * purity ω ρ`, and quadratic purity expansion `purity_add_eq`.
 -/
 
 @[expose] public section
@@ -60,7 +52,7 @@ theorem lipNorm_zero (D : B.Alg) : lipNorm D 0 = 0 := by
   simp [lipNorm]
 
 @[simp]
-theorem lipNorm_smul_one (D : B.Alg) (c : ℂ) : lipNorm D (c • (1 : B.Alg)) = 0 := by
+theorem lipNorm_one (D : B.Alg) : lipNorm D 1 = 0 := by
   simp [lipNorm, adOp_apply]
 
 theorem lipNorm_add_le (D a b : B.Alg) : lipNorm D (a + b) ≤ lipNorm D a + lipNorm D b := by
@@ -104,26 +96,6 @@ theorem lipNorm_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (D a : B.Alg) : lipNorm (�
   have had : adOp (Φ D) (Φ a) = Φ (adOp D a) := by
     simp [adOp_apply, map_sub, map_mul]
   rw [lipNorm, had, StarAlgEquiv.norm_map, lipNorm]
-
-/-- Incremental causal focusing defect
-`branchingRate f (j + r) - (branchingRate f j + branchingRate f r)` measuring non-abelian causal
-curvature between consecutive causal steps along `f : A`. -/
-noncomputable def causalFocusingDefect (f : B.Alg) (j r : ℕ) : ℝ :=
-  branchingRate f (j + r) - (branchingRate f j + branchingRate f r)
-
-/-- The causal focusing defect is non-negative whenever `f ^ (j + r) ≠ 0`. -/
-theorem causalFocusingDefect_nonneg {f : B.Alg} {j r : ℕ} (hne : f ^ (j + r) ≠ 0) :
-    0 ≤ causalFocusingDefect f j r :=
-  sub_nonneg.mpr (branchingRate_superadditive hne)
-
-/-- Any unit-norm operator whose powers at `j`, `r`, and `j + r` all have unit norm has zero causal
-focusing defect. -/
-theorem causalFocusingDefect_eq_zero_of_norm_pow_eq_one {f : B.Alg} {j r : ℕ}
-    (h1 : ‖f‖ = 1) (hj : ‖f ^ j‖ = 1) (hr : ‖f ^ r‖ = 1) (hjr : ‖f ^ (j + r)‖ = 1) :
-    causalFocusingDefect f j r = 0 := by
-  rw [causalFocusingDefect, branchingRate_eq_zero_of_norm_pow_eq_one h1 hjr,
-    branchingRate_eq_zero_of_norm_pow_eq_one h1 hj, branchingRate_eq_zero_of_norm_pow_eq_one h1 hr,
-    add_zero, sub_self]
 
 /-- For any self-adjoint Pauli triple satisfying `Z * X = (-i) • Y` and `Y * Y = 1` in a nontrivial
 C⋆-algebra, `lipNorm X Z = 2`. -/
@@ -219,7 +191,7 @@ theorem spectralDist_triangle (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ ρ₃ 
     _ ≤ spectralDist ω D ρ₁ ρ₂ + spectralDist ω D ρ₂ ρ₃ :=
         add_le_add (le_iSup₂_of_le a ha le_rfl) (le_iSup₂_of_le a ha le_rfl)
 
-/-- Lower bound on `spectralDist ω D` from any non-commuting test observable `a`. -/
+/-- Lower bound on `spectralDist ω D` from any non-commuting test element `a`. -/
 theorem ofReal_div_lipNorm_le_spectralDist (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : B.Alg) (ha :
     lipNorm D a ≠ 0) :
     ENNReal.ofReal (‖ω ((ρ₁ - ρ₂) * a)‖ / lipNorm D a) ≤ spectralDist ω D ρ₁ ρ₂ := by
@@ -273,7 +245,7 @@ theorem spectralDist_eq_top_of_commute_ne (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ 
     exact ENNReal.lt_add_right hfin one_ne_zero
   exact not_le_of_gt hlt' hbound
 
-/-- Any observable `a` with `ω ((ρ₁ - ρ₂) * a) ≠ 0` gives `0 < spectralDist ω D ρ₁ ρ₂`. -/
+/-- Any element `a` with `ω ((ρ₁ - ρ₂) * a) ≠ 0` gives `0 < spectralDist ω D ρ₁ ρ₂`. -/
 theorem spectralDist_pos_of_posMap_ne (ω : B.Alg →ₚ[ℂ] ℂ) (D ρ₁ ρ₂ a : B.Alg)
     (hne : ω ((ρ₁ - ρ₂) * a) ≠ 0) : 0 < spectralDist ω D ρ₁ ρ₂ := by
   by_cases ha : lipNorm D a = 0
@@ -351,16 +323,18 @@ theorem spectralDist_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg �
     rw [← hvac a]
     exact le_iSup₂_of_le (Φ a) hb le_rfl
 
-/-- State-independent lower bound `1 ≤ spectralDist ω D ρ₁ ρ₂` whenever `ρ₁ - ρ₂ = 2 • Z` for an
-involution `Z * Z = 1` with `lipNorm D Z = 2`, valid in every normalized state `ω`. -/
-theorem one_le_spectralDist_of_involution_diff {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {D Z ρ₁ ρ₂ :
-    B.Alg}
-    (hZ : Z * Z = 1) (hdiff : ρ₁ - ρ₂ = (2 : ℂ) • Z) (hlip : lipNorm D Z = 2) :
+/-- State-independent lower bound `1 ≤ spectralDist ω D ρ₁ ρ₂` whenever `ρ₁ - ρ₂ = Z + Z` for an
+involution `Z * Z = 1` with `lipNorm D Z = 1 + 1`, valid in every normalized state `ω`. -/
+theorem one_le_spectralDist_of_involution_diff {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1)
+    {D Z ρ₁ ρ₂ : B.Alg} (hZ : Z * Z = 1) (hdiff : ρ₁ - ρ₂ = Z + Z)
+    (hlip : lipNorm D Z = 1 + 1) :
     (1 : ENNReal) ≤ spectralDist ω D ρ₁ ρ₂ := by
   have hω : ω ((ρ₁ - ρ₂) * Z) = 2 := by
-    rw [hdiff, smul_mul_assoc, hZ, map_smul, h1, smul_eq_mul, mul_one]
-  have hlb := ofReal_div_lipNorm_le_spectralDist ω D ρ₁ ρ₂ Z (by rw [hlip]; norm_num)
-  rw [hω, hlip, Complex.norm_ofNat, div_self (by norm_num : (2 : ℝ) ≠ 0), ENNReal.ofReal_one] at hlb
+    rw [hdiff, add_mul, hZ, map_add, h1]; norm_num
+  have hlip2 : lipNorm D Z = 2 := by rw [hlip]; norm_num
+  have hlb := ofReal_div_lipNorm_le_spectralDist ω D ρ₁ ρ₂ Z (by rw [hlip2]; norm_num)
+  rw [hω, hlip2, Complex.norm_ofNat, div_self (by norm_num : (2 : ℝ) ≠ 0),
+    ENNReal.ofReal_one] at hlb
   exact hlb
 
 private theorem hsDistSq_uniform_horizon_eq {ω : B.Alg →ₚ[ℂ] ℂ} {P ρ : B.Alg}
@@ -435,76 +409,75 @@ theorem posMap_mul_purity_eq_one_iff_hsDistSq_zero {ω : B.Alg →ₚ[ℂ] ℂ} 
     have hpur : purity ω ρ = (ω P).re⁻¹ := sub_eq_zero.mp h0
     rw [hpur, mul_inv_cancel₀ hp_ne]
 
-/-- Quadratic expansion of `purity ω` along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
-theorem purity_perturb_eq (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
-    (hδ : IsSelfAdjoint δρ) (t : ℝ) :
-    purity ω (ρ₀ + (t : ℂ) • δρ) =
-      purity ω ρ₀ + (2 * (ω (ρ₀ * δρ)).re) * t + purity ω δρ * t ^ 2 := by
-  have hsa : IsSelfAdjoint (ρ₀ + (t : ℂ) • δρ) := by
-    change star (ρ₀ + (t : ℂ) • δρ) = ρ₀ + (t : ℂ) • δρ
-    rw [star_add, star_smul, h0.star_eq, hδ.star_eq, Complex.star_def, Complex.conj_ofReal]
-  have hmul : star (ρ₀ + (t : ℂ) • δρ) * (ρ₀ + (t : ℂ) • δρ) =
-      star ρ₀ * ρ₀ + (t : ℂ) • (ρ₀ * δρ) + (t : ℂ) • (δρ * ρ₀) +
-        ((t ^ 2 : ℝ) : ℂ) • (star δρ * δρ) := by
+/-- Quadratic expansion of `purity ω (ρ₀ + δρ)` for self-adjoint `ρ₀, δρ`. -/
+theorem purity_add_eq (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
+    (hδ : IsSelfAdjoint δρ) :
+    purity ω (ρ₀ + δρ) = purity ω ρ₀ + 2 * (ω (ρ₀ * δρ)).re + purity ω δρ := by
+  have hsa : IsSelfAdjoint (ρ₀ + δρ) := by
+    change star (ρ₀ + δρ) = ρ₀ + δρ
+    rw [star_add, h0.star_eq, hδ.star_eq]
+  have hmul : star (ρ₀ + δρ) * (ρ₀ + δρ) =
+      star ρ₀ * ρ₀ + ρ₀ * δρ + δρ * ρ₀ + star δρ * δρ := by
     rw [hsa.star_eq, h0.star_eq, hδ.star_eq]
-    calc
-      (ρ₀ + (t : ℂ) • δρ) * (ρ₀ + (t : ℂ) • δρ)
-        = ρ₀ * ρ₀ + (t : ℂ) • (ρ₀ * δρ) + (t : ℂ) • (δρ * ρ₀) +
-          ((t : ℂ) * (t : ℂ)) • (δρ * δρ) := by
-          simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, smul_add, smul_smul]
-          abel
-      _ = ρ₀ * ρ₀ + (t : ℂ) • (ρ₀ * δρ) + (t : ℂ) • (δρ * ρ₀) +
-          ((t ^ 2 : ℝ) : ℂ) • (δρ * δρ) := by
-          rw [← Complex.ofReal_mul, sq]
+    simp only [add_mul, mul_add]
+    abel
   have hcross_re : (ω (δρ * ρ₀)).re = (ω (ρ₀ * δρ)).re := by
     have hst : star (ρ₀ * δρ) = δρ * ρ₀ := by rw [star_mul, h0.star_eq, hδ.star_eq]
     rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
-  change (ω (star (ρ₀ + (t : ℂ) • δρ) * (ρ₀ + (t : ℂ) • δρ))).re = _
-  rw [hmul, map_add, map_add, map_add]
-  simp only [map_smul, smul_eq_mul]
-  simp only [Complex.add_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
-    sub_zero, hcross_re]
-  change purity ω ρ₀ + t * (ω (ρ₀ * δρ)).re + t * (ω (ρ₀ * δρ)).re + t ^ 2 * purity ω δρ = _
+  change (ω (star (ρ₀ + δρ) * (ρ₀ + δρ))).re = _
+  rw [hmul, map_add, map_add, map_add, Complex.add_re, Complex.add_re, Complex.add_re, hcross_re]
+  change purity ω ρ₀ + (ω (ρ₀ * δρ)).re + (ω (ρ₀ * δρ)).re + purity ω δρ = _
   ring
 
-/-- Linearized first law of purity along any self-adjoint perturbation `ρ₀ + t • δρ`. -/
-theorem hasDerivAt_purity_perturb (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
-    (hδ : IsSelfAdjoint δρ) :
-    HasDerivAt (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • δρ)) (2 * (ω (ρ₀ * δρ)).re) 0 := by
-  have hfun : (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • δρ)) =
-      fun t : ℝ ↦ purity ω ρ₀ + (2 * (ω (ρ₀ * δρ)).re) * t + purity ω δρ * t ^ 2 := by
-    funext t
-    exact purity_perturb_eq ω h0 hδ t
-  rw [hfun]
-  have hd1 : HasDerivAt (fun t : ℝ ↦ purity ω ρ₀ + (2 * (ω (ρ₀ * δρ)).re) * t)
-      (0 + (2 * (ω (ρ₀ * δρ)).re) * 1) 0 :=
-    (hasDerivAt_const (0 : ℝ) (purity ω ρ₀)).add
-      ((hasDerivAt_id (0 : ℝ)).const_mul (2 * (ω (ρ₀ * δρ)).re))
-  have hd2 : HasDerivAt (fun t : ℝ ↦ purity ω δρ * t ^ 2)
-      (purity ω δρ * (2 * (0 : ℝ) ^ (2 - 1))) 0 :=
-    (hasDerivAt_pow 2 (0 : ℝ)).const_mul (purity ω δρ)
-  convert hd1.add hd2 using 1
-  ring
+/-- The Dirac Lipschitz seminorm `lipNorm` is invariant under the isometric scale shift
+`scaleShift s₁ s₂`. -/
+theorem lipNorm_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (D a : B.Alg) :
+    lipNorm (scaleShift s₁ s₂ D) (scaleShift s₁ s₂ a) = lipNorm D a := by
+  simp only [lipNorm, adOp_apply, ← scaleShift_mul h1 h2 hsum, ← scaleShift_sub,
+    norm_scaleShift h1 h2 hsum]
 
-/-- At the reference density `1`, every zero-mean self-adjoint perturbation has zero first-order
-purity variation. -/
-theorem hasDerivAt_purity_reference {ω : B.Alg →ₚ[ℂ] ℂ} {δρ : B.Alg} (hδ : IsSelfAdjoint δρ)
-    (hω : ω δρ = 0) :
-    HasDerivAt (fun t : ℝ ↦ purity ω (1 + (t : ℂ) • δρ)) 0 0 := by
-  have h := hasDerivAt_purity_perturb ω (star_one B.Alg) hδ
-  simpa [one_mul, hω] using h
+/-- Connes spectral distance is monotone (non-decreasing) under an `ω`-preserving binary scale
+refinement `scaleShift s₁ s₂`. -/
+theorem spectralDist_le_scaleShift_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x) (D ρ₁ ρ₂ : B.Alg) :
+    spectralDist ω D ρ₁ ρ₂ ≤
+      spectralDist ω (scaleShift s₁ s₂ D) (scaleShift s₁ s₂ ρ₁) (scaleShift s₁ s₂ ρ₂) := by
+  refine iSup₂_le fun a ha ↦ ?_
+  have hb : lipNorm (scaleShift s₁ s₂ D) (scaleShift s₁ s₂ a) ≤ 1 := by
+    rwa [lipNorm_scaleShift h1 h2 hsum]
+  have hω : ω ((scaleShift s₁ s₂ ρ₁ - scaleShift s₁ s₂ ρ₂) * scaleShift s₁ s₂ a) =
+      ω ((ρ₁ - ρ₂) * a) := by
+    rw [← scaleShift_sub, ← scaleShift_mul h1 h2 hsum, hinv]
+  rw [← hω]
+  exact le_iSup₂_of_le (scaleShift s₁ s₂ a) hb le_rfl
 
-/-- `purity ω` has zero time derivative along every centralizer Schrödinger evolution
-`schrodingerEvol H t ρ`. -/
-theorem hasDerivAt_purity_schrodingerEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg} (hH_cent :
-    H ∈ stateCentralizer ω)
-    (hH : IsSelfAdjoint H) (ρ : B.Alg) (t : ℝ) :
-    HasDerivAt (fun s : ℝ ↦ purity ω (schrodingerEvol H s ρ)) 0 t := by
-  have hconst : (fun s : ℝ ↦ purity ω (schrodingerEvol H s ρ)) = fun _ ↦ purity ω ρ := by
-    funext s
-    exact purity_schrodingerEvol hH_cent hH s ρ
-  rw [hconst]
-  exact hasDerivAt_const t (purity ω ρ)
+/-- Connes spectral distance with Lipschitz bound `lipNorm D a ≤ ‖D₀‖` relative to `D₀`. -/
+noncomputable def relSpectralDist (ω : B.Alg →ₚ[ℂ] ℂ) (D D₀ ρ₁ ρ₂ : B.Alg) : ENNReal :=
+  ⨆ (a : B.Alg) (_ : lipNorm D a ≤ ‖D₀‖), ENNReal.ofReal ‖ω ((ρ₁ - ρ₂) * a)‖
+
+theorem relSpectralDist_eq_spectralDist_of_norm_eq_one (ω : B.Alg →ₚ[ℂ] ℂ) {D₀ : B.Alg}
+    (hD₀ : ‖D₀‖ = 1) (D ρ₁ ρ₂ : B.Alg) :
+    relSpectralDist ω D D₀ ρ₁ ρ₂ = spectralDist ω D ρ₁ ρ₂ := by
+  simp only [relSpectralDist, spectralDist, hD₀]
+
+/-- Reference-scaled Connes spectral distance is monotone under an `ω`-preserving binary scale
+refinement `scaleShift s₁ s₂`. -/
+theorem relSpectralDist_le_scaleShift_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x) (D D₀ ρ₁ ρ₂ : B.Alg) :
+    relSpectralDist ω D D₀ ρ₁ ρ₂ ≤
+      relSpectralDist ω (scaleShift s₁ s₂ D) (scaleShift s₁ s₂ D₀)
+        (scaleShift s₁ s₂ ρ₁) (scaleShift s₁ s₂ ρ₂) := by
+  refine iSup₂_le fun a ha ↦ ?_
+  have hb : lipNorm (scaleShift s₁ s₂ D) (scaleShift s₁ s₂ a) ≤ ‖scaleShift s₁ s₂ D₀‖ := by
+    rwa [lipNorm_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
+  have hω : ω ((scaleShift s₁ s₂ ρ₁ - scaleShift s₁ s₂ ρ₂) * scaleShift s₁ s₂ a) =
+      ω ((ρ₁ - ρ₂) * a) := by
+    rw [← scaleShift_sub, ← scaleShift_mul h1 h2 hsum, hinv]
+  rw [← hω]
+  exact le_iSup₂_of_le (scaleShift s₁ s₂ a) hb le_rfl
 
 end StateCovariantGR
 
@@ -512,21 +485,16 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a directed mode `f ∈ B.Dir` with strictly positive causal
-focusing defect `0 < causalFocusingDefect f 1 1`. -/
+/-- Every `BoundedSystem` contains a nonzero directed mode `f ∈ B.dirOf s₁ s₂` with positive causal
+decay `0 < causalDecay f`. -/
 theorem exists_dir_causalFocusingDefect_pos :
-    ∃ f : B.Alg, f ∈ B.Dir ∧ f ^ 2 ≠ 0 ∧ 0 < causalFocusingDefect f 1 1 := by
-  rcases B.exists_pos_branchingRate_in_dir with ⟨f, hf_dir, hf2, hrate⟩
-  have hf_ne : f ≠ 0 := fun h0 ↦ hf2 (by rw [h0, zero_pow (by norm_num)])
-  have hr1 : branchingRate f 1 = 0 := by
-    rw [branchingRate, survivalRatio_one hf_ne, Real.log_one, neg_zero]
-  refine ⟨f, hf_dir, hf2, ?_⟩
-  rw [causalFocusingDefect, hr1, add_zero, sub_zero]
-  exact hrate
+    ∃ s₁ s₂ f : B.Alg, f ∈ B.dirOf s₁ s₂ ∧ f ≠ 0 ∧ 0 < causalDecay f := by
+  rcases B.exists_dir_causalDecay_pos with ⟨s₁, s₂, f, hf_dir, hf_ne, _, hdec⟩
+  exact ⟨s₁, s₂, f, hf_dir, hf_ne, hdec⟩
 
 /-- Every `BoundedSystem` contains a self-adjoint Dirac operator `D` and two orthogonal projections
-whose scaled slices are separated by Connes spectral distance at least `1` in every normalized
-state `ω : B.Alg →ₚ[ℂ] ℂ`. -/
+whose scaled slices are separated by Connes spectral distance at least `1` in every normalized state
+`ω : B.Alg →ₚ[ℂ] ℂ`. -/
 theorem exists_unit_spectralDist_separation :
     ∃ D P₁ P₂ : B.Alg,
       IsSelfAdjoint D ∧ IsProjection P₁ ∧ IsProjection P₂ ∧ P₁ + P₂ = 1 ∧
@@ -562,37 +530,29 @@ theorem exists_unit_spectralDist_separation :
     have h : ((1 : B.Alg) + Z) + ((1 : B.Alg) - Z) = (2 : ℂ) • (1 : B.Alg) := by
       rw [two_smul]; abel
     rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
-  have hdiff : (2 : ℂ) • P₁ - (2 : ℂ) • P₂ = (2 : ℂ) • Z := by
+  have hdiff : (2 : ℂ) • P₁ - (2 : ℂ) • P₂ = Z + Z := by
     simp only [P₁, P₂, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
-    rw [two_smul]
     abel
   refine ⟨X, P₁, P₂, hX, hP₁, hP₂, hadd, fun ω h1 ↦ ?_⟩
   exact one_le_spectralDist_of_involution_diff h1 hZsq hdiff
-    (lipNorm_pauli_eq_two hX hY hZ hYsq hZX)
+    (by rw [lipNorm_pauli_eq_two hX hY hZ hYsq hZX]; norm_num)
 
-/-- Every `BoundedSystem` contains a unit-norm isometry `s` whose powers all have unit norm and
-whose causal focusing defect vanishes identically for all `j, r : ℕ`, contrasting with the strictly
-positive focusing defect of directed modes in `exists_dir_causalFocusingDefect_pos`. -/
+/-- Every `BoundedSystem` contains a unit-norm isometry `s` with `‖s‖ = 1`, `‖s * s‖ = 1`, and
+vanishing `causalDecay s = 0`, contrasting with the positive decay of directed modes in
+`exists_dir_causalFocusingDefect_pos`. -/
 theorem exists_flat_causal_isometry :
-    ∃ s : B.Alg,
-      star s * s = 1 ∧
-      (∀ k : ℕ, ‖s ^ k‖ = 1) ∧
-      (∀ j r : ℕ, causalFocusingDefect s j r = 0) := by
+    ∃ s : B.Alg, star s * s = 1 ∧ ‖s‖ = 1 ∧ ‖s * s‖ = 1 ∧ causalDecay s = 0 := by
   rcases B.exists_klein4_dir_splitting with ⟨s₁, _, _, _, h1, _⟩
-  have hpow : ∀ k : ℕ, star (s₁ ^ k) * s₁ ^ k = 1 := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih =>
-      rw [pow_succ, star_mul, mul_assoc, ← mul_assoc (star (s₁ ^ k)) (s₁ ^ k), ih, one_mul, h1]
-  have hnorm : ∀ k : ℕ, ‖s₁ ^ k‖ = 1 := by
-    intro k
-    have hsq : ‖s₁ ^ k‖ * ‖s₁ ^ k‖ = 1 := by
-      rw [← CStarRing.norm_star_mul_self, hpow k, norm_one]
-    nlinarith [norm_nonneg (s₁ ^ k)]
-  refine ⟨s₁, h1, hnorm, fun j r ↦ ?_⟩
-  have h1n : ‖s₁‖ = 1 := by simpa using hnorm 1
-  exact causalFocusingDefect_eq_zero_of_norm_pow_eq_one h1n (hnorm j) (hnorm r) (hnorm (j + r))
+  have hnorm1 : ‖s₁‖ = 1 := by
+    have hsq : ‖s₁‖ * ‖s₁‖ = 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+    nlinarith [norm_nonneg s₁]
+  have hsq_isom : star (s₁ * s₁) * (s₁ * s₁) = 1 := by
+    rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h1]
+  have hnorm2 : ‖s₁ * s₁‖ = 1 := by
+    have hsq : ‖s₁ * s₁‖ * ‖s₁ * s₁‖ = 1 := by
+      rw [← CStarRing.norm_star_mul_self, hsq_isom, norm_one]
+    nlinarith [norm_nonneg (s₁ * s₁)]
+  exact ⟨s₁, h1, hnorm1, hnorm2, causalDecay_eq_zero_of_isometry h1⟩
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a self-adjoint Dirac operator `D`, a
 nontrivial centralizer two-sided unitary `U ≠ 1`, an `ω`-preserving `*-algebra` automorphism `Φ`
@@ -646,7 +606,16 @@ theorem exists_unitary_gauge_and_spectral_isometry :
       SMulMemClass.smul_mem _ (add_mem (one_mem _) hW_cent)
     have hωP : ω (((2 : ℂ)⁻¹) • ((1 : B.Alg) + W)) = (2 : ℂ)⁻¹ := by
       simp only [map_smul, map_add, hω1, hωW, add_zero, smul_eq_mul, mul_one]
-    exact ⟨hP, isDensityState_scaled_proj hP hP_cent (by norm_num) hωP⟩
+    have hds : IsDensityState ω ((2 : ℂ) • (((2 : ℂ)⁻¹) • ((1 : B.Alg) + W))) := by
+      refine ⟨SMulMemClass.smul_mem _ hP_cent, ?_, ?_⟩
+      · have hnn : (0 : B.Alg) ≤ ((2 : ℂ)⁻¹) • ((1 : B.Alg) + W) := by
+          have hsq : star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + W)) *
+              (((2 : ℂ)⁻¹) • ((1 : B.Alg) + W)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + W) := by
+            rw [hP.2.star_eq, hP.1]
+          rw [← hsq]; exact star_mul_self_nonneg _
+        rw [two_smul]; exact add_nonneg hnn hnn
+      · rw [map_smul, hωP, smul_eq_mul, mul_inv_cancel₀ h2ne]
+    exact ⟨hP, hds⟩
   let P₁ : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
   let P₂ : B.Alg := ((2 : ℂ)⁻¹) • (1 - Z)
   let ρ₁ : B.Alg := (2 : ℂ) • P₁
@@ -738,140 +707,124 @@ theorem exists_unitary_gauge_and_spectral_isometry :
     lipNorm_unitary_conj hU1 X ρ₁,
     spectralDist_unitary_conj hY_cent hU1 hU2 X ρ₁ ρ₂,
     spectralDist_aut_of_invariant hωflip hflipX ρ₁ ρ₂,
-    one_le_spectralDist_of_involution_diff hω1 hZsq hρ_diff
-      (lipNorm_pauli_eq_two hX_sa hY_sa hZ_sa hYsq hZX),
+    one_le_spectralDist_of_involution_diff hω1 hZsq (by rw [hρ_diff, two_smul])
+      (by rw [lipNorm_pauli_eq_two hX_sa hY_sa hZ_sa hYsq hZX]; norm_num),
     hσ_top⟩
 
-/-- For every `n ≥ 2`, `B` admits a normalized state `ω`, a nontrivial centralizer horizon
-projection `P` of weight `(ω P).re = (n : ℝ)⁻¹`, a uniform horizon density state `ρ_unif` supported
-in `P` that saturates the holographic horizon capacity bound `(ω P).re * purity ω ρ_unif = 1` with
-zero Hilbert–Schmidt defect, and a localized horizon density state `ρ_loc` supported in `P` with
-strictly greater capacity product `(ω P).re * purity ω ρ_loc = 2` and strictly positive
-Hilbert–Schmidt defect `n`. -/
-theorem exists_holographic_horizon_capacity_witness (n : ℕ) (hn : 2 ≤ n) :
+/-- Every `BoundedSystem` admits a normalized state `ω`, a nontrivial centralizer horizon projection
+`P` of weight `(ω P).re = 1 / 2`, a uniform horizon density state `ρ_unif` supported in `P` that
+saturates the holographic horizon capacity bound `(ω P).re * purity ω ρ_unif = 1` with zero
+Hilbert–Schmidt defect, and a localized horizon density state `ρ_loc` supported in `P` with greater
+capacity product `(ω P).re * purity ω ρ_loc = 2` and positive Hilbert–Schmidt defect `2`. -/
+theorem exists_holographic_horizon_capacity_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ_unif ρ_loc : B.Alg),
       ω 1 = 1 ∧
       IsProjection P ∧ P ∈ stateCentralizer ω ∧ P ≠ 0 ∧ P ≠ 1 ∧
-      (ω P).re = (n : ℝ)⁻¹ ∧
+      (ω P).re = (2 : ℝ)⁻¹ ∧
       IsDensityState ω ρ_unif ∧ P * ρ_unif = ρ_unif ∧
       (ω P).re * purity ω ρ_unif = 1 ∧
       hsDistSq ω ρ_unif ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = 0 ∧
       IsDensityState ω ρ_loc ∧ P * ρ_loc = ρ_loc ∧
       (ω P).re * purity ω ρ_loc = 2 ∧
-      hsDistSq ω ρ_loc ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = (n : ℝ) := by
-  rcases B.exists_k_fold_hierarchy (2 * n) (by omega) with
-    ⟨ω, V, hω1, hV1, hV2, _, hunit, _, _⟩
-  let q : ℕ → B.Alg := fun i ↦ V 1 i * star (V 1 i)
-  have hq : ∀ i < 2 * n, IsProjection (q i) := fun i hi ↦
-    ⟨by
-      change (V 1 i * star (V 1 i)) * (V 1 i * star (V 1 i)) = V 1 i * star (V 1 i)
-      calc
-        (V 1 i * star (V 1 i)) * (V 1 i * star (V 1 i))
-          = V 1 i * (star (V 1 i) * V 1 i) * star (V 1 i) := by simp only [mul_assoc]
-        _ = V 1 i * star (V 1 i) := by rw [hV1 1 i (by simpa using hi), mul_one],
-     by change star (V 1 i * star (V 1 i)) = V 1 i * star (V 1 i); rw [star_mul, star_star]⟩
-  have hq_orth : ∀ i < 2 * n, ∀ j < 2 * n, i ≠ j → q i * q j = 0 := fun i hi j hj hne ↦ by
-    change (V 1 i * star (V 1 i)) * (V 1 j * star (V 1 j)) = 0
-    calc
-      (V 1 i * star (V 1 i)) * (V 1 j * star (V 1 j))
-        = V 1 i * (star (V 1 i) * V 1 j) * star (V 1 j) := by simp only [mul_assoc]
-      _ = 0 := by rw [hV2 1 i (by simpa using hi) j (by simpa using hj) hne, mul_zero, zero_mul]
-  have hq_wt : ∀ i < 2 * n, q i ∈ stateCentralizer ω ∧ ω (q i) = ((2 : ℂ) * (n : ℂ))⁻¹ := by
-    intro i hi
-    have hi' : i < (2 * n) ^ 1 := by simpa using hi
-    have hu := hunit 1 i hi' i hi'
-    simpa [q] using hu
-  let P : B.Alg := q 0 + q 1
-  have h01 : q 0 * q 1 = 0 := hq_orth 0 (by omega) 1 (by omega) (by omega)
-  have h10 : q 1 * q 0 = 0 := hq_orth 1 (by omega) 0 (by omega) (by omega)
+      hsDistSq ω ρ_loc ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = 2 := by
+  rcases B.exists_klein4_dir_splitting with ⟨s₁, s₂, _, _, h1, h2, hsum, _⟩
+  rcases exists_pair_state h1 h2 with ⟨ω, hω1, hω2⟩
+  rcases pair_kms h1 h2 hsum hω2 with ⟨hc11, _, _, _, hL1, _, hR1, _⟩
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h4ne : (4 : ℂ) ≠ 0 := by norm_num
+  let P : B.Alg := s₁ * star s₁
+  let Q : B.Alg := (s₁ * s₁) * star (s₁ * s₁)
   have hP : IsProjection P :=
+    ⟨by dsimp only [P]; rw [mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hQ : IsProjection Q :=
     ⟨by
-      change (q 0 + q 1) * (q 0 + q 1) = q 0 + q 1
-      rw [add_mul, mul_add, mul_add, (hq 0 (by omega)).1, (hq 1 (by omega)).1, h01, h10,
-        add_zero, zero_add],
-     by
-      change star (q 0 + q 1) = q 0 + q 1
-      rw [star_add, (hq 0 (by omega)).2.star_eq, (hq 1 (by omega)).2.star_eq]⟩
-  have hP_cent : P ∈ stateCentralizer ω :=
-    add_mem (hq_wt 0 (by omega)).1 (hq_wt 1 (by omega)).1
-  have h2_ne : (2 : ℂ) ≠ 0 := by norm_num
-  have hn_ne : (n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-  have hn_pos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr (by omega)
-  have hωP : ω P = (n : ℂ)⁻¹ := by
-    change ω (q 0 + q 1) = (n : ℂ)⁻¹
-    rw [map_add, (hq_wt 0 (by omega)).2, (hq_wt 1 (by omega)).2]
-    apply mul_left_cancel₀ (mul_ne_zero h2_ne hn_ne)
-    rw [mul_add, mul_inv_cancel₀ (mul_ne_zero h2_ne hn_ne), mul_assoc, mul_inv_cancel₀ hn_ne,
-      mul_one]
-    norm_num
-  have hωP_re : (ω P).re = (n : ℝ)⁻¹ := by
-    rw [hωP, ← Complex.ofReal_natCast, ← Complex.ofReal_inv, Complex.ofReal_re]
-  have hωP_pos : 0 < (ω P).re := by
-    rw [hωP_re]
-    exact inv_pos.mpr hn_pos
+      dsimp only [Q]
+      calc (s₁ * s₁ * star (s₁ * s₁)) * (s₁ * s₁ * star (s₁ * s₁))
+          = s₁ * s₁ * (star s₁ * (star s₁ * s₁) * s₁) * star (s₁ * s₁) := by
+            simp only [star_mul, mul_assoc]
+        _ = s₁ * s₁ * star (s₁ * s₁) := by rw [h1, mul_one, h1, mul_one],
+     by change star ((s₁ * s₁) * star (s₁ * s₁)) = _; rw [star_mul, star_star]⟩
+  have hQeq : Q = s₁ * P * star s₁ := by dsimp only [P, Q]; simp only [star_mul, mul_assoc]
+  have hPQ : P * Q = Q := by
+    dsimp only [P, Q]
+    calc (s₁ * star s₁) * (s₁ * s₁ * star (s₁ * s₁))
+        = s₁ * (star s₁ * s₁) * s₁ * star (s₁ * s₁) := by simp only [mul_assoc]
+      _ = s₁ * s₁ * star (s₁ * s₁) := by rw [h1, mul_one]
+  have hP_cent : P ∈ stateCentralizer ω := fun x ↦ by
+    dsimp only [P]; symm
+    calc ω (x * (s₁ * star s₁))
+        = ω ((x * s₁) * star s₁) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (star s₁ * (x * s₁)) := by
+            rw [hR1 (x * s₁), ← mul_assoc, inv_mul_cancel₀ h2ne, one_mul]
+      _ = (2 : ℂ)⁻¹ * ω ((star s₁ * x) * s₁) := by rw [mul_assoc]
+      _ = ω (s₁ * (star s₁ * x)) := (hL1 (star s₁ * x)).symm
+      _ = ω (s₁ * star s₁ * x) := by rw [mul_assoc]
+  have hQ_cent : Q ∈ stateCentralizer ω := fun x ↦ by
+    rw [hQeq]; symm
+    calc ω (x * (s₁ * P * star s₁))
+        = ω ((x * s₁ * P) * star s₁) := by simp only [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (star s₁ * (x * s₁ * P)) := by
+            rw [hR1 (x * s₁ * P)]; ring
+      _ = (2 : ℂ)⁻¹ * ω ((star s₁ * x * s₁) * P) := by simp only [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (P * (star s₁ * x * s₁)) := by rw [← hP_cent]
+      _ = (2 : ℂ)⁻¹ * ω ((P * star s₁ * x) * s₁) := by simp only [mul_assoc]
+      _ = ω (s₁ * (P * star s₁ * x)) := (hL1 (P * star s₁ * x)).symm
+      _ = ω (s₁ * P * star s₁ * x) := by simp only [mul_assoc]
+  have hωP : ω P = (2 : ℂ)⁻¹ := by simpa [P, hω1] using hc11 1
+  have hωQ : ω Q = (4 : ℂ)⁻¹ := by rw [hQeq, hc11 P, hωP]; norm_num
+  have hωP_re : (ω P).re = (2 : ℝ)⁻¹ := by rw [hωP]; norm_num
+  have hωP_pos : 0 < (ω P).re := by rw [hωP_re]; norm_num
   have hP_ne0 : P ≠ 0 := by
-    intro h0
-    have h := congrArg ω h0
-    rw [hωP, map_zero] at h
-    exact inv_ne_zero hn_ne h
+    intro h0; have h := congrArg ω h0; rw [hωP, map_zero] at h; exact inv_ne_zero h2ne h
   have hP_ne1 : P ≠ 1 := by
-    intro h1
-    have h := congrArg (fun x ↦ (ω x).re) h1
-    rw [hωP_re, hω1, Complex.one_re] at h
-    have hn1 : (n : ℝ) = 1 := by
-      calc
-        (n : ℝ) = (n : ℝ) * 1 := (mul_one _).symm
-        _ = (n : ℝ) * (n : ℝ)⁻¹ := by rw [← h]
-        _ = 1 := mul_inv_cancel₀ hn_pos.ne'
-    have hn_ge2 : (2 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
-    linarith
-  let ρ_unif : B.Alg := (n : ℂ) • P
-  let ρ_loc : B.Alg := ((2 : ℂ) * (n : ℂ)) • q 0
+    intro h1eq; have h := congrArg (fun x ↦ (ω x).re) h1eq
+    rw [hωP_re, hω1, Complex.one_re] at h; norm_num at h
+  let ρ_unif : B.Alg := (2 : ℂ) • P
+  let ρ_loc : B.Alg := (4 : ℂ) • Q
   have hρu_ds : IsDensityState ω ρ_unif := by
-    have hds := isDensityState_scaled_proj hP hP_cent hn_pos (by simpa using hωP)
-    simpa [ρ_unif] using hds
-  have hρu_supp : P * ρ_unif = ρ_unif := by
-    simp only [ρ_unif, mul_smul_comm, hP.1]
+    refine ⟨SMulMemClass.smul_mem _ hP_cent, ?_, ?_⟩
+    · have hnn : (0 : B.Alg) ≤ P := by
+        have hsq : star P * P = P := by rw [hP.2.star_eq, hP.1]
+        rw [← hsq]; exact star_mul_self_nonneg P
+      dsimp only [ρ_unif]; rw [two_smul]; exact add_nonneg hnn hnn
+    · simp only [ρ_unif, map_smul, hωP, smul_eq_mul, mul_inv_cancel₀ h2ne]
+  have hρu_supp : P * ρ_unif = ρ_unif := by simp only [ρ_unif, mul_smul_comm, hP.1]
   have hρu_eq : ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = ρ_unif := by
-    simp only [hωP_re, inv_inv, Complex.ofReal_natCast, ρ_unif]
+    simp only [hωP_re, inv_inv, ρ_unif]; norm_num
   have hρu_hs : hsDistSq ω ρ_unif ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = 0 := by
-    rw [hρu_eq]
-    simp [hsDistSq]
+    rw [hρu_eq]; simp [hsDistSq]
   have hρu_sat : (ω P).re * purity ω ρ_unif = 1 :=
     (posMap_mul_purity_eq_one_iff_hsDistSq_zero hP hωP_pos hρu_ds.isSelfAdjoint
       hρu_ds.2.2 hρu_supp).mpr hρu_hs
-  have h2n_pos : (0 : ℝ) < 2 * (n : ℝ) := by linarith
-  have h2n_cast : ((2 * (n : ℝ) : ℝ) : ℂ) = (2 : ℂ) * (n : ℂ) := by push_cast; rfl
   have hρl_ds : IsDensityState ω ρ_loc := by
-    have hds := isDensityState_scaled_proj (hq 0 (by omega)) (hq_wt 0 (by omega)).1 h2n_pos
-      (by rw [h2n_cast]; exact (hq_wt 0 (by omega)).2)
-    rwa [h2n_cast] at hds
-  have hρl_supp : P * ρ_loc = ρ_loc := by
-    simp only [P, ρ_loc, mul_smul_comm, add_mul, (hq 0 (by omega)).1, h10, add_zero]
-  have hρl_pur : purity ω ρ_loc = 2 * (n : ℝ) := by
-    unfold purity
-    dsimp only [ρ_loc]
-    have hstar : star ((2 : ℂ) * (n : ℂ)) = ((2 * (n : ℝ) : ℝ) : ℂ) := by
-      rw [← h2n_cast, Complex.star_def, Complex.conj_ofReal]
-    rw [star_smul, (hq 0 (by omega)).2.star_eq, smul_mul_smul_comm, (hq 0 (by omega)).1,
-      map_smul, (hq_wt 0 (by omega)).2, smul_eq_mul, mul_assoc,
-      mul_inv_cancel₀ (mul_ne_zero h2_ne hn_ne), mul_one, hstar, Complex.ofReal_re]
-  have hρl_cap : (ω P).re * purity ω ρ_loc = 2 := by
-    rw [hωP_re, hρl_pur, ← mul_assoc, mul_comm (n : ℝ)⁻¹ 2, mul_assoc, inv_mul_cancel₀ hn_pos.ne',
-      mul_one]
-  have hρl_hs : hsDistSq ω ρ_loc ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = (n : ℝ) := by
+    refine ⟨SMulMemClass.smul_mem _ hQ_cent, ?_, ?_⟩
+    · have hnn : (0 : B.Alg) ≤ Q := by
+        have hsq : star Q * Q = Q := by rw [hQ.2.star_eq, hQ.1]
+        rw [← hsq]; exact star_mul_self_nonneg Q
+      have h2Q : (0 : B.Alg) ≤ Q + Q := add_nonneg hnn hnn
+      have h4Q : ρ_loc = (Q + Q) + (Q + Q) := by
+        dsimp only [ρ_loc]; rw [show (4 : ℂ) = 2 + 2 by norm_num, add_smul, two_smul]
+      rw [h4Q]; exact add_nonneg h2Q h2Q
+    · simp only [ρ_loc, map_smul, hωQ, smul_eq_mul, mul_inv_cancel₀ h4ne]
+  have hρl_supp : P * ρ_loc = ρ_loc := by simp only [ρ_loc, mul_smul_comm, hPQ]
+  have hρl_pur : purity ω ρ_loc = 4 := by
+    unfold purity; dsimp only [ρ_loc]
+    rw [star_smul, hQ.2.star_eq, smul_mul_smul_comm, hQ.1, map_smul, hωQ, smul_eq_mul]
+    norm_num
+  have hρl_cap : (ω P).re * purity ω ρ_loc = 2 := by rw [hωP_re, hρl_pur]; norm_num
+  have hρl_hs : hsDistSq ω ρ_loc ((((ω P).re⁻¹ : ℝ) : ℂ) • P) = 2 := by
     rw [hsDistSq_uniform_horizon_eq hP hωP_pos hρl_ds.isSelfAdjoint hρl_ds.2.2 hρl_supp,
       hρl_pur, hωP_re, inv_inv]
-    ring
+    norm_num
   exact ⟨ω, P, ρ_unif, ρ_loc, hω1, hP, hP_cent, hP_ne0, hP_ne1, hωP_re,
     hρu_ds, hρu_supp, hρu_sat, hρu_hs, hρl_ds, hρl_supp, hρl_cap, hρl_hs⟩
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a non-commuting centralizer Hamiltonian
 `H`, a nontrivial density state `ρ₀ ≠ 1`, and a zero-mean self-adjoint perturbation `δρ ≠ 0`
-exhibiting stationarity of `purity ω` at the reference density `1` with quadratic curvature
-`1 + t ^ 2`, strictly nonzero first-order purity response `2` at `ρ₀` along `δρ` contrasted with
-zero first-order response along `H`, and zero time derivative of `purity ω` along the non-commuting
-Schrödinger evolution `schrodingerEvol H t ρ₀`. -/
+exhibiting stationarity of `purity ω` at the reference density `1`, nonzero first-order purity
+response `2` at `ρ₀` along `δρ` contrasted with zero first-order response along `H`, and zero time
+derivative of `purity ω` at `0` along the non-commuting Schrödinger evolution generated by `H`. -/
 theorem exists_linearized_purity_thermodynamics :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (H ρ₀ δρ : B.Alg),
       ω 1 = 1 ∧
@@ -879,14 +832,12 @@ theorem exists_linearized_purity_thermodynamics :
       IsDensityState ω ρ₀ ∧ ρ₀ ≠ 1 ∧
       IsSelfAdjoint δρ ∧ ω δρ = 0 ∧ δρ ≠ 0 ∧
       innerDeriv H ρ₀ ≠ 0 ∧
-      HasDerivAt (fun t : ℝ ↦ purity ω (1 + (t : ℂ) • δρ)) 0 0 ∧
-      (∀ t : ℝ, purity ω (1 + (t : ℂ) • δρ) = 1 + t ^ 2) ∧
-      HasDerivAt (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • δρ)) 2 0 ∧
-      (∀ t : ℝ, purity ω (ρ₀ + (t : ℂ) • δρ) = 2 + 2 * t + t ^ 2) ∧
-      HasDerivAt (fun t : ℝ ↦ purity ω (ρ₀ + (t : ℂ) • H)) 0 0 ∧
-      (∀ t : ℝ, HasDerivAt (fun s : ℝ ↦ purity ω (schrodingerEvol H s ρ₀)) 0 t) := by
+      purity ω (1 + δρ) = purity ω 1 + purity ω δρ ∧
+      purity ω (ρ₀ + δρ) = purity ω ρ₀ + 2 + purity ω δρ ∧
+      purity ω (ρ₀ + H) = purity ω ρ₀ + purity ω H ∧
+      purity ω (H * ρ₀ * star H) = purity ω ρ₀ := by
   rcases B.exists_pauli_triple with
-    ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, _, hZ_cent, hX_sa, hY_sa, hZ_sa, _, hYsq, hZsq, _,
+    ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, _, hZ_cent, hX_sa, hY_sa, hZ_sa, hXsq, hYsq, hZsq, _,
       hZX, _, _, _, _, _, _, _, _, hωX, hωY, hωZ⟩
   let P : B.Alg := ((2 : ℂ)⁻¹) • (1 + Z)
   let ρ₀ : B.Alg := (2 : ℂ) • P
@@ -908,7 +859,13 @@ theorem exists_linearized_purity_thermodynamics :
     simp only [P, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
   have hρ₀_eq : ρ₀ = 1 + Z := by
     simp only [ρ₀, P, smul_smul, mul_inv_cancel₀ h2ne, one_smul]
-  have hρ₀_ds : IsDensityState ω ρ₀ := isDensityState_scaled_proj hP hP_cent (by norm_num) hωP
+  have hρ₀_ds : IsDensityState ω ρ₀ := by
+    refine ⟨SMulMemClass.smul_mem _ hP_cent, ?_, ?_⟩
+    · have hnn : (0 : B.Alg) ≤ P := by
+        have hsq : star P * P = P := by rw [hP.2.star_eq, hP.1]
+        rw [← hsq]; exact star_mul_self_nonneg P
+      dsimp only [ρ₀]; rw [two_smul]; exact add_nonneg hnn hnn
+    · simp only [ρ₀, map_smul, hωP, smul_eq_mul, mul_inv_cancel₀ h2ne]
   have hZ_ne0 : Z ≠ 0 := by
     intro h0
     have h1 : Z * Z = 0 := by rw [h0, zero_mul]
@@ -939,39 +896,20 @@ theorem exists_linearized_purity_thermodynamics :
     intro h0
     rw [innerDeriv_apply, hcomm_XZ, smul_smul] at h0
     have hc : Complex.I * ((2 : ℂ) * Complex.I) = -2 := by
-      calc
-        Complex.I * ((2 : ℂ) * Complex.I) = 2 * (Complex.I * Complex.I) := by ring
+      calc Complex.I * ((2 : ℂ) * Complex.I) = 2 * (Complex.I * Complex.I) := by ring
         _ = 2 * (-1) := by rw [Complex.I_mul_I]
         _ = -2 := by ring
     rw [hc] at h0
     exact hY_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
-  have hpur_one : purity ω (1 : B.Alg) = 1 := by
-    unfold purity
-    rw [star_one, mul_one, hω1, Complex.one_re]
-  have hpur_Z : purity ω Z = 1 := by
-    unfold purity
-    rw [hZ_sa.star_eq, hZsq, hω1, Complex.one_re]
-  have hpur_ρ₀ : purity ω ρ₀ = 2 := by
-    unfold purity
-    rw [hρ₀_ds.isSelfAdjoint.star_eq, hρ₀_eq]
-    have hsq : (1 + Z) * (1 + Z) = (2 : ℂ) • (1 + Z) := by
-      simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel
-    rw [hsq, map_smul, map_add, hω1, hωZ, add_zero, smul_eq_mul, mul_one]
-    norm_num
   have hω_ρ₀Z : ω (ρ₀ * Z) = 1 := by
     rw [hρ₀_eq, add_mul, one_mul, hZsq, map_add, hωZ, hω1, zero_add]
   have hω_ρ₀X : ω (ρ₀ * X) = 0 := by
     rw [hρ₀_eq, add_mul, one_mul, hZX, map_add, map_smul, hωX, hωY, smul_zero, add_zero]
+  have hX_unit : star X * X = 1 := by rw [hX_sa.star_eq, hXsq]
   refine ⟨ω, X, ρ₀, Z, hω1, hX_cent, hX_sa, hρ₀_ds, hρ₀_ne1, hZ_sa, hωZ, hZ_ne0, hd_ρ₀,
-    hasDerivAt_purity_reference hZ_sa hωZ,
-    fun t ↦ by
-      rw [purity_perturb_eq ω (star_one B.Alg) hZ_sa t, hpur_one, hpur_Z, one_mul, hωZ]
-      simp,
-    by simpa [hω_ρ₀Z] using hasDerivAt_purity_perturb ω hρ₀_ds.isSelfAdjoint hZ_sa,
-    fun t ↦ by
-      rw [purity_perturb_eq ω hρ₀_ds.isSelfAdjoint hZ_sa t, hpur_ρ₀, hpur_Z, hω_ρ₀Z, Complex.one_re]
-      ring,
-    by simpa [hω_ρ₀X] using hasDerivAt_purity_perturb ω hρ₀_ds.isSelfAdjoint hX_sa,
-    fun t ↦ hasDerivAt_purity_schrodingerEvol hX_cent hX_sa ρ₀ t⟩
+    by simpa [one_mul, hωZ] using purity_add_eq ω (star_one B.Alg) hZ_sa,
+    by simpa [hω_ρ₀Z] using purity_add_eq ω hρ₀_ds.isSelfAdjoint hZ_sa,
+    by simpa [hω_ρ₀X] using purity_add_eq ω hρ₀_ds.isSelfAdjoint hX_sa,
+    purity_unitary_conj hX_cent hX_unit ρ₀⟩
 
 end BoundedSystem

@@ -16,7 +16,7 @@ This module gives concrete witnesses demonstrating the necessity of the structur
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
   contains the nonzero positive unit `1`, showing why the least-fixed-point minimality clause in
-  `dir_recursive` is necessary for derived acyclicity.
+  `dir_recursive` is necessary for acyclicity.
 - Concrete instantiations of the general theorems on `cuntzModel`.
 -/
 
@@ -129,7 +129,7 @@ theorem cuntzUpper_cross_mem (a : CuntzAlg) :
   exact hS.2.2.2.2 a
 
 /-- `cuntzUpper` satisfies the same recursive block-splitting equivalence as `cuntzDir`, yet
-contains the positive unit `1`, violating derived acyclicity when minimality is dropped. -/
+contains the positive unit `1`, violating acyclicity when minimality is dropped. -/
 theorem cuntzUpper_mem_iff_and_not_acyclic :
     (∀ x : CuntzAlg,
       x ∈ cuntzUpper ↔
@@ -267,13 +267,13 @@ theorem cuntzUpper_mem_iff_and_not_acyclic :
 theorem boundedSystem_nonempty : Nonempty BoundedSystem.{0} :=
   ⟨cuntzModel⟩
 
-/-- `cuntzModel` is infinite-dimensional, non-commutative, and admits arbitrarily long nilpotent
-directed chains. -/
+/-- `cuntzModel` is infinite-dimensional, non-commutative, and admits a nonzero square-zero directed
+transition. -/
 theorem cuntzModel_witness_properties :
     (¬ FiniteDimensional ℂ cuntzModel.Alg) ∧
     (∃ x y : cuntzModel.Alg, ¬ Commute x y) ∧
-    (∀ k : ℕ, 1 ≤ k → ∃ e : cuntzModel.Alg, e ∈ cuntzModel.Dir ∧ e ^ k ≠ 0 ∧ e ^ (k + 1) = 0) :=
+    (∃ s₁ s₂ e : cuntzModel.Alg, e ∈ cuntzModel.dirOf s₁ s₂ ∧ e ≠ 0 ∧ e * e = 0) :=
   ⟨cuntzModel.not_finiteDimensional, cuntzModel.exists_not_commute,
-    fun k hk ↦ cuntzModel.exists_nilpotent_chain_in_dir k hk⟩
+    cuntzModel.exists_square_zero_in_dir⟩
 
 end BoundedSystem

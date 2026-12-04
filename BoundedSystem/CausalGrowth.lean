@@ -2,20 +2,15 @@ module
 
 public import BoundedSystem.Foliation
 public import BoundedSystem.LocalNet
-public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module derives branching fractions, survival ratios, branching rates, finite-depth Fekete
-inequalities, and propagator mass-gap bounds:
+This module derives the causal dispersion `causalDecay f = ‖f‖ * ‖f‖ - ‖f * f‖` for any
+`BoundedSystem`:
 
-- 2-step branching fraction `branchingFraction f = 1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ∈ [0, 1]`, multi-step
-  survival ratio `survivalRatio f m = ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m) ∈ [0, 1]` (submultiplicative),
-  and cumulative branching rate `branchingRate f m = -log (σ_m(f)) ≥ 0` (superadditive whenever
-  `f ^ (j + m) ≠ 0`).
-- Finite-depth Fekete lower bound and truncation-independent propagator mass-gap bounds whenever
-  `0 < branchingRate f m`.
-- Zero-branching evaluation on unit-norm partial-isometry powers alongside an explicit strictly
-  branching directed operator inside `BoundedSystem`.
+- `0 ≤ causalDecay f` for every `f : B.Alg`.
+- `causalDecay f = 0` for every self-adjoint element and every isometry `star s * s = 1`.
+- `0 < causalDecay f` for every nonzero square-zero directed transition `f * f = 0`, realized in
+  `B.dirOf s₁ s₂` (`exists_dir_causalDecay_pos`).
 -/
 
 @[expose] public section
@@ -26,280 +21,67 @@ section GeneralCausalGrowth
 
 variable {B : BoundedSystem.{u}}
 
-/-- Submultiplicative upper bound `‖f ^ m‖ ≤ ‖f‖ ^ m` for every `f : A` and `m : ℕ`. -/
-theorem norm_pow_le_pow_norm (f : B.Alg) (m : ℕ) : ‖f ^ m‖ ≤ ‖f‖ ^ m := by
-  cases m with
-  | zero => simp
-  | succ m => exact norm_pow_le' f (Nat.succ_pos m)
+/-- Causal dispersion `‖f‖ * ‖f‖ - ‖f * f‖` of `f : B.Alg`. -/
+noncomputable def causalDecay (f : B.Alg) : ℝ :=
+  ‖f‖ * ‖f‖ - ‖f * f‖
 
-/-- 2-step branching fraction `1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ∈ [0, 1]` of `f : A`. -/
-noncomputable def branchingFraction (f : B.Alg) : ℝ :=
-  1 - ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4
+theorem causalDecay_nonneg (f : B.Alg) : 0 ≤ causalDecay f := by
+  rw [causalDecay]; exact sub_nonneg.mpr (norm_mul_le f f)
 
-theorem branchingFraction_nonneg (f : B.Alg) : 0 ≤ branchingFraction f := by
-  unfold branchingFraction
-  by_cases hf : f = 0
-  · simp [hf]
-  · have hpos : 0 < ‖f‖ ^ 4 := pow_pos (norm_pos_iff.mpr hf) 4
-    have hle : ‖f ^ 2‖ ^ 2 ≤ ‖f‖ ^ 4 := by
-      have h1 : ‖f ^ 2‖ ≤ ‖f‖ ^ 2 := norm_pow_le_pow_norm f 2
-      have h2 : ‖f ^ 2‖ ^ 2 ≤ (‖f‖ ^ 2) ^ 2 :=
-        sq_le_sq' (by linarith [norm_nonneg (f ^ 2), sq_nonneg ‖f‖]) h1
-      simpa [← pow_mul] using h2
-    have hdiv : ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 ≤ 1 := (div_le_one hpos).mpr hle
-    linarith
+/-- Every self-adjoint element has vanishing causal dispersion. -/
+theorem causalDecay_eq_zero_of_isSelfAdjoint {f : B.Alg} (hf : IsSelfAdjoint f) :
+    causalDecay f = 0 := by
+  have h : ‖f * f‖ = ‖f‖ * ‖f‖ := by
+    simpa [hf.star_eq] using CStarRing.norm_star_mul_self (x := f)
+  rw [causalDecay, h, sub_self]
 
-theorem branchingFraction_le_one (f : B.Alg) : branchingFraction f ≤ 1 := by
-  unfold branchingFraction
-  have hnn : 0 ≤ ‖f ^ 2‖ ^ 2 / ‖f‖ ^ 4 := by positivity
-  linarith
+/-- Every isometry `star s * s = 1` has vanishing causal dispersion. -/
+theorem causalDecay_eq_zero_of_isometry {s : B.Alg} (hs : star s * s = 1) :
+    causalDecay s = 0 := by
+  have h1 : ‖s‖ = 1 := by
+    have hsq : ‖s‖ * ‖s‖ = 1 := by rw [← CStarRing.norm_star_mul_self, hs, norm_one]
+    nlinarith [norm_nonneg s]
+  have hs2 : star (s * s) * (s * s) = 1 := by
+    rw [star_mul, mul_assoc, ← mul_assoc (star s) s, hs, one_mul, hs]
+  have h2 : ‖s * s‖ = 1 := by
+    have hsq : ‖s * s‖ * ‖s * s‖ = 1 := by rw [← CStarRing.norm_star_mul_self, hs2, norm_one]
+    nlinarith [norm_nonneg (s * s)]
+  unfold causalDecay; rw [h1, h2]; norm_num
 
-/-- `m`-step survival ratio `σ_m(f) = ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m) ∈ [0, 1]`. -/
-noncomputable def survivalRatio (f : B.Alg) (m : ℕ) : ℝ :=
-  ‖f ^ m‖ ^ 2 / ‖f‖ ^ (2 * m)
+/-- Every nonzero square-zero element has positive causal dispersion. -/
+theorem causalDecay_pos_of_sq_eq_zero {f : B.Alg} (hf : f ≠ 0) (hsq : f * f = 0) :
+    0 < causalDecay f := by
+  unfold causalDecay; rw [hsq, norm_zero, sub_zero]
+  exact mul_pos (norm_pos_iff.mpr hf) (norm_pos_iff.mpr hf)
 
-@[simp]
-theorem survivalRatio_zero (f : B.Alg) : survivalRatio f 0 = 1 := by
-  simp [survivalRatio]
+/-- Dimensionless causal dispersion `causalDecay f / (‖u‖ * ‖u‖)` relative to `u : B.Alg`. -/
+noncomputable def dimlessCausalDecay (u f : B.Alg) : ℝ :=
+  causalDecay f / (‖u‖ * ‖u‖)
 
-theorem survivalRatio_one {f : B.Alg} (hf : f ≠ 0) : survivalRatio f 1 = 1 := by
-  unfold survivalRatio
-  have hpos : ‖f‖ ^ 2 ≠ 0 := pow_ne_zero 2 (norm_ne_zero_iff.mpr hf)
-  simpa [pow_one] using div_self hpos
+theorem dimlessCausalDecay_nonneg (u f : B.Alg) : 0 ≤ dimlessCausalDecay u f :=
+  div_nonneg (causalDecay_nonneg f) (mul_self_nonneg ‖u‖)
 
-theorem survivalRatio_two (f : B.Alg) : survivalRatio f 2 = 1 - branchingFraction f := by
-  unfold survivalRatio branchingFraction
-  ring
+/-- Any nonzero square-zero transition has unit dimensionless causal dispersion relative to
+itself. -/
+theorem dimlessCausalDecay_self_of_sq_eq_zero {f : B.Alg} (hf : f ≠ 0) (hsq : f * f = 0) :
+    dimlessCausalDecay f f = 1 := by
+  unfold dimlessCausalDecay causalDecay
+  rw [hsq, norm_zero, sub_zero]
+  exact div_self (mul_ne_zero (norm_ne_zero_iff.mpr hf) (norm_ne_zero_iff.mpr hf))
 
-theorem survivalRatio_nonneg (f : B.Alg) (m : ℕ) : 0 ≤ survivalRatio f m := by
-  unfold survivalRatio
-  positivity
+/-- Causal dispersion is invariant under isometric binary scale refinement `scaleShift s₁ s₂`. -/
+theorem causalDecay_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (f : B.Alg) :
+    causalDecay (scaleShift s₁ s₂ f) = causalDecay f := by
+  unfold causalDecay
+  rw [← scaleShift_mul h1 h2 hsum, norm_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
 
-theorem survivalRatio_le_one (f : B.Alg) (m : ℕ) : survivalRatio f m ≤ 1 := by
-  cases m with
-  | zero => rw [survivalRatio_zero]
-  | succ m =>
-    unfold survivalRatio
-    by_cases hf : f = 0
-    · rw [hf, zero_pow (Nat.succ_ne_zero m), norm_zero, zero_pow (by norm_num), zero_div]
-      exact zero_le_one
-    · have hpos : 0 < ‖f‖ ^ (2 * (m + 1)) := pow_pos (norm_pos_iff.mpr hf) _
-      have h1 : ‖f ^ (m + 1)‖ ≤ ‖f‖ ^ (m + 1) := norm_pow_le_pow_norm f (m + 1)
-      have h2 : ‖f ^ (m + 1)‖ ^ 2 ≤ (‖f‖ ^ (m + 1)) ^ 2 :=
-        pow_le_pow_left₀ (norm_nonneg _) h1 2
-      have h3 : (‖f‖ ^ (m + 1)) ^ 2 = ‖f‖ ^ (2 * (m + 1)) := by
-        rw [← pow_mul, mul_comm]
-      rw [h3] at h2
-      exact (div_le_one hpos).mpr h2
-
-theorem survivalRatio_pos_of_pow_ne_zero {f : B.Alg} {m : ℕ} (hne : f ^ m ≠ 0) :
-    0 < survivalRatio f m := by
-  cases m with
-  | zero => rw [survivalRatio_zero]; exact zero_lt_one
-  | succ m =>
-    unfold survivalRatio
-    have hf : f ≠ 0 := fun h0 ↦ hne (by rw [h0, zero_pow (Nat.succ_ne_zero m)])
-    exact div_pos (sq_pos_of_pos (norm_pos_iff.mpr hne)) (pow_pos (norm_pos_iff.mpr hf) _)
-
-/-- Submultiplicativity of the multi-step survival ratio `σ_{j+m}(f) ≤ σ_j(f) * σ_m(f)`. -/
-theorem survivalRatio_add_le (f : B.Alg) (j m : ℕ) :
-    survivalRatio f (j + m) ≤ survivalRatio f j * survivalRatio f m := by
-  rcases Nat.eq_zero_or_pos j with rfl | hj
-  · rw [zero_add, survivalRatio_zero, one_mul]
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · rw [add_zero, survivalRatio_zero, mul_one]
-  by_cases hf : f = 0
-  · have hjm : f ^ (j + m) = 0 := by rw [hf, zero_pow (by omega)]
-    unfold survivalRatio
-    rw [hjm, norm_zero, zero_pow (by norm_num), zero_div]
-    positivity
-  · unfold survivalRatio
-    have hpos : 0 < ‖f‖ ^ (2 * j) * ‖f‖ ^ (2 * m) :=
-      mul_pos (pow_pos (norm_pos_iff.mpr hf) _) (pow_pos (norm_pos_iff.mpr hf) _)
-    have hden : ‖f‖ ^ (2 * (j + m)) = ‖f‖ ^ (2 * j) * ‖f‖ ^ (2 * m) := by
-      rw [mul_add, pow_add]
-    rw [hden, ← mul_div_mul_comm]
-    refine div_le_div_of_nonneg_right ?_ hpos.le
-    have hmul : ‖f ^ (j + m)‖ ≤ ‖f ^ j‖ * ‖f ^ m‖ := by
-      rw [pow_add]
-      exact norm_mul_le _ _
-    have hsq : ‖f ^ (j + m)‖ ^ 2 ≤ (‖f ^ j‖ * ‖f ^ m‖) ^ 2 :=
-      pow_le_pow_left₀ (norm_nonneg _) hmul 2
-    simpa [mul_pow] using hsq
-
-/-- Cumulative branching-rate functional `-log (σ_m(f)) ≥ 0`. -/
-noncomputable def branchingRate (f : B.Alg) (m : ℕ) : ℝ :=
-  -Real.log (survivalRatio f m)
-
-@[simp]
-theorem branchingRate_zero (f : B.Alg) : branchingRate f 0 = 0 := by
-  simp [branchingRate]
-
-theorem branchingRate_nonneg (f : B.Alg) (m : ℕ) : 0 ≤ branchingRate f m := by
-  unfold branchingRate
-  have hle := Real.log_nonpos (survivalRatio_nonneg f m) (survivalRatio_le_one f m)
-  linarith
-
-/-- Superadditivity of `branchingRate f` whenever `f ^ (j + m) ≠ 0`. -/
-theorem branchingRate_superadditive {f : B.Alg} {j m : ℕ} (hne : f ^ (j + m) ≠ 0) :
-    branchingRate f j + branchingRate f m ≤ branchingRate f (j + m) := by
-  unfold branchingRate
-  have hjne : f ^ j ≠ 0 := fun h0 ↦ hne (by rw [pow_add, h0, zero_mul])
-  have hmne : f ^ m ≠ 0 := fun h0 ↦ hne (by rw [pow_add, h0, mul_zero])
-  have hj : 0 < survivalRatio f j := survivalRatio_pos_of_pow_ne_zero hjne
-  have hm : 0 < survivalRatio f m := survivalRatio_pos_of_pow_ne_zero hmne
-  have hpos : 0 < survivalRatio f (j + m) := survivalRatio_pos_of_pow_ne_zero hne
-  have hlog : Real.log (survivalRatio f (j + m)) ≤
-      Real.log (survivalRatio f j * survivalRatio f m) :=
-    Real.log_le_log hpos (survivalRatio_add_le f j m)
-  rw [Real.log_mul hj.ne' hm.ne'] at hlog
-  linarith
-
-/-- Repeated superadditivity on multiples `q * m` whenever `f ^ (q * m) ≠ 0`. -/
-theorem mul_branchingRate_le {f : B.Alg} {q m : ℕ} (hne : f ^ (q * m) ≠ 0) :
-    (q : ℝ) * branchingRate f m ≤ branchingRate f (q * m) := by
-  induction q with
-  | zero => simp
-  | succ q ih =>
-    have hadd : (q + 1) * m = q * m + m := by ring
-    have hne' : f ^ (q * m + m) ≠ 0 := by rwa [← hadd]
-    have hqne : f ^ (q * m) ≠ 0 := fun h0 ↦ hne' (by rw [pow_add, h0, zero_mul])
-    have hsup := branchingRate_superadditive hne'
-    rw [hadd]
-    push_cast
-    linarith [ih hqne]
-
-/-- Fekete lower bound bounding the intensive branching rate `branchingRate f k / k` from below by
-`(1 - m / k) * (branchingRate f m / m)` whenever `f ^ k ≠ 0`. -/
-theorem branchingRate_div_ge_of_pos {f : B.Alg} {m k : ℕ} (hm : 0 < m) (hk0 : 0 < k)
-    (hne : f ^ k ≠ 0) :
-    (1 - (m : ℝ) / (k : ℝ)) * (branchingRate f m / (m : ℝ)) ≤
-      branchingRate f k / (k : ℝ) := by
-  have hm_pos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
-  have hk_pos : (0 : ℝ) < (k : ℝ) := Nat.cast_pos.mpr hk0
-  have hdiv : (k / m) * m + k % m = k := by
-    rw [mul_comm]
-    exact Nat.div_add_mod k m
-  have hne' : f ^ ((k / m) * m + k % m) ≠ 0 := by rwa [hdiv]
-  have hqne : f ^ ((k / m) * m) ≠ 0 := fun h0 ↦ hne' (by rw [pow_add, h0, zero_mul])
-  have hsup := branchingRate_superadditive hne'
-  rw [hdiv] at hsup
-  have hq_le : ((k / m : ℕ) : ℝ) * branchingRate f m ≤ branchingRate f k := by
-    linarith [mul_branchingRate_le hqne, branchingRate_nonneg f (k % m)]
-  have hmod_lt : k % m < m := Nat.mod_lt k hm
-  have hkm_nat : k < (k / m) * m + m := by omega
-  have hkm_real : (k : ℝ) - (m : ℝ) ≤ ((k / m : ℕ) : ℝ) * (m : ℝ) := by
-    have hcast : (k : ℝ) < (((k / m) * m + m : ℕ) : ℝ) := Nat.cast_lt.mpr hkm_nat
-    push_cast at hcast
-    linarith
-  have hrate_nn : 0 ≤ branchingRate f m := branchingRate_nonneg f m
-  have hmul_le : ((k : ℝ) - (m : ℝ)) * branchingRate f m ≤
-      (((k / m : ℕ) : ℝ) * (m : ℝ)) * branchingRate f m :=
-    mul_le_mul_of_nonneg_right hkm_real hrate_nn
-  have hlhs : (1 - (m : ℝ) / (k : ℝ)) * (branchingRate f m / (m : ℝ)) =
-      ((k : ℝ) - (m : ℝ)) * branchingRate f m / ((k : ℝ) * (m : ℝ)) := by
-    field_simp [hm_pos.ne', hk_pos.ne']
-  have hmid : (((k / m : ℕ) : ℝ) * (m : ℝ)) * branchingRate f m / ((k : ℝ) * (m : ℝ)) =
-      ((k / m : ℕ) : ℝ) * branchingRate f m / (k : ℝ) := by
-    field_simp [hm_pos.ne', hk_pos.ne']
-  calc
-    (1 - (m : ℝ) / (k : ℝ)) * (branchingRate f m / (m : ℝ))
-      = ((k : ℝ) - (m : ℝ)) * branchingRate f m / ((k : ℝ) * (m : ℝ)) := hlhs
-    _ ≤ (((k / m : ℕ) : ℝ) * (m : ℝ)) * branchingRate f m / ((k : ℝ) * (m : ℝ)) :=
-        div_le_div_of_nonneg_right hmul_le (mul_pos hk_pos hm_pos).le
-    _ = ((k / m : ℕ) : ℝ) * branchingRate f m / (k : ℝ) := hmid
-    _ ≤ branchingRate f k / (k : ℝ) := div_le_div_of_nonneg_right hq_le hk_pos.le
-
-/-- Exponential identity expressing `‖f ^ m‖` via `‖f‖ ^ m` and `branchingRate f m`. -/
-theorem norm_pow_eq_mul_exp_branchingRate {f : B.Alg} {m : ℕ} (hne : f ^ m ≠ 0) :
-    ‖f ^ m‖ = ‖f‖ ^ m * Real.exp (-branchingRate f m / 2) := by
-  cases m with
-  | zero => simp
-  | succ m =>
-    have hpos : 0 < survivalRatio f (m + 1) := survivalRatio_pos_of_pow_ne_zero hne
-    have hf : f ≠ 0 := fun h0 ↦ hne (by rw [h0, zero_pow (Nat.succ_ne_zero m)])
-    have hfn : 0 < ‖f‖ ^ (2 * (m + 1)) := pow_pos (norm_pos_iff.mpr hf) _
-    have hexp : Real.exp (-branchingRate f (m + 1)) = survivalRatio f (m + 1) := by
-      rw [branchingRate, neg_neg, Real.exp_log hpos]
-    have hsq :
-        ‖f ^ (m + 1)‖ ^ 2 =
-          (‖f‖ ^ (m + 1) * Real.exp (-branchingRate f (m + 1) / 2)) ^ 2 := by
-      rw [mul_pow, ← Real.exp_nat_mul]
-      have h2 : ((2 : ℕ) : ℝ) * (-branchingRate f (m + 1) / 2) = -branchingRate f (m + 1) := by
-        push_cast; ring
-      rw [h2, hexp, survivalRatio]
-      have hpow : (‖f‖ ^ (m + 1)) ^ 2 = ‖f‖ ^ (2 * (m + 1)) := by
-        rw [← pow_mul, mul_comm]
-      rw [hpow, mul_div_cancel₀ _ hfn.ne']
-    have hnn1 : 0 ≤ ‖f ^ (m + 1)‖ := norm_nonneg _
-    have hnn2 : 0 ≤ ‖f‖ ^ (m + 1) * Real.exp (-branchingRate f (m + 1) / 2) :=
-      mul_nonneg (pow_nonneg (norm_nonneg _) _) (Real.exp_pos _).le
-    nlinarith
-
-/-- Whenever `‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * m))`, the block contraction
-`‖z‖ ^ m * ‖f ^ m‖ < 1` holds. -/
-theorem mul_norm_pow_lt_one_of_lt_exp_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m)
-    (hne : f ^ m ≠ 0) {z : ℂ}
-    (hz : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ)))) :
-    ‖z‖ ^ m * ‖f ^ m‖ < 1 := by
-  rw [norm_pow_eq_mul_exp_branchingRate hne, ← mul_assoc, ← mul_pow]
-  have hpow : (‖z‖ * ‖f‖) ^ m < (Real.exp (branchingRate f m / (2 * (m : ℝ)))) ^ m :=
-    pow_lt_pow_left₀ hz (mul_nonneg (norm_nonneg z) (norm_nonneg _)) hm.ne'
-  rw [← Real.exp_nat_mul] at hpow
-  have hm_ne : (m : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hm.ne'
-  have harg : (m : ℝ) * (branchingRate f m / (2 * (m : ℝ))) = branchingRate f m / 2 := by
-    field_simp [hm_ne]
-  rw [harg] at hpow
-  have hmul := mul_lt_mul_of_pos_right hpow (Real.exp_pos (-branchingRate f m / 2))
-  rw [← Real.exp_add] at hmul
-  have hzero : branchingRate f m / 2 + -branchingRate f m / 2 = 0 := by ring
-  simpa [hzero] using hmul
-
-/-- Any unit-norm operator whose `r`-th power also has unit norm carries unit survival ratio and
-zero branching rate at step `r`. -/
-theorem survivalRatio_eq_one_of_norm_pow_eq_one {f : B.Alg} {r : ℕ}
-    (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
-    survivalRatio f r = 1 := by
-  unfold survivalRatio
-  rw [h1, hr]
-  norm_num
-
-theorem branchingRate_eq_zero_of_norm_pow_eq_one {f : B.Alg} {r : ℕ}
-    (h1 : ‖f‖ = 1) (hr : ‖f ^ r‖ = 1) :
-    branchingRate f r = 0 := by
-  rw [branchingRate, survivalRatio_eq_one_of_norm_pow_eq_one h1 hr, Real.log_one, neg_zero]
-
-/-- Propagator mass-gap bound in terms of `branchingRate f m`, uniform over all truncation block
-counts `Q`. -/
-theorem norm_dirPropagator_le_of_branchingRate {f : B.Alg} {m : ℕ} (hm : 0 < m)
-    (hne : f ^ m ≠ 0) (Q : ℕ) {z : ℂ}
-    (hz : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ)))) :
-    ‖dirPropagator f (Q * m) z‖ ≤
-      (∑ r ∈ Finset.range m, (‖z‖ * ‖f‖) ^ r) *
-        (1 - (‖z‖ * ‖f‖) ^ m * Real.exp (-branchingRate f m / 2))⁻¹ := by
-  have hlt := mul_norm_pow_lt_one_of_lt_exp_branchingRate hm hne hz
-  have hle := norm_dirPropagator_le_of_mul_norm_pow_lt_one f m Q hlt
-  have heq : ‖z‖ ^ m * ‖f ^ m‖ = (‖z‖ * ‖f‖) ^ m * Real.exp (-branchingRate f m / 2) := by
-    rw [norm_pow_eq_mul_exp_branchingRate hne, ← mul_assoc, ← mul_pow]
-  rw [heq] at hle hlt
-  have hsum : ∑ r ∈ Finset.range m, ‖z‖ ^ r * ‖f ^ r‖ ≤
-      ∑ r ∈ Finset.range m, (‖z‖ * ‖f‖) ^ r := by
-    refine Finset.sum_le_sum fun r _ ↦ ?_
-    rw [mul_pow]
-    exact mul_le_mul_of_nonneg_left (norm_pow_le_pow_norm f r) (pow_nonneg (norm_nonneg z) r)
-  exact hle.trans (mul_le_mul_of_nonneg_right hsum (inv_nonneg.mpr (sub_pos.mpr hlt).le))
-
-/-- Positive branching rate `0 < branchingRate f m` yields a finite uniform propagator bound at the
-critical coupling `‖z‖ * ‖f‖ = 1`. -/
-theorem norm_dirPropagator_critical_le_of_branchingRate_pos {f : B.Alg} {m : ℕ}
-    (hm : 0 < m) (hne : f ^ m ≠ 0) (hpos : 0 < branchingRate f m) (Q : ℕ) {z : ℂ}
-    (hz : ‖z‖ * ‖f‖ = 1) :
-    ‖dirPropagator f (Q * m) z‖ ≤ (m : ℝ) * (1 - Real.exp (-branchingRate f m / 2))⁻¹ := by
-  have hlt : ‖z‖ * ‖f‖ < Real.exp (branchingRate f m / (2 * (m : ℝ))) := by
-    rw [hz]
-    exact Real.one_lt_exp_iff.mpr (div_pos hpos (mul_pos two_pos (Nat.cast_pos.mpr hm)))
-  have h := norm_dirPropagator_le_of_branchingRate hm hne Q hlt
-  simpa [hz] using h
+/-- Dimensionless causal dispersion is invariant under `scaleShift s₁ s₂`. -/
+theorem dimlessCausalDecay_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1)
+    (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (u f : B.Alg) :
+    dimlessCausalDecay (scaleShift s₁ s₂ u) (scaleShift s₁ s₂ f) = dimlessCausalDecay u f := by
+  unfold dimlessCausalDecay
+  rw [causalDecay_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
 
 end GeneralCausalGrowth
 
@@ -307,122 +89,11 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a directed element `f ∈ B.Dir` with `f ^ 2 ≠ 0` and strictly
-positive 2-step branching rate `0 < branchingRate f 2`. -/
-theorem exists_pos_branchingRate_in_dir :
-    ∃ f : B.Alg, f ∈ B.Dir ∧ f ^ 2 ≠ 0 ∧ 0 < branchingRate f 2 := by
-  rcases B.exists_k_fold_hierarchy 2 (by omega) with ⟨_, V, _, hV1, hV2, _, _, hdir, _⟩
-  let v : ℕ → B.Alg := V 2
-  have hv1 : ∀ i < 4, star (v i) * v i = 1 := fun i hi ↦ hV1 2 i (by omega)
-  have hv2 : ∀ i < 4, ∀ j < 4, i ≠ j → star (v i) * v j = 0 :=
-    fun i hi j hj hne ↦ hV2 2 i (by omega) j (by omega) hne
-  let e01 : B.Alg := v 0 * star (v 1)
-  let e12 : B.Alg := v 1 * star (v 2)
-  let e02 : B.Alg := v 0 * star (v 2)
-  let f : B.Alg := e01 + ((2 : ℂ)⁻¹) • e12
-  have hf_dir : f ∈ B.Dir :=
-    B.Dir.add_mem (hdir 2 0 (by norm_num) 1 (by norm_num) (by omega))
-      (B.Dir.smul_mem _ (hdir 2 1 (by norm_num) 2 (by norm_num) (by omega)))
-  have hf2 : f ^ 2 = ((2 : ℂ)⁻¹) • e02 := by
-    have h01_01 : e01 * e01 = 0 := by
-      calc
-        e01 * e01 = v 0 * (star (v 1) * v 0) * star (v 1) := by simp only [e01, mul_assoc]
-        _ = 0 := by rw [hv2 1 (by omega) 0 (by omega) (by omega), mul_zero, zero_mul]
-    have h12_12 : e12 * e12 = 0 := by
-      calc
-        e12 * e12 = v 1 * (star (v 2) * v 1) * star (v 2) := by simp only [e12, mul_assoc]
-        _ = 0 := by rw [hv2 2 (by omega) 1 (by omega) (by omega), mul_zero, zero_mul]
-    have h12_01 : e12 * e01 = 0 := by
-      calc
-        e12 * e01 = v 1 * (star (v 2) * v 0) * star (v 1) := by simp only [e12, e01, mul_assoc]
-        _ = 0 := by rw [hv2 2 (by omega) 0 (by omega) (by omega), mul_zero, zero_mul]
-    have h01_12 : e01 * e12 = e02 := by
-      calc
-        e01 * e12 = v 0 * (star (v 1) * v 1) * star (v 2) := by simp only [e01, e12, mul_assoc]
-        _ = e02 := by rw [hv1 1 (by omega), mul_one]
-    rw [sq, add_mul, mul_add, mul_add, h01_01, mul_smul_comm, h01_12, smul_mul_assoc, h12_01,
-      smul_mul_smul_comm, h12_12, smul_zero, smul_zero, zero_add, add_zero, add_zero]
-  have he02_norm : ‖e02‖ = 1 := by
-    have hsq : ‖e02‖ * ‖e02‖ = 1 := by
-      rw [← CStarRing.norm_star_mul_self]
-      have hs' : star e02 * e02 = v 2 * star (v 2) := by
-        calc
-          star e02 * e02 = v 2 * (star (v 0) * v 0) * star (v 2) := by
-            simp only [e02, star_mul, star_star, mul_assoc]
-          _ = v 2 * star (v 2) := by rw [hv1 0 (by omega), mul_one]
-      rw [hs']
-      have hP : IsProjection (v 2 * star (v 2)) :=
-        ⟨by
-          calc
-            (v 2 * star (v 2)) * (v 2 * star (v 2))
-              = v 2 * (star (v 2) * v 2) * star (v 2) := by simp only [mul_assoc]
-            _ = v 2 * star (v 2) := by rw [hv1 2 (by omega), mul_one],
-         by change star (v 2 * star (v 2)) = v 2 * star (v 2); rw [star_mul, star_star]⟩
-      have hne : v 2 * star (v 2) ≠ 0 := by
-        intro h0
-        have h1 := congrArg (fun u : B.Alg ↦ star (v 2) * u * v 2) h0
-        simp only [mul_zero, zero_mul] at h1
-        have hl : star (v 2) * (v 2 * star (v 2)) * v 2 = 1 := by
-          calc
-            star (v 2) * (v 2 * star (v 2)) * v 2
-              = (star (v 2) * v 2) * (star (v 2) * v 2) := by simp only [mul_assoc]
-            _ = 1 := by rw [hv1 2 (by omega), mul_one]
-        rw [hl] at h1
-        exact one_ne_zero h1
-      have hnp : ‖v 2 * star (v 2)‖ * ‖v 2 * star (v 2)‖ = ‖v 2 * star (v 2)‖ := by
-        calc
-          ‖v 2 * star (v 2)‖ * ‖v 2 * star (v 2)‖ =
-              ‖star (v 2 * star (v 2)) * (v 2 * star (v 2))‖ :=
-            (CStarRing.norm_star_mul_self).symm
-          _ = ‖v 2 * star (v 2)‖ := by rw [hP.2.star_eq, hP.1]
-      exact mul_left_cancel₀ (norm_ne_zero_iff.mpr hne) (by simpa [mul_one] using hnp)
-    nlinarith [norm_nonneg e02]
-  have hf2_norm : ‖f ^ 2‖ = 1 / 2 := by
-    rw [hf2, norm_smul, he02_norm, mul_one]
-    norm_num
-  have hf2_ne : f ^ 2 ≠ 0 := by
-    intro h0
-    rw [h0, norm_zero] at hf2_norm
-    norm_num at hf2_norm
-  have hf_norm_ge : 1 ≤ ‖f‖ := by
-    have hproj : star (v 0) * f * v 1 = 1 := by
-      have h1 : star (v 0) * e01 * v 1 = 1 := by
-        calc
-          star (v 0) * (v 0 * star (v 1)) * v 1
-            = (star (v 0) * v 0) * (star (v 1) * v 1) := by simp only [mul_assoc]
-          _ = 1 := by rw [hv1 0 (by omega), hv1 1 (by omega), mul_one]
-      have h2 : star (v 0) * e12 * v 1 = 0 := by
-        calc
-          star (v 0) * (v 1 * star (v 2)) * v 1
-            = (star (v 0) * v 1) * (star (v 2) * v 1) := by simp only [mul_assoc]
-          _ = 0 := by rw [hv2 0 (by omega) 1 (by omega) (by omega), zero_mul]
-      rw [show f = e01 + ((2 : ℂ)⁻¹) • e12 from rfl, mul_add, add_mul, mul_smul_comm,
-        smul_mul_assoc, h1, h2, smul_zero, add_zero]
-    have hnorm0 : ‖v 0‖ = 1 := by
-      have hsq : ‖v 0‖ * ‖v 0‖ = 1 := by
-        rw [← CStarRing.norm_star_mul_self, hv1 0 (by omega), norm_one]
-      nlinarith [norm_nonneg (v 0)]
-    have hnorm1 : ‖v 1‖ = 1 := by
-      have hsq : ‖v 1‖ * ‖v 1‖ = 1 := by
-        rw [← CStarRing.norm_star_mul_self, hv1 1 (by omega), norm_one]
-      nlinarith [norm_nonneg (v 1)]
-    calc
-      (1 : ℝ) = ‖(1 : B.Alg)‖ := norm_one.symm
-      _ = ‖star (v 0) * f * v 1‖ := by rw [hproj]
-      _ ≤ ‖star (v 0) * f‖ * ‖v 1‖ := norm_mul_le _ _
-      _ ≤ (‖star (v 0)‖ * ‖f‖) * ‖v 1‖ :=
-          mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-      _ = ‖f‖ := by rw [norm_star, hnorm0, hnorm1, one_mul, mul_one]
-  refine ⟨f, hf_dir, hf2_ne, ?_⟩
-  unfold branchingRate
-  have hpos : 0 < survivalRatio f 2 := survivalRatio_pos_of_pow_ne_zero hf2_ne
-  have hlt1 : survivalRatio f 2 < 1 := by
-    unfold survivalRatio
-    rw [hf2_norm]
-    have hden : (1 : ℝ) ≤ ‖f‖ ^ (2 * 2) := one_le_pow₀ hf_norm_ge
-    have hnum : ((1 / 2 : ℝ) ^ 2) < 1 := by norm_num
-    exact (div_lt_one (by linarith)).mpr (lt_of_lt_of_le hnum hden)
-  have hlog : Real.log (survivalRatio f 2) < 0 := Real.log_neg hpos hlt1
-  linarith
+/-- Every `BoundedSystem` contains a nonzero directed transition `f ∈ B.dirOf s₁ s₂` with
+`f * f = 0` and positive causal dispersion `0 < causalDecay f`. -/
+theorem exists_dir_causalDecay_pos :
+    ∃ s₁ s₂ f : B.Alg, f ∈ B.dirOf s₁ s₂ ∧ f ≠ 0 ∧ f * f = 0 ∧ 0 < causalDecay f := by
+  rcases B.exists_square_zero_in_dir with ⟨s₁, s₂, f, hf_dir, hf_ne, hsq⟩
+  exact ⟨s₁, s₂, f, hf_dir, hf_ne, hsq, causalDecay_pos_of_sq_eq_zero hf_ne hsq⟩
 
 end BoundedSystem

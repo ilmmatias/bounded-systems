@@ -4,17 +4,12 @@ public import BoundedSystem.States
 public import Mathlib.Analysis.Normed.Algebra.Exponential
 
 /-!
-This module develops inner `*-derivations`, unitary evolution, and Heisenberg dynamics:
+This module develops inner `*-derivations` for any `BoundedSystem`:
 
-- Inner `*-derivations` `innerDeriv H : x ↦ Complex.I • (H * x - x * H)`.
-- One-parameter unitary evolution `unitaryEvol H t = exp ((t * Complex.I) • H)` and Heisenberg
-  `*-automorphisms` `heisenbergEvol H hH t`.
-- Preservation of closed `*-subalgebras` (in particular `stateCentralizer ω`) and of positive
-  linear functionals `ω` under Hamiltonians `H ∈ stateCentralizer ω`.
-- Automorphism covariance of `unitaryEvol` under any `Φ : A ≃⋆ₐ[ℂ] A`, including time reversal on
-  `fluxGenOf f`, `hermitianCausalOp Φ f N z`, and `Φ`-odd `symGenOf f`.
-- Existence of a nonzero self-adjoint inner derivation inside `stateCentralizer ω` on
-  `BoundedSystem`.
+- Inner `*-derivations` `innerDeriv H : x ↦ Complex.I • (H * x - x * H)` satisfying the Leibniz
+  rule, star-preservation for self-adjoint `H`, and kernel characterization by commutation.
+- Existence of a nonzero self-adjoint inner derivation inside `stateCentralizer ω`
+  (`exists_nonzero_innerDeriv`).
 -/
 
 @[expose] public section
@@ -67,68 +62,63 @@ theorem innerDeriv_eq_zero_iff_commute (H x : B.Alg) :
 
 end InnerDerivations
 
-section GeneralDynamics
+section UnitaryEvolution
 
 variable {B : BoundedSystem.{u}}
 
-/-- One-parameter evolution operator `exp ((t * Complex.I) • H)` inside a unital C⋆-algebra `A`. -/
-noncomputable def unitaryEvol (H : B.Alg) (t : ℝ) : B.Alg :=
-  NormedSpace.exp (((t : ℂ) * Complex.I) • H)
+/-- Unitary operator `exp (Complex.I • H)` for a bounded generator `H : B.Alg`. -/
+noncomputable def unitaryEvol (H : B.Alg) : B.Alg :=
+  NormedSpace.exp (Complex.I • H)
 
 @[simp]
-theorem unitaryEvol_zero (H : B.Alg) : unitaryEvol H 0 = 1 := by
+theorem unitaryEvol_zero : unitaryEvol (0 : B.Alg) = 1 := by
   simp [unitaryEvol, NormedSpace.exp_zero]
 
-theorem unitaryEvol_add (H : B.Alg) (s t : ℝ) :
-    unitaryEvol H (s + t) = unitaryEvol H s * unitaryEvol H t := by
+theorem unitaryEvol_add_of_commute {H₁ H₂ : B.Alg} (h : Commute H₁ H₂) :
+    unitaryEvol (H₁ + H₂) = unitaryEvol H₁ * unitaryEvol H₂ := by
   let _ : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
   let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
   let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
   unfold unitaryEvol
-  have hcomm : Commute (((s : ℂ) * Complex.I) • H) (((t : ℂ) * Complex.I) • H) :=
-    (Commute.refl H).smul_left _ |>.smul_right _
-  have hadd : (((s + t : ℝ) : ℂ) * Complex.I) • H =
-      ((s : ℂ) * Complex.I) • H + ((t : ℂ) * Complex.I) • H := by
-    rw [Complex.ofReal_add, add_mul, add_smul]
-  rw [hadd, NormedSpace.exp_add_of_commute hcomm]
+  rw [smul_add, NormedSpace.exp_add_of_commute ((h.smul_left Complex.I).smul_right Complex.I)]
 
 @[simp]
-theorem unitaryEvol_mul_neg (H : B.Alg) (t : ℝ) :
-    unitaryEvol H t * unitaryEvol H (-t) = 1 := by
-  rw [← unitaryEvol_add H t (-t), add_neg_cancel, unitaryEvol_zero]
+theorem unitaryEvol_mul_neg (H : B.Alg) : unitaryEvol H * unitaryEvol (-H) = 1 := by
+  rw [← unitaryEvol_add_of_commute (Commute.neg_right (Commute.refl H)), add_neg_cancel,
+    unitaryEvol_zero]
 
 @[simp]
-theorem unitaryEvol_neg_mul (H : B.Alg) (t : ℝ) :
-    unitaryEvol H (-t) * unitaryEvol H t = 1 := by
-  rw [← unitaryEvol_add H (-t) t, neg_add_cancel, unitaryEvol_zero]
+theorem unitaryEvol_neg_mul (H : B.Alg) : unitaryEvol (-H) * unitaryEvol H = 1 := by
+  rw [← unitaryEvol_add_of_commute (Commute.neg_left (Commute.refl H)), neg_add_cancel,
+    unitaryEvol_zero]
 
 @[simp]
-theorem star_unitaryEvol {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ) :
-    star (unitaryEvol H t) = unitaryEvol H (-t) := by
+theorem star_unitaryEvol {H : B.Alg} (hH : IsSelfAdjoint H) :
+    star (unitaryEvol H) = unitaryEvol (-H) := by
   unfold unitaryEvol
-  rw [star_exp, star_smul, hH.star_eq, star_mul', Complex.star_def, Complex.conj_ofReal,
-    Complex.conj_I, Complex.ofReal_neg]
-  congr 2
-  ring
+  rw [star_exp, star_smul, hH.star_eq, Complex.star_def, Complex.conj_I, neg_smul, smul_neg]
 
-theorem star_unitaryEvol_mul_self {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ) :
-    star (unitaryEvol H t) * unitaryEvol H t = 1 := by
-  rw [star_unitaryEvol hH t, unitaryEvol_neg_mul]
+theorem star_unitaryEvol_mul_self {H : B.Alg} (hH : IsSelfAdjoint H) :
+    star (unitaryEvol H) * unitaryEvol H = 1 := by
+  rw [star_unitaryEvol hH, unitaryEvol_neg_mul]
 
-theorem unitaryEvol_mul_star_self {H : B.Alg} (hH : IsSelfAdjoint H) (t : ℝ) :
-    unitaryEvol H t * star (unitaryEvol H t) = 1 := by
-  rw [star_unitaryEvol hH t, unitaryEvol_mul_neg]
+theorem unitaryEvol_mul_star_self {H : B.Alg} (hH : IsSelfAdjoint H) :
+    unitaryEvol H * star (unitaryEvol H) = 1 := by
+  rw [star_unitaryEvol hH, unitaryEvol_mul_neg]
 
-theorem commute_unitaryEvol_of_commute {H x : B.Alg} (hcomm : Commute H x) (t : ℝ) :
-    Commute (unitaryEvol H t) x := by
-  unfold unitaryEvol
-  exact (hcomm.smul_left ((t : ℂ) * Complex.I)).exp_left
+theorem norm_unitaryEvol {H : B.Alg} (hH : IsSelfAdjoint H) : ‖unitaryEvol H‖ = 1 := by
+  have hsq : ‖unitaryEvol H‖ * ‖unitaryEvol H‖ = 1 := by
+    rw [← CStarRing.norm_star_mul_self, star_unitaryEvol_mul_self hH, norm_one]
+  nlinarith [norm_nonneg (unitaryEvol H)]
 
-/-- Exponential of any element of a closed unital `*-subalgebra` `S` stays inside `S`. -/
+theorem commute_unitaryEvol_of_commute {H x : B.Alg} (hcomm : Commute H x) :
+    Commute (unitaryEvol H) x :=
+  (hcomm.smul_left Complex.I).exp_left
+
 theorem unitaryEvol_mem_closed_starSubalgebra {S : StarSubalgebra ℂ B.Alg}
-    (hS : IsClosed (S : Set B.Alg)) {H : B.Alg} (hH : H ∈ S) (t : ℝ) :
-    unitaryEvol H t ∈ S := by
-  let x : B.Alg := ((t : ℂ) * Complex.I) • H
+    (hS : IsClosed (S : Set B.Alg)) {H : B.Alg} (hH : H ∈ S) :
+    unitaryEvol H ∈ S := by
+  let x : B.Alg := Complex.I • H
   have hx : x ∈ S := SMulMemClass.smul_mem _ hH
   have hhas : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • x ^ n) (NormedSpace.exp x) := by
     rw [NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
@@ -137,171 +127,63 @@ theorem unitaryEvol_mem_closed_starSubalgebra {S : StarSubalgebra ℂ B.Alg}
     sum_mem fun n _ ↦ SMulMemClass.smul_mem _ (pow_mem hx n)
   exact hS.mem_of_tendsto hhas (Filter.Eventually.of_forall hpart)
 
-/-- Heisenberg `*-automorphism` `x ↦ unitaryEvol H t * x * unitaryEvol H (-t)`. -/
-noncomputable def heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) :
-    B.Alg ≃⋆ₐ[ℂ] B.Alg where
-  toFun x := unitaryEvol H t * x * unitaryEvol H (-t)
-  invFun x := unitaryEvol H (-t) * x * unitaryEvol H t
-  left_inv x := by
-    calc
-      unitaryEvol H (-t) * (unitaryEvol H t * x * unitaryEvol H (-t)) * unitaryEvol H t
-        = (unitaryEvol H (-t) * unitaryEvol H t) * x *
-            (unitaryEvol H (-t) * unitaryEvol H t) := by simp only [mul_assoc]
-      _ = x := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
-  right_inv x := by
-    calc
-      unitaryEvol H t * (unitaryEvol H (-t) * x * unitaryEvol H t) * unitaryEvol H (-t)
-        = (unitaryEvol H t * unitaryEvol H (-t)) * x *
-            (unitaryEvol H t * unitaryEvol H (-t)) := by simp only [mul_assoc]
-      _ = x := by rw [unitaryEvol_mul_neg, one_mul, mul_one]
-  map_mul' x y := by
-    calc
-      unitaryEvol H t * (x * y) * unitaryEvol H (-t)
-        = unitaryEvol H t * x * (unitaryEvol H (-t) * unitaryEvol H t) * y *
-            unitaryEvol H (-t) := by
-          rw [unitaryEvol_neg_mul, mul_one]; simp only [mul_assoc]
-      _ = (unitaryEvol H t * x * unitaryEvol H (-t)) *
-            (unitaryEvol H t * y * unitaryEvol H (-t)) := by simp only [mul_assoc]
-  map_add' x y := by rw [mul_add, add_mul]
-  map_smul' r x := by rw [mul_smul_comm, smul_mul_assoc]
-  map_star' x := by simp only [star_mul, star_unitaryEvol hH, neg_neg, mul_assoc]
+theorem unitaryEvol_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH : H ∈ stateCentralizer ω) : unitaryEvol H ∈ stateCentralizer ω :=
+  unitaryEvol_mem_closed_starSubalgebra (stateCentralizer_closed ω) hH
 
-@[simp]
-theorem heisenbergEvol_apply (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (x : B.Alg) :
-    heisenbergEvol H hH t x = unitaryEvol H t * x * unitaryEvol H (-t) :=
-  rfl
-
-theorem heisenbergEvol_eq_of_commute {H x : B.Alg} (hH : IsSelfAdjoint H) (hcomm : Commute H x)
-    (t : ℝ) : heisenbergEvol H hH t x = x := by
-  rw [heisenbergEvol_apply, (commute_unitaryEvol_of_commute hcomm t).eq, mul_assoc,
-    unitaryEvol_mul_neg, mul_one]
-
-theorem heisenbergEvol_mem_closed_starSubalgebra {S : StarSubalgebra ℂ B.Alg}
-    (hS : IsClosed (S : Set B.Alg)) {H x : B.Alg} (hH_mem : H ∈ S) (hH : IsSelfAdjoint H) (hx :
-      x ∈ S)
-    (t : ℝ) : heisenbergEvol H hH t x ∈ S := by
-  rw [heisenbergEvol_apply]
-  exact mul_mem (mul_mem (unitaryEvol_mem_closed_starSubalgebra hS hH_mem t) hx)
-    (unitaryEvol_mem_closed_starSubalgebra hS hH_mem (-t))
-
-theorem norm_heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
-    ‖heisenbergEvol H hH t X‖ = ‖X‖ :=
-  StarAlgEquiv.norm_map (heisenbergEvol H hH t) X
-
-theorem norm_unitaryEvol (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) :
-    ‖unitaryEvol H t‖ = 1 := by
-  have hsq : ‖unitaryEvol H t‖ * ‖unitaryEvol H t‖ = 1 := by
-    rw [← CStarRing.norm_star_mul_self, star_unitaryEvol_mul_self hH t, norm_one]
-  nlinarith [norm_nonneg (unitaryEvol H t)]
-
-theorem norm_heisenbergEvol_sub_eq_commutator (H : B.Alg) (hH : IsSelfAdjoint H)
-    (t : ℝ) (X : B.Alg) :
-    ‖heisenbergEvol H hH t X - X‖ = ‖unitaryEvol H t * X - X * unitaryEvol H t‖ := by
-  set U := unitaryEvol H t
-  have hU1 : U * star U = 1 := unitaryEvol_mul_star_self hH t
-  have hU2 : star U * U = 1 := star_unitaryEvol_mul_self hH t
-  have hnormU : ‖U‖ = 1 := norm_unitaryEvol H hH t
-  have hnormUs : ‖star U‖ = 1 := by rw [norm_star, hnormU]
-  have heq : heisenbergEvol H hH t X - X = (U * X - X * U) * star U := by
-    rw [heisenbergEvol_apply, ← star_unitaryEvol hH t]
-    change U * X * star U - X = (U * X - X * U) * star U
-    rw [sub_mul, mul_assoc X U (star U), hU1, mul_one]
-  apply le_antisymm
-  · rw [heq]
-    calc
-      ‖(U * X - X * U) * star U‖ ≤ ‖U * X - X * U‖ * ‖star U‖ := norm_mul_le _ _
-      _ = ‖U * X - X * U‖ := by rw [hnormUs, mul_one]
-  · have hrev : U * X - X * U = (heisenbergEvol H hH t X - X) * U := by
-      rw [heq, mul_assoc, hU2, mul_one]
-    rw [hrev]
-    calc
-      ‖(heisenbergEvol H hH t X - X) * U‖ ≤ ‖heisenbergEvol H hH t X - X‖ * ‖U‖ :=
-        norm_mul_le _ _
-      _ = ‖heisenbergEvol H hH t X - X‖ := by rw [hnormU, mul_one]
-
-theorem norm_heisenbergEvol_sub_le (H : B.Alg) (hH : IsSelfAdjoint H) (t : ℝ) (X : B.Alg) :
-    ‖heisenbergEvol H hH t X - X‖ ≤ 2 * ‖X‖ := by
-  calc
-    ‖heisenbergEvol H hH t X - X‖ ≤ ‖heisenbergEvol H hH t X‖ + ‖X‖ := norm_sub_le _ _
-    _ = ‖X‖ + ‖X‖ := by rw [norm_heisenbergEvol]
-    _ = 2 * ‖X‖ := by ring
-
-/-- Covariance of `unitaryEvol` under any `*-algebra` automorphism `Φ : A ≃⋆ₐ[ℂ] A`. -/
-theorem starAlgEquiv_unitaryEvol (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (H : B.Alg) (t : ℝ) :
-    Φ (unitaryEvol H t) = unitaryEvol (Φ H) t := by
+theorem unitaryEvol_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (H : B.Alg) :
+    Φ (unitaryEvol H) = unitaryEvol (Φ H) := by
   let _ : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
   let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
   let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
+  have hcont : Continuous Φ :=
+    (Φ.toLinearMap.mkContinuous 1 fun x ↦ by
+      simpa using NonUnitalStarAlgHom.norm_apply_le Φ.toNonUnitalStarAlgHom x).continuous
   unfold unitaryEvol
-  calc
-    Φ (NormedSpace.exp (((t : ℂ) * Complex.I) • H))
-      = Φ.toRingHom (NormedSpace.exp (((t : ℂ) * Complex.I) • H)) := rfl
-    _ = NormedSpace.exp (Φ.toRingHom (((t : ℂ) * Complex.I) • H)) :=
-        map_exp _ (StarAlgEquiv.isometry Φ).continuous _
-    _ = NormedSpace.exp (((t : ℂ) * Complex.I) • Φ H) := by
-        change NormedSpace.exp (Φ (((t : ℂ) * Complex.I) • H)) = _
+  calc Φ (NormedSpace.exp (Complex.I • H))
+      = Φ.toRingHom (NormedSpace.exp (Complex.I • H)) := rfl
+    _ = NormedSpace.exp (Φ.toRingHom (Complex.I • H)) := map_exp _ hcont _
+    _ = NormedSpace.exp (Complex.I • Φ H) := by
+        change NormedSpace.exp (Φ (Complex.I • H)) = _
         rw [map_smul]
 
-theorem aut_unitaryEvol_symGenOf {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) (t : ℝ) :
-    Φ (unitaryEvol (symGenOf f) t) = unitaryEvol (symGenOf f) t := by
-  rw [starAlgEquiv_unitaryEvol, symGenOf, map_add, map_star, hf, star_star, add_comm]
+/-- Inner Heisenberg `*-automorphism` `x ↦ unitaryEvol H * x * unitaryEvol (-H)`. -/
+noncomputable def heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) : B.Alg ≃⋆ₐ[ℂ] B.Alg where
+  toFun x := unitaryEvol H * x * unitaryEvol (-H)
+  invFun x := unitaryEvol (-H) * x * unitaryEvol H
+  left_inv x := by
+    calc unitaryEvol (-H) * (unitaryEvol H * x * unitaryEvol (-H)) * unitaryEvol H
+        = (unitaryEvol (-H) * unitaryEvol H) * x * (unitaryEvol (-H) * unitaryEvol H) := by
+          simp only [mul_assoc]
+      _ = x := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
+  right_inv x := by
+    calc unitaryEvol H * (unitaryEvol (-H) * x * unitaryEvol H) * unitaryEvol (-H)
+        = (unitaryEvol H * unitaryEvol (-H)) * x * (unitaryEvol H * unitaryEvol (-H)) := by
+          simp only [mul_assoc]
+      _ = x := by rw [unitaryEvol_mul_neg, one_mul, mul_one]
+  map_mul' x y := by
+    calc unitaryEvol H * (x * y) * unitaryEvol (-H)
+        = unitaryEvol H * x * (unitaryEvol (-H) * unitaryEvol H) * y * unitaryEvol (-H) := by
+          rw [unitaryEvol_neg_mul, mul_one]; simp only [mul_assoc]
+      _ = (unitaryEvol H * x * unitaryEvol (-H)) * (unitaryEvol H * y * unitaryEvol (-H)) := by
+          simp only [mul_assoc]
+  map_add' x y := by rw [mul_add, add_mul]
+  map_smul' r x := by rw [mul_smul_comm, smul_mul_assoc]
+  map_star' x := by
+    simp only [star_mul, star_unitaryEvol hH, star_unitaryEvol hH.neg, neg_neg, mul_assoc]
 
-theorem aut_unitaryEvol_fluxGenOf {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = star f) (t : ℝ) :
-    Φ (unitaryEvol (fluxGenOf f) t) = unitaryEvol (fluxGenOf f) (-t) := by
-  have hflux : Φ (fluxGenOf f) = -fluxGenOf f := by
-    rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
-  rw [starAlgEquiv_unitaryEvol, hflux]
-  unfold unitaryEvol
-  rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
+@[simp]
+theorem heisenbergEvol_apply (H : B.Alg) (hH : IsSelfAdjoint H) (x : B.Alg) :
+    heisenbergEvol H hH x = unitaryEvol H * x * unitaryEvol (-H) :=
+  rfl
 
-theorem aut_unitaryEvol_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : ∀ x, Φ (Φ x) = x)
-    (f : B.Alg) (N : ℕ) (z : ℂ) (t : ℝ) :
-    Φ (unitaryEvol (hermitianCausalOp Φ f N z) t) =
-      unitaryEvol (hermitianCausalOp Φ f N z) (-t) := by
-  rw [starAlgEquiv_unitaryEvol, aut_hermitianCausalOp hinv]
-  unfold unitaryEvol
-  rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
-
-theorem aut_unitaryEvol_symGenOf_of_odd {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg} (hf : Φ f = -f) (t :
-    ℝ) :
-    Φ (unitaryEvol (symGenOf f) t) = unitaryEvol (symGenOf f) (-t) := by
-  have hsym : Φ (symGenOf f) = -symGenOf f := by
-    rw [symGenOf, map_add, map_star, hf, star_neg, neg_add]
-  rw [starAlgEquiv_unitaryEvol, hsym]
-  unfold unitaryEvol
-  rw [smul_neg, ← neg_smul, Complex.ofReal_neg, neg_mul]
-
-end GeneralDynamics
-
-section StateDynamics
-
-variable {B : BoundedSystem.{u}}
-
-/-- Exponential of any element in `stateCentralizer ω` remains in `stateCentralizer ω`. -/
-theorem unitaryEvol_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
-    (hH : H ∈ stateCentralizer ω) (t : ℝ) :
-    unitaryEvol H t ∈ stateCentralizer ω :=
-  unitaryEvol_mem_closed_starSubalgebra (stateCentralizer_closed ω) hH t
-
-theorem heisenbergEvol_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H x : B.Alg}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (hx : x ∈ stateCentralizer ω)
-    (t : ℝ) : heisenbergEvol H hH t x ∈ stateCentralizer ω :=
-  heisenbergEvol_mem_closed_starSubalgebra (stateCentralizer_closed ω) hH_cent hH hx t
-
-/-- Any Hamiltonian in `stateCentralizer ω` generates Heisenberg dynamics preserving `ω`. -/
-theorem posMap_heisenbergEvol_of_mem_stateCentralizer {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
-    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (t : ℝ) (x : B.Alg) :
-    ω (heisenbergEvol H hH t x) = ω x := by
-  rw [heisenbergEvol_apply, ← (unitaryEvol_mem_stateCentralizer hH_cent (-t)) _,
-    ← mul_assoc, unitaryEvol_neg_mul, one_mul]
-
-end StateDynamics
+end UnitaryEvolution
 
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- `B` admits a normalized state `ω` and self-adjoint centralizer observables `H, X` with
+/-- `B` admits a normalized state `ω` and self-adjoint centralizer elements `H, X` with
 `innerDeriv H X ≠ 0`. -/
 theorem exists_nonzero_innerDeriv :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (H X : B.Alg),

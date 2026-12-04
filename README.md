@@ -16,7 +16,7 @@ While the terminology here uses names like "nodes" and "edges" with the intent o
 
 ## Explanation of the chosen Lean representation
 
-Inside [System.lean](BoundedSystem/System.lean), the following structure is used as the canonical formal representation of A1-A5:
+Inside [System.lean](BoundedSystem/System.lean), the following structure is used as the formal representation of A1-A5:
 
 ```lean
 structure BoundedSystem : Type (u + 1) where
@@ -25,26 +25,16 @@ structure BoundedSystem : Type (u + 1) where
   [partialOrder : PartialOrder Alg]
   [starOrdered : StarOrderedRing Alg]
   [nontrivial : Nontrivial Alg]
-  Dir : Submodule ℂ Alg
-  dir_closed : IsClosed (Dir : Set Alg)
-  dir_recursive :
+  cuntz_gen :
     ∃ s₁ s₂ : Alg,
       star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤ ∧
-      (∀ x : Alg, x ∈ Dir ↔
-        star s₁ * x * s₁ ∈ Dir ∧ star s₂ * x * s₂ ∈ Dir ∧ star s₂ * x * s₁ = 0) ∧
-      (∀ S : Submodule ℂ Alg, IsClosed (S : Set Alg) →
-        (∀ x ∈ S, s₁ * x * star s₁ ∈ S) →
-        (∀ x ∈ S, s₂ * x * star s₂ ∈ S) →
-        (∀ a : Alg, s₁ * a * star s₂ ∈ S) →
-        Dir ≤ S)
+      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set Alg)) = ⊤
 ```
 
-For A1, A2, and A4, the fields map directly to the axioms:
-* `Alg / cstar / partialOrder / starOrdered` correspond to A1 (keeping the bounded system strictly closed, so that nothing can enter, nothing can leave, and no operations can force you out of the system, and no operations from "outside the system" can somehow force you into the system).
+The fields map to the axioms like this:
+* `Alg / cstar / partialOrder / starOrdered` correspond to A1 (keeping the bounded system closed, so that nothing can enter, nothing can leave, no operations can force you out of the system, and no operations from "outside the system" can somehow force you into the system).
 * `nontrivial` corresponds to A2 (keeping the bounded system distinct from the null system).
-* `Dir / dir_closed` correspond to A4 (directed communication channels, encoded recursively/covariantly as to not violate A3).
+* `cuntz_gen` encodes A3 (making multiplicity indistinguishable from 1 and leaving no hidden internal fibers outside the recursion).
+* A4 and A5 don't need their own fields, as any splitting `(s₁, s₂)` defines its own frame-relative directed subspace `dirOf s₁ s₂` directly inside `Alg`, with directed communication (`dirOf_mem_iff`) and acyclicity (`dirOf_acyclic`) proved as theorems rather than carried as extra data (so, `cuntz_gen` is absorbing A4+A5 through scale invariance).
 
-For A3, A4, and A5, `dir_recursive` encodes all of them as part of the same field, as to correctly obey A3's strict multiplicity requirement.
-
-Overall, as these axioms are unfriendly to natural language, the formalization in [System.lean](BoundedSystem/System.lean) serves as the ground truth for their exact mathematical content alongside the summary above.
+Overall, as these axioms are unfriendly to natural language, the formalization in [System.lean](BoundedSystem/System.lean) serves as the intended ground truth for their mathematical content alongside the summary above.

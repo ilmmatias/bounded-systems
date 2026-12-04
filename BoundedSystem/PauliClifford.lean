@@ -1,228 +1,25 @@
 module
 
 public import BoundedSystem.Dynamics
-public import Mathlib.Analysis.SpecialFunctions.Exponential
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 
 /-!
-This module develops closed-form involution dynamics, Pauli/Clifford algebraic relations, and
-internal Pauli triples on `BoundedSystem`:
+This module develops Pauli/Clifford algebraic relations and internal Pauli triples for any
+`BoundedSystem`:
 
-- Euler formula `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S` for any involution `S * S = 1`,
-  and Heisenberg Rabi oscillations for anticommuting involutions and scaled involutions.
-- Clifford anticommutation, commutator, and Rabi oscillation identities for any self-adjoint
-  Pauli triple satisfying `X * Y = (-i) • Z`.
+- Anticommutation and commutator identities for self-adjoint triples satisfying `X * Y = (-i) • Z`.
 - Existence of an internal centralizer Pauli triple `(X, Y, Z)` with vanishing expectations and
-  Klein-4 parities on every `BoundedSystem` (`exists_pauli_triple`).
+  Klein-4 parities (`exists_pauli_triple`).
 -/
 
 @[expose] public section
 
 open scoped ComplexOrder
-open NormedSpace
 
 universe u
 
 section GeneralInvolutionDynamics
 
 variable {B : BoundedSystem.{u}}
-
-/-- For any involution `S * S = 1`, `unitaryEvol S θ = cos θ • 1 + (i * sin θ) • S`. -/
-theorem unitaryEvol_of_mul_self_eq_one {S : B.Alg} (hS : S * S = 1) (θ : ℝ) :
-    unitaryEvol S θ =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
-  let _ : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
-  let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
-  let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
-  let Ep : B.Alg := ((2 : ℂ)⁻¹) • ((1 : B.Alg) + S)
-  let Em : B.Alg := ((2 : ℂ)⁻¹) • ((1 : B.Alg) - S)
-  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
-  have hEpEm_add : Ep + Em = 1 := by
-    rw [← smul_add]
-    have h : ((1 : B.Alg) + S) + ((1 : B.Alg) - S) = (2 : ℂ) • (1 : B.Alg) := by
-      rw [two_smul]
-      abel
-    rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
-  have hEpEm_sub : Ep - Em = S := by
-    rw [← smul_sub]
-    have h : ((1 : B.Alg) + S) - ((1 : B.Alg) - S) = (2 : ℂ) • S := by
-      rw [two_smul]
-      abel
-    rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
-  have hEp_sq : Ep * Ep = Ep := by
-    rw [smul_mul_smul_comm]
-    have h : ((1 : B.Alg) + S) * ((1 : B.Alg) + S) = (2 : ℂ) • ((1 : B.Alg) + S) := by
-      simp only [add_mul, mul_add, mul_one, one_mul, hS, two_smul]
-      abel
-    rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one]
-  have hEm_sq : Em * Em = Em := by
-    rw [smul_mul_smul_comm]
-    have h : ((1 : B.Alg) - S) * ((1 : B.Alg) - S) = (2 : ℂ) • ((1 : B.Alg) - S) := by
-      simp only [sub_mul, mul_sub, mul_one, one_mul, hS, two_smul]
-      abel
-    rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one]
-  have hEpEm : Ep * Em = 0 := by
-    rw [smul_mul_smul_comm]
-    have h : ((1 : B.Alg) + S) * ((1 : B.Alg) - S) = 0 := by
-      simp only [add_mul, mul_sub, mul_one, one_mul, hS]
-      abel
-    rw [h, smul_zero]
-  have hEmEp : Em * Ep = 0 := by
-    rw [smul_mul_smul_comm]
-    have h : ((1 : B.Alg) - S) * ((1 : B.Alg) + S) = 0 := by
-      simp only [sub_mul, mul_add, mul_one, one_mul, hS]
-      abel
-    rw [h, smul_zero]
-  let φ : ℂ × ℂ →+* B.Alg :=
-    { toFun := fun p ↦ p.1 • Ep + p.2 • Em
-      map_one' := by
-        change (1 : ℂ) • Ep + (1 : ℂ) • Em = 1
-        rw [one_smul, one_smul, hEpEm_add]
-      map_mul' := fun p q ↦ by
-        change (p.1 * q.1) • Ep + (p.2 * q.2) • Em =
-          (p.1 • Ep + p.2 • Em) * (q.1 • Ep + q.2 • Em)
-        rw [add_mul, mul_add, mul_add, smul_mul_smul_comm p.1 Ep q.1 Ep,
-          smul_mul_smul_comm p.1 Ep q.2 Em, smul_mul_smul_comm p.2 Em q.1 Ep,
-          smul_mul_smul_comm p.2 Em q.2 Em, hEp_sq, hEm_sq, hEpEm, hEmEp,
-          smul_zero, smul_zero, add_zero, zero_add]
-      map_zero' := by
-        change (0 : ℂ) • Ep + (0 : ℂ) • Em = 0
-        rw [zero_smul, zero_smul, add_zero]
-      map_add' := fun p q ↦ by
-        change (p.1 + q.1) • Ep + (p.2 + q.2) • Em =
-          (p.1 • Ep + p.2 • Em) + (q.1 • Ep + q.2 • Em)
-        rw [add_smul, add_smul]
-        abel }
-  have hcont : Continuous φ :=
-    (continuous_fst.smul continuous_const).add (continuous_snd.smul continuous_const)
-  let z : ℂ := (θ : ℂ) * Complex.I
-  have hφz : φ (z, -z) = z • S := by
-    change z • Ep + (-z) • Em = z • S
-    rw [neg_smul, ← sub_eq_add_neg, ← smul_sub, hEpEm_sub]
-  have hexp_pair :
-      NormedSpace.exp (z, -z) = (Complex.exp z, Complex.exp (-z)) := by
-    ext
-    · have h1 := map_exp (RingHom.fst ℂ ℂ) continuous_fst (z, -z)
-      change (NormedSpace.exp (z, -z)).1 = NormedSpace.exp z at h1
-      rw [h1, Complex.exp_eq_exp_ℂ]
-    · have h2 := map_exp (RingHom.snd ℂ ℂ) continuous_snd (z, -z)
-      change (NormedSpace.exp (z, -z)).2 = NormedSpace.exp (-z) at h2
-      rw [h2, Complex.exp_eq_exp_ℂ]
-  have hmap := map_exp φ hcont (z, -z)
-  rw [hφz, hexp_pair] at hmap
-  have hcos : (Complex.exp z + Complex.exp (-z)) * (2 : ℂ)⁻¹ = ((Real.cos θ : ℝ) : ℂ) := by
-    rw [Complex.ofReal_cos, Complex.cos, div_eq_mul_inv, neg_mul]
-  have hsin :
-      (Complex.exp z - Complex.exp (-z)) * (2 : ℂ)⁻¹ =
-        Complex.I * ((Real.sin θ : ℝ) : ℂ) := by
-    rw [Complex.ofReal_sin, Complex.sin, div_eq_mul_inv, neg_mul]
-    have hi : Complex.I * ((Complex.exp (-z) - Complex.exp z) * Complex.I * (2 : ℂ)⁻¹) =
-        (Complex.exp z - Complex.exp (-z)) * (2 : ℂ)⁻¹ := by
-      have hcommI : (Complex.exp (-z) - Complex.exp z) * Complex.I * (2 : ℂ)⁻¹ =
-          Complex.I * ((Complex.exp (-z) - Complex.exp z) * (2 : ℂ)⁻¹) := by ring
-      rw [hcommI, ← mul_assoc, Complex.I_mul_I, neg_one_mul]
-      ring
-    exact hi.symm
-  calc
-    unitaryEvol S θ = NormedSpace.exp (z • S) := rfl
-    _ = Complex.exp z • Ep + Complex.exp (-z) • Em := hmap.symm
-    _ = ((Complex.exp z + Complex.exp (-z)) * (2 : ℂ)⁻¹) • (1 : B.Alg) +
-          ((Complex.exp z - Complex.exp (-z)) * (2 : ℂ)⁻¹) • S := by
-        simp only [Ep, Em, smul_add, smul_sub, smul_smul, add_mul, sub_mul, add_smul, sub_smul]
-        abel
-    _ = ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
-        rw [hcos, hsin]
-
-/-- For any self-adjoint involution `S * S = 1` anticommuting with `T`,
-`heisenbergEvol S hS θ T = cos(2θ) • T + (i * sin(2θ)) • (S * T)`. -/
-theorem heisenbergEvol_of_anticommute {S T : B.Alg} (hS_sa : IsSelfAdjoint S) (hS : S * S = 1)
-    (hanti : S * T + T * S = 0) (θ : ℝ) :
-    heisenbergEvol S hS_sa θ T =
-      ((Real.cos (2 * θ) : ℝ) : ℂ) • T +
-        (Complex.I * ((Real.sin (2 * θ) : ℝ) : ℂ)) • (S * T) := by
-  have hTS : T * S = -(S * T) := eq_neg_of_add_eq_zero_right hanti
-  have hU := unitaryEvol_of_mul_self_eq_one hS θ
-  have hUneg : unitaryEvol S (-θ) =
-      ((Real.cos θ : ℝ) : ℂ) • (1 : B.Alg) - (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • S := by
-    rw [unitaryEvol_of_mul_self_eq_one hS (-θ), Real.cos_neg, Real.sin_neg,
-      Complex.ofReal_neg, mul_neg, neg_smul, sub_eq_add_neg]
-  have hTU : T * unitaryEvol S (-θ) =
-      ((Real.cos θ : ℝ) : ℂ) • T + (Complex.I * ((Real.sin θ : ℝ) : ℂ)) • (S * T) := by
-    rw [hUneg, mul_sub, mul_smul_comm, mul_one, mul_smul_comm, hTS, smul_neg, sub_neg_eq_add]
-  have hcos2 :
-      ((Real.cos θ : ℝ) : ℂ) * ((Real.cos θ : ℝ) : ℂ) +
-        (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * (Complex.I * ((Real.sin θ : ℝ) : ℂ)) =
-      ((Real.cos (2 * θ) : ℝ) : ℂ) := by
-    have hI : (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * (Complex.I * ((Real.sin θ : ℝ) : ℂ)) =
-        -(((Real.sin θ : ℝ) : ℂ) * ((Real.sin θ : ℝ) : ℂ)) := by
-      calc
-        (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * (Complex.I * ((Real.sin θ : ℝ) : ℂ))
-          = (Complex.I * Complex.I) * (((Real.sin θ : ℝ) : ℂ) * ((Real.sin θ : ℝ) : ℂ)) := by
-              ring
-        _ = -(((Real.sin θ : ℝ) : ℂ) * ((Real.sin θ : ℝ) : ℂ)) := by
-              rw [Complex.I_mul_I, neg_one_mul]
-    rw [hI, ← sub_eq_add_neg, ← Complex.ofReal_mul, ← Complex.ofReal_mul, ← Complex.ofReal_sub,
-      ← sq, ← sq, Real.cos_two_mul]
-    congr 1
-    linarith [Real.cos_sq_add_sin_sq θ]
-  have hsin2 :
-      ((Real.cos θ : ℝ) : ℂ) * (Complex.I * ((Real.sin θ : ℝ) : ℂ)) +
-        (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * ((Real.cos θ : ℝ) : ℂ) =
-      Complex.I * ((Real.sin (2 * θ) : ℝ) : ℂ) := by
-    rw [Real.sin_two_mul, Complex.ofReal_mul, Complex.ofReal_mul, Complex.ofReal_ofNat]
-    ring
-  rw [heisenbergEvol_apply, mul_assoc, hTU, hU, add_mul, mul_add, mul_add,
-    smul_mul_smul_comm, one_mul, smul_mul_smul_comm, one_mul,
-    smul_mul_smul_comm, smul_mul_smul_comm, ← mul_assoc S S T, hS, one_mul]
-  calc
-    ((((Real.cos θ : ℝ) : ℂ) * ((Real.cos θ : ℝ) : ℂ)) • T +
-        (((Real.cos θ : ℝ) : ℂ) * (Complex.I * ((Real.sin θ : ℝ) : ℂ))) • (S * T)) +
-      (((Complex.I * ((Real.sin θ : ℝ) : ℂ)) * ((Real.cos θ : ℝ) : ℂ)) • (S * T) +
-        ((Complex.I * ((Real.sin θ : ℝ) : ℂ)) * (Complex.I * ((Real.sin θ : ℝ) : ℂ))) • T)
-      = (((Real.cos θ : ℝ) : ℂ) * ((Real.cos θ : ℝ) : ℂ) +
-          (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * (Complex.I * ((Real.sin θ : ℝ) : ℂ))) • T +
-        (((Real.cos θ : ℝ) : ℂ) * (Complex.I * ((Real.sin θ : ℝ) : ℂ)) +
-          (Complex.I * ((Real.sin θ : ℝ) : ℂ)) * ((Real.cos θ : ℝ) : ℂ)) • (S * T) := by
-          rw [add_smul, add_smul]
-          abel
-    _ = ((Real.cos (2 * θ) : ℝ) : ℂ) • T +
-          (Complex.I * ((Real.sin (2 * θ) : ℝ) : ℂ)) • (S * T) := by
-          rw [hcos2, hsin2]
-
-/-- Closed-form Heisenberg Rabi oscillation for any scaled self-adjoint involution
-`H ^ 2 = r ^ 2 • 1` (`r ≠ 0`) anticommuting with `T`. -/
-theorem heisenbergEvol_of_sq_eq_smul_one_of_anticommute {H T : B.Alg} {r : ℝ}
-    (hH : IsSelfAdjoint H) (hr : r ≠ 0) (hHsq : H ^ 2 = ((r ^ 2 : ℝ) : ℂ) • (1 : B.Alg))
-    (hanti : H * T + T * H = 0) (t : ℝ) :
-    heisenbergEvol H hH t T =
-      ((Real.cos (2 * (t * r)) : ℝ) : ℂ) • T +
-        (Complex.I * ((Real.sin (2 * (t * r)) * r⁻¹ : ℝ) : ℂ)) • (H * T) := by
-  have hrC : (r : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hr
-  let S : B.Alg := ((r⁻¹ : ℝ) : ℂ) • H
-  have hS_sa : IsSelfAdjoint S := by
-    change star S = S
-    simp only [S, star_smul, Complex.star_def, Complex.conj_ofReal, hH.star_eq]
-  have hS : S * S = 1 := by
-    rw [smul_mul_smul_comm, ← sq H, hHsq, smul_smul]
-    have hc : (((r⁻¹ : ℝ) : ℂ) * ((r⁻¹ : ℝ) : ℂ)) * ((r ^ 2 : ℝ) : ℂ) = 1 := by
-      rw [← Complex.ofReal_mul, ← Complex.ofReal_mul, ← sq, inv_pow,
-        inv_mul_cancel₀ (pow_ne_zero 2 hr), Complex.ofReal_one]
-    rw [hc, one_smul]
-  have hSanti : S * T + T * S = 0 := by
-    simp only [S, smul_mul_assoc, mul_smul_comm, ← smul_add, hanti, smul_zero]
-  have harg : ∀ s : ℝ, unitaryEvol H s = unitaryEvol S (s * r) := by
-    intro s
-    unfold unitaryEvol
-    congr 1
-    rw [Complex.ofReal_mul, smul_smul]
-    congr 1
-    rw [Complex.ofReal_inv]
-    symm
-    rw [mul_right_comm ((s : ℂ) * (r : ℂ)), mul_assoc (s : ℂ), mul_inv_cancel₀ hrC, mul_one]
-  have hheis : heisenbergEvol H hH t T = heisenbergEvol S hS_sa (t * r) T := by
-    rw [heisenbergEvol_apply, heisenbergEvol_apply, harg t, harg (-t), neg_mul]
-  rw [hheis, heisenbergEvol_of_anticommute hS_sa hS hSanti (t * r)]
-  simp only [S, smul_mul_assoc, smul_smul, Complex.ofReal_mul, mul_assoc]
 
 /-- Self-adjoint elements satisfying `X * Y = (-i) • Z` automatically anticommute. -/
 theorem pauli_anticommute_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
@@ -248,30 +45,15 @@ theorem pauli_comm_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdj
   congr 1
   ring
 
-/-- Rabi oscillation of `Y` under `X` for any self-adjoint Pauli triple `X * Y = (-i) • Z` with
-`X * X = 1`. -/
-theorem heisenbergEvol_pauli_rabi {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
-    (hZ : IsSelfAdjoint Z) (hXsq : X * X = 1) (hXY : X * Y = (-Complex.I) • Z) (θ : ℝ) :
-    heisenbergEvol X hX θ Y =
-      ((Real.cos (2 * θ) : ℝ) : ℂ) • Y + ((Real.sin (2 * θ) : ℝ) : ℂ) • Z := by
-  rw [heisenbergEvol_of_anticommute hX hXsq (pauli_anticommute_of_mul hX hY hZ hXY) θ, hXY,
-    smul_smul]
-  congr 2
-  calc
-    Complex.I * ((Real.sin (2 * θ) : ℝ) : ℂ) * -Complex.I
-      = -(Complex.I * Complex.I) * ((Real.sin (2 * θ) : ℝ) : ℂ) := by ring
-    _ = ((Real.sin (2 * θ) : ℝ) : ℂ) := by rw [Complex.I_mul_I, neg_neg, one_mul]
-
 end GeneralInvolutionDynamics
 
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a Klein-4-invariant normalized state `ω`, derived Klein-4
-symmetries `(flipAut, signAut)`, and a centralizer self-adjoint Pauli triple `(X, Y, Z)`
-satisfying the Clifford anticommutation, product, Klein-4 parity, and vanishing-expectation
-identities. -/
+/-- Every `BoundedSystem` contains a Klein-4-invariant normalized state `ω`, Klein-4 symmetries
+`(flipAut, signAut)`, and a centralizer self-adjoint Pauli triple `(X, Y, Z)` satisfying the
+Clifford anticommutation, product, Klein-4 parity, and vanishing-expectation identities. -/
 theorem exists_pauli_triple :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg) (X Y Z : B.Alg),
       ω 1 = 1 ∧

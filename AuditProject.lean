@@ -43,11 +43,10 @@ def allowedHypClasses : NameSet :=
 
 /-- Constants allowed in theorem hypotheses and predicate bodies. -/
 def allowedHypConstants : NameSet :=
-  { `And, `Bool, `BoundedSystem, `BoundedSystem.Alg, `BoundedSystem.Dir, `Commute, `Complex,
-    `Complex.I, `Complex.ofReal, `Complex.re, `ContinuousLinearMap, `ContinuousLinearMap.funLike,
-    `Eq, `Finset.range, `Finset.sum, `Iff, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike,
-    `List, `Nat, `Nat.cast, `Ne, `Not, `PositiveLinearMap, `PositiveLinearMap.GNS,
-    `PositiveLinearMap.PreGNS, `PositiveLinearMap.instFunLike, `Real, `Real.exp, `RingHom.id, `Set,
+  { `And, `BoundedSystem, `BoundedSystem.Alg, `Commute, `Complex, `Complex.I, `Complex.ofReal,
+    `Complex.re, `ContinuousLinearMap, `ContinuousLinearMap.funLike, `Eq, `Iff, `IsSelfAdjoint,
+    `LinearMap, `LinearMap.instFunLike, `Ne, `Not, `PositiveLinearMap, `PositiveLinearMap.GNS,
+    `PositiveLinearMap.PreGNS, `PositiveLinearMap.instFunLike, `Real, `RingHom.id, `Set,
     `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.toStarAlgHom, `StarAlgHom,
     `StarAlgHom.instFunLike, `StarAlgebra.adjoin, `StarSubalgebra,
     `StarSubalgebra.topologicalClosure, `StrongDual, `Submodule }
@@ -56,9 +55,9 @@ def allowedHypConstants : NameSet :=
 def allowedDefClassesExtra : NameSet :=
   { `AddCommMagma, `AddCommSemigroup, `AddZero, `AddZeroClass, `CommCStarAlgebra,
     `CompleteLinearOrder, `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
-    `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `Decidable,
-    `DenselyNormedField, `DistribSMul, `DivisionRing, `EquivLike, `Field, `InnerProductSpace,
-    `IsStarNormal, `IsTopologicalDivisionRing, `IsTopologicalRing, `MetricSpace, `MulOne,
+    `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `DenselyNormedField,
+    `DistribSMul, `DivisionRing, `EquivLike, `Field, `InnerProductSpace, `IsStarNormal,
+    `IsTopologicalDivisionRing, `IsTopologicalRing, `MetricSpace, `MonoidWithZero, `MulOne,
     `MulOneClass, `MulZeroOneClass, `NonAssocSemiring, `NonUnitalCommCStarAlgebra,
     `NonUnitalIsometricContinuousFunctionalCalculus, `NonUnitalNonAssocRing,
     `NonUnitalSeminormedCommRing, `NontriviallyNormedField, `NormedAddCommGroup,
@@ -67,24 +66,23 @@ def allowedDefClassesExtra : NameSet :=
 
 /-- Constants forced inside framework data definition bodies/return types. -/
 def allowedDefConstants : NameSet :=
-  { `AddHom.mk, `AlgHom.toLinearMap, `And, `Bool, `BoundedSystem, `BoundedSystem.Alg,
-    `BoundedSystem.Dir, `Complex, `Complex.I, `Complex.ofReal, `Complex.re, `ContinuousLinearMap,
+  { `AddHom.mk, `AlgHom.toLinearMap, `And, `BoundedSystem, `BoundedSystem.Alg, `BoundedSystem.Dir,
+    `Complex, `Complex.I, `Complex.ofReal, `Complex.re, `ContinuousLinearMap,
     `ContinuousLinearMap.comp, `ContinuousLinearMap.completion, `ContinuousLinearMap.flip,
     `ContinuousLinearMap.funLike, `ContinuousLinearMap.mul, `ContinuousLinearMap.toLinearMap,
-    `ENNReal, `ENNReal.ofReal, `Eq, `Equiv.mk, `EquivLike.toFunLike, `Exists, `Finset.filter,
-    `Finset.range, `Finset.sum, `IsSelfAdjoint, `LinearEquiv, `LinearEquiv.mk,
-    `LinearEquiv.toLinearMap, `LinearIsometry, `LinearIsometry.mk,
+    `ENNReal, `ENNReal.ofReal, `Eq, `Equiv.mk, `EquivLike.toFunLike, `Exists, `IsSelfAdjoint,
+    `LinearEquiv, `LinearEquiv.mk, `LinearEquiv.toLinearMap, `LinearIsometry, `LinearIsometry.mk,
     `LinearIsometry.toContinuousLinearMap, `LinearIsometryEquiv, `LinearIsometryEquiv.mk,
     `LinearMap, `LinearMap.comp, `LinearMap.instFunLike, `LinearMap.mk, `LinearMap.mkContinuous,
-    `List, `List.brecOn, `Nat, `Nat.brecOn, `Nat.cast, `NormedSpace.exp, `PositiveLinearMap,
-    `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS, `PositiveLinearMap.gnsStarAlgHom,
-    `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk, `PositiveLinearMap.ofPreGNS,
-    `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS, `Real, `Real.log, `RingEquiv.mk,
-    `RingHom.id, `Set, `Set.centralizer, `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike,
-    `StarAlgEquiv.mk, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom,
-    `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `StarSubalgebra,
-    `StarSubalgebra.mk, `StrongDual, `Subalgebra.mk, `Submonoid.mk, `Subsemigroup.mk,
-    `Subsemiring.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe', `iSup, `ite }
+    `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
+    `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
+    `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS, `Real,
+    `NormedSpace.exp, `Real.log, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `Set, `Set.centralizer,
+    `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgEquiv.symm,
+    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom,
+    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `StrongDual, `Subalgebra.mk,
+    `Submonoid.mk, `Subsemigroup.mk, `Subsemiring.mk, `Submodule, `Submodule.mk, `AddSubmonoid.mk,
+    `AddSubsemigroup.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe', `iSup }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
   (env.getModuleIdxFor? c).bind fun i => env.header.moduleNames[i.toNat]?
@@ -131,6 +129,29 @@ private partial def sourceModules (dir : System.FilePath) (pre : Name) : IO (Arr
 private def dependsOnAny (e : Expr) (ids : Array FVarId) : Bool :=
   ids.any fun id => e.containsFVar id
 
+private def isAlgOf (ty : Expr) (sIds : Array FVarId) : Bool :=
+  let ty := ty.consumeMData
+  ty.isAppOfArity `BoundedSystem.Alg 1 && ty.appArg!.isFVar &&
+    sIds.contains ty.appArg!.fvarId!
+
+private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
+  let ty := ty.consumeMData
+  if isAlgOf ty sIds then true
+  else if ty.isAppOf `ContinuousLinearMap then
+    -- `ContinuousLinearMap` args: R, S, [Semiring R], [Semiring S], σ, M₁, ..., M₂, ...
+    let args := ty.getAppArgs
+    let isObsSpace (e : Expr) : Bool :=
+      isAlgOf e sIds || e.isAppOf `PositiveLinearMap.GNS || e.isAppOf `PositiveLinearMap.PreGNS
+    args.size >= 10 && isObsSpace args[5]! &&
+      (isObsSpace args[9]! || args[9]!.isConstOf `Complex)
+  else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgEquiv ||
+      ty.isAppOf `StarAlgHom || ty.isAppOf `Set || ty.isAppOf `StarSubalgebra ||
+      ty.isAppOf `StrongDual || ty.isAppOf `Submodule ||
+      ty.isAppOf `PositiveLinearMap.GNS || ty.isAppOf `PositiveLinearMap.PreGNS then
+    ty.getAppArgs.any fun a => isAlgOf a sIds
+  else
+    false
+
 private def classifyConst (env : Environment) (c : Name) : MetaM (String × Option Name) := do
   if isClass env c then
     return ("class", some c)
@@ -172,6 +193,30 @@ private partial def splitConjuncts (e : Expr) : List Expr :=
   else
     [e]
 
+private partial def findExternalLambdas (sIds : Array FVarId) (e : Expr) :
+    MetaM (Array String) := do
+  let e := e.consumeMData
+  match e with
+  | .lam n ty body _ =>
+    let mut errs : Array String := #[]
+    if !(← isProp ty) && (← isClass? ty).isNone &&
+        !ty.isSort && !ty.isAppOf `BoundedSystem && !isIntrinsicObsType ty sIds then
+      errs := errs.push s!"external lambda binder ({n} : {← ppExpr ty})"
+    let tail ← withLocalDeclD n ty fun fv =>
+      findExternalLambdas sIds (body.instantiate1 fv)
+    pure (errs ++ tail)
+  | .app fn arg =>
+    let mut errs ← findExternalLambdas sIds fn
+    let argTy ← inferType arg
+    if !(← isProp argTy) && (← isClass? argTy).isNone then
+      errs := errs ++ (← findExternalLambdas sIds arg)
+    pure errs
+  | .letE n t v b _ =>
+    let e1 ← findExternalLambdas sIds v
+    let e2 ← withLetDecl n t v fun fv => findExternalLambdas sIds (b.instantiate1 fv)
+    pure (e1 ++ e2)
+  | _ => pure #[]
+
 private partial def auditNestedBody (env : Environment) (modName declName : Name)
     (okClasses okConsts : NameSet) (systemIds otherIds : Array FVarId) (e : Expr) :
     MetaM (Array String) := do
@@ -186,14 +231,26 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
     auditNestedBody env modName declName okClasses okConsts systemIds otherIds (e.getArg! 0)
   else if e.isAppOfArity ``Exists 2 || e.isAppOfArity ``ExistsUnique 2 then
     lambdaTelescope (e.getArg! 1) fun fvars body => do
+      let mut errs : Array String := #[]
       let mut oIds := otherIds
       for fv in fvars do
+        let decl ← fv.fvarId!.getDecl
+        let ty ← inferType fv
+        if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
+            !ty.isAppOf `BoundedSystem && !isIntrinsicObsType ty systemIds &&
+            !allowedExternalTypeTheorems.contains declName then
+          errs := errs.push
+            s!"({modName}) {declName} [{decl.userName}]: external ∃ binder {← ppExpr ty}"
         oIds := oIds.push fv.fvarId!
-      auditNestedBody env modName declName okClasses okConsts systemIds oIds body
+      let tail ← auditNestedBody env modName declName okClasses okConsts systemIds oIds body
+      pure (errs ++ tail)
   else if let .letE n t v b _ := e then
-    withLetDecl n t v fun fv =>
-      auditNestedBody env modName declName okClasses okConsts systemIds
+    let vErrs ← findExternalLambdas systemIds v
+    let vErrs := vErrs.map fun msg => s!"({modName}) {declName}: {msg}"
+    withLetDecl n t v fun fv => do
+      let tail ← auditNestedBody env modName declName okClasses okConsts systemIds
         (otherIds.push fv.fvarId!) (b.instantiate1 fv)
+      pure (vErrs ++ tail)
   else if e.isForall then
     forallTelescope e fun fvars body => do
       let mut hypCount := fvars.size
@@ -210,21 +267,29 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
         let fv := fvars[i]!
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
+        if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
+            !ty.isAppOf `BoundedSystem && !isIntrinsicObsType ty systemIds &&
+            !allowedExternalTypeTheorems.contains declName then
+          errs := errs.push
+            s!"({modName}) {declName} [{decl.userName}]: external nested ∀ binder {← ppExpr ty}"
         let bad ← inspectConsts env okClasses okConsts ty
         if !bad.isEmpty then
-          errs := errs.push s!"  ({modName}) {declName} [{decl.userName}]: disallowed {bad}"
+          errs := errs.push s!"({modName}) {declName} [{decl.userName}]: disallowed {bad}"
         if (← isProp ty) && !systemIds.isEmpty then
           for c in splitConjuncts ty do
             if dependsOnAny c systemIds && !dependsOnAny c oIds && bad.isEmpty then
               let rendered ← ppExpr c
               errs := errs.push
-                s!"  ({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
+                s!"({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
       let tail ← auditNestedBody env modName declName okClasses okConsts systemIds oIds body
       pure (errs ++ tail)
   else
-    pure #[]
+    let mut errs : Array String := #[]
+    for msg in ← findExternalLambdas systemIds e do
+      errs := errs.push s!"({modName}) {declName}: {msg}"
+    pure errs
 
-def auditHypotheses : MetaM Unit := do
+def auditProject : MetaM Unit := do
   let env ← getEnv
   let mut errs : Array String := #[]
 
@@ -270,27 +335,31 @@ def auditHypotheses : MetaM Unit := do
     | .inductInfo _ =>
       errs := errs.push s!"({modName}) {declName}: extra inductive / structure / class"
     | .defnInfo d =>
-      -- Check if first binder is `BoundedSystem`.
       let (sysCount, firstIsSys, hasDepDataArg) ← forallTelescope d.type fun fvars _ => do
         let mut sIds : Array FVarId := #[]
         let mut firstOk := false
-        let mut depArg := false
+        let mut allValid := true
+        let mut hasObs := false
         for i in [:fvars.size] do
           let fv := fvars[i]!
           let ty ← inferType fv
           if ty.isAppOf `BoundedSystem then
             sIds := sIds.push fv.fvarId!
             if i == 0 then firstOk := true
-          else if !(← isProp ty) && dependsOnAny ty sIds then
-            depArg := true
-        pure (sIds.size, firstOk, depArg)
+          else if ← isProp ty then
+            if !dependsOnAny ty sIds then allValid := false
+          else if isIntrinsicObsType ty sIds then
+            hasObs := true
+          else
+            allValid := false
+        pure (sIds.size, firstOk, allValid && hasObs)
       if sysCount != 1 || !firstIsSys then
         errs := errs.push
           s!"({modName}) {declName}: def must take 1 `BoundedSystem` first (found {sysCount})"
       let (isDataDef, isPredDef, isTypeDef) ← forallTelescope d.type fun _ body => do
         pure (!(← isProp body) && !body.isSort, body == .sort .zero,
           body.isSort && body != .sort .zero)
-      if (isDataDef || isTypeDef) && sysCount > 0 && !hasDepDataArg then
+      if sysCount > 0 && !hasDepDataArg then
         errs := errs.push
           s!"({modName}) {declName}: system-only data def without internal observable args"
       if isPredDef then
@@ -304,6 +373,17 @@ def auditHypotheses : MetaM Unit := do
         let badAll := (badV ++ badR).eraseDups
         unless badAll.isEmpty do
           errs := errs.push s!"({modName}) {declName}: disallowed def const(s) {badAll}"
+      -- Audit internal lambdas inside the definition body using `d.value`'s own `BoundedSystem`
+      -- FVar.
+      let defLamErrs ← lambdaTelescope d.value fun fvars body => do
+        let mut sIds : Array FVarId := #[]
+        for fv in fvars do
+          if (← inferType fv).isAppOf `BoundedSystem then
+            sIds := sIds.push fv.fvarId!
+        if sIds.isEmpty then pure #[]
+        else findExternalLambdas sIds body
+      for msg in defLamErrs do
+        errs := errs.push s!"({modName}) {declName}: {msg}"
     | .thmInfo t =>
       let (sysCount, firstIsSys, localErrs) ← forallTelescope t.type fun fvars body => do
         let mut hypCount := fvars.size
@@ -328,16 +408,21 @@ def auditHypotheses : MetaM Unit := do
           let ty ← inferType fv
           if ty.isSort && !allowedExternalTypeTheorems.contains declName then
             eAcc := eAcc.push
-              s!"  ({modName}) {declName} [{decl.userName}]: external Type binder {ty}"
+              s!"({modName}) {declName} [{decl.userName}]: external Type binder {ty}"
+          else if !ty.isSort && !(← isProp ty) && !ty.isAppOf `BoundedSystem &&
+              !isIntrinsicObsType ty sIds && !allowedExternalTypeTheorems.contains declName then
+            let rendered ← ppExpr ty
+            eAcc := eAcc.push
+              s!"  ({modName}) {declName} [{decl.userName}]: external data binder {rendered}"
           let bad ← inspectConsts env allowedHypClasses allowedHypConstants ty
           if !bad.isEmpty then
-            eAcc := eAcc.push s!"  ({modName}) {declName} [{decl.userName}]: disallowed {bad}"
+            eAcc := eAcc.push s!"({modName}) {declName} [{decl.userName}]: disallowed {bad}"
           if (← isProp ty) && !sIds.isEmpty then
             for c in splitConjuncts ty do
               if dependsOnAny c sIds && !dependsOnAny c oIds && bad.isEmpty then
                 let rendered ← ppExpr c
                 eAcc := eAcc.push
-                  s!"  ({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
+                  s!"({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
         let nestErrs ← auditNestedBody env modName declName allowedHypClasses allowedHypConstants
           sIds oIds body
         pure (sIds.size, firstOk, eAcc ++ nestErrs)
@@ -349,8 +434,8 @@ def auditHypotheses : MetaM Unit := do
 
   unless errs.isEmpty do
     let body := String.intercalate "\n" (errs.qsort (· < ·)).toList
-    throwError m!"hypothesis audit FAILED ({errs.size} finding(s)):\n{body}"
+    throwError m!"audit FAILED ({errs.size} finding(s)):\n{body}"
 
   logInfo m!"audit passed: {checked} project constants, nothing flagged!"
 
-#eval auditHypotheses
+#eval auditProject

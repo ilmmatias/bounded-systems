@@ -5,13 +5,13 @@ public import BoundedSystem.CausalFiltration
 
 /-!
 This module develops algebraic causal complements, causal completions, and projection-localized
-`StarSubalgebra`s:
+`StarSubalgebra`s for any `BoundedSystem`:
 
 - `algComplement S = Set.centralizer S` and `algCompletion S = (S')'`, with Galois closure
   properties and `*-automorphism` covariance.
 - Projection-localized causal-diamond subalgebras `localizedSubalgebra P hP`, with isotony,
-  commutation with `P`, orthogonality-implies-commutativity (`algComplement`), and
-  `*-automorphism` covariance.
+  commutation with `P`, orthogonality-implies-commutativity (`algComplement`), and `*-automorphism`
+  covariance.
 -/
 
 @[expose] public section
@@ -83,50 +83,77 @@ section GeneralLocalizedSubalgebra
 
 variable {B : BoundedSystem.{u}}
 
-/-- The unital `StarSubalgebra` of observables localized on an orthogonal projection `P`, consisting
-of elements acting as a scalar multiple of `1 - P` on the complementary subspace on both sides. -/
+/-- Unital `StarSubalgebra` of elements commuting with `P` whose `(1 - P)`-corner is central in
+the `(1 - P)`-corner algebra. -/
 def localizedSubalgebra (P : B.Alg) (hP : IsProjection P) : StarSubalgebra ℂ B.Alg where
-  carrier := { a : B.Alg | ∃ c : ℂ, (1 - P) * a = c • (1 - P) ∧ a * (1 - P) = c • (1 - P) }
-  mul_mem' := by
-    rintro a b ⟨ca, hla, hra⟩ ⟨cb, hlb, hrb⟩
-    refine ⟨ca * cb, ?_, ?_⟩
-    · rw [← mul_assoc, hla, smul_mul_assoc, hlb, smul_smul]
-    · rw [mul_assoc, hrb, mul_smul_comm, hra, smul_smul, mul_comm cb ca]
-  one_mem' := ⟨1, by rw [mul_one, one_smul], by rw [one_mul, one_smul]⟩
-  add_mem' := by
-    rintro a b ⟨ca, hla, hra⟩ ⟨cb, hlb, hrb⟩
-    exact ⟨ca + cb, by rw [mul_add, hla, hlb, add_smul], by rw [add_mul, hra, hrb, add_smul]⟩
-  zero_mem' := ⟨0, by rw [mul_zero, zero_smul], by rw [zero_mul, zero_smul]⟩
+  carrier := { x : B.Alg |
+    x * P = P * x ∧
+      ∀ y : B.Alg,
+        (1 - P) * x * (1 - P) * y * (1 - P) = (1 - P) * y * (1 - P) * x * (1 - P) }
+  mul_mem' {a b} ha hb := by
+    have hQ : (1 - P) * (1 - P) = 1 - P := hP.complement.1
+    have haQ : a * (1 - P) = (1 - P) * a := by
+      simp only [mul_sub, sub_mul, mul_one, one_mul, ha.1]
+    have hsplit : (1 - P) * (a * b) * (1 - P) =
+        ((1 - P) * a * (1 - P)) * ((1 - P) * b * (1 - P)) := by
+      symm
+      calc ((1 - P) * a * (1 - P)) * ((1 - P) * b * (1 - P))
+          = (1 - P) * a * ((1 - P) * (1 - P)) * b * (1 - P) := by simp only [mul_assoc]
+        _ = (1 - P) * (a * (1 - P)) * b * (1 - P) := by rw [hQ]; simp only [mul_assoc]
+        _ = ((1 - P) * (1 - P)) * a * b * (1 - P) := by rw [haQ]; simp only [mul_assoc]
+        _ = (1 - P) * (a * b) * (1 - P) := by rw [hQ]; simp only [mul_assoc]
+    have hQQ : ∀ z : B.Alg, (1 - P) * ((1 - P) * z) = (1 - P) * z := fun z ↦ by
+      rw [← mul_assoc, hQ]
+    refine ⟨by rw [mul_assoc, hb.1, ← mul_assoc, ha.1, mul_assoc], fun y ↦ ?_⟩
+    calc (1 - P) * (a * b) * (1 - P) * y * (1 - P)
+        = (1 - P) * a * (1 - P) * ((1 - P) * b * (1 - P) * y * (1 - P)) := by
+          rw [hsplit]; simp only [mul_assoc]
+      _ = (1 - P) * a * (1 - P) * ((1 - P) * y * (1 - P) * b * (1 - P)) := by rw [hb.2 y]
+      _ = ((1 - P) * a * (1 - P) * y * (1 - P)) * (b * (1 - P)) := by
+          simp only [mul_assoc, hQQ]
+      _ = ((1 - P) * y * (1 - P) * a * (1 - P)) * (b * (1 - P)) := by rw [ha.2 y]
+      _ = (1 - P) * y * (((1 - P) * a * (1 - P)) * ((1 - P) * b * (1 - P))) := by
+          simp only [mul_assoc, hQQ]
+      _ = (1 - P) * y * (1 - P) * (a * b) * (1 - P) := by
+          rw [← hsplit]; simp only [mul_assoc]
+  one_mem' := ⟨by rw [one_mul, mul_one], fun y ↦ by
+    rw [mul_one, mul_one, hP.complement.1, mul_assoc ((1 - P) * y), hP.complement.1]⟩
+  add_mem' {a b} ha hb :=
+    ⟨by rw [add_mul, mul_add, ha.1, hb.1], fun y ↦ by
+      simp only [mul_add, add_mul]
+      rw [ha.2 y, hb.2 y]⟩
+  zero_mem' := ⟨by rw [zero_mul, mul_zero], fun y ↦ by simp only [mul_zero, zero_mul]⟩
   algebraMap_mem' c :=
-    ⟨c, by rw [Algebra.algebraMap_eq_smul_one, mul_smul_comm, mul_one],
-      by rw [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul]⟩
-  star_mem' := by
-    rintro a ⟨c, hla, hra⟩
-    have hPc : star (1 - P) = 1 - P := hP.complement.2.star_eq
-    refine ⟨star c, ?_, ?_⟩
-    · have h := congrArg star hra
-      rwa [star_mul, star_smul, hPc] at h
-    · have h := congrArg star hla
-      rwa [star_mul, star_smul, hPc] at h
+    ⟨Algebra.commutes c P, fun y ↦ by
+      rw [Algebra.algebraMap_eq_smul_one]
+      simp only [mul_smul_comm, smul_mul_assoc, mul_one]
+      rw [hP.complement.1, mul_assoc ((1 - P) * y), hP.complement.1]⟩
+  star_mem' {a} ha := by
+    have hQs : star (1 - P) = 1 - P := hP.complement.2.star_eq
+    refine ⟨?_, fun y ↦ ?_⟩
+    · have h := congrArg star ha.1
+      simpa [star_mul, hP.2.star_eq] using h.symm
+    · have h := congrArg star (ha.2 (star y))
+      simpa [star_mul, hQs, mul_assoc] using h.symm
 
 theorem self_mem_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) :
     P ∈ localizedSubalgebra P hP :=
-  ⟨0, by rw [hP.complement_mul, zero_smul], by rw [hP.mul_complement, zero_smul]⟩
+  ⟨rfl, fun y ↦ by
+    have h0 : (1 - P) * P = 0 := hP.complement_mul
+    rw [h0, zero_mul, zero_mul, zero_mul, mul_assoc ((1 - P) * y), h0, mul_zero, zero_mul]⟩
 
 theorem corner_mem_localizedSubalgebra {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
     P * x * P ∈ localizedSubalgebra P hP := by
-  refine ⟨0, ?_, ?_⟩
-  · rw [zero_smul, ← mul_assoc, ← mul_assoc, hP.complement_mul, zero_mul, zero_mul]
-  · rw [zero_smul, mul_assoc, hP.mul_complement, mul_zero]
+  refine ⟨?_, fun y ↦ ?_⟩
+  · rw [mul_assoc (P * x), hP.1, ← mul_assoc P (P * x), ← mul_assoc P P, hP.1]
+  · have h1 : (1 - P) * (P * x * P) = 0 := by
+      rw [← mul_assoc, ← mul_assoc, hP.complement_mul, zero_mul, zero_mul]
+    rw [h1, zero_mul, zero_mul, zero_mul, mul_assoc ((1 - P) * y), h1, mul_zero, zero_mul]
 
-/-- Every observable in `localizedSubalgebra P hP` commutes with `P`. -/
+/-- Every element in `localizedSubalgebra P hP` commutes with `P`. -/
 theorem commute_of_mem_localizedSubalgebra {P x : B.Alg} (hP : IsProjection P)
-    (hx : x ∈ localizedSubalgebra P hP) : Commute x P := by
-  rcases hx with ⟨c, hl, hr⟩
-  have hsub : (1 - P) * x = x * (1 - P) := hl.trans hr.symm
-  rw [sub_mul, one_mul, mul_sub, mul_one] at hsub
-  change x * P = P * x
-  exact (sub_right_inj.mp hsub).symm
+    (hx : x ∈ localizedSubalgebra P hP) : Commute x P :=
+  hx.1
 
 /-- Isotony of localized subalgebras under projection order `P * Q = P`. -/
 theorem localizedSubalgebra_mono {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
@@ -135,101 +162,135 @@ theorem localizedSubalgebra_mono {P Q : B.Alg} (hP : IsProjection P) (hQ : IsPro
   have hQP : Q * P = P := by
     have h := congrArg star hPQ
     rwa [star_mul, hP.2.star_eq, hQ.2.star_eq] at h
-  have hL : (1 - Q) * (1 - P) = 1 - Q := by
-    calc
-      (1 - Q) * (1 - P) = 1 - P - Q + Q * P := by noncomm_ring
-      _ = 1 - P - Q + P := by rw [hQP]
-      _ = 1 - Q := by abel
-  have hR : (1 - P) * (1 - Q) = 1 - Q := by
-    calc
-      (1 - P) * (1 - Q) = 1 - Q - P + P * Q := by noncomm_ring
-      _ = 1 - Q - P + P := by rw [hPQ]
-      _ = 1 - Q := by abel
-  rintro a ⟨c, hla, hra⟩
-  refine ⟨c, ?_, ?_⟩
-  · calc
-      (1 - Q) * a = ((1 - Q) * (1 - P)) * a := by rw [hL]
-      _ = (1 - Q) * ((1 - P) * a) := mul_assoc _ _ _
-      _ = (1 - Q) * (c • (1 - P)) := by rw [hla]
-      _ = c • ((1 - Q) * (1 - P)) := mul_smul_comm _ _ _
-      _ = c • (1 - Q) := by rw [hL]
-  · calc
-      a * (1 - Q) = a * ((1 - P) * (1 - Q)) := by rw [hR]
-      _ = (a * (1 - P)) * (1 - Q) := (mul_assoc _ _ _).symm
-      _ = (c • (1 - P)) * (1 - Q) := by rw [hra]
-      _ = c • ((1 - P) * (1 - Q)) := smul_mul_assoc _ _ _
-      _ = c • (1 - Q) := by rw [hR]
+  have h1Q1P : (1 - Q) * (1 - P) = 1 - Q := by
+    simp only [sub_mul, mul_sub, one_mul, mul_one, hQP]; abel
+  have h1P1Q : (1 - P) * (1 - Q) = 1 - Q := by
+    simp only [sub_mul, mul_sub, one_mul, mul_one, hPQ]; abel
+  intro x hx
+  have hx1P : x * (1 - P) = (1 - P) * x := by
+    simp only [mul_sub, sub_mul, mul_one, one_mul, hx.1]
+  have h1 : (1 - P) * x * (1 - P) = x * (1 - P) := by
+    rw [← hx1P, mul_assoc, hP.complement.1]
+  have h2 : (1 - P) * x * (1 - P) = (1 - P) * x := by
+    rw [h1, hx1P]
+  have hxQ1 : x * (1 - Q) = (1 - Q) * x := by
+    calc x * (1 - Q)
+        = (x * (1 - P)) * (1 - Q) * (1 - P) := by
+          rw [mul_assoc (x * (1 - P)), h1Q1P, mul_assoc, h1P1Q]
+      _ = (1 - P) * x * (1 - P) * (1 - Q) * (1 - P) := by rw [h1]
+      _ = (1 - P) * (1 - Q) * (1 - P) * x * (1 - P) := hx.2 (1 - Q)
+      _ = (1 - Q) * ((1 - P) * x * (1 - P)) := by rw [h1P1Q]; simp only [mul_assoc]
+      _ = (1 - Q) * x := by rw [h2, ← mul_assoc, h1Q1P]
+  have hxQ : x * Q = Q * x := by
+    calc x * Q = x - x * (1 - Q) := by rw [mul_sub, mul_one, sub_sub_cancel]
+      _ = x - (1 - Q) * x := by rw [hxQ1]
+      _ = Q * x := by rw [sub_mul, one_mul, sub_sub_cancel]
+  refine ⟨hxQ, fun y ↦ ?_⟩
+  have hL1 : ∀ z : B.Alg, (1 - Q) * ((1 - P) * z) = (1 - Q) * z := fun z ↦ by
+    rw [← mul_assoc, h1Q1P]
+  have hL2 : ∀ z : B.Alg, (1 - Q) * ((1 - Q) * z) = (1 - Q) * z := fun z ↦ by
+    rw [← mul_assoc, hQ.complement.1]
+  calc (1 - Q) * x * (1 - Q) * y * (1 - Q)
+      = (1 - Q) * ((1 - P) * x * (1 - P) * ((1 - Q) * y * (1 - Q)) * (1 - P)) * (1 - Q) := by
+        rw [h2]; simp only [mul_assoc, hL1, h1P1Q, hQ.complement.1]
+    _ = (1 - Q) * ((1 - P) * ((1 - Q) * y * (1 - Q)) * (1 - P) * x * (1 - P)) * (1 - Q) := by
+        rw [hx.2 ((1 - Q) * y * (1 - Q))]
+    _ = (1 - Q) * y * (1 - Q) * x * (1 - Q) := by
+        simp only [mul_assoc, hL1, h1P1Q, hL2]
 
-/-- If `P * Q = 0`, every observable localized on `P` lies in the algebraic causal complement of the
+/-- If `P * Q = 0`, every element localized on `P` lies in the algebraic causal complement of the
 subalgebra localized on `Q`. -/
 theorem localizedSubalgebra_subset_algComplement {P Q : B.Alg}
     (hP : IsProjection P) (hQ : IsProjection Q) (hPQ : P * Q = 0) :
-    (localizedSubalgebra P hP : Set B.Alg) ⊆ algComplement (localizedSubalgebra Q hQ :
-      Set B.Alg) := by
+    (localizedSubalgebra P hP : Set B.Alg) ⊆
+      algComplement (localizedSubalgebra Q hQ : Set B.Alg) := by
   have hQP : Q * P = 0 := by
     have h := congrArg star hPQ
     rwa [star_mul, hP.2.star_eq, hQ.2.star_eq, star_zero] at h
-  rintro a ⟨ca, hla, hra⟩ b ⟨cb, hlb, hrb⟩
-  let a₀ : B.Alg := a - ca • (1 : B.Alg)
-  let b₀ : B.Alg := b - cb • (1 : B.Alg)
-  have ha : a = ca • (1 : B.Alg) + a₀ := by simp [a₀]
-  have hb : b = cb • (1 : B.Alg) + b₀ := by simp [b₀]
-  have haP : a₀ * P = a₀ := by
-    have h : a₀ * (1 - P) = 0 := by
-      rw [sub_mul, hra, smul_mul_assoc, one_mul, sub_self]
-    rw [mul_sub, mul_one, sub_eq_zero] at h
-    exact h.symm
-  have hPa : P * a₀ = a₀ := by
-    have h : (1 - P) * a₀ = 0 := by
-      rw [mul_sub, hla, mul_smul_comm, mul_one, sub_self]
-    rw [sub_mul, one_mul, sub_eq_zero] at h
-    exact h.symm
-  have hbQ : b₀ * Q = b₀ := by
-    have h : b₀ * (1 - Q) = 0 := by
-      rw [sub_mul, hrb, smul_mul_assoc, one_mul, sub_self]
-    rw [mul_sub, mul_one, sub_eq_zero] at h
-    exact h.symm
-  have hQb : Q * b₀ = b₀ := by
-    have h : (1 - Q) * b₀ = 0 := by
-      rw [mul_sub, hlb, mul_smul_comm, mul_one, sub_self]
-    rw [sub_mul, one_mul, sub_eq_zero] at h
-    exact h.symm
-  have hab0 : a₀ * b₀ = 0 := by
-    calc
-      a₀ * b₀ = (a₀ * P) * (Q * b₀) := by rw [haP, hQb]
-      _ = a₀ * (P * Q) * b₀ := by simp only [mul_assoc]
-      _ = 0 := by rw [hPQ, mul_zero, zero_mul]
-  have hba0 : b₀ * a₀ = 0 := by
-    calc
-      b₀ * a₀ = (b₀ * Q) * (P * a₀) := by rw [hbQ, hPa]
-      _ = b₀ * (Q * P) * a₀ := by simp only [mul_assoc]
-      _ = 0 := by rw [hQP, mul_zero, zero_mul]
-  calc
-    b * a = (cb • (1 : B.Alg) + b₀) * (ca • (1 : B.Alg) + a₀) := by rw [← ha, ← hb]
-    _ = (cb * ca) • (1 : B.Alg) + cb • a₀ + (ca • b₀ + b₀ * a₀) := by
-          rw [add_mul, mul_add, mul_add, smul_mul_smul_comm, mul_one,
-            smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
-    _ = (ca * cb) • (1 : B.Alg) + ca • b₀ + (cb • a₀ + a₀ * b₀) := by
-          rw [hba0, hab0, mul_comm cb ca]; abel
-    _ = (ca • (1 : B.Alg) + a₀) * (cb • (1 : B.Alg) + b₀) := by
-          rw [add_mul, mul_add, mul_add, smul_mul_smul_comm, mul_one,
-            smul_mul_assoc, one_mul, mul_smul_comm, mul_one]
-    _ = a * b := by rw [← ha, ← hb]
+  have hP1Q : P * (1 - Q) = P := by rw [mul_sub, mul_one, hPQ, sub_zero]
+  have h1QP : (1 - Q) * P = P := by rw [sub_mul, one_mul, hQP, sub_zero]
+  have hQ1P : Q * (1 - P) = Q := by rw [mul_sub, mul_one, hQP, sub_zero]
+  have h1PQ : (1 - P) * Q = Q := by rw [sub_mul, one_mul, hPQ, sub_zero]
+  intro x hx y hy
+  have hx_dec : x = P * x * P + (1 - P) * x * (1 - P) := by
+    have hx1P : x * (1 - P) = (1 - P) * x := by
+      simp only [mul_sub, sub_mul, mul_one, one_mul, hx.1]
+    rw [← hx.1, mul_assoc, hP.1, ← hx1P, mul_assoc, hP.complement.1, ← mul_add, add_sub_cancel,
+      mul_one]
+  have hy_dec : y = Q * y * Q + (1 - Q) * y * (1 - Q) := by
+    have hy1Q : y * (1 - Q) = (1 - Q) * y := by
+      simp only [mul_sub, sub_mul, mul_one, one_mul, hy.1]
+    rw [← hy.1, mul_assoc, hQ.1, ← hy1Q, mul_assoc, hQ.complement.1, ← mul_add, add_sub_cancel,
+      mul_one]
+  let x1 : B.Alg := P * x * P
+  let x2 : B.Alg := (1 - P) * x * (1 - P)
+  let y1 : B.Alg := Q * y * Q
+  let y2 : B.Alg := (1 - Q) * y * (1 - Q)
+  have hc11 : y1 * x1 = x1 * y1 := by
+    have h1 : y1 * x1 = 0 := by
+      calc Q * y * Q * (P * x * P) = Q * y * (Q * P) * x * P := by simp only [mul_assoc]
+        _ = 0 := by rw [hQP, mul_zero, zero_mul, zero_mul]
+    have h2 : x1 * y1 = 0 := by
+      calc P * x * P * (Q * y * Q) = P * x * (P * Q) * y * Q := by simp only [mul_assoc]
+        _ = 0 := by rw [hPQ, mul_zero, zero_mul, zero_mul]
+    rw [h1, h2]
+  have hx1_qL : (1 - Q) * x1 = x1 := by dsimp only [x1]; rw [← mul_assoc, ← mul_assoc, h1QP]
+  have hx1_qR : x1 * (1 - Q) = x1 := by dsimp only [x1]; rw [mul_assoc, hP1Q]
+  have hc21 : y2 * x1 = x1 * y2 := by
+    calc y2 * x1 = y2 * (x1 * (1 - Q)) := by rw [hx1_qR]
+      _ = (1 - Q) * y * (1 - Q) * x1 * (1 - Q) := by dsimp only [y2]; simp only [mul_assoc]
+      _ = (1 - Q) * x1 * (1 - Q) * y * (1 - Q) := hy.2 x1
+      _ = x1 * y2 := by rw [hx1_qL, mul_assoc x1, mul_assoc x1]
+  have hy1_pL : (1 - P) * y1 = y1 := by dsimp only [y1]; rw [← mul_assoc, ← mul_assoc, h1PQ]
+  have hy1_pR : y1 * (1 - P) = y1 := by dsimp only [y1]; rw [mul_assoc, hQ1P]
+  have hc12 : y1 * x2 = x2 * y1 := by
+    calc y1 * x2 = (1 - P) * y1 * (1 - P) * x * (1 - P) := by
+          rw [hy1_pL, mul_assoc y1, mul_assoc y1]
+      _ = (1 - P) * x * (1 - P) * y1 * (1 - P) := (hx.2 y1).symm
+      _ = x2 * (y1 * (1 - P)) := by dsimp only [x2]; simp only [mul_assoc]
+      _ = x2 * y1 := by rw [hy1_pR]
+  have hP_y2 : P * y2 = y2 * P := by
+    symm
+    calc y2 * P = y2 * (P * (1 - Q)) := by rw [hP1Q]
+      _ = (1 - Q) * y * (1 - Q) * P * (1 - Q) := by dsimp only [y2]; simp only [mul_assoc]
+      _ = (1 - Q) * P * (1 - Q) * y * (1 - Q) := hy.2 P
+      _ = P * y2 := by rw [h1QP, mul_assoc P, mul_assoc P]
+  have h1P_y2 : (1 - P) * y2 = y2 * (1 - P) := by
+    simp only [sub_mul, mul_sub, one_mul, mul_one, hP_y2]
+  have hc22 : y2 * x2 = x2 * y2 := by
+    calc y2 * x2 = y2 * ((1 - P) * (1 - P)) * x * (1 - P) := by
+          rw [hP.complement.1]; dsimp only [x2]; simp only [mul_assoc]
+      _ = (1 - P) * y2 * (1 - P) * x * (1 - P) := by rw [← mul_assoc y2, ← h1P_y2]
+      _ = (1 - P) * x * (1 - P) * y2 * (1 - P) := (hx.2 y2).symm
+      _ = x2 * ((1 - P) * y2) := by
+          dsimp only [x2]; rw [mul_assoc ((1 - P) * x * (1 - P)), ← h1P_y2]
+      _ = x2 * y2 := by
+          dsimp only [x2]
+          rw [← mul_assoc ((1 - P) * x * (1 - P)), mul_assoc ((1 - P) * x), hP.complement.1]
+  change y * x = x * y
+  rw [hx_dec, hy_dec]
+  change (y1 + y2) * (x1 + x2) = (x1 + x2) * (y1 + y2)
+  simp only [add_mul, mul_add, hc11, hc21, hc12, hc22]
+  abel
 
 theorem localizedSubalgebra_zero :
     localizedSubalgebra (0 : B.Alg) isProjection_zero = ⊥ := by
   apply le_antisymm
-  · rintro a ⟨c, hla, _⟩
-    rw [sub_zero, one_mul] at hla
-    rw [hla, ← Algebra.algebraMap_eq_smul_one]
-    exact (⊥ : StarSubalgebra ℂ B.Alg).algebraMap_mem' c
+  · intro x hx
+    obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+    have hg01 : g0 1 = 1 := by simpa using hg0_one
+    have hcent : ∀ y : B.Alg, x * y = y * x := fun y ↦ by
+      simpa [sub_zero, one_mul, mul_one] using hx.2 y
+    have hxeq : x = g0 x • (1 : B.Alg) := B.trivial_center x g0 hg01 hcent
+    rw [hxeq, ← Algebra.algebraMap_eq_smul_one]
+    exact algebraMap_mem ⊥ _
   · exact bot_le
 
 theorem localizedSubalgebra_one :
     localizedSubalgebra (1 : B.Alg) isProjection_one = ⊤ := by
   apply top_unique
-  intro a _
-  exact ⟨0, by rw [sub_self, zero_mul, smul_zero], by rw [sub_self, mul_zero, smul_zero]⟩
+  intro x _
+  exact ⟨by rw [mul_one, one_mul], fun y ↦ by simp only [sub_self, zero_mul]⟩
 
 theorem localizedSubalgebra_congr {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
     (h : P = Q) : localizedSubalgebra P hP = localizedSubalgebra Q hQ := by
@@ -239,19 +300,15 @@ theorem localizedSubalgebra_map_equiv (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {P : B.A
     (hFP : IsProjection (Φ P)) :
     (localizedSubalgebra P hP).map Φ.toStarAlgHom = localizedSubalgebra (Φ P) hFP := by
   ext x
-  simp only [StarSubalgebra.mem_map]
+  rw [StarSubalgebra.mem_map]
   constructor
-  · rintro ⟨a, ⟨c, hla, hra⟩, rfl⟩
-    refine ⟨c, ?_, ?_⟩
-    · have h := congrArg Φ hla
-      simpa [map_mul, map_sub, map_one, map_smul] using h
-    · have h := congrArg Φ hra
-      simpa [map_mul, map_sub, map_one, map_smul] using h
-  · rintro ⟨c, hlx, hrx⟩
-    refine ⟨Φ.symm x, ⟨c, ?_, ?_⟩, Φ.apply_symm_apply x⟩
-    · have h := congrArg Φ.symm hlx
-      simpa [map_mul, map_sub, map_one, map_smul, Φ.symm_apply_apply] using h
-    · have h := congrArg Φ.symm hrx
-      simpa [map_mul, map_sub, map_one, map_smul, Φ.symm_apply_apply] using h
+  · rintro ⟨a, ha, rfl⟩
+    refine ⟨by simpa [map_mul] using congrArg Φ ha.1, fun y ↦ ?_⟩
+    have h := congrArg Φ (ha.2 (Φ.symm y))
+    simpa [map_mul, map_sub, map_one, Φ.apply_symm_apply] using h
+  · intro hx
+    refine ⟨Φ.symm x, ⟨?_, fun y ↦ ?_⟩, Φ.apply_symm_apply x⟩
+    · simpa [map_mul, Φ.symm_apply_apply] using congrArg Φ.symm hx.1
+    · simpa [map_mul, map_sub, map_one, Φ.symm_apply_apply] using congrArg Φ.symm (hx.2 (Φ y))
 
 end GeneralLocalizedSubalgebra

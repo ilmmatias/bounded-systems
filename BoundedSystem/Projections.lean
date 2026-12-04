@@ -8,8 +8,8 @@ This module formalizes orthogonal projections, compression defects, and causal b
 - Orthogonal projections `IsProjection P` (`P * P = P ∧ IsSelfAdjoint P`) and complement `1 - P`.
 - Compression defect identity for an isometry `U` and equivalence between isometric compression
   `star (P * U * P) * (P * U * P) = P` and zero leakage `(1 - P) * U * P = 0`.
-- Central projections on `BoundedSystem` are `0` or `1`, nontrivial projections exist, and any
-  nontrivial projection `P ≠ 0, 1` has nonzero causal boundary leakage across `B.Dir`.
+- Central projections are `0` or `1`, nontrivial projections exist, and any nontrivial projection
+  `P ≠ 0, 1` has nonzero causal boundary leakage across `B.dirOf s₁ s₂`.
 -/
 
 @[expose] public section
@@ -106,7 +106,11 @@ variable (B : BoundedSystem.{u})
 /-- Any central idempotent in `B.Alg` is `0` or `1`. -/
 theorem isProjection_eq_zero_or_one_of_commute {P : B.Alg} (hP : P * P = P)
     (hcomm : ∀ x : B.Alg, P * x = x * P) : P = 0 ∨ P = 1 := by
-  rcases B.trivial_center P hcomm with ⟨c, rfl⟩
+  obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hg01 : g0 1 = 1 := by simpa using hg0_one
+  have hPeq : P = g0 P • (1 : B.Alg) := B.trivial_center P g0 hg01 hcomm
+  set c : ℂ := g0 P
+  rw [hPeq] at hP ⊢
   have hidem : (c * c - c) • (1 : B.Alg) = 0 := by
     have h := hP
     rw [smul_mul_smul_comm, mul_one] at h
@@ -121,9 +125,11 @@ theorem isProjection_eq_zero_or_one_of_commute {P : B.Alg} (hP : P * P = P)
   · left; rw [hc0, zero_smul]
   · right; rw [sub_eq_zero.mp hc1, one_smul]
 
-private theorem exists_smul_one_of_commute_dir {z : B.Alg}
-    (hf : ∀ f ∈ B.Dir, Commute z f) (hb : ∀ f ∈ B.Dir, Commute z (star f)) :
-    ∃ c : ℂ, z = c • (1 : B.Alg) := by
+private theorem commute_all_of_commute_dir {s₁ s₂ z : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
+    (hf : ∀ f ∈ B.dirOf s₁ s₂, Commute z f) (hb : ∀ f ∈ B.dirOf s₁ s₂, Commute z (star f)) :
+    ∀ x : B.Alg, z * x = x * z := by
   let C : StarSubalgebra ℂ B.Alg :=
     { carrier := { x : B.Alg | Commute z x ∧ Commute z (star x) }
       mul_mem' := fun {a b} ha hb' ↦ by
@@ -145,56 +151,56 @@ private theorem exists_smul_one_of_commute_dir {z : B.Alg}
     have h2 : IsClosed { x : B.Alg | z * star x = star x * z } :=
       isClosed_eq (continuous_const.mul continuous_star) (continuous_star.mul continuous_const)
     exact h1.inter h2
-  have hadj : StarAlgebra.adjoin ℂ (B.Dir : Set B.Alg) ≤ C := by
+  have hadj : StarAlgebra.adjoin ℂ (B.dirOf s₁ s₂ : Set B.Alg) ≤ C := by
     rw [StarAlgebra.adjoin_le_iff]
     intro f hf'
     exact ⟨hf f hf', hb f hf'⟩
   have htop : (⊤ : StarSubalgebra ℂ B.Alg) ≤ C := by
-    rw [← B.generated]
+    rw [← B.dirOf_generated h1 h2 hsum hgen]
     exact StarSubalgebra.topologicalClosure_minimal hadj hclosed
-  exact B.trivial_center z fun x ↦ ((htop (by trivial : x ∈ (⊤ : StarSubalgebra ℂ B.Alg))).1).eq
+  exact fun x ↦ ((htop (by trivial : x ∈ (⊤ : StarSubalgebra ℂ B.Alg))).1).eq
 
-/-- Every non-trivial orthogonal projection `P ≠ 0, 1` has strictly non-zero causal transport across
-its boundary (`P` ↔ `1 - P`) for some directed element `f ∈ B.Dir`. -/
-theorem exists_dir_leakage_of_isProjection_ne_zero_ne_one {P : B.Alg} (hP : P * P = P)
-    (hsa : star P = P) (h0 : P ≠ 0) (h1 : P ≠ 1) :
-    ∃ f ∈ B.Dir, P * f * (1 - P) ≠ 0 ∨ (1 - P) * f * P ≠ 0 := by
+/-- Every non-trivial orthogonal projection `P ≠ 0, 1` has non-zero causal transport across its
+boundary (`P` ↔ `1 - P`) for some directed element `f ∈ B.dirOf s₁ s₂`. -/
+theorem exists_dir_leakage_of_isProjection_ne_zero_ne_one {s₁ s₂ P : B.Alg}
+    (hs1 : star s₁ * s₁ = 1) (hs2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
+    (hP : P * P = P) (hsa : star P = P) (h0 : P ≠ 0) (h1 : P ≠ 1) :
+    ∃ f ∈ B.dirOf s₁ s₂, P * f * (1 - P) ≠ 0 ∨ (1 - P) * f * P ≠ 0 := by
   by_contra h
   push Not at h
-  have hcomm : ∀ f ∈ B.Dir, Commute P f := by
+  have hcomm : ∀ f ∈ B.dirOf s₁ s₂, Commute P f := by
     intro f hf
     rcases h f hf with ⟨hR, hL⟩
     have h1' : P * f = P * f * P := sub_eq_zero.mp (by simpa [mul_sub, mul_one] using hR)
     have h2' : f * P = P * f * P := sub_eq_zero.mp (by simpa [sub_mul, one_mul] using hL)
     exact h1'.trans h2'.symm
-  have hb : ∀ f ∈ B.Dir, Commute P (star f) := by
+  have hb : ∀ f ∈ B.dirOf s₁ s₂, Commute P (star f) := by
     intro f hf'
     have hs := congrArg star (hcomm f hf').eq
     rw [star_mul, star_mul, hsa] at hs
     exact hs.symm
-  rcases B.exists_smul_one_of_commute_dir hcomm hb with ⟨c, hc⟩
-  have hP' : ∀ x : B.Alg, P * x = x * P := fun x ↦ by
-    rw [hc]
-    exact ((Commute.one_left x).smul_left c).eq
+  have hP' : ∀ x : B.Alg, P * x = x * P :=
+    B.commute_all_of_commute_dir hs1 hs2 hsum hgen hcomm hb
   rcases B.isProjection_eq_zero_or_one_of_commute hP hP' with rfl | rfl
   · exact h0 rfl
   · exact h1 rfl
 
-/-- `B.Alg` contains a nontrivial orthogonal projection `P` (`P ≠ 0`, `P ≠ 1`) paired with derived
-Klein-4 symmetries `flipAut` and `signAut` satisfying `P + flipAut P = 1` and `signAut P = P`. -/
+/-- `B.Alg` contains a nontrivial orthogonal projection `P` (`P ≠ 0`, `P ≠ 1` ) paired with Klein-4
+symmetries `flipAut` and `signAut` satisfying `P + flipAut P = 1` and `signAut P = P` . -/
 theorem exists_nontrivial_projection :
-    ∃ (P : B.Alg) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
+    ∃ (s₁ s₂ P : B.Alg) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
       IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
       (∀ x : B.Alg, flipAut (flipAut x) = x) ∧
       (∀ x : B.Alg, signAut (signAut x) = x) ∧
       (∀ x : B.Alg, flipAut (signAut x) = signAut (flipAut x)) ∧
-      (∀ x : B.Alg, x ∈ B.Dir ↔ star (flipAut x) ∈ B.Dir) ∧
-      (∀ x : B.Alg, x ∈ B.Dir ↔ signAut x ∈ B.Dir) ∧
+      (∀ x : B.Alg, x ∈ B.dirOf s₁ s₂ ↔ star (flipAut x) ∈ B.dirOf s₁ s₂) ∧
+      (∀ x : B.Alg, x ∈ B.dirOf s₁ s₂ ↔ signAut x ∈ B.dirOf s₁ s₂) ∧
       P + flipAut P = 1 ∧ signAut P = P := by
   rcases B.exists_klein4_dir_splitting with
     ⟨s₁, s₂, flipAut, signAut, h1, h2, hsum, hflip, _, hflip_inv, hsign1, _, hsign_inv, hcomm,
       hflip_dir, hsign_dir, _, _⟩
-  refine ⟨s₁ * star s₁, flipAut, signAut, ⟨?_, ?_⟩, ?_, ?_, hflip_inv, hsign_inv, hcomm,
+  refine ⟨s₁, s₂, s₁ * star s₁, flipAut, signAut, ⟨?_, ?_⟩, ?_, ?_, hflip_inv, hsign_inv, hcomm,
     hflip_dir, hsign_dir, ?_, ?_⟩
   · calc
       (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
