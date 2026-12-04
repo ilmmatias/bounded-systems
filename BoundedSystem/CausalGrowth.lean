@@ -83,6 +83,21 @@ theorem dimlessCausalDecay_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁
   unfold dimlessCausalDecay
   rw [causalDecay_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
 
+/-- Dimensionless causal dispersion is invariant under positive rescaling by any nonzero element's
+norm `‖s‖`. -/
+theorem dimlessCausalDecay_rescale {s : B.Alg} (hs : s ≠ 0) (u f : B.Alg) :
+    dimlessCausalDecay (((‖s‖ : ℝ) : ℂ) • u) (((‖s‖ : ℝ) : ℂ) • f) =
+      dimlessCausalDecay u f := by
+  have hne : ‖s‖ ≠ 0 := norm_ne_zero_iff.mpr hs
+  have hcn : ‖((‖s‖ : ℝ) : ℂ)‖ = ‖s‖ := by
+    rw [Complex.norm_real, Real.norm_of_nonneg (norm_nonneg s)]
+  unfold dimlessCausalDecay causalDecay
+  rw [norm_smul, norm_smul, smul_mul_smul_comm, norm_smul, norm_mul, hcn]
+  by_cases hu : u = 0
+  · simp [hu]
+  · have hune : ‖u‖ ≠ 0 := norm_ne_zero_iff.mpr hu
+    field_simp [hne, hune]
+
 end GeneralCausalGrowth
 
 namespace BoundedSystem

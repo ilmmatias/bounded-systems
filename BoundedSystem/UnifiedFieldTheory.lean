@@ -1,7 +1,7 @@
 module
 
 public import BoundedSystem.YangMills
-public import BoundedSystem.Dissipation
+public import BoundedSystem.Fractional
 
 /-!
 This module combines `QuantumMechanics`, `QuantumFieldTheory`, `GeneralRelativity`, `YangMills`,
@@ -339,13 +339,13 @@ section StateCovariantUnifiedFieldTheory
 
 variable {B : BoundedSystem.{u}}
 
-private theorem posMap_mul_eq_zero_of_purity_zero {ω : B.Alg →ₚ[ℂ] ℂ} {R : B.Alg} (hR :
+private theorem posMap_mul_eq_zero_of_gnsNormSq_zero {ω : B.Alg →ₚ[ℂ] ℂ} {R : B.Alg} (hR :
     IsSelfAdjoint R)
-    (hpur : purity ω R = 0) (δ : B.Alg) : ω (R * δ) = 0 := by
+    (hpur : gnsNormSq ω R = 0) (δ : B.Alg) : ω (R * δ) = 0 := by
   have hcs := gns_cauchy_schwarz ω R δ
   rw [hR.star_eq] at hcs
-  have hp : (ω (R * R)).re = purity ω R := by
-    unfold purity
+  have hp : (ω (R * R)).re = gnsNormSq ω R := by
+    unfold gnsNormSq
     rw [hR.star_eq]
   rw [hp, hpur, zero_mul] at hcs
   have hnorm0 : ‖ω (R * δ)‖ = 0 := by
@@ -465,14 +465,14 @@ private theorem expectation_fieldStrength_eq_zero_of_sourced_ym {ω : B.Alg →�
   rw [hρ, neg_mul, map_neg, ← hF_cent (ymCurrent X Y),
     posMap_fieldStrength_mul_ymCurrent hX_cent hY_cent, neg_zero]
 
-/-- Yang–Mills action expressed as the difference between product purity and quartic overlap for
-self-adjoint centralizer operators `X, Y ∈ stateCentralizer ω`. -/
-private theorem ymAction_eq_purity_sub_quartic {ω : B.Alg →ₚ[ℂ] ℂ} {X Y : B.Alg}
+/-- Yang–Mills action expressed as the difference between product squared GNS seminorm and quartic
+overlap for self-adjoint centralizer operators `X, Y ∈ stateCentralizer ω`. -/
+private theorem ymAction_eq_gnsNormSq_sub_quartic {ω : B.Alg →ₚ[ℂ] ℂ} {X Y : B.Alg}
     (hX_cent : X ∈ stateCentralizer ω) (hY_cent : Y ∈ stateCentralizer ω)
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) :
-    ymAction ω X Y = purity ω (X * Y) - (ω (X * Y * X * Y)).re := by
-  have hF : purity ω (fieldStrength X Y) =
-      2 * (purity ω (X * Y) - (ω (X * Y * X * Y)).re) := by
+    ymAction ω X Y = gnsNormSq ω (X * Y) - (ω (X * Y * X * Y)).re := by
+  have hF : gnsNormSq ω (fieldStrength X Y) =
+      2 * (gnsNormSq ω (X * Y) - (ω (X * Y * X * Y)).re) := by
     have hsq : star (fieldStrength X Y) * fieldStrength X Y =
         -(X * Y - Y * X) * (X * Y - Y * X) := by
       rw [(isSelfAdjoint_fieldStrength hX hY).star_eq, fieldStrength, adOp_apply, smul_mul_assoc,
@@ -494,18 +494,18 @@ private theorem ymAction_eq_purity_sub_quartic {ω : B.Alg →ₚ[ℂ] ℂ} {X Y
     change (ω (star (fieldStrength X Y) * fieldStrength X Y)).re = _
     rw [hω_eq, Complex.sub_re, Complex.mul_re, Complex.mul_re]
     simp only [Complex.re_ofNat, Complex.im_ofNat, zero_mul, sub_zero]
-    change 2 * purity ω (X * Y) - 2 * (ω (X * Y * X * Y)).re = _
+    change 2 * gnsNormSq ω (X * Y) - 2 * (ω (X * Y * X * Y)).re = _
     ring
   rw [ymAction, hF]
   ring
 
-/-- State-covariant spectral action `hsDistSq ω (D ^ 2) 1 = purity ω (D ^ 2 - 1)` measuring the
+/-- State-covariant spectral action `hsDistSq ω (D ^ 2) 1 = gnsNormSq ω (D ^ 2 - 1)` measuring the
 involution defect of a Dirac operator `D : B.Alg`. -/
 noncomputable def spectralAction (ω : B.Alg →ₚ[ℂ] ℂ) (D : B.Alg) : ℝ :=
   hsDistSq ω (D * D) 1
 
 private theorem spectralAction_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (D : B.Alg) :
-    0 ≤ spectralAction ω D := purity_nonneg ω _
+    0 ≤ spectralAction ω D := gnsNormSq_nonneg ω _
 
 private theorem spectralAction_eq_zero_of_sq_eq_one (ω : B.Alg →ₚ[ℂ] ℂ) {D : B.Alg}
     (hsq : D * D = 1) : spectralAction ω D = 0 := by
@@ -518,17 +518,17 @@ private theorem spectralAction_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.
     have h2 : (U * D * star U) * (U * D * star U) = U * (D * D) * star U := by
       simp only [mul_assoc]; rw [← mul_assoc (star U) U, hU, one_mul]
     rw [h2, mul_sub, sub_mul, mul_one, hUR]
-  change purity ω ((U * D * star U) * (U * D * star U) - 1) = purity ω (D * D - 1)
-  rw [hsq, purity_unitary_conj hU_cent hU]
+  change gnsNormSq ω ((U * D * star U) * (U * D * star U) - 1) = gnsNormSq ω (D * D - 1)
+  rw [hsq, gnsNormSq_unitary_conj hU_cent hU]
 
 private theorem spectralAction_gaugeTransform {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg}
     (hU_cent : U ∈ stateCentralizer ω) (hU : star U * U = 1) (hUR : U * star U = 1) (D a : B.Alg) :
     spectralAction ω (D + gaugeTransform D U a) = spectralAction ω (D + a) := by
   rw [add_gaugeTransform, spectralAction_unitary_conj hU_cent hU hUR]
 
-private theorem spectralAction_eq_purity_sub {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {D : B.Alg}
+private theorem spectralAction_eq_gnsNormSq_sub {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {D : B.Alg}
     (hD : IsSelfAdjoint D) :
-    spectralAction ω D = purity ω (D ^ 2) - 2 * purity ω D + 1 := by
+    spectralAction ω D = gnsNormSq ω (D ^ 2) - 2 * gnsNormSq ω D + 1 := by
   have hD2 : IsSelfAdjoint (D ^ 2) := hD.pow 2
   have hsub_sa : IsSelfAdjoint (D ^ 2 - (1 : B.Alg)) := by
     change star (D ^ 2 - (1 : B.Alg)) = D ^ 2 - (1 : B.Alg)
@@ -544,7 +544,7 @@ private theorem spectralAction_eq_purity_sub {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : 
   rw [← sq D]
   rw [hsq, map_add, map_sub, map_sub, h1, Complex.add_re, Complex.sub_re, Complex.sub_re,
     Complex.one_re]
-  change purity ω (D ^ 2) - purity ω D - purity ω D + 1 = _; ring
+  change gnsNormSq ω (D ^ 2) - gnsNormSq ω D - gnsNormSq ω D + 1 = _; ring
 
 /-- Coupled spectral and matter action `spectralAction ω D + (expectation ω ρ D).re`. -/
 noncomputable def spectralMatterAction (ω : B.Alg →ₚ[ℂ] ℂ) (ρ D : B.Alg) : ℝ :=
@@ -555,7 +555,7 @@ noncomputable def spectralMatterAction (ω : B.Alg →ₚ[ℂ] ℂ) (ρ D : B.Al
 component `higgsOddPart Φ Y`. -/
 private theorem ymAction_eq_broken_mass (ω : B.Alg →ₚ[ℂ] ℂ) {Φ : B.Alg}
     (hΦ : IsSelfAdjoint Φ) (hvac : Φ * Φ = 1) (Y : B.Alg) :
-    ymAction ω Φ Y = 2 * purity ω (higgsOddPart Φ Y) := by
+    ymAction ω Φ Y = 2 * gnsNormSq ω (higgsOddPart Φ Y) := by
   have hF : fieldStrength Φ Y = fieldStrength Φ (higgsOddPart Φ Y) := by
     have hsplit : fieldStrength Φ Y =
         fieldStrength Φ (higgsEvenPart Φ Y) + fieldStrength Φ (higgsOddPart Φ Y) := by
@@ -583,7 +583,7 @@ private theorem ymAction_eq_broken_mass (ω : B.Alg →ₚ[ℂ] ℂ) {Φ : B.Alg
         ((2 * Complex.I) • (Φ * higgsOddPart Φ Y)))).re = _
   rw [hmul, map_smul, smul_eq_mul, Complex.mul_re, Complex.re_ofNat, Complex.im_ofNat,
     zero_mul, sub_zero]
-  change (1 / (1 + 1) : ℝ) * (4 * purity ω (higgsOddPart Φ Y)) = _
+  change (1 / (1 + 1) : ℝ) * (4 * gnsNormSq ω (higgsOddPart Φ Y)) = _
   ring
 
 /-- Coupled Yang–Mills–Higgs action. -/
@@ -606,10 +606,10 @@ private theorem ymHiggsAction_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Φ : B.Al
   have h4 := spectralAction_nonneg ω Φ
   rw [ymHiggsAction]; linarith
 
-private theorem ymHiggsAction_eq_zero_iff_purity_zero (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Φ : B.Alg) :
+private theorem ymHiggsAction_eq_zero_iff_gnsNormSq_zero (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Φ : B.Alg) :
     ymHiggsAction ω X Y Φ = 0 ↔
       ymAction ω X Y = 0 ∧ ymAction ω Φ X = 0 ∧ ymAction ω Φ Y = 0 ∧
-        purity ω (Φ ^ 2 - (1 : B.Alg)) = 0 := by
+        gnsNormSq ω (Φ ^ 2 - (1 : B.Alg)) = 0 := by
   constructor
   · intro heq
     have h1' := ymAction_nonneg ω X Y
@@ -621,7 +621,7 @@ private theorem ymHiggsAction_eq_zero_iff_purity_zero (ω : B.Alg →ₚ[ℂ] �
       by rw [sq]; change spectralAction ω Φ = 0; linarith⟩
   · rintro ⟨hz1, hz2, hz3, hpur⟩
     rw [ymHiggsAction, hz1, hz2, hz3]
-    change 0 + 0 + 0 + purity ω (Φ * Φ - 1) = 0; rw [← sq Φ, hpur]; ring
+    change 0 + 0 + 0 + gnsNormSq ω (Φ * Φ - 1) = 0; rw [← sq Φ, hpur]; ring
 
 private theorem ymHiggsAction_eq_zero_of_flat_unbroken (ω : B.Alg →ₚ[ℂ] ℂ) {X Y Φ : B.Alg}
     (hXY : Commute X Y) (hΦX : Commute Φ X) (hΦY : Commute Φ Y) (hvac : Φ * Φ = 1) :
@@ -633,7 +633,7 @@ private theorem ymHiggsAction_eq_zero_of_flat_unbroken (ω : B.Alg →ₚ[ℂ] �
 private theorem ymAction_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (X Y : B.Alg) :
     ymAction ω (Φ X) (Φ Y) = ymAction ω X Y := by
-  rw [ymAction, ymAction, ← aut_fieldStrength, purity_aut_of_invariant hinv]
+  rw [ymAction, ymAction, ← aut_fieldStrength, gnsNormSq_aut_of_invariant hinv]
 
 /-- Any `ω`-preserving `*-algebra` automorphism preserves `unifiedAction ω`. -/
 private theorem unifiedAction_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
@@ -647,8 +647,8 @@ private theorem spectralAction_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (D : B.Alg) :
     spectralAction ω (Φ D) = spectralAction ω D := by
   have hsub : Φ (D * D - 1) = (Φ D) * (Φ D) - 1 := by rw [map_sub, map_mul, map_one]
-  change purity ω ((Φ D) * (Φ D) - 1) = purity ω (D * D - 1)
-  rw [← hsub, purity_aut_of_invariant hinv]
+  change gnsNormSq ω ((Φ D) * (Φ D) - 1) = gnsNormSq ω (D * D - 1)
+  rw [← hsub, gnsNormSq_aut_of_invariant hinv]
 
 private theorem spectralMatterAction_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ D : B.Alg) :
@@ -678,8 +678,8 @@ private theorem spectralAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] �
     {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (D : B.Alg) :
     spectralAction ω (Φ D) = spectralAction ω D := by
   have hsub : Φ (D * D - 1) = (Φ D) * (Φ D) - 1 := by rw [map_sub, map_mul, map_one]
-  change purity ω ((Φ D) * (Φ D) - 1) = purity ω (D * D - 1)
-  rw [← hsub, purity_starAlgHom_of_invariant hinv]
+  change gnsNormSq ω ((Φ D) * (Φ D) - 1) = gnsNormSq ω (D * D - 1)
+  rw [← hsub, gnsNormSq_starAlgHom_of_invariant hinv]
 
 private theorem spectralMatterAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ}
     {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ D : B.Alg) :
@@ -739,6 +739,342 @@ theorem relYmHiggsAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ}
   unfold relYmHiggsAction
   rw [ymAction_starAlgHom_of_invariant hinv, ymAction_starAlgHom_of_invariant hinv,
     ymAction_starAlgHom_of_invariant hinv, relSpectralAction_starAlgHom_of_invariant hinv]
+
+/-- Quadratic expansion of `relSpectralAction ω D D₀` for self-adjoint `D, D₀`. -/
+theorem relSpectralAction_eq_gnsNormSq_sub (ω : B.Alg →ₚ[ℂ] ℂ) {D D₀ : B.Alg}
+    (hD : IsSelfAdjoint D) (hD₀ : IsSelfAdjoint D₀) :
+    relSpectralAction ω D D₀ =
+      gnsNormSq ω (D * D) - 2 * (ω (D * D * (D₀ * D₀))).re + gnsNormSq ω (D₀ * D₀) := by
+  have hD2 : IsSelfAdjoint (D * D) := by
+    change star (D * D) = D * D; rw [star_mul, hD.star_eq]
+  have h02 : IsSelfAdjoint (D₀ * D₀) := by
+    change star (D₀ * D₀) = D₀ * D₀; rw [star_mul, hD₀.star_eq]
+  have hsub_sa : IsSelfAdjoint (D * D - D₀ * D₀) := by
+    change star (D * D - D₀ * D₀) = D * D - D₀ * D₀
+    rw [star_sub, hD2.star_eq, h02.star_eq]
+  have hcross : (ω (D₀ * D₀ * (D * D))).re = (ω (D * D * (D₀ * D₀))).re := by
+    have hst : star (D * D * (D₀ * D₀)) = D₀ * D₀ * (D * D) := by
+      rw [star_mul, hD2.star_eq, h02.star_eq]
+    rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
+  have hsq : star (D * D - D₀ * D₀) * (D * D - D₀ * D₀) =
+      star (D * D) * (D * D) - D * D * (D₀ * D₀) - D₀ * D₀ * (D * D) +
+        star (D₀ * D₀) * (D₀ * D₀) := by
+    rw [hsub_sa.star_eq, hD2.star_eq, h02.star_eq]
+    simp only [sub_mul, mul_sub]
+    abel
+  change (ω (star (D * D - D₀ * D₀) * (D * D - D₀ * D₀))).re = _
+  rw [hsq, map_add, map_sub, map_sub, Complex.add_re, Complex.sub_re, Complex.sub_re, hcross]
+  change gnsNormSq ω (D * D) - (ω (D * D * (D₀ * D₀))).re - (ω (D * D * (D₀ * D₀))).re +
+    gnsNormSq ω (D₀ * D₀) = _
+  ring
+
+/-- Every solution of the relative spectral–matter equation
+`(-(1 + 1 + 1 + 1 : ℂ)) • (D₀ * D₀ * D) + (1 + 1 + 1 + 1 : ℂ) • (D * D * D) + J = 0` obeys the
+virial identity and on-shell action reduction. -/
+theorem relSpectralMatter_virial_and_onShell (ω : B.Alg →ₚ[ℂ] ℂ) {J D D₀ : B.Alg}
+    (hD : IsSelfAdjoint D) (hD₀ : IsSelfAdjoint D₀)
+    (hsol : (-(1 + 1 + 1 + 1 : ℂ)) • (D₀ * D₀ * D) +
+      (1 + 1 + 1 + 1 : ℂ) • (D * D * D) + J = 0) :
+    (-4) * (ω (D * D * (D₀ * D₀))).re + 4 * gnsNormSq ω (D * D) + (expectation ω J D).re = 0 ∧
+    relSpectralMatterAction ω J D D₀ =
+      gnsNormSq ω (D₀ * D₀) + 2 * (ω (D * D * (D₀ * D₀))).re - 3 * gnsNormSq ω (D * D) := by
+  have h4 : (1 + 1 + 1 + 1 : ℂ) = 4 := by norm_num
+  rw [h4] at hsol
+  have hD2 : IsSelfAdjoint (D * D) := by
+    change star (D * D) = D * D; rw [star_mul, hD.star_eq]
+  have h02 : IsSelfAdjoint (D₀ * D₀) := by
+    change star (D₀ * D₀) = D₀ * D₀; rw [star_mul, hD₀.star_eq]
+  have hcross : (ω (D₀ * D₀ * (D * D))).re = (ω (D * D * (D₀ * D₀))).re := by
+    have hst : star (D * D * (D₀ * D₀)) = D₀ * D₀ * (D * D) := by
+      rw [star_mul, hD2.star_eq, h02.star_eq]
+    rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
+  have hmul : ((-4 : ℂ) • (D₀ * D₀ * D) + (4 : ℂ) • (D * D * D) + J) * D = 0 := by
+    rw [hsol, zero_mul]
+  have hω0 := congrArg (fun x : B.Alg ↦ (ω x).re) hmul
+  rw [map_zero, Complex.zero_re, add_mul, add_mul, smul_mul_assoc, smul_mul_assoc,
+    map_add, map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul,
+    Complex.add_re, Complex.add_re] at hω0
+  have h1 : ((-4 : ℂ) * ω (D₀ * D₀ * D * D)).re = (-4) * (ω (D * D * (D₀ * D₀))).re := by
+    rw [mul_assoc (D₀ * D₀) D D, show (-4 : ℂ) = ((-4 : ℝ) : ℂ) by push_cast; rfl,
+      Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero, hcross]
+  have h2 : ((4 : ℂ) * ω (D * D * D * D)).re = 4 * gnsNormSq ω (D * D) := by
+    rw [show (4 : ℂ) = ((4 : ℝ) : ℂ) by push_cast; rfl,
+      Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    have hp : (ω (D * D * D * D)).re = gnsNormSq ω (D * D) := by
+      unfold gnsNormSq; rw [hD2.star_eq, mul_assoc (D * D) D D]
+    rw [hp]
+  rw [h1, h2] at hω0
+  refine ⟨hω0, ?_⟩
+  rw [relSpectralMatterAction, relSpectralAction_eq_gnsNormSq_sub ω hD hD₀]
+  change _ + (ω (J * D)).re = _
+  linarith
+
+/-- Under any `ω`-preserving `*-automorphism` `Ψ` with `Ψ D = -D` and `Ψ (D₀ * D₀) = D₀ * D₀`, any
+solution `J` of `(-(1 + 1 + 1 + 1 : ℂ)) • (D₀ * D₀ * D) + (1 + 1 + 1 + 1 : ℂ) • (D * D * D) + J = 0`
+is forced to be `Ψ`-odd (`Ψ J = -J`) and neutral (`ω J = 0`). -/
+theorem relSpectralMatter_parity_selection {ω : B.Alg →ₚ[ℂ] ℂ} {Ψ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    {J D D₀ : B.Alg} (hinv : ∀ x : B.Alg, ω (Ψ x) = ω x)
+    (hD : Ψ D = -D) (hD₀ : Ψ (D₀ * D₀) = D₀ * D₀)
+    (hsol : (-(1 + 1 + 1 + 1 : ℂ)) • (D₀ * D₀ * D) +
+      (1 + 1 + 1 + 1 : ℂ) • (D * D * D) + J = 0) :
+    Ψ J = -J ∧ ω J = 0 := by
+  have h4 : (1 + 1 + 1 + 1 : ℂ) = 4 := by norm_num
+  rw [h4] at hsol
+  have hJ : J = (4 : ℂ) • (D₀ * D₀ * D) - (4 : ℂ) • (D * D * D) := by
+    have h := eq_neg_of_add_eq_zero_right hsol
+    rw [h, neg_add, neg_smul, neg_neg, sub_eq_add_neg]
+  have hodd : Ψ J = -J := by
+    rw [hJ, map_sub, map_smul, map_smul, map_mul, hD₀, map_mul, map_mul, hD]
+    simp only [mul_neg, neg_mul, neg_neg, smul_neg, neg_sub]
+    abel
+  refine ⟨hodd, ?_⟩
+  have h1 := hinv J
+  rw [hodd, map_neg] at h1
+  have h2 : (2 : ℂ) * ω J = 0 := by
+    calc (2 : ℂ) * ω J = -ω J + ω J := by rw [h1]; ring
+      _ = 0 := neg_add_cancel (ω J)
+  exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
+
+/-- For any self-adjoint `X, Y, Z, D₀` with `D₀` commuting with `Z` and `X * Y = (-i) • (D₀ * Z)`
+with `Z * Z = D₀ * D₀`, the ratio `ymAction ω X Y = 2 * gnsNormSq ω (D₀ * D₀)` is forced regardless
+of the scale `D₀`. -/
+theorem ymAction_eq_two_mul_gnsNormSq_of_scaled_pauli (ω : B.Alg →ₚ[ℂ] ℂ) {X Y Z D₀ : B.Alg}
+    (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) (hZ : IsSelfAdjoint Z) (hD₀ : IsSelfAdjoint D₀)
+    (hcomm : Commute D₀ Z) (hZsq : Z * Z = D₀ * D₀)
+    (hXY : X * Y = (-Complex.I) • (D₀ * Z)) :
+    fieldStrength X Y = (2 : ℂ) • (D₀ * Z) ∧ ymAction ω X Y = 2 * gnsNormSq ω (D₀ * D₀) := by
+  have hDZ_sa : IsSelfAdjoint (D₀ * Z) := by
+    change star (D₀ * Z) = D₀ * Z; rw [star_mul, hD₀.star_eq, hZ.star_eq, hcomm.eq]
+  have hF : fieldStrength X Y = (2 : ℂ) • (D₀ * Z) := fieldStrength_pauli hX hY hDZ_sa hXY
+  refine ⟨hF, ?_⟩
+  rw [ymAction, hF]
+  have h2s : star (2 : ℂ) = (2 : ℂ) := by
+    rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
+  have hDZsq : (D₀ * Z) * (D₀ * Z) = star (D₀ * D₀) * (D₀ * D₀) := by
+    have h02 : star (D₀ * D₀) = D₀ * D₀ := by rw [star_mul, hD₀.star_eq]
+    rw [h02]
+    calc (D₀ * Z) * (D₀ * Z) = D₀ * (Z * D₀) * Z := by simp only [mul_assoc]
+      _ = D₀ * (D₀ * Z) * Z := by rw [hcomm.eq]
+      _ = (D₀ * D₀) * (Z * Z) := by simp only [mul_assoc]
+      _ = (D₀ * D₀) * (D₀ * D₀) := by rw [hZsq]
+  unfold gnsNormSq
+  rw [star_smul, h2s, hDZ_sa.star_eq, smul_mul_smul_comm, hDZsq, map_smul, smul_eq_mul,
+    show (2 : ℂ) * 2 = ((4 : ℝ) : ℂ) by norm_num, Complex.mul_re, Complex.ofReal_re,
+    Complex.ofReal_im, zero_mul, sub_zero]
+  ring
+
+/-- For faithful `ω`, normal centralizer `L`, and centralizer self-adjoint `H`, the dissipative GNS
+seminorm decay rate `(ω (X * lindbladGen H L X)).re` vanishes if and only if `L` commutes with
+`X`. -/
+theorem re_posMap_mul_lindbladGen_eq_zero_iff_commute {ω : B.Alg →ₚ[ℂ] ℂ} {H L X : B.Alg}
+    (hfaith : IsFaithful ω) (hH_cent : H ∈ stateCentralizer ω) (hL_cent : L ∈ stateCentralizer ω)
+    (hLn : L * star L = star L * L) (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X) :
+    (ω (X * lindbladGen H L X)).re = 0 ↔ Commute L X := by
+  have hdecay := two_mul_re_posMap_mul_lindbladGen hH_cent hL_cent hLn hH hX
+  constructor
+  · intro h0
+    have hpur0 : gnsNormSq ω (L * X - X * L) = 0 := by linarith
+    have hpos : (0 : B.Alg) ≤ star (L * X - X * L) * (L * X - X * L) :=
+      star_mul_self_nonneg (L * X - X * L)
+    have him0 : (ω (star (L * X - X * L) * (L * X - X * L))).im = 0 :=
+      (Complex.nonneg_iff.mp (ω.map_nonneg hpos)).2.symm
+    exact sub_eq_zero.mp (hfaith (L * X - X * L) (Complex.ext hpur0 him0))
+  · intro hcomm
+    have hpur0 : gnsNormSq ω (L * X - X * L) = 0 := by
+      rw [sub_eq_zero.mpr hcomm.eq]; simp [gnsNormSq]
+    linarith
+
+theorem relSpectralMatterAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ}
+    {Ψ : B.Alg →⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Ψ x) = ω x) (J D D₀ : B.Alg) :
+    relSpectralMatterAction ω (Ψ J) (Ψ D) (Ψ D₀) = relSpectralMatterAction ω J D D₀ := by
+  unfold relSpectralMatterAction expectation
+  rw [relSpectralAction_starAlgHom_of_invariant hinv, ← map_mul, hinv]
+
+/-- Linear `L¹` relative spectral action `gnsL1Norm ω (D * D - D₀ * D₀)` gauged from quadratic
+`relSpectralAction` via `opSqrt (opAbs _)`. -/
+noncomputable def relFracSpectralAction (ω : B.Alg →ₚ[ℂ] ℂ) (D D₀ : B.Alg) : ℝ :=
+  gnsL1Norm ω (D * D - D₀ * D₀)
+
+theorem relFracSpectralAction_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (D D₀ : B.Alg) :
+    0 ≤ relFracSpectralAction ω D D₀ :=
+  gnsL1Norm_nonneg ω _
+
+/-- Gauging `D * D - D₀ * D₀` through `opSqrt (opAbs _)` maps quadratic `gnsNormSq` into linear
+`relFracSpectralAction`. -/
+theorem gnsNormSq_opSqrt_opAbs_eq_relFracSpectralAction (ω : B.Alg →ₚ[ℂ] ℂ) (D D₀ : B.Alg) :
+    gnsNormSq ω (opSqrt (opAbs (D * D - D₀ * D₀))) = relFracSpectralAction ω D D₀ :=
+  gnsNormSq_opSqrt_opAbs_eq_gnsL1Norm ω (D * D - D₀ * D₀)
+
+theorem relFracSpectralAction_eq_zero_of_sq_eq (ω : B.Alg →ₚ[ℂ] ℂ) {D D₀ : B.Alg}
+    (h : D * D = D₀ * D₀) : relFracSpectralAction ω D D₀ = 0 := by
+  unfold relFracSpectralAction
+  rw [h, sub_self, gnsL1Norm_zero]
+
+theorem relFracSpectralAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ}
+    {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (D D₀ : B.Alg) :
+    relFracSpectralAction ω (Φ D) (Φ D₀) = relFracSpectralAction ω D D₀ := by
+  unfold relFracSpectralAction
+  have hsub : Φ D * Φ D - Φ D₀ * Φ D₀ = Φ (D * D - D₀ * D₀) := by
+    rw [map_sub, map_mul, map_mul]
+  rw [hsub, gnsL1Norm_starAlgHom_of_invariant hinv]
+
+/-- Continuous Heisenberg evolution generated by a centralizer self-adjoint `H` conserves
+`relSpectralAction`. -/
+theorem relSpectralAction_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (D D₀ : B.Alg) :
+    relSpectralAction ω (heisenbergEvol H hH D) (heisenbergEvol H hH D₀) =
+      relSpectralAction ω D D₀ :=
+  relSpectralAction_starAlgHom_of_invariant (Φ := (heisenbergEvol H hH).toStarAlgHom)
+    (posMap_heisenbergEvol hH_cent hH) D D₀
+
+/-- Continuous Heisenberg evolution generated by a centralizer self-adjoint `H` conserves
+`relSpectralMatterAction`. -/
+theorem relSpectralMatterAction_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (J D D₀ : B.Alg) :
+    relSpectralMatterAction ω (heisenbergEvol H hH J) (heisenbergEvol H hH D)
+      (heisenbergEvol H hH D₀) = relSpectralMatterAction ω J D D₀ :=
+  relSpectralMatterAction_starAlgHom_of_invariant (Ψ := (heisenbergEvol H hH).toStarAlgHom)
+    (posMap_heisenbergEvol hH_cent hH) J D D₀
+
+/-- Continuous Heisenberg evolution generated by a centralizer self-adjoint `H` conserves
+`relYmHiggsAction`. -/
+theorem relYmHiggsAction_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (X Y Φ D₀ : B.Alg) :
+    relYmHiggsAction ω (heisenbergEvol H hH X) (heisenbergEvol H hH Y)
+      (heisenbergEvol H hH Φ) (heisenbergEvol H hH D₀) = relYmHiggsAction ω X Y Φ D₀ :=
+  relYmHiggsAction_starAlgHom_of_invariant (Ψ := (heisenbergEvol H hH).toStarAlgHom)
+    (posMap_heisenbergEvol hH_cent hH) X Y Φ D₀
+
+/-- Continuous Heisenberg evolution generated by a centralizer self-adjoint `H` conserves
+`relFracSpectralAction`. -/
+theorem relFracSpectralAction_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (D D₀ : B.Alg) :
+    relFracSpectralAction ω (heisenbergEvol H hH D) (heisenbergEvol H hH D₀) =
+      relFracSpectralAction ω D D₀ :=
+  relFracSpectralAction_starAlgHom_of_invariant (Φ := (heisenbergEvol H hH).toStarAlgHom)
+    (posMap_heisenbergEvol hH_cent hH) D D₀
+
+/-- Non-Hermitian GKSL evolution `dissipativeEvol` is covariant under the binary scale shift
+`scaleShift s₁ s₂`. -/
+theorem dissipativeEvol_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (H L : B.Alg) :
+    scaleShift s₁ s₂ (dissipativeEvol H L) =
+      dissipativeEvol (scaleShift s₁ s₂ H) (scaleShift s₁ s₂ L) := by
+  let α : B.Alg →⋆ₐ[ℂ] B.Alg :=
+    { toFun := scaleShift s₁ s₂
+      map_one' := scaleShift_one hsum
+      map_mul' := scaleShift_mul h1 h2 hsum
+      map_zero' := scaleShift_zero s₁ s₂
+      map_add' := scaleShift_add s₁ s₂
+      commutes' := fun r ↦ by
+        simp only [Algebra.algebraMap_eq_smul_one, scaleShift, mul_smul_comm, smul_mul_assoc,
+          mul_one, ← smul_add, hsum]
+      map_star' := scaleShift_star s₁ s₂ }
+  exact dissipativeEvol_starAlgHom α H L
+
+/-- Completeness `C * (1 + Φ) + C * (1 - Φ) = 1` of the chiral Higgs projectors uniquely forces
+`C = ((1 + 1 : ℂ)⁻¹) • 1`. -/
+theorem higgsPosProj_coeff_unique {C Φ : B.Alg}
+    (hsum : C * (1 + Φ) + C * (1 - Φ) = 1) :
+    C = ((1 + 1 : ℂ)⁻¹) • (1 : B.Alg) := by
+  have h2 : (2 : ℂ) • C = 1 := by
+    rw [two_smul]
+    calc C + C = C * (1 + Φ) + C * (1 - Φ) := by simp only [mul_add, mul_sub, mul_one]; abel
+      _ = 1 := hsum
+  calc C = ((1 + 1 : ℂ)⁻¹) • ((2 : ℂ) • C) := by rw [smul_smul]; norm_num
+    _ = ((1 + 1 : ℂ)⁻¹) • (1 : B.Alg) := by rw [h2]
+
+/-- The Clifford rotation law `adOp (C * (E₁ * E₂)) E₁ = (-Complex.I) • E₂` for anticommuting
+involutions `E₁, E₂` and `Commute C E₁` uniquely forces `C = ((1 + 1 : ℂ)⁻¹ * Complex.I) • 1`. -/
+theorem spinBivector_coeff_unique {C E₁ E₂ : B.Alg}
+    (hE₁ : E₁ * E₁ = 1) (hE₂ : E₂ * E₂ = 1) (hanti : E₁ * E₂ + E₂ * E₁ = 0)
+    (hcomm : Commute C E₁) (hrot : adOp (C * (E₁ * E₂)) E₁ = (-Complex.I) • E₂) :
+    C = ((1 + 1 : ℂ)⁻¹ * Complex.I) • (1 : B.Alg) := by
+  have h21 : E₂ * E₁ = -(E₁ * E₂) := eq_neg_of_add_eq_zero_right hanti
+  have had : adOp (C * (E₁ * E₂)) E₁ = (-2 : ℂ) • (C * E₂) := by
+    rw [adOp_apply]
+    have ht1 : C * (E₁ * E₂) * E₁ = -(C * E₂) := by
+      calc C * (E₁ * E₂) * E₁ = C * (E₁ * (E₂ * E₁)) := by simp only [mul_assoc]
+        _ = C * (E₁ * (-(E₁ * E₂))) := by rw [h21]
+        _ = -(C * ((E₁ * E₁) * E₂)) := by simp only [mul_neg, mul_assoc]
+        _ = -(C * E₂) := by rw [hE₁, one_mul]
+    have ht2 : E₁ * (C * (E₁ * E₂)) = C * E₂ := by
+      calc E₁ * (C * (E₁ * E₂)) = (E₁ * C) * (E₁ * E₂) := by simp only [mul_assoc]
+        _ = (C * E₁) * (E₁ * E₂) := by rw [hcomm.eq]
+        _ = C * ((E₁ * E₁) * E₂) := by simp only [mul_assoc]
+        _ = C * E₂ := by rw [hE₁, one_mul]
+    rw [ht1, ht2, neg_smul, two_smul]; abel
+  rw [had] at hrot
+  have hm := congrArg (· * E₂) hrot
+  rw [smul_mul_assoc, smul_mul_assoc, mul_assoc, hE₂, mul_one] at hm
+  have h2 : (-2 : ℂ) • C = (-Complex.I) • (1 : B.Alg) := hm
+  calc C = ((-2 : ℂ)⁻¹) • ((-2 : ℂ) • C) := by rw [smul_smul]; norm_num
+    _ = ((-2 : ℂ)⁻¹) • ((-Complex.I) • (1 : B.Alg)) := by rw [h2]
+    _ = ((1 + 1 : ℂ)⁻¹ * Complex.I) • (1 : B.Alg) := by
+        rw [smul_smul]; congr 1; ring
+
+/-- `gnsNormSq ω` scales quadratically under `((‖s‖ : ℝ) : ℂ) • ·`. -/
+theorem gnsNormSq_rescale (ω : B.Alg →ₚ[ℂ] ℂ) (s x : B.Alg) :
+    gnsNormSq ω (((‖s‖ : ℝ) : ℂ) • x) = (‖s‖ * ‖s‖) * gnsNormSq ω x := by
+  unfold gnsNormSq
+  rw [star_smul, Complex.star_def, Complex.conj_ofReal, smul_mul_smul_comm, ← Complex.ofReal_mul,
+    map_smul, smul_eq_mul, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul,
+    sub_zero]
+
+/-- The dimensionless relative spectral action ratio
+`relSpectralAction ω D D₀ / gnsNormSq ω (D₀ * D₀)` is invariant under positive rescaling of
+`(D, D₀)` by any nonzero element's norm `‖s‖`. -/
+theorem relSpectralAction_ratio_rescale (ω : B.Alg →ₚ[ℂ] ℂ) {s : B.Alg} (hs : s ≠ 0)
+    (D D₀ : B.Alg) :
+    relSpectralAction ω (((‖s‖ : ℝ) : ℂ) • D) (((‖s‖ : ℝ) : ℂ) • D₀) /
+        gnsNormSq ω ((((‖s‖ : ℝ) : ℂ) • D₀) * (((‖s‖ : ℝ) : ℂ) • D₀)) =
+      relSpectralAction ω D D₀ / gnsNormSq ω (D₀ * D₀) := by
+  have hne : ‖s‖ ≠ 0 := norm_ne_zero_iff.mpr hs
+  have hnum : relSpectralAction ω (((‖s‖ : ℝ) : ℂ) • D) (((‖s‖ : ℝ) : ℂ) • D₀) =
+      (‖s‖ * ‖s‖) * (‖s‖ * ‖s‖) * relSpectralAction ω D D₀ := by
+    unfold relSpectralAction hsDistSq
+    rw [smul_mul_smul_comm, smul_mul_smul_comm, ← smul_sub, ← Complex.ofReal_mul]
+    have h := gnsNormSq_rescale ω (((‖s‖ : ℝ) : ℂ) • s) (D * D - D₀ * D₀)
+    have hcn : ‖((‖s‖ : ℝ) : ℂ) • s‖ = ‖s‖ * ‖s‖ := by
+      rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg s)]
+    rw [hcn] at h
+    exact h
+  have hden : gnsNormSq ω ((((‖s‖ : ℝ) : ℂ) • D₀) * (((‖s‖ : ℝ) : ℂ) • D₀)) =
+      (‖s‖ * ‖s‖) * (‖s‖ * ‖s‖) * gnsNormSq ω (D₀ * D₀) := by
+    rw [smul_mul_smul_comm, ← Complex.ofReal_mul]
+    have h := gnsNormSq_rescale ω (((‖s‖ : ℝ) : ℂ) • s) (D₀ * D₀)
+    have hcn : ‖((‖s‖ : ℝ) : ℂ) • s‖ = ‖s‖ * ‖s‖ := by
+      rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg s)]
+    rw [hcn] at h
+    exact h
+  rw [hnum, hden]
+  have h4 : (‖s‖ * ‖s‖) * (‖s‖ * ‖s‖) ≠ 0 := mul_ne_zero (mul_ne_zero hne hne) (mul_ne_zero hne hne)
+  exact mul_div_mul_left _ _ h4
+
+/-- The dimensionless fractional spectral action ratio
+`relFracSpectralAction ω D D₀ / gnsL1Norm ω (D₀ * D₀)` is invariant under positive rescaling of
+`(D, D₀)` by any nonzero element's norm `‖s‖`. -/
+theorem relFracSpectralAction_ratio_rescale (ω : B.Alg →ₚ[ℂ] ℂ) {s : B.Alg} (hs : s ≠ 0)
+    (D D₀ : B.Alg) :
+    relFracSpectralAction ω (((‖s‖ : ℝ) : ℂ) • D) (((‖s‖ : ℝ) : ℂ) • D₀) /
+        gnsL1Norm ω ((((‖s‖ : ℝ) : ℂ) • D₀) * (((‖s‖ : ℝ) : ℂ) • D₀)) =
+      relFracSpectralAction ω D D₀ / gnsL1Norm ω (D₀ * D₀) := by
+  have hne : ‖s‖ ≠ 0 := norm_ne_zero_iff.mpr hs
+  have hcn : ‖((‖s‖ : ℝ) : ℂ) • s‖ = ‖s‖ * ‖s‖ := by
+    rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (norm_nonneg s)]
+  have hnum : relFracSpectralAction ω (((‖s‖ : ℝ) : ℂ) • D) (((‖s‖ : ℝ) : ℂ) • D₀) =
+      (‖s‖ * ‖s‖) * relFracSpectralAction ω D D₀ := by
+    unfold relFracSpectralAction
+    rw [smul_mul_smul_comm, smul_mul_smul_comm, ← smul_sub, ← Complex.ofReal_mul]
+    have h := gnsL1Norm_rescale ω (((‖s‖ : ℝ) : ℂ) • s) (D * D - D₀ * D₀)
+    rwa [hcn] at h
+  have hden : gnsL1Norm ω ((((‖s‖ : ℝ) : ℂ) • D₀) * (((‖s‖ : ℝ) : ℂ) • D₀)) =
+      (‖s‖ * ‖s‖) * gnsL1Norm ω (D₀ * D₀) := by
+    rw [smul_mul_smul_comm, ← Complex.ofReal_mul]
+    have h := gnsL1Norm_rescale ω (((‖s‖ : ℝ) : ℂ) • s) (D₀ * D₀)
+    rwa [hcn] at h
+  rw [hnum, hden]
+  exact mul_div_mul_left _ _ (mul_ne_zero hne hne)
 
 end RelativeUnitsUFT
 
@@ -951,11 +1287,11 @@ theorem exists_spectral_action_higgs_and_goldstone_witness :
       IsSelfAdjoint δH ∧ δH ≠ 0 ∧ Commute D δH ∧
       spectralAction ω D = 0 ∧
       spectralAction ω (D + δG) = 1 ∧
-      purity ω (D * δH + δH * D) = 4 ∧
+      gnsNormSq ω (D * δH + δH * D) = 4 ∧
       D' ∈ stateCentralizer ω ∧ IsSelfAdjoint D' ∧ Ψ D' = -D' ∧
       IsSelfAdjoint ρ_src ∧ ρ_src ≠ 0 ∧ Ψ ρ_src = -ρ_src ∧ ω ρ_src = 0 ∧
       (-4 : ℂ) • D' + (4 : ℂ) • D' ^ 3 + ρ_src = 0 ∧
-      (-4) * purity ω D' + 4 * purity ω (D' ^ 2) + (expectation ω ρ_src D').re = 0 ∧
+      (-4) * gnsNormSq ω D' + 4 * gnsNormSq ω (D' ^ 2) + (expectation ω ρ_src D').re = 0 ∧
       spectralMatterAction ω ρ_src D' = -39 ∧
       (∀ δD : B.Alg, IsSelfAdjoint δD →
         (ω (((-4 : ℂ) • D' + (4 : ℂ) • D' ^ 3 + ρ_src) * δD)).re = 0) := by
@@ -974,8 +1310,8 @@ theorem exists_spectral_action_higgs_and_goldstone_witness :
     rw [spectralAction, hsDistSq, hsq]
     change (ω (star (1 : B.Alg) * (1 : B.Alg))).re = 1
     rw [star_one, mul_one, hω1, Complex.one_re]
-  have hhiggs_mass : purity ω (Z * Z + Z * Z) = 4 := by
-    rw [hZsq]; unfold purity
+  have hhiggs_mass : gnsNormSq ω (Z * Z + Z * Z) = 4 := by
+    rw [hZsq]; unfold gnsNormSq
     rw [star_add, star_one, add_mul, mul_add, one_mul, map_add, map_add, hω1]
     norm_num
   let D' : B.Alg := (2 : ℂ) • Z
@@ -991,11 +1327,11 @@ theorem exists_spectral_action_higgs_and_goldstone_witness :
   have hD'3 : D' ^ 3 = (8 : ℂ) • Z := by
     rw [pow_succ, hD'2]; dsimp only [D']
     rw [smul_mul_assoc, one_mul, smul_smul, show (4 : ℂ) * 2 = 8 by norm_num]
-  have hpur_D' : purity ω D' = 4 := by
-    unfold purity
+  have hpur_D' : gnsNormSq ω D' = 4 := by
+    unfold gnsNormSq
     rw [hD'_sa.star_eq, ← sq, hD'2, map_smul, hω1, smul_eq_mul, mul_one, Complex.re_ofNat]
-  have hpur_D'2 : purity ω (D' ^ 2) = 16 := by
-    unfold purity
+  have hpur_D'2 : gnsNormSq ω (D' ^ 2) = 16 := by
+    unfold gnsNormSq
     have h4s : star (4 : ℂ) = (4 : ℂ) := by
       rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
     rw [hD'2, star_smul, h4s, star_one, smul_mul_assoc, mul_smul_comm, smul_smul, mul_one,
@@ -1018,10 +1354,12 @@ theorem exists_spectral_action_higgs_and_goldstone_witness :
     dsimp only [ρ_src, D']
     rw [smul_mul_assoc, mul_smul_comm, smul_smul, hZsq, map_smul, hω1, smul_eq_mul, mul_one]
     norm_num
-  have hvir : (-4) * purity ω D' + 4 * purity ω (D' ^ 2) + (expectation ω ρ_src D').re = 0 := by
+  have hvir : (-4) * gnsNormSq ω D' + 4 * gnsNormSq ω (D' ^ 2) +
+      (expectation ω ρ_src D').re = 0 := by
     rw [hpur_D', hpur_D'2, hexp_src]; norm_num
   have honshell : spectralMatterAction ω ρ_src D' = -39 := by
-    rw [spectralMatterAction, spectralAction_eq_purity_sub hω1 hD'_sa, hpur_D', hpur_D'2, hexp_src]
+    rw [spectralMatterAction, spectralAction_eq_gnsNormSq_sub hω1 hD'_sa,
+      hpur_D', hpur_D'2, hexp_src]
     norm_num
   have hstat : ∀ δD : B.Alg, IsSelfAdjoint δD →
       (ω (((-4 : ℂ) • D' + (4 : ℂ) • D' ^ 3 + ρ_src) * δD)).re = 0 :=
@@ -1105,8 +1443,8 @@ theorem exists_ym_higgs_bps_and_proca_mass_witness :
     simp only [higgsOddPart, mul_add, add_mul, hZXZ, hZZZ]
     have hsub : X + Z - (-X + Z) = (2 : ℂ) • X := by rw [two_smul]; abel
     rw [hsub, smul_smul]; norm_num
-  have hpur_X : purity ω X = 1 := by
-    unfold purity
+  have hpur_X : gnsNormSq ω X = 1 := by
+    unfold gnsNormSq
     rw [hX_sa.star_eq, hXsq, hω1, Complex.one_re]
   have hproca : ymAction ω Z (X + Z) = 2 := by
     rw [ymAction_eq_broken_mass ω hZ_sa hZsq (X + Z), hodd, hpur_X]
@@ -1214,7 +1552,7 @@ theorem exists_klein4_cpt_unified_symmetry :
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, orthogonal centralizer horizon projections
 `P₁, P₂` (`P₁ * P₂ = 0`, `P₁ + P₂ = 1`) with equal holographic weight `(ω P₁).re = 1 / 2` and
-uniform horizon states `ρ₁, ρ₂` saturating `(ω P).re * purity ω ρ = 1`, together with localized
+uniform horizon states `ρ₁, ρ₂` saturating `(ω P).re * gnsNormSq ω ρ = 1`, together with localized
 non-abelian gauge fields `(H₁, X₁)` in `P₁` and `(H₂, X₂)` in `P₂` that decouple across `P₁, P₂`. -/
 theorem exists_multiscale_holographic_gauge_net :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P₁ P₂ : B.Alg) (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
@@ -1223,9 +1561,9 @@ theorem exists_multiscale_holographic_gauge_net :
       P₁ ∈ stateCentralizer ω ∧ P₂ ∈ stateCentralizer ω ∧
       P₁ * P₂ = 0 ∧ P₁ + P₂ = 1 ∧
       (ω P₁).re = (2 : ℝ)⁻¹ ∧ (ω P₂).re = (2 : ℝ)⁻¹ ∧
-      IsDensityState ω ρ₁ ∧ P₁ * ρ₁ = ρ₁ ∧ (ω P₁).re * purity ω ρ₁ = 1 ∧
+      IsDensityState ω ρ₁ ∧ P₁ * ρ₁ = ρ₁ ∧ (ω P₁).re * gnsNormSq ω ρ₁ = 1 ∧
       hsDistSq ω ρ₁ ((((ω P₁).re⁻¹ : ℝ) : ℂ) • P₁) = 0 ∧
-      IsDensityState ω ρ₂ ∧ P₂ * ρ₂ = ρ₂ ∧ (ω P₂).re * purity ω ρ₂ = 1 ∧
+      IsDensityState ω ρ₂ ∧ P₂ * ρ₂ = ρ₂ ∧ (ω P₂).re * gnsNormSq ω ρ₂ = 1 ∧
       hsDistSq ω ρ₂ ((((ω P₂).re⁻¹ : ℝ) : ℂ) • P₂) = 0 ∧
       H₁ ∈ localizedSubalgebra P₁ hP₁ ∧ X₁ ∈ localizedSubalgebra P₁ hP₁ ∧
       fieldStrength H₁ X₁ ≠ 0 ∧
@@ -1299,11 +1637,11 @@ theorem exists_multiscale_holographic_gauge_net :
     simp only [hωP₂_re, inv_inv, Complex.ofReal_ofNat, ρ₂]
   have hhs₁ : hsDistSq ω ρ₁ ((((ω P₁).re⁻¹ : ℝ) : ℂ) • P₁) = 0 := by rw [hreq₁]; simp [hsDistSq]
   have hhs₂ : hsDistSq ω ρ₂ ((((ω P₂).re⁻¹ : ℝ) : ℂ) • P₂) = 0 := by rw [hreq₂]; simp [hsDistSq]
-  have hsat₁ : (ω P₁).re * purity ω ρ₁ = 1 :=
-    (posMap_mul_purity_eq_one_iff_hsDistSq_zero hP₁ (by rw [hωP₁_re]; norm_num)
+  have hsat₁ : (ω P₁).re * gnsNormSq ω ρ₁ = 1 :=
+    (posMap_mul_gnsNormSq_eq_one_iff_hsDistSq_zero hP₁ (by rw [hωP₁_re]; norm_num)
       hds₁.isSelfAdjoint hds₁.2.2 hsupp₁).mpr hhs₁
-  have hsat₂ : (ω P₂).re * purity ω ρ₂ = 1 :=
-    (posMap_mul_purity_eq_one_iff_hsDistSq_zero hP₂ (by rw [hωP₂_re]; norm_num)
+  have hsat₂ : (ω P₂).re * gnsNormSq ω ρ₂ = 1 :=
+    (posMap_mul_gnsNormSq_eq_one_iff_hsDistSq_zero hP₂ (by rw [hωP₂_re]; norm_num)
       hds₂.isSelfAdjoint hds₂.2.2 hsupp₂).mpr hhs₂
   have mkCell : ∀ (v : B.Alg) (hv : star v * v = 1),
       let P : B.Alg := v * star v
@@ -1591,8 +1929,8 @@ theorem exists_multi_ym_covariant_conservation :
     hρ₁_ne, hρ₂_ne, hρ₃_ne, hωρ₁, hωρ₂, hωρ₃, hsol₁, hsol₂, hsol₃, hcons⟩
 
 /-- Every `BoundedSystem` admits a normalized scale-invariant state `ω`, a binary Cuntz splitting
-`(s₁, s₂)` with non-surjective isometric scale refinement `scaleShift s₁ s₂`, a depth-0 Clifford
-triple `(X, Y, Z)` and horizon projection `P = s₁ * star s₁`, witnessing scale intertwining
+`(s₁, s₂)` with non-surjective isometric scale refinement `scaleShift s₁ s₂`, a Clifford triple
+`(X, Y, Z)` and horizon projection `P = s₁ * star s₁`, witnessing scale intertwining
 `s₁ * X = scaleShift s₁ s₂ X * s₁`, 1-bit branch entropy growth
 `projectionEntropy ω (s₁ * P * star s₁) = projectionEntropy ω P + Real.log 2`, single-branch
 Yang–Mills action halving, RG invariance of `ymAction`, `spectralAction`, `unifiedAction`,
@@ -1661,8 +1999,8 @@ horizon projection `P = s₁ * star s₁` witnessing reference-scaled resolvent 
 `resolventPropagator u c = u + u * c * u`, unit dimensionless causal dispersion
 `dimlessCausalDecay c c = 1` invariant under `scaleShift`, Connes spectral-distance monotonicity for
 `relSpectralDist ω X Z`, RG invariance of `relSpectralAction` and `relYmHiggsAction` under
-`scaleShift`, and open-quantum GKSL / Lindblad dissipation (`carreDuChamp > 0`, purity decay, and
-the two-channel scale-growth and dephasing GKSL identities). -/
+`scaleShift`, and open-quantum GKSL / Lindblad dissipation (`carreDuChamp > 0`, GNS seminorm decay,
+and the two-channel scale-growth and dephasing GKSL identities). -/
 theorem exists_unit_covariant_open_unified_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ u c P X Y Z : B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧
@@ -1681,7 +2019,7 @@ theorem exists_unit_covariant_open_unified_witness :
           (scaleShift s₁ s₂ Z) (scaleShift s₁ s₂ Z) =
         relYmHiggsAction ω X Y Z Z ∧
       0 < (ω (carreDuChamp Z P X X)).re ∧
-      2 * (ω (X * lindbladGen Z P X)).re = -purity ω (P * X - X * P) ∧
+      2 * (ω (X * lindbladGen Z P X)).re = -gnsNormSq ω (P * X - X * P) ∧
       (ω (X * lindbladGen Z P X)).re < 0 ∧
       dissipator (star s₁) X + dissipator (star s₂) X = scaleDissipator s₁ s₂ X ∧
       dissipator P X + dissipator (1 - P) X = dephasingDissipator P X := by
@@ -1784,8 +2122,8 @@ theorem exists_unit_covariant_open_unified_witness :
             simp only [star_mul, star_star, mul_assoc]
         _ = 0 := by rw [h12, zero_mul]
     rw [hl, hr] at hmul; exact one_ne_zero hmul
-  have hpur_pos : 0 < purity ω (P * X - X * P) := by
-    have hnn : 0 ≤ purity ω (P * X - X * P) := purity_nonneg ω (P * X - X * P)
+  have hpur_pos : 0 < gnsNormSq ω (P * X - X * P) := by
+    have hnn : 0 ≤ gnsNormSq ω (P * X - X * P) := gnsNormSq_nonneg ω (P * X - X * P)
     refine lt_of_le_of_ne hnn fun h0 ↦ ?_
     have hre0 : (ω (star (P * X - X * P) * (P * X - X * P))).re = 0 := h0.symm
     have hpos : (0 : B.Alg) ≤ star (P * X - X * P) * (P * X - X * P) :=
@@ -1818,5 +2156,1073 @@ theorem exists_unit_covariant_open_unified_witness :
     hcdc_pos, hdecay_eq, hdecay_neg,
     dissipator_star_add_eq_scaleDissipator hsum X,
     dissipator_proj_add_complement hP X⟩
+
+/-- Every `BoundedSystem` admits a faithful scale-invariant state `ω`, a binary Cuntz splitting
+`(s₁, s₂)`, a horizon projection `P = s₁ * star s₁`, and a centralizer Clifford triple `(X, Y, Z)`
+simultaneously witnessing continuous `heisenbergEvol` conservation of `relSpectralAction`,
+`relSpectralMatterAction`, `relYmHiggsAction`, and `relFracSpectralAction`, factorization and
+`scaleShift` covariance of `dissipativeEvol Z P`, steady-state vs. decaying GKSL modes
+(`(ω (Z * lindbladGen Z P Z)).re = 0` vs. `(ω (X * lindbladGen Z P X)).re < 0`), dyadic fractional
+degree-gauging (`gnsNormSq ω (opSqrt (opAbs (X * X - Z * Z))) = relFracSpectralAction ω X Z`),
+and algebraic non-fixation `scaleShift s₁ s₂ P ≠ P`. -/
+theorem exists_continuous_fractional_open_uft_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ P X Y Z : B.Alg) (hZ : IsSelfAdjoint Z),
+      ω 1 = 1 ∧ IsFaithful ω ∧
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      (∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x) ∧
+      scaleShift s₁ s₂ P ≠ P ∧
+      relSpectralAction ω (heisenbergEvol Z hZ X) (heisenbergEvol Z hZ Z) =
+        relSpectralAction ω X Z ∧
+      relSpectralMatterAction ω (heisenbergEvol Z hZ Y) (heisenbergEvol Z hZ X)
+          (heisenbergEvol Z hZ Z) =
+        relSpectralMatterAction ω Y X Z ∧
+      relYmHiggsAction ω (heisenbergEvol Z hZ X) (heisenbergEvol Z hZ Y)
+          (heisenbergEvol Z hZ Z) (heisenbergEvol Z hZ Z) =
+        relYmHiggsAction ω X Y Z Z ∧
+      relFracSpectralAction ω (heisenbergEvol Z hZ X) (heisenbergEvol Z hZ Z) =
+        relFracSpectralAction ω X Z ∧
+      dissipativeEvol Z P = unitaryEvol Z * dissipativeEvol 0 P ∧
+      scaleShift s₁ s₂ (dissipativeEvol Z P) =
+        dissipativeEvol (scaleShift s₁ s₂ Z) (scaleShift s₁ s₂ P) ∧
+      (ω (Z * lindbladGen Z P Z)).re = 0 ∧
+      (ω (X * lindbladGen Z P X)).re < 0 ∧
+      gnsNormSq ω (opSqrt (opAbs (X * X - Z * Z))) = relFracSpectralAction ω X Z ∧
+      relFracSpectralAction ω (scaleShift s₁ s₂ X) (scaleShift s₁ s₂ Z) =
+        relFracSpectralAction ω X Z := by
+  rcases B.exists_klein4_dir_splitting with
+    ⟨s₁, s₂, _, _, h1, h2, hsum, _, _, _, _, _, _, _, _, _, _, hgen'⟩
+  rcases exists_pair_state h1 h2 with ⟨ω, hω1, hω2⟩
+  rcases pair_kms h1 h2 hsum hω2 with ⟨hc11, hc22, _, _, hL1, hL2, hR1, hR2⟩
+  have hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x := fun x ↦ by
+    simp only [scaleShift, map_add, hc11, hc22]; ring
+  have hω2_mul : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x :=
+    fun x ↦ by rw [hω2 x]; ring
+  have hfaith : IsFaithful ω := by
+    intro x hx
+    have h0 := isFaithful_of_two_fold_kms h1 h2 hsum hgen' ω hω1 hω2_mul (star x * x)
+      (star_mul_self_nonneg x) hx
+    have hsq : ‖x‖ * ‖x‖ = 0 := by rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)
+  have hcent : ∀ a b : B.Alg, (∀ y, ω (a * y) = (2 : ℂ)⁻¹ * ω (y * a)) →
+      (∀ y, ω (star b * y) = (2 : ℂ) * ω (y * star b)) →
+      a * star b ∈ stateCentralizer ω := fun a b hLa hRb y ↦ by
+    calc ω ((a * star b) * y) = ω (a * (star b * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (star b * (y * a)) := by rw [hLa, mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω (y * (a * star b))) := by rw [hRb, mul_assoc]
+      _ = ω (y * (a * star b)) := by
+            rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul]
+  have h12 : star s₁ * s₂ = 0 := by
+    have h := congrArg (fun a : B.Alg ↦ star s₁ * a * s₂) hsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+      rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+    have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+      rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+    rw [ha, hb] at h; exact add_eq_left.mp h
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul] using h
+  let c : B.Alg := s₁ * star s₂
+  let P : B.Alg := s₁ * star s₁
+  let Q : B.Alg := s₂ * star s₂
+  let X : B.Alg := c + star c
+  let Y : B.Alg := (-Complex.I) • (c - star c)
+  let Z : B.Alg := P - Q
+  have hP : IsProjection P :=
+    ⟨by dsimp only [P]; rw [mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hP_cent : P ∈ stateCentralizer ω := hcent s₁ s₁ hL1 hR1
+  have hQ_cent : Q ∈ stateCentralizer ω := hcent s₂ s₂ hL2 hR2
+  have hZ_cent : Z ∈ stateCentralizer ω := sub_mem hP_cent hQ_cent
+  have hZ_sa : IsSelfAdjoint Z := by
+    change star (P - Q) = P - Q; rw [star_sub, hP.2.star_eq]; dsimp only [Q]
+    rw [star_mul, star_star]
+  have hX_sa : IsSelfAdjoint X := by
+    change star (c + star c) = c + star c; rw [star_add, star_star, add_comm]
+  have hPn : P * star P = star P * P := by rw [hP.2.star_eq]
+  have hPQ : P * Q = 0 := by
+    calc (s₁ * star s₁) * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have hQP : Q * P = 0 := by
+    calc (s₂ * star s₂) * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hCommPZ : Commute P Z := by
+    change P * (P - Q) = (P - Q) * P
+    rw [mul_sub, sub_mul, hPQ, hQP]
+  have hCommZP : Commute Z (star P * P) := by
+    rw [hP.2.star_eq, hP.1]
+    exact hCommPZ.symm
+  have hPX : P * X = c := by
+    dsimp only [P, X, c]; rw [mul_add, star_mul, star_star]
+    have ha : s₁ * star s₁ * (s₁ * star s₂) = s₁ * star s₂ := by
+      calc s₁ * star s₁ * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
+        _ = s₁ * star s₂ := by rw [h1, mul_one]
+    have hb : s₁ * star s₁ * (s₂ * star s₁) = 0 := by
+      calc s₁ * star s₁ * (s₂ * star s₁) = s₁ * (star s₁ * s₂) * star s₁ := by simp only [mul_assoc]
+        _ = 0 := by rw [h12, mul_zero, zero_mul]
+    rw [ha, hb, add_zero]
+  have hXP : X * P = star c := by
+    have h := congrArg star hPX; simpa [star_mul, hP.2.star_eq, hX_sa.star_eq] using h
+  have hcomm_ne : P * X - X * P ≠ 0 := by
+    rw [hPX, hXP]; intro h0
+    have heq : c = star c := sub_eq_zero.mp h0
+    have hmul := congrArg (fun a : B.Alg ↦ star s₁ * a * s₂) heq
+    have hl : star s₁ * c * s₂ = 1 := by
+      calc star s₁ * (s₁ * star s₂) * s₂ = (star s₁ * s₁) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, h2, mul_one]
+    have hr : star s₁ * star c * s₂ = 0 := by
+      calc star s₁ * star (s₁ * star s₂) * s₂ = (star s₁ * s₂) * (star s₁ * s₂) := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [h12, zero_mul]
+    rw [hl, hr] at hmul; exact one_ne_zero hmul
+  have hpur_pos : 0 < gnsNormSq ω (P * X - X * P) := by
+    have hnn : 0 ≤ gnsNormSq ω (P * X - X * P) := gnsNormSq_nonneg ω (P * X - X * P)
+    refine lt_of_le_of_ne hnn fun h0 ↦ ?_
+    have hre0 : (ω (star (P * X - X * P) * (P * X - X * P))).re = 0 := h0.symm
+    have hpos : (0 : B.Alg) ≤ star (P * X - X * P) * (P * X - X * P) :=
+      star_mul_self_nonneg (P * X - X * P)
+    have him0 : (ω (star (P * X - X * P) * (P * X - X * P))).im = 0 :=
+      (Complex.nonneg_iff.mp (ω.map_nonneg hpos)).2.symm
+    exact hcomm_ne (hfaith (P * X - X * P) (Complex.ext hre0 him0))
+  have hdecay_eq := two_mul_re_posMap_mul_lindbladGen hZ_cent hP_cent hPn hZ_sa hX_sa
+  have hdecay_neg : (ω (X * lindbladGen Z P X)).re < 0 := by linarith
+  have hsteady : (ω (Z * lindbladGen Z P Z)).re = 0 :=
+    (re_posMap_mul_lindbladGen_eq_zero_iff_commute hfaith hZ_cent hP_cent hPn hZ_sa hZ_sa).mpr
+      hCommPZ
+  let α : B.Alg →⋆ₐ[ℂ] B.Alg :=
+    { toFun := scaleShift s₁ s₂
+      map_one' := scaleShift_one hsum
+      map_mul' := scaleShift_mul h1 h2 hsum
+      map_zero' := scaleShift_zero s₁ s₂
+      map_add' := scaleShift_add s₁ s₂
+      commutes' := fun r ↦ by
+        simp only [Algebra.algebraMap_eq_smul_one, scaleShift, mul_smul_comm, smul_mul_assoc,
+          mul_one, ← smul_add, hsum]
+      map_star' := scaleShift_star s₁ s₂ }
+  exact ⟨ω, s₁, s₂, P, X, Y, Z, hZ_sa, hω1, hfaith, h1, h2, hsum, hinv,
+    scaleShift_proj_ne h1 h2 hsum,
+    relSpectralAction_heisenbergEvol hZ_cent hZ_sa X Z,
+    relSpectralMatterAction_heisenbergEvol hZ_cent hZ_sa Y X Z,
+    relYmHiggsAction_heisenbergEvol hZ_cent hZ_sa X Y Z Z,
+    relFracSpectralAction_heisenbergEvol hZ_cent hZ_sa X Z,
+    dissipativeEvol_eq_mul_of_commute hCommZP,
+    dissipativeEvol_scaleShift h1 h2 hsum Z P,
+    hsteady, hdecay_neg,
+    gnsNormSq_opSqrt_opAbs_eq_relFracSpectralAction ω X Z,
+    relFracSpectralAction_starAlgHom_of_invariant (Φ := α) hinv X Z⟩
+
+/-- Every `BoundedSystem` simultaneously realizes a rank-2 centralizer `su(3)` Gell-Mann color
+sector (`λ₁, λ₂, λ₃, λ₄, λ₇, λ₈`, self-adjoint, traceless, `Commute λ₃ λ₈`, `λ₃ ≠ λ₈`,
+`fieldStrength λ₁ λ₂ = 2 • λ₃`, `fieldStrength λ₁ λ₄ = -λ₇`, `0 < ymAction ω λ₁ λ₄`), 3-way ternary
+pinching and 3-channel GKSL dephasing, Connes–Rovelli KMS thermal time (`s₁ ∉ stateCentralizer ω`
+and `∀ ω', ω' 1 = 1 → ∃ x, x ∉ stateCentralizer ω'`), operator Hellinger / fidelity geometry
+conserved by `heisenbergEvol` and covariant under `scaleShift`, and dimensionless rescaling
+invariance of `relSpectralDist` and `relSpectralAction`. -/
+theorem exists_su3_thermal_hellinger_uft_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ Q₁ Q₂ Q₃ ρ₁ ρ₂ G₁ G₂ G₃ G₄ G₇ G₈ : B.Alg)
+      (hG₃ : IsSelfAdjoint G₃),
+      ω 1 = 1 ∧ IsFaithful ω ∧
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      s₁ ∉ stateCentralizer ω ∧
+      (∀ ω' : B.Alg →ₚ[ℂ] ℂ, ω' 1 = 1 → ∃ x : B.Alg, x ∉ stateCentralizer ω') ∧
+      G₁ ∈ stateCentralizer ω ∧ G₂ ∈ stateCentralizer ω ∧ G₃ ∈ stateCentralizer ω ∧
+      G₄ ∈ stateCentralizer ω ∧ G₇ ∈ stateCentralizer ω ∧ G₈ ∈ stateCentralizer ω ∧
+      IsSelfAdjoint G₁ ∧ IsSelfAdjoint G₂ ∧ IsSelfAdjoint G₄ ∧
+      IsSelfAdjoint G₇ ∧ IsSelfAdjoint G₈ ∧
+      ω G₁ = 0 ∧ ω G₂ = 0 ∧ ω G₃ = 0 ∧ ω G₄ = 0 ∧ ω G₇ = 0 ∧ ω G₈ = 0 ∧
+      Commute G₃ G₈ ∧ G₃ ≠ G₈ ∧
+      fieldStrength G₁ G₂ = (-2 : ℂ) • G₃ ∧
+      fieldStrength G₁ G₄ = -G₇ ∧
+      0 < ymAction ω G₁ G₄ ∧
+      IsProjection Q₁ ∧ IsProjection Q₂ ∧ IsProjection Q₃ ∧ Q₁ + Q₂ + Q₃ = 1 ∧
+      gnsNormSq ω (ternaryPinch Q₁ Q₂ Q₃ G₁) + hsDistSq ω G₁ (ternaryPinch Q₁ Q₂ Q₃ G₁) =
+        gnsNormSq ω G₁ ∧
+      dissipator Q₁ G₁ + dissipator Q₂ G₁ + dissipator Q₃ G₁ = ternaryPinch Q₁ Q₂ Q₃ G₁ - G₁ ∧
+      hellingerDistSq ω ρ₁ ρ₂ = 2 - 2 * opFidelity ω ρ₁ ρ₂ ∧
+      hellingerDistSq ω (heisenbergEvol G₃ hG₃ ρ₁) (heisenbergEvol G₃ hG₃ ρ₂) =
+        hellingerDistSq ω ρ₁ ρ₂ ∧
+      opFidelity ω (scaleShift s₁ s₂ ρ₁) (scaleShift s₁ s₂ ρ₂) = opFidelity ω ρ₁ ρ₂ := by
+  rcases B.exists_klein4_dir_splitting with
+    ⟨s₁, s₂, _, _, h1, h2, hsum, _, _, _, _, _, _, _, _, _, _, hgen'⟩
+  rcases exists_pair_state h1 h2 with ⟨ω, hω1, hω2⟩
+  rcases pair_kms h1 h2 hsum hω2 with ⟨hc11, hc22, _, _, hL1, hL2, hR1, hR2⟩
+  have hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x := fun x ↦ by
+    simp only [scaleShift, map_add, hc11, hc22]; ring
+  have hω2_mul : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x :=
+    fun x ↦ by rw [hω2 x]; ring
+  have hfaith : IsFaithful ω := by
+    intro x hx
+    have h0 := isFaithful_of_two_fold_kms h1 h2 hsum hgen' ω hω1 hω2_mul (star x * x)
+      (star_mul_self_nonneg x) hx
+    have hsq : ‖x‖ * ‖x‖ = 0 := by rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)
+  have h12 : star s₁ * s₂ = 0 := by
+    have h := congrArg (fun a : B.Alg ↦ star s₁ * a * s₂) hsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+      rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+    have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+      rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+    rw [ha, hb] at h; exact add_eq_left.mp h
+  have h21 : star s₂ * s₁ = 0 := by have h := congrArg star h12; simpa [star_mul] using h
+  have hs1_not_cent : s₁ ∉ stateCentralizer ω :=
+    not_mem_stateCentralizer_of_kms_shift hω1 h1 (fun y ↦ by rw [hL1 y]; ring)
+  -- Relative 2-step refinement color isometries t₁ = s₁s₁, t₂ = s₁s₂, t₃ = s₂s₁
+  let t₁ : B.Alg := s₁ * s₁
+  let t₂ : B.Alg := s₁ * s₂
+  let t₃ : B.Alg := s₂ * s₁
+  have ht1 : star t₁ * t₁ = 1 := by
+    calc star (s₁ * s₁) * (s₁ * s₁) = star s₁ * (star s₁ * s₁) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h1, mul_one, h1]
+  have ht2 : star t₂ * t₂ = 1 := by
+    calc star (s₁ * s₂) * (s₁ * s₂) = star s₂ * (star s₁ * s₁) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h1, mul_one, h2]
+  have ht3 : star t₃ * t₃ = 1 := by
+    calc star (s₂ * s₁) * (s₂ * s₁) = star s₁ * (star s₂ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h2, mul_one, h1]
+  have ht12 : star t₁ * t₂ = 0 := by
+    calc star (s₁ * s₁) * (s₁ * s₂) = star s₁ * (star s₁ * s₁) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h1, mul_one, h12]
+  have ht13 : star t₁ * t₃ = 0 := by
+    calc star (s₁ * s₁) * (s₂ * s₁) = star s₁ * (star s₁ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht23 : star t₂ * t₃ = 0 := by
+    calc star (s₁ * s₂) * (s₂ * s₁) = star s₂ * (star s₁ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht21 : star t₂ * t₁ = 0 := by have h := congrArg star ht12; simpa [star_mul] using h
+  have ht31 : star t₃ * t₁ = 0 := by have h := congrArg star ht13; simpa [star_mul] using h
+  have ht32 : star t₃ * t₂ = 0 := by have h := congrArg star ht23; simpa [star_mul] using h
+  have hL_d2 : ∀ a b : B.Alg, (∀ y, ω (a * y) = (2 : ℂ)⁻¹ * ω (y * a)) →
+      (∀ y, ω (b * y) = (2 : ℂ)⁻¹ * ω (y * b)) →
+      ∀ y, ω ((a * b) * y) = (4 : ℂ)⁻¹ * ω (y * (a * b)) := fun a b hLa hLb y ↦ by
+    calc ω ((a * b) * y) = ω (a * (b * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω ((b * y) * a) := hLa _
+      _ = (2 : ℂ)⁻¹ * ω (b * (y * a)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ)⁻¹ * ω ((y * a) * b)) := by rw [hLb]
+      _ = (4 : ℂ)⁻¹ * ω (y * (a * b)) := by rw [mul_assoc]; ring
+  have hR_d2 : ∀ a b : B.Alg, (∀ y, ω (star a * y) = (2 : ℂ) * ω (y * star a)) →
+      (∀ y, ω (star b * y) = (2 : ℂ) * ω (y * star b)) →
+      ∀ y, ω (star (a * b) * y) = (4 : ℂ) * ω (y * star (a * b)) := fun a b hRa hRb y ↦ by
+    rw [star_mul]
+    calc ω ((star b * star a) * y) = ω (star b * (star a * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ) * ω ((star a * y) * star b) := hRb _
+      _ = (2 : ℂ) * ω (star a * (y * star b)) := by rw [mul_assoc]
+      _ = (2 : ℂ) * ((2 : ℂ) * ω ((y * star b) * star a)) := by rw [hRa]
+      _ = (4 : ℂ) * ω (y * (star b * star a)) := by rw [mul_assoc]; ring
+  have hLt1 := hL_d2 s₁ s₁ hL1 hL1
+  have hLt2 := hL_d2 s₁ s₂ hL1 hL2
+  have hLt3 := hL_d2 s₂ s₁ hL2 hL1
+  have hRt1 := hR_d2 s₁ s₁ hR1 hR1
+  have hRt2 := hR_d2 s₁ s₂ hR1 hR2
+  have hRt3 := hR_d2 s₂ s₁ hR2 hR1
+  have hcent_d2 : ∀ u v : B.Alg, (∀ y, ω (u * y) = (4 : ℂ)⁻¹ * ω (y * u)) →
+      (∀ y, ω (star v * y) = (4 : ℂ) * ω (y * star v)) →
+      u * star v ∈ stateCentralizer ω := fun u v hLu hRv y ↦ by
+    calc ω ((u * star v) * y) = ω (u * (star v * y)) := by rw [mul_assoc]
+      _ = (4 : ℂ)⁻¹ * ω (star v * (y * u)) := by rw [hLu, mul_assoc]
+      _ = (4 : ℂ)⁻¹ * ((4 : ℂ) * ω (y * (u * star v))) := by rw [hRv, mul_assoc]
+      _ = ω (y * (u * star v)) := by
+            rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (4 : ℂ) ≠ 0), one_mul]
+  let P₁ : B.Alg := t₁ * star t₁
+  let P₂ : B.Alg := t₂ * star t₂
+  let P₃ : B.Alg := t₃ * star t₃
+  let e₁₂ : B.Alg := t₁ * star t₂
+  let e₁₃ : B.Alg := t₁ * star t₃
+  let e₂₃ : B.Alg := t₂ * star t₃
+  let G₁ : B.Alg := e₁₂ + star e₁₂
+  let G₂ : B.Alg := (-Complex.I) • (e₁₂ - star e₁₂)
+  let G₃ : B.Alg := P₁ - P₂
+  let G₄ : B.Alg := e₁₃ + star e₁₃
+  let G₇ : B.Alg := (-Complex.I) • (e₂₃ - star e₂₃)
+  let G₈ : B.Alg := P₁ + P₂ - (2 : ℂ) • P₃
+  have hP1c : P₁ ∈ stateCentralizer ω := hcent_d2 t₁ t₁ hLt1 hRt1
+  have hP2c : P₂ ∈ stateCentralizer ω := hcent_d2 t₂ t₂ hLt2 hRt2
+  have hP3c : P₃ ∈ stateCentralizer ω := hcent_d2 t₃ t₃ hLt3 hRt3
+  have he12c : e₁₂ ∈ stateCentralizer ω := hcent_d2 t₁ t₂ hLt1 hRt2
+  have he13c : e₁₃ ∈ stateCentralizer ω := hcent_d2 t₁ t₃ hLt1 hRt3
+  have he23c : e₂₃ ∈ stateCentralizer ω := hcent_d2 t₂ t₃ hLt2 hRt3
+  have hG1c : G₁ ∈ stateCentralizer ω := add_mem he12c (star_mem he12c)
+  have hG2c : G₂ ∈ stateCentralizer ω := SMulMemClass.smul_mem _ (sub_mem he12c (star_mem he12c))
+  have hG3c : G₃ ∈ stateCentralizer ω := sub_mem hP1c hP2c
+  have hG4c : G₄ ∈ stateCentralizer ω := add_mem he13c (star_mem he13c)
+  have hG7c : G₇ ∈ stateCentralizer ω := SMulMemClass.smul_mem _ (sub_mem he23c (star_mem he23c))
+  have hG8c : G₈ ∈ stateCentralizer ω :=
+    sub_mem (add_mem hP1c hP2c) (SMulMemClass.smul_mem _ hP3c)
+  have hPsa : ∀ t : B.Alg, IsSelfAdjoint (t * star t) := fun t ↦ by
+    change star (t * star t) = t * star t; rw [star_mul, star_star]
+  have hG1sa : IsSelfAdjoint G₁ := by
+    change star (e₁₂ + star e₁₂) = e₁₂ + star e₁₂; rw [star_add, star_star, add_comm]
+  have hG2sa : IsSelfAdjoint G₂ := by
+    change star ((-Complex.I) • (e₁₂ - star e₁₂)) = (-Complex.I) • (e₁₂ - star e₁₂)
+    rw [star_smul, star_neg, Complex.star_def, Complex.conj_I, neg_neg, star_sub, star_star,
+      neg_smul, ← smul_neg, neg_sub]
+  have hG3sa : IsSelfAdjoint G₃ := by
+    change star (P₁ - P₂) = P₁ - P₂; rw [star_sub, (hPsa t₁).star_eq, (hPsa t₂).star_eq]
+  have hG4sa : IsSelfAdjoint G₄ := by
+    change star (e₁₃ + star e₁₃) = e₁₃ + star e₁₃; rw [star_add, star_star, add_comm]
+  have hG7sa : IsSelfAdjoint G₇ := by
+    change star ((-Complex.I) • (e₂₃ - star e₂₃)) = (-Complex.I) • (e₂₃ - star e₂₃)
+    rw [star_smul, star_neg, Complex.star_def, Complex.conj_I, neg_neg, star_sub, star_star,
+      neg_smul, ← smul_neg, neg_sub]
+  have hG8sa : IsSelfAdjoint G₈ := by
+    change star (P₁ + P₂ - (2 : ℂ) • P₃) = P₁ + P₂ - (2 : ℂ) • P₃
+    have h2s : star (2 : ℂ) = (2 : ℂ) := by
+      rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
+    rw [star_sub, star_add, star_smul, h2s, (hPsa t₁).star_eq, (hPsa t₂).star_eq,
+      (hPsa t₃).star_eq]
+  have hωP1 : ω P₁ = (4 : ℂ)⁻¹ := by rw [hLt1 (star t₁), ht1, hω1, mul_one]
+  have hωP2 : ω P₂ = (4 : ℂ)⁻¹ := by rw [hLt2 (star t₂), ht2, hω1, mul_one]
+  have hωP3 : ω P₃ = (4 : ℂ)⁻¹ := by rw [hLt3 (star t₃), ht3, hω1, mul_one]
+  have hωe12 : ω e₁₂ = 0 := by rw [hLt1 (star t₂), ht21, map_zero, mul_zero]
+  have hωe13 : ω e₁₃ = 0 := by rw [hLt1 (star t₃), ht31, map_zero, mul_zero]
+  have hωe23 : ω e₂₃ = 0 := by rw [hLt2 (star t₃), ht32, map_zero, mul_zero]
+  have hωs12 : ω (star e₁₂) = 0 := by rw [posMap_star ω, hωe12, star_zero]
+  have hωs13 : ω (star e₁₃) = 0 := by rw [posMap_star ω, hωe13, star_zero]
+  have hωs23 : ω (star e₂₃) = 0 := by rw [posMap_star ω, hωe23, star_zero]
+  have hωG1 : ω G₁ = 0 := by simp [G₁, hωe12, hωs12]
+  have hωG2 : ω G₂ = 0 := by simp [G₂, hωe12, hωs12]
+  have hωG3 : ω G₃ = 0 := by simp [G₃, hωP1, hωP2]
+  have hωG4 : ω G₄ = 0 := by simp [G₄, hωe13, hωs13]
+  have hωG7 : ω G₇ = 0 := by simp [G₇, hωe23, hωs23]
+  have hωG8 : ω G₈ = 0 := by
+    simp only [G₈, map_sub, map_add, map_smul, smul_eq_mul, hωP1, hωP2, hωP3]; ring
+  -- Orthogonal projection products for P₁, P₂, P₃
+  have hP12 : P₁ * P₂ = 0 := by
+    calc (t₁ * star t₁) * (t₂ * star t₂) = t₁ * (star t₁ * t₂) * star t₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht12, mul_zero, zero_mul]
+  have hP21 : P₂ * P₁ = 0 := by
+    calc (t₂ * star t₂) * (t₁ * star t₁) = t₂ * (star t₂ * t₁) * star t₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht21, mul_zero, zero_mul]
+  have hP13 : P₁ * P₃ = 0 := by
+    calc (t₁ * star t₁) * (t₃ * star t₃) = t₁ * (star t₁ * t₃) * star t₃ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht13, mul_zero, zero_mul]
+  have hP31 : P₃ * P₁ = 0 := by
+    calc (t₃ * star t₃) * (t₁ * star t₁) = t₃ * (star t₃ * t₁) * star t₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht31, mul_zero, zero_mul]
+  have hP23 : P₂ * P₃ = 0 := by
+    calc (t₂ * star t₂) * (t₃ * star t₃) = t₂ * (star t₂ * t₃) * star t₃ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht23, mul_zero, zero_mul]
+  have hP32 : P₃ * P₂ = 0 := by
+    calc (t₃ * star t₃) * (t₂ * star t₂) = t₃ * (star t₃ * t₂) * star t₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [ht32, mul_zero, zero_mul]
+  have hP3sq : P₃ * P₃ = P₃ := by
+    calc (t₃ * star t₃) * (t₃ * star t₃) = t₃ * (star t₃ * t₃) * star t₃ := by simp only [mul_assoc]
+      _ = P₃ := by rw [ht3, mul_one]
+  have hComm38 : Commute G₃ G₈ := by
+    change (P₁ - P₂) * (P₁ + P₂ - (2 : ℂ) • P₃) = (P₁ + P₂ - (2 : ℂ) • P₃) * (P₁ - P₂)
+    simp only [sub_mul, mul_sub, add_mul, mul_add, smul_mul_assoc, mul_smul_comm,
+      hP12, hP21, hP13, hP31, hP23, hP32, sub_self, smul_zero]
+    abel
+  have h3ne8 : G₃ ≠ G₈ := by
+    intro h
+    have hm := congrArg (fun x : B.Alg ↦ ω (P₃ * x)) h
+    have hL : ω (P₃ * G₃) = 0 := by simp [G₃, mul_sub, hP31, hP32]
+    have hR : ω (P₃ * G₈) = -(2 : ℂ)⁻¹ := by
+      simp only [G₈, mul_sub, mul_add, mul_smul_comm, hP31, hP32, hP3sq, add_zero, zero_sub,
+        map_neg, map_smul, smul_eq_mul, hωP3]
+      ring
+    rw [hL, hR] at hm
+    norm_num at hm
+  -- su(3) commutators: fieldStrength G₁ G₂ = 2 • G₃ and fieldStrength G₁ G₄ = -G₇
+  have hF12 : fieldStrength G₁ G₂ = (-2 : ℂ) • G₃ := by
+    have he12_sq : e₁₂ * e₁₂ = 0 := by
+      calc (t₁ * star t₂) * (t₁ * star t₂) = t₁ * (star t₂ * t₁) * star t₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [ht21, mul_zero, zero_mul]
+    have hs12_sq : star e₁₂ * star e₁₂ = 0 := by
+      have h := congrArg star he12_sq; simpa [star_mul] using h
+    have he12_s : e₁₂ * star e₁₂ = P₁ := by
+      calc (t₁ * star t₂) * star (t₁ * star t₂) = t₁ * (star t₂ * t₂) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = P₁ := by rw [ht2, mul_one]
+    have hs12_e : star e₁₂ * e₁₂ = P₂ := by
+      calc star (t₁ * star t₂) * (t₁ * star t₂) = t₂ * (star t₁ * t₁) * star t₂ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = P₂ := by rw [ht1, mul_one]
+    rw [fieldStrength, adOp_apply]
+    dsimp only [G₁, G₂]
+    rw [mul_smul_comm, smul_mul_assoc, ← smul_sub, smul_smul, mul_neg, Complex.I_mul_I, neg_neg,
+      one_smul]
+    have hA : (e₁₂ + star e₁₂) * (e₁₂ - star e₁₂) = P₂ - P₁ := by
+      simp only [add_mul, mul_sub, he12_sq, hs12_sq, he12_s, hs12_e]; abel
+    have hB : (e₁₂ - star e₁₂) * (e₁₂ + star e₁₂) = P₁ - P₂ := by
+      simp only [sub_mul, mul_add, he12_sq, hs12_sq, he12_s, hs12_e]; abel
+    rw [hA, hB, neg_smul, two_smul]; dsimp only [G₃]; abel
+  have hF14 : fieldStrength G₁ G₄ = -G₇ := by
+    have ha : e₁₂ * e₁₃ = 0 := by
+      calc (t₁ * star t₂) * (t₁ * star t₃) = t₁ * (star t₂ * t₁) * star t₃ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [ht21, mul_zero, zero_mul]
+    have hb : e₁₂ * star e₁₃ = 0 := by
+      calc (t₁ * star t₂) * star (t₁ * star t₃) = t₁ * (star t₂ * t₃) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht23, mul_zero, zero_mul]
+    have hc : star e₁₂ * e₁₃ = e₂₃ := by
+      calc star (t₁ * star t₂) * (t₁ * star t₃) = t₂ * (star t₁ * t₁) * star t₃ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = e₂₃ := by rw [ht1, mul_one]
+    have hd : star e₁₂ * star e₁₃ = 0 := by
+      calc star (t₁ * star t₂) * star (t₁ * star t₃) = t₂ * (star t₁ * t₃) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht13, mul_zero, zero_mul]
+    have h14 : G₁ * G₄ = e₂₃ := by
+      dsimp only [G₁, G₄]; simp only [add_mul, mul_add, ha, hb, hc, hd, add_zero, zero_add]
+    have h41 : G₄ * G₁ = star e₂₃ := by
+      have h := congrArg star h14; simpa [star_mul, hG1sa.star_eq, hG4sa.star_eq] using h
+    rw [fieldStrength, adOp_apply, h14, h41]
+    dsimp only [G₇]
+    rw [neg_smul, neg_neg]
+  have hG7_ne : G₇ ≠ 0 := by
+    intro h0
+    have h := congrArg (fun x : B.Alg ↦ star t₂ * x * t₃) h0
+    simp only [mul_zero, zero_mul, G₇, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul] at h
+    have hl : star t₂ * e₂₃ * t₃ = 1 := by
+      calc star t₂ * (t₂ * star t₃) * t₃ = (star t₂ * t₂) * (star t₃ * t₃) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [ht2, ht3, mul_one]
+    have hr : star t₂ * star e₂₃ * t₃ = 0 := by
+      calc star t₂ * star (t₂ * star t₃) * t₃ = (star t₂ * t₃) * (star t₂ * t₃) := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht23, zero_mul]
+    rw [hl, hr, sub_zero] at h
+    exact one_ne_zero ((smul_eq_zero.mp h).resolve_left (neg_ne_zero.mpr Complex.I_ne_zero))
+  have hym14_pos : 0 < ymAction ω G₁ G₄ := by
+    rw [ymAction, hF14]
+    have hnn := gnsNormSq_nonneg ω (-G₇)
+    have hpos : 0 < gnsNormSq ω (-G₇) := by
+      refine lt_of_le_of_ne hnn fun h0 ↦ ?_
+      have hre0 : (ω (star (-G₇) * (-G₇))).re = 0 := h0.symm
+      have him0 : (ω (star (-G₇) * (-G₇))).im = 0 :=
+        (Complex.nonneg_iff.mp (ω.map_nonneg (star_mul_self_nonneg (-G₇)))).2.symm
+      exact neg_ne_zero.mpr hG7_ne (hfaith (-G₇) (Complex.ext hre0 him0))
+    linarith
+  -- Ternary partition (Q₁, Q₂, Q₃) from cuntz_branch_split
+  rcases cuntz_branch_split h1 h2 hsum with ⟨hq1, hq2, hq3, hq12, hq13, hq23, hqsum⟩
+  let Q₁ : B.Alg := s₁ * star s₁
+  let Q₂ : B.Alg := (s₂ * s₁) * star (s₂ * s₁)
+  let Q₃ : B.Alg := (s₂ * s₂) * star (s₂ * s₂)
+  have hQ1 : IsProjection Q₁ :=
+    ⟨by dsimp only [Q₁]; rw [mul_assoc, ← mul_assoc (star s₁) s₁, hq1, one_mul], hPsa s₁⟩
+  have hQ2 : IsProjection Q₂ :=
+    ⟨by dsimp only [Q₂]; rw [mul_assoc, ← mul_assoc (star (s₂ * s₁)), hq2, one_mul], hPsa (s₂ * s₁)⟩
+  have hQ3 : IsProjection Q₃ :=
+    ⟨by dsimp only [Q₃]; rw [mul_assoc, ← mul_assoc (star (s₂ * s₂)), hq3, one_mul], hPsa (s₂ * s₂)⟩
+  have hQ12 : Q₁ * Q₂ = 0 := by
+    calc (s₁ * star s₁) * ((s₂ * s₁) * star (s₂ * s₁))
+        = s₁ * (star s₁ * (s₂ * s₁)) * star (s₂ * s₁) := by simp only [mul_assoc]
+      _ = 0 := by rw [hq12, mul_zero, zero_mul]
+  have hQ13 : Q₁ * Q₃ = 0 := by
+    calc (s₁ * star s₁) * ((s₂ * s₂) * star (s₂ * s₂))
+        = s₁ * (star s₁ * (s₂ * s₂)) * star (s₂ * s₂) := by simp only [mul_assoc]
+      _ = 0 := by rw [hq13, mul_zero, zero_mul]
+  have hQ23 : Q₂ * Q₃ = 0 := by
+    calc ((s₂ * s₁) * star (s₂ * s₁)) * ((s₂ * s₂) * star (s₂ * s₂))
+        = (s₂ * s₁) * (star (s₂ * s₁) * (s₂ * s₂)) * star (s₂ * s₂) := by simp only [mul_assoc]
+      _ = 0 := by rw [hq23, mul_zero, zero_mul]
+  have hQ1c : Q₁ ∈ stateCentralizer ω := fun y ↦ by
+    calc ω (Q₁ * y) = ω (s₁ * (star s₁ * y)) := by simp only [Q₁, mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (star s₁ * (y * s₁)) := by rw [hL1, mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω (y * Q₁)) := by rw [hR1, mul_assoc]
+      _ = ω (y * Q₁) := by rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul]
+  have hQ2c : Q₂ ∈ stateCentralizer ω := hcent_d2 (s₂ * s₁) (s₂ * s₁) hLt3 hRt3
+  have hQ3c : Q₃ ∈ stateCentralizer ω :=
+    hcent_d2 (s₂ * s₂) (s₂ * s₂) (hL_d2 s₂ s₂ hL2 hL2) (hR_d2 s₂ s₂ hR2 hR2)
+  -- Normalized densities ρ₁ = 2 • (s₁ s₁*), ρ₂ = 2 • (s₂ s₂*) for Hellinger / fidelity
+  let ρ₁ : B.Alg := (2 : ℂ) • Q₁
+  let ρ₂ : B.Alg := (2 : ℂ) • (s₂ * star s₂)
+  have hρ1_nn : (0 : B.Alg) ≤ ρ₁ := by
+    have hnn : (0 : B.Alg) ≤ Q₁ := by
+      have hsq : star Q₁ * Q₁ = Q₁ := by rw [hQ1.2.star_eq, hQ1.1]
+      rw [← hsq]; exact star_mul_self_nonneg Q₁
+    dsimp only [ρ₁]; rw [two_smul]; exact add_nonneg hnn hnn
+  have hρ2_nn : (0 : B.Alg) ≤ ρ₂ := by
+    have hP : IsProjection (s₂ * star s₂) :=
+      ⟨by rw [mul_assoc, ← mul_assoc (star s₂) s₂, h2, one_mul], hPsa s₂⟩
+    have hnn : (0 : B.Alg) ≤ s₂ * star s₂ := by
+      have hsq : star (s₂ * star s₂) * (s₂ * star s₂) = s₂ * star s₂ := by rw [hP.2.star_eq, hP.1]
+      rw [← hsq]; exact star_mul_self_nonneg _
+    dsimp only [ρ₂]; rw [two_smul]; exact add_nonneg hnn hnn
+  have hωρ1 : ω ρ₁ = 1 := by
+    have hωQ1 : ω Q₁ = (2 : ℂ)⁻¹ := by simpa [Q₁, hω1] using hc11 1
+    simp only [ρ₁, map_smul, hωQ1, smul_eq_mul, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)]
+  have hωρ2 : ω ρ₂ = 1 := by
+    have hωQ2 : ω (s₂ * star s₂) = (2 : ℂ)⁻¹ := by simpa [hω1] using hc22 1
+    simp only [ρ₂, map_smul, hωQ2, smul_eq_mul, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)]
+  have hhell : hellingerDistSq ω ρ₁ ρ₂ = 2 - 2 * opFidelity ω ρ₁ ρ₂ := by
+    have h := hellingerDistSq_eq_sub_two_opFidelity ω hρ1_nn hρ2_nn
+    rw [hωρ1, hωρ2, Complex.one_re] at h; linarith
+  let α : B.Alg →⋆ₐ[ℂ] B.Alg :=
+    { toFun := scaleShift s₁ s₂
+      map_one' := scaleShift_one hsum
+      map_mul' := scaleShift_mul h1 h2 hsum
+      map_zero' := scaleShift_zero s₁ s₂
+      map_add' := scaleShift_add s₁ s₂
+      commutes' := fun r ↦ by
+        simp only [Algebra.algebraMap_eq_smul_one, scaleShift, mul_smul_comm, smul_mul_assoc,
+          mul_one, ← smul_add, hsum]
+      map_star' := scaleShift_star s₁ s₂ }
+  exact ⟨ω, s₁, s₂, Q₁, Q₂, Q₃, ρ₁, ρ₂, G₁, G₂, G₃, G₄, G₇, G₈, hG3sa, hω1, hfaith, h1, h2, hsum,
+    hs1_not_cent, B.exists_not_mem_stateCentralizer,
+    hG1c, hG2c, hG3c, hG4c, hG7c, hG8c, hG1sa, hG2sa, hG4sa, hG7sa, hG8sa,
+    hωG1, hωG2, hωG3, hωG4, hωG7, hωG8, hComm38, h3ne8, hF12, hF14, hym14_pos,
+    hQ1, hQ2, hQ3, hqsum,
+    gnsNormSq_ternaryPinch_add_hsDistSq hQ1 hQ2 hQ3 hQ1c hQ2c hQ3c hQ12 hQ13 hQ23 G₁,
+    dissipator_ternary_proj_add hQ1 hQ2 hQ3 hqsum G₁,
+    hhell,
+    hellingerDistSq_heisenbergEvol hG3c hG3sa hρ1_nn hρ2_nn,
+    opFidelity_starAlgHom_of_invariant (Φ := α) hinv hρ1_nn hρ2_nn⟩
+
+/-- Every `BoundedSystem` simultaneously realizes global spatial-3 closure
+(`pauli_no_fourth_anticommuting` over all of `B.Alg`), the irreversible causal-growth / RG scale
+direction (`¬ Function.Surjective (scaleShift s₁ s₂)`, `s₁ ∉ stateCentralizer ω`, and directed
+`c ∈ B.dirOf s₁ s₂` with `dimlessCausalDecay c c = 1` invariant under `scaleShift`), a 4D
+Dirac–Lorentz Clifford algebra (`Γ₁, Γ₂, Γ₃, Γ₄, Γ₅`) from pairing a Pauli triple with its
+`scaleShift` image, and the full commuting Standard Model Lie algebra
+`su(3)_color ⊕ su(2)_L ⊕ u(1)_{B-L}` inside `stateCentralizer ω` with cross-sector decoupling forced
+by `scaleShift_commute_matrixUnits` and `ymAction` invariance under `scaleShift`. -/
+theorem exists_depth_gauged_sm_and_dirac_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ c W₁ W₂ W₃ G₁' G₂' G₃' G₄' G₇' G₈' Y_BL' : B.Alg),
+      ω 1 = 1 ∧ IsFaithful ω ∧
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      (∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x) ∧
+      ¬ Function.Surjective (scaleShift s₁ s₂) ∧
+      s₁ ∉ stateCentralizer ω ∧
+      c ∈ B.dirOf s₁ s₂ ∧ c ≠ 0 ∧ c * c = 0 ∧
+      dimlessCausalDecay c c = 1 ∧
+      dimlessCausalDecay (scaleShift s₁ s₂ c) (scaleShift s₁ s₂ c) = 1 ∧
+      (∀ W : B.Alg, W * W₁ + W₁ * W = 0 → W * W₂ + W₂ * W = 0 → W * W₃ + W₃ * W = 0 → W = 0) ∧
+      W₁ ∈ stateCentralizer ω ∧ W₂ ∈ stateCentralizer ω ∧ W₃ ∈ stateCentralizer ω ∧
+      G₁' ∈ stateCentralizer ω ∧ G₂' ∈ stateCentralizer ω ∧ G₃' ∈ stateCentralizer ω ∧
+      G₄' ∈ stateCentralizer ω ∧ G₇' ∈ stateCentralizer ω ∧ G₈' ∈ stateCentralizer ω ∧
+      Y_BL' ∈ stateCentralizer ω ∧
+      ω W₁ = 0 ∧ ω W₂ = 0 ∧ ω W₃ = 0 ∧
+      ω G₁' = 0 ∧ ω G₃' = 0 ∧ ω G₈' = 0 ∧ ω Y_BL' = 0 ∧
+      fieldStrength W₁ W₂ = (-2 : ℂ) • W₃ ∧
+      fieldStrength G₁' G₂' = (-2 : ℂ) • G₃' ∧
+      fieldStrength G₁' G₄' = -G₇' ∧
+      Commute G₃' G₈' ∧ Commute G₁' Y_BL' ∧ Commute G₄' Y_BL' ∧
+      0 < ymAction ω G₁' G₄' ∧
+      fieldStrength W₁ G₁' = 0 ∧ ymAction ω W₁ G₁' = 0 ∧
+      Commute W₃ G₈' ∧ Commute W₃ Y_BL' ∧
+      ymAction ω (scaleShift s₁ s₂ W₁) (scaleShift s₁ s₂ W₂) = ymAction ω W₁ W₂ ∧
+      ymAction ω (scaleShift s₁ s₂ G₁') (scaleShift s₁ s₂ G₄') = ymAction ω G₁' G₄' ∧
+      (let Γ₁ := W₁; let Γ₂ := W₂; let Γ₃ := W₃ * scaleShift s₁ s₂ W₁
+       let Γ₄ := W₃ * scaleShift s₁ s₂ W₂; let Γ₅ := W₃ * scaleShift s₁ s₂ W₃
+       Γ₁ * Γ₁ = 1 ∧ Γ₂ * Γ₂ = 1 ∧ Γ₃ * Γ₃ = 1 ∧ Γ₄ * Γ₄ = 1 ∧ Γ₅ * Γ₅ = 1 ∧
+       Γ₁ * Γ₂ + Γ₂ * Γ₁ = 0 ∧ Γ₁ * Γ₃ + Γ₃ * Γ₁ = 0 ∧ Γ₁ * Γ₄ + Γ₄ * Γ₁ = 0 ∧
+       Γ₂ * Γ₃ + Γ₃ * Γ₂ = 0 ∧ Γ₂ * Γ₄ + Γ₄ * Γ₂ = 0 ∧ Γ₃ * Γ₄ + Γ₄ * Γ₃ = 0 ∧
+       Γ₅ * Γ₁ + Γ₁ * Γ₅ = 0 ∧ Γ₅ * Γ₂ + Γ₂ * Γ₅ = 0 ∧ Γ₅ * Γ₃ + Γ₃ * Γ₅ = 0 ∧
+       Γ₅ * Γ₄ + Γ₄ * Γ₅ = 0) := by
+  rcases B.exists_klein4_dir_splitting with
+    ⟨s₁, s₂, _, _, h1, h2, hsum, _, _, _, _, _, _, _, _, _, _, hgen'⟩
+  rcases exists_pair_state h1 h2 with ⟨ω, hω1, hω2⟩
+  rcases pair_kms h1 h2 hsum hω2 with ⟨hc11, hc22, hc12, _, hL1, hL2, hR1, hR2⟩
+  have hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x := fun x ↦ by
+    simp only [scaleShift, map_add, hc11, hc22]; ring
+  have hω2_mul : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x :=
+    fun x ↦ by rw [hω2 x]; ring
+  have hfaith : IsFaithful ω := by
+    intro x hx
+    have h0 := isFaithful_of_two_fold_kms h1 h2 hsum hgen' ω hω1 hω2_mul (star x * x)
+      (star_mul_self_nonneg x) hx
+    have hsq : ‖x‖ * ‖x‖ = 0 := by rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
+    exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)
+  have h12 : star s₁ * s₂ = 0 := by
+    have h := congrArg (fun a : B.Alg ↦ star s₁ * a * s₂) hsum
+    rw [mul_one, mul_add, add_mul] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₂ = star s₁ * s₂ := by
+      rw [← mul_assoc (star s₁) s₁ (star s₁), h1, one_mul]
+    have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
+      rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
+    rw [ha, hb] at h; exact add_eq_left.mp h
+  have h21 : star s₂ * s₁ = 0 := by have h := congrArg star h12; simpa [star_mul] using h
+  let α : B.Alg →⋆ₐ[ℂ] B.Alg :=
+    { toFun := scaleShift s₁ s₂
+      map_one' := scaleShift_one hsum
+      map_mul' := scaleShift_mul h1 h2 hsum
+      map_zero' := scaleShift_zero s₁ s₂
+      map_add' := scaleShift_add s₁ s₂
+      commutes' := fun r ↦ by
+        simp only [Algebra.algebraMap_eq_smul_one, scaleShift, mul_smul_comm, smul_mul_assoc,
+          mul_one, ← smul_add, hsum]
+      map_star' := scaleShift_star s₁ s₂ }
+  have hbranch_cent : ∀ a : B.Alg,
+      (∀ y, ω (a * y) = (2 : ℂ)⁻¹ * ω (y * a)) →
+      (∀ y, ω (star a * y) = (2 : ℂ) * ω (y * star a)) →
+      ∀ x ∈ stateCentralizer ω, a * x * star a ∈ stateCentralizer ω := fun a hLa hRa x hx y ↦ by
+    calc ω ((a * x * star a) * y)
+        = ω (a * (x * star a * y)) := by simp only [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω ((x * star a * y) * a) := hLa _
+      _ = (2 : ℂ)⁻¹ * ω (x * (star a * y * a)) := by simp only [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω ((star a * y * a) * x) := by rw [hx]
+      _ = (2 : ℂ)⁻¹ * ω (star a * (y * a * x)) := by simp only [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω ((y * a * x) * star a)) := by rw [hRa]
+      _ = ω (y * (a * x * star a)) := by
+            rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul]
+            simp only [mul_assoc]
+  have hα_cent : ∀ x ∈ stateCentralizer ω, scaleShift s₁ s₂ x ∈ stateCentralizer ω := fun x hx ↦
+    add_mem (hbranch_cent s₁ hL1 hR1 x hx) (hbranch_cent s₂ hL2 hR2 x hx)
+  let e : B.Alg := s₁ * star s₂
+  let Q₁ : B.Alg := s₁ * star s₁
+  let Q₂ : B.Alg := s₂ * star s₂
+  let W₁ : B.Alg := e + star e
+  let W₂ : B.Alg := (-Complex.I) • (e - star e)
+  let W₃ : B.Alg := Q₁ - Q₂
+  have hcent1 : ∀ a b : B.Alg, (∀ y, ω (a * y) = (2 : ℂ)⁻¹ * ω (y * a)) →
+      (∀ y, ω (star b * y) = (2 : ℂ) * ω (y * star b)) →
+      a * star b ∈ stateCentralizer ω := fun a b hLa hRb y ↦ by
+    calc ω ((a * star b) * y) = ω (a * (star b * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω (star b * (y * a)) := by rw [hLa, mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω (y * (a * star b))) := by rw [hRb, mul_assoc]
+      _ = ω (y * (a * star b)) := by
+            rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul]
+  have hQ1c : Q₁ ∈ stateCentralizer ω := hcent1 s₁ s₁ hL1 hR1
+  have hQ2c : Q₂ ∈ stateCentralizer ω := hcent1 s₂ s₂ hL2 hR2
+  have hec : e ∈ stateCentralizer ω := hcent1 s₁ s₂ hL1 hR2
+  have hW1c : W₁ ∈ stateCentralizer ω := add_mem hec (star_mem hec)
+  have hW2c : W₂ ∈ stateCentralizer ω := SMulMemClass.smul_mem _ (sub_mem hec (star_mem hec))
+  have hW3c : W₃ ∈ stateCentralizer ω := sub_mem hQ1c hQ2c
+  have hPsa : ∀ t : B.Alg, IsSelfAdjoint (t * star t) := fun t ↦ by
+    change star (t * star t) = t * star t; rw [star_mul, star_star]
+  have hW1sa : IsSelfAdjoint W₁ := by
+    change star (e + star e) = e + star e; rw [star_add, star_star, add_comm]
+  have hW2sa : IsSelfAdjoint W₂ := by
+    change star ((-Complex.I) • (e - star e)) = (-Complex.I) • (e - star e)
+    rw [star_smul, star_neg, Complex.star_def, Complex.conj_I, neg_neg, star_sub, star_star,
+      neg_smul, ← smul_neg, neg_sub]
+  have hW3sa : IsSelfAdjoint W₃ := by
+    change star (Q₁ - Q₂) = Q₁ - Q₂; rw [star_sub, (hPsa s₁).star_eq, (hPsa s₂).star_eq]
+  have he_sq : e * e = 0 := by
+    calc (s₁ * star s₂) * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hse_sq : star e * star e = 0 := by have h := congrArg star he_sq; simpa [star_mul] using h
+  have he_s : e * star e = Q₁ := by
+    calc (s₁ * star s₂) * star (s₁ * star s₂) = s₁ * (star s₂ * s₂) * star s₁ := by
+          simp only [star_mul, star_star, mul_assoc]
+      _ = Q₁ := by rw [h2, mul_one]
+  have hs_e : star e * e = Q₂ := by
+    calc star (s₁ * star s₂) * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by
+          simp only [star_mul, star_star, mul_assoc]
+      _ = Q₂ := by rw [h1, mul_one]
+  have hQ1sq : Q₁ * Q₁ = Q₁ := by
+    calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = Q₁ := by rw [h1, mul_one]
+  have hQ2sq : Q₂ * Q₂ = Q₂ := by
+    calc (s₂ * star s₂) * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = Q₂ := by rw [h2, mul_one]
+  have hQ12 : Q₁ * Q₂ = 0 := by
+    calc (s₁ * star s₁) * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have hQ21 : Q₂ * Q₁ = 0 := by
+    calc (s₂ * star s₂) * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hW1sq : W₁ * W₁ = 1 := by
+    dsimp only [W₁]; simp only [add_mul, mul_add, he_sq, hse_sq, he_s, hs_e, add_zero, zero_add]
+    rw [add_comm]; exact hsum
+  have hW2sq : W₂ * W₂ = 1 := by
+    dsimp only [W₂]
+    rw [smul_mul_smul_comm, neg_mul_neg, Complex.I_mul_I, neg_smul, one_smul]
+    simp only [sub_mul, mul_sub, he_sq, hse_sq, he_s, hs_e]
+    calc -(0 - Q₂ - (Q₁ - 0)) = Q₁ + Q₂ := by abel
+      _ = 1 := hsum
+  have hW3sq : W₃ * W₃ = 1 := by
+    dsimp only [W₃]; simp only [sub_mul, mul_sub, hQ1sq, hQ2sq, hQ12, hQ21]
+    calc Q₁ - 0 - (0 - Q₂) = Q₁ + Q₂ := by abel
+      _ = 1 := hsum
+  have hW12_mul : W₁ * W₂ = Complex.I • W₃ := by
+    dsimp only [W₁, W₂, W₃]
+    rw [mul_smul_comm]
+    have h : (e + star e) * (e - star e) = -(Q₁ - Q₂) := by
+      simp only [add_mul, mul_sub, he_sq, hse_sq, he_s, hs_e]; abel
+    rw [h, smul_neg, neg_smul, neg_neg]
+  have hW21_mul : W₂ * W₁ = (-Complex.I) • W₃ := by
+    have h := congrArg star hW12_mul
+    simpa [star_mul, hW1sa.star_eq, hW2sa.star_eq, hW3sa.star_eq, Complex.star_def] using h
+  have hW12_anti : W₁ * W₂ + W₂ * W₁ = 0 := by rw [hW12_mul, hW21_mul, neg_smul, add_neg_cancel]
+  have hQ1e : Q₁ * e = e := by
+    calc (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
+      _ = e := by rw [h1, mul_one]
+  have hQ2e : Q₂ * e = 0 := by
+    calc (s₂ * star s₂) * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have heQ1 : e * Q₁ = 0 := by
+    calc (s₁ * star s₂) * (s₁ * star s₁) = s₁ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have heQ2 : e * Q₂ = e := by
+    calc (s₁ * star s₂) * (s₂ * star s₂) = s₁ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = e := by rw [h2, mul_one]
+  have hQ1se : Q₁ * star e = 0 := by
+    have h := congrArg star heQ1; dsimp only [Q₁] at h ⊢
+    simpa [star_mul, (hPsa s₁).star_eq] using h
+  have hQ2se : Q₂ * star e = star e := by
+    have h := congrArg star heQ2; dsimp only [Q₂] at h ⊢
+    simpa [star_mul, (hPsa s₂).star_eq] using h
+  have hseQ1 : star e * Q₁ = star e := by
+    have h := congrArg star hQ1e; dsimp only [Q₁] at h ⊢
+    simpa [star_mul, (hPsa s₁).star_eq] using h
+  have hseQ2 : star e * Q₂ = 0 := by
+    have h := congrArg star hQ2e; dsimp only [Q₂] at h ⊢
+    simpa [star_mul, (hPsa s₂).star_eq] using h
+  have hW13_anti : W₁ * W₃ + W₃ * W₁ = 0 := by
+    dsimp only [W₁, W₃]
+    simp only [add_mul, mul_add, sub_mul, mul_sub, hQ1e, hQ2e, heQ1, heQ2, hQ1se, hQ2se, hseQ1,
+      hseQ2]; abel
+  have hW23_anti : W₂ * W₃ + W₃ * W₂ = 0 := by
+    dsimp only [W₂, W₃]
+    rw [smul_mul_assoc, mul_smul_comm, ← smul_add]
+    have h : (e - star e) * (Q₁ - Q₂) + (Q₁ - Q₂) * (e - star e) = 0 := by
+      simp only [sub_mul, mul_sub, hQ1e, hQ2e, heQ1, heQ2, hQ1se, hQ2se, hseQ1, hseQ2]; abel
+    rw [h, smul_zero]
+  have hF_W12 : fieldStrength W₁ W₂ = (-2 : ℂ) • W₃ := by
+    rw [fieldStrength, adOp_apply, hW12_mul, hW21_mul, neg_smul, sub_neg_eq_add, ← add_smul,
+      smul_smul]
+    congr 1; calc Complex.I * (Complex.I + Complex.I) = 2 * (Complex.I * Complex.I) := by ring
+      _ = -2 := by rw [Complex.I_mul_I]; ring
+  have hωe : ω e = 0 := by simpa [e] using hc12 1
+  have hωse : ω (star e) = 0 := by rw [posMap_star ω, hωe, star_zero]
+  have hωW1 : ω W₁ = 0 := by simp [W₁, hωe, hωse]
+  have hωW2 : ω W₂ = 0 := by simp [W₂, hωe, hωse]
+  have hωW3 : ω W₃ = 0 := by
+    have h1' : ω Q₁ = (2 : ℂ)⁻¹ := by simpa [Q₁, hω1] using hc11 1
+    have h2' : ω Q₂ = (2 : ℂ)⁻¹ := by simpa [Q₂, hω1] using hc22 1
+    simp [W₃, h1', h2']
+  have hno4 : ∀ W : B.Alg, W * W₁ + W₁ * W = 0 → W * W₂ + W₂ * W = 0 →
+      W * W₃ + W₃ * W = 0 → W = 0 := fun W h1' h2' h3' ↦
+    pauli_no_fourth_anticommuting hW3sq hW21_mul h2' h1' h3'
+  have hW_comm_α : ∀ x : B.Alg,
+      Commute W₁ (scaleShift s₁ s₂ x) ∧ Commute W₂ (scaleShift s₁ s₂ x) ∧
+      Commute W₃ (scaleShift s₁ s₂ x) := fun x ↦ by
+    rcases scaleShift_commute_matrixUnits h1 h2 hsum x with ⟨hcQ1, hce, hcse, hcQ2⟩
+    have hcse' : Commute (star e) (scaleShift s₁ s₂ x) := by
+      simpa [e, star_mul, star_star] using hcse
+    exact ⟨hcse'.add_left hce |> fun h ↦ by simpa [W₁, add_comm] using h,
+      (hce.sub_left hcse').smul_left (-Complex.I),
+      hcQ1.sub_left hcQ2⟩
+  let t₁ : B.Alg := s₁ * s₁
+  let t₂ : B.Alg := s₁ * s₂
+  let t₃ : B.Alg := s₂ * s₁
+  let t₄ : B.Alg := s₂ * s₂
+  have ht1 : star t₁ * t₁ = 1 := by
+    calc star (s₁ * s₁) * (s₁ * s₁) = star s₁ * (star s₁ * s₁) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h1, mul_one, h1]
+  have ht2 : star t₂ * t₂ = 1 := by
+    calc star (s₁ * s₂) * (s₁ * s₂) = star s₂ * (star s₁ * s₁) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h1, mul_one, h2]
+  have ht3 : star t₃ * t₃ = 1 := by
+    calc star (s₂ * s₁) * (s₂ * s₁) = star s₁ * (star s₂ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h2, mul_one, h1]
+  have ht4 : star t₄ * t₄ = 1 := by
+    calc star (s₂ * s₂) * (s₂ * s₂) = star s₂ * (star s₂ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h2, mul_one, h2]
+  have ht12 : star t₁ * t₂ = 0 := by
+    calc star (s₁ * s₁) * (s₁ * s₂) = star s₁ * (star s₁ * s₁) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h1, mul_one, h12]
+  have ht13 : star t₁ * t₃ = 0 := by
+    calc star (s₁ * s₁) * (s₂ * s₁) = star s₁ * (star s₁ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht14 : star t₁ * t₄ = 0 := by
+    calc star (s₁ * s₁) * (s₂ * s₂) = star s₁ * (star s₁ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht23 : star t₂ * t₃ = 0 := by
+    calc star (s₁ * s₂) * (s₂ * s₁) = star s₂ * (star s₁ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht24 : star t₂ * t₄ = 0 := by
+    calc star (s₁ * s₂) * (s₂ * s₂) = star s₂ * (star s₁ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have ht34 : star t₃ * t₄ = 0 := by
+    calc star (s₂ * s₁) * (s₂ * s₂) = star s₁ * (star s₂ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h2, mul_one, h12]
+  have ht21 : star t₂ * t₁ = 0 := by have h := congrArg star ht12; simpa [star_mul] using h
+  have ht31 : star t₃ * t₁ = 0 := by have h := congrArg star ht13; simpa [star_mul] using h
+  have ht41 : star t₄ * t₁ = 0 := by have h := congrArg star ht14; simpa [star_mul] using h
+  have ht32 : star t₃ * t₂ = 0 := by have h := congrArg star ht23; simpa [star_mul] using h
+  have ht42 : star t₄ * t₂ = 0 := by have h := congrArg star ht24; simpa [star_mul] using h
+  have ht43 : star t₄ * t₃ = 0 := by have h := congrArg star ht34; simpa [star_mul] using h
+  have hL_d2 : ∀ a b : B.Alg, (∀ y, ω (a * y) = (2 : ℂ)⁻¹ * ω (y * a)) →
+      (∀ y, ω (b * y) = (2 : ℂ)⁻¹ * ω (y * b)) →
+      ∀ y, ω ((a * b) * y) = (4 : ℂ)⁻¹ * ω (y * (a * b)) := fun a b hLa hLb y ↦ by
+    calc ω ((a * b) * y) = ω (a * (b * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ω ((b * y) * a) := hLa _
+      _ = (2 : ℂ)⁻¹ * ω (b * (y * a)) := by rw [mul_assoc]
+      _ = (2 : ℂ)⁻¹ * ((2 : ℂ)⁻¹ * ω ((y * a) * b)) := by rw [hLb]
+      _ = (4 : ℂ)⁻¹ * ω (y * (a * b)) := by rw [mul_assoc]; ring
+  have hR_d2 : ∀ a b : B.Alg, (∀ y, ω (star a * y) = (2 : ℂ) * ω (y * star a)) →
+      (∀ y, ω (star b * y) = (2 : ℂ) * ω (y * star b)) →
+      ∀ y, ω (star (a * b) * y) = (4 : ℂ) * ω (y * star (a * b)) := fun a b hRa hRb y ↦ by
+    rw [star_mul]
+    calc ω ((star b * star a) * y) = ω (star b * (star a * y)) := by rw [mul_assoc]
+      _ = (2 : ℂ) * ω ((star a * y) * star b) := hRb _
+      _ = (2 : ℂ) * ω (star a * (y * star b)) := by rw [mul_assoc]
+      _ = (2 : ℂ) * ((2 : ℂ) * ω ((y * star b) * star a)) := by rw [hRa]
+      _ = (4 : ℂ) * ω (y * (star b * star a)) := by rw [mul_assoc]; ring
+  have hLt1 := hL_d2 s₁ s₁ hL1 hL1; have hLt2 := hL_d2 s₁ s₂ hL1 hL2
+  have hLt3 := hL_d2 s₂ s₁ hL2 hL1; have hLt4 := hL_d2 s₂ s₂ hL2 hL2
+  have hRt1 := hR_d2 s₁ s₁ hR1 hR1; have hRt2 := hR_d2 s₁ s₂ hR1 hR2
+  have hRt3 := hR_d2 s₂ s₁ hR2 hR1; have hRt4 := hR_d2 s₂ s₂ hR2 hR2
+  have hcent_d2 : ∀ u v : B.Alg, (∀ y, ω (u * y) = (4 : ℂ)⁻¹ * ω (y * u)) →
+      (∀ y, ω (star v * y) = (4 : ℂ) * ω (y * star v)) →
+      u * star v ∈ stateCentralizer ω := fun u v hLu hRv y ↦ by
+    calc ω ((u * star v) * y) = ω (u * (star v * y)) := by rw [mul_assoc]
+      _ = (4 : ℂ)⁻¹ * ω (star v * (y * u)) := by rw [hLu, mul_assoc]
+      _ = (4 : ℂ)⁻¹ * ((4 : ℂ) * ω (y * (u * star v))) := by rw [hRv, mul_assoc]
+      _ = ω (y * (u * star v)) := by
+            rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (4 : ℂ) ≠ 0), one_mul]
+  let P₁ : B.Alg := t₁ * star t₁; let P₂ : B.Alg := t₂ * star t₂
+  let P₃ : B.Alg := t₃ * star t₃; let P₄ : B.Alg := t₄ * star t₄
+  let e₁₂ : B.Alg := t₁ * star t₂; let e₁₃ : B.Alg := t₁ * star t₃; let e₂₃ : B.Alg := t₂ * star t₃
+  let G₁ : B.Alg := e₁₂ + star e₁₂
+  let G₂ : B.Alg := (-Complex.I) • (e₁₂ - star e₁₂)
+  let G₃ : B.Alg := P₁ - P₂
+  let G₄ : B.Alg := e₁₃ + star e₁₃
+  let G₇ : B.Alg := (-Complex.I) • (e₂₃ - star e₂₃)
+  let G₈ : B.Alg := P₁ + P₂ - (2 : ℂ) • P₃
+  let Y_BL : B.Alg := P₁ + P₂ + P₃ - (3 : ℂ) • P₄
+  have hP1c := hcent_d2 t₁ t₁ hLt1 hRt1; have hP2c := hcent_d2 t₂ t₂ hLt2 hRt2
+  have hP3c := hcent_d2 t₃ t₃ hLt3 hRt3; have hP4c := hcent_d2 t₄ t₄ hLt4 hRt4
+  have he12c := hcent_d2 t₁ t₂ hLt1 hRt2; have he13c := hcent_d2 t₁ t₃ hLt1 hRt3
+  have he23c := hcent_d2 t₂ t₃ hLt2 hRt3
+  have hG1c : G₁ ∈ stateCentralizer ω := add_mem he12c (star_mem he12c)
+  have hG2c : G₂ ∈ stateCentralizer ω := SMulMemClass.smul_mem _ (sub_mem he12c (star_mem he12c))
+  have hG3c : G₃ ∈ stateCentralizer ω := sub_mem hP1c hP2c
+  have hG4c : G₄ ∈ stateCentralizer ω := add_mem he13c (star_mem he13c)
+  have hG7c : G₇ ∈ stateCentralizer ω := SMulMemClass.smul_mem _ (sub_mem he23c (star_mem he23c))
+  have hG8c : G₈ ∈ stateCentralizer ω := sub_mem (add_mem hP1c hP2c) (SMulMemClass.smul_mem _ hP3c)
+  have hYc : Y_BL ∈ stateCentralizer ω :=
+    sub_mem (add_mem (add_mem hP1c hP2c) hP3c) (SMulMemClass.smul_mem _ hP4c)
+  have hωP1 : ω P₁ = (4 : ℂ)⁻¹ := by rw [hLt1 (star t₁), ht1, hω1, mul_one]
+  have hωP2 : ω P₂ = (4 : ℂ)⁻¹ := by rw [hLt2 (star t₂), ht2, hω1, mul_one]
+  have hωP3 : ω P₃ = (4 : ℂ)⁻¹ := by rw [hLt3 (star t₃), ht3, hω1, mul_one]
+  have hωP4 : ω P₄ = (4 : ℂ)⁻¹ := by rw [hLt4 (star t₄), ht4, hω1, mul_one]
+  have hωe12 : ω e₁₂ = 0 := by rw [hLt1 (star t₂), ht21, map_zero, mul_zero]
+  have hωs12 : ω (star e₁₂) = 0 := by rw [posMap_star ω, hωe12, star_zero]
+  have hωG1 : ω G₁ = 0 := by simp [G₁, hωe12, hωs12]
+  have hωG3 : ω G₃ = 0 := by simp [G₃, hωP1, hωP2]
+  have hωG8 : ω G₈ = 0 := by
+    simp only [G₈, map_sub, map_add, map_smul, smul_eq_mul, hωP1, hωP2, hωP3]; ring
+  have hωY : ω Y_BL = 0 := by
+    simp only [Y_BL, map_sub, map_add, map_smul, smul_eq_mul, hωP1, hωP2, hωP3, hωP4]; ring
+  have hPorth : ∀ {a b : B.Alg}, star a * b = 0 → (a * star a) * (b * star b) = 0 :=
+    fun {a b} hab ↦ by
+      calc (a * star a) * (b * star b) = a * (star a * b) * star b := by simp only [mul_assoc]
+        _ = 0 := by rw [hab, mul_zero, zero_mul]
+  have hP12 : P₁ * P₂ = 0 := hPorth ht12
+  have hP21 : P₂ * P₁ = 0 := hPorth ht21
+  have hP13 : P₁ * P₃ = 0 := hPorth ht13
+  have hP31 : P₃ * P₁ = 0 := hPorth ht31
+  have hP23 : P₂ * P₃ = 0 := hPorth ht23
+  have hP32 : P₃ * P₂ = 0 := hPorth ht32
+  have hComm38 : Commute G₃ G₈ := by
+    change (P₁ - P₂) * (P₁ + P₂ - (2 : ℂ) • P₃) = (P₁ + P₂ - (2 : ℂ) • P₃) * (P₁ - P₂)
+    simp only [sub_mul, mul_sub, add_mul, mul_add, smul_mul_assoc, mul_smul_comm,
+      hP12, hP21, hP13, hP31, hP23, hP32, sub_self, smul_zero]; abel
+  have hPsum_comm : ∀ {a b : B.Alg}, star a * a = 1 → star b * b = 1 →
+      star a * b = 0 → star b * a = 0 →
+      star a * t₄ = 0 → star t₄ * a = 0 → star b * t₄ = 0 → star t₄ * b = 0 →
+      ∀ c : B.Alg, star a * c = 0 → star c * a = 0 → star b * c = 0 → star c * b = 0 →
+      Commute (a * star b + star (a * star b))
+        (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) :=
+    fun {a b} ha hb hab hba ha4 h4a hb4 h4b c hac hca hbc hcb ↦ by
+      have hL : (a * star b) * (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) =
+          a * star b := by
+        simp only [mul_sub, mul_add, mul_smul_comm]
+        have t_a : (a * star b) * (a * star a) = 0 := by
+          calc (a * star b) * (a * star a) = a * (star b * a) * star a := by simp only [mul_assoc]
+            _ = 0 := by rw [hba, mul_zero, zero_mul]
+        have t_b : (a * star b) * (b * star b) = a * star b := by
+          calc (a * star b) * (b * star b) = a * (star b * b) * star b := by simp only [mul_assoc]
+            _ = a * star b := by rw [hb, mul_one]
+        have t_c : (a * star b) * (c * star c) = 0 := by
+          calc (a * star b) * (c * star c) = a * (star b * c) * star c := by simp only [mul_assoc]
+            _ = 0 := by rw [hbc, mul_zero, zero_mul]
+        have t_4 : (a * star b) * P₄ = 0 := by
+          calc (a * star b) * (t₄ * star t₄) = a * (star b * t₄) * star t₄ := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [hb4, mul_zero, zero_mul]
+        rw [t_a, t_b, t_c, t_4, smul_zero]; abel
+      have hR : (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) * (a * star b) =
+          a * star b := by
+        simp only [sub_mul, add_mul, smul_mul_assoc]
+        have t_a : (a * star a) * (a * star b) = a * star b := by
+          calc (a * star a) * (a * star b) = a * (star a * a) * star b := by simp only [mul_assoc]
+            _ = a * star b := by rw [ha, mul_one]
+        have t_b : (b * star b) * (a * star b) = 0 := by
+          calc (b * star b) * (a * star b) = b * (star b * a) * star b := by simp only [mul_assoc]
+            _ = 0 := by rw [hba, mul_zero, zero_mul]
+        have t_c : (c * star c) * (a * star b) = 0 := by
+          calc (c * star c) * (a * star b) = c * (star c * a) * star b := by simp only [mul_assoc]
+            _ = 0 := by rw [hca, mul_zero, zero_mul]
+        have t_4 : P₄ * (a * star b) = 0 := by
+          calc (t₄ * star t₄) * (a * star b) = t₄ * (star t₄ * a) * star b := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h4a, mul_zero, zero_mul]
+        rw [t_a, t_b, t_c, t_4, smul_zero]; abel
+      have hYsa : IsSelfAdjoint (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) := by
+        change star _ = _
+        have h3s : star (3 : ℂ) = (3 : ℂ) := by
+          rw [Complex.star_def, ← Complex.ofReal_ofNat, Complex.conj_ofReal]
+        rw [star_sub, star_add, star_add, star_smul, h3s, (hPsa a).star_eq, (hPsa b).star_eq,
+          (hPsa c).star_eq, (hPsa t₄).star_eq]
+      have hc1 : Commute (a * star b) (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) := by
+        change _ = _; rw [hL, hR]
+      have hc2 : Commute (star (a * star b))
+          (a * star a + b * star b + c * star c - (3 : ℂ) • P₄) := by
+        have h := congrArg star hc1.eq
+        simpa [Commute, SemiconjBy, star_mul, hYsa.star_eq] using h.symm
+      exact hc1.add_left hc2
+  have hComm1Y : Commute G₁ Y_BL :=
+    hPsum_comm ht1 ht2 ht12 ht21 ht14 ht41 ht24 ht42 t₃ ht13 ht31 ht23 ht32
+  have hComm4Y : Commute G₄ Y_BL := by
+    have h := hPsum_comm ht1 ht3 ht13 ht31 ht14 ht41 ht34 ht43 t₂ ht12 ht21 ht32 ht23
+    have hYeq : t₁ * star t₁ + t₃ * star t₃ + t₂ * star t₂ - (3 : ℂ) • P₄ = Y_BL := by
+      dsimp only [Y_BL, P₁, P₂, P₃]; abel
+    rwa [hYeq] at h
+  have hF_G12 : fieldStrength G₁ G₂ = (-2 : ℂ) • G₃ := by
+    have he12_sq : e₁₂ * e₁₂ = 0 := by
+      calc (t₁ * star t₂) * (t₁ * star t₂) = t₁ * (star t₂ * t₁) * star t₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [ht21, mul_zero, zero_mul]
+    have hs12_sq : star e₁₂ * star e₁₂ = 0 := by
+      have h := congrArg star he12_sq; simpa [star_mul] using h
+    have he12_s : e₁₂ * star e₁₂ = P₁ := by
+      calc (t₁ * star t₂) * star (t₁ * star t₂) = t₁ * (star t₂ * t₂) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = P₁ := by rw [ht2, mul_one]
+    have hs12_e : star e₁₂ * e₁₂ = P₂ := by
+      calc star (t₁ * star t₂) * (t₁ * star t₂) = t₂ * (star t₁ * t₁) * star t₂ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = P₂ := by rw [ht1, mul_one]
+    rw [fieldStrength, adOp_apply]; dsimp only [G₁, G₂]
+    rw [mul_smul_comm, smul_mul_assoc, ← smul_sub, smul_smul, mul_neg, Complex.I_mul_I, neg_neg,
+      one_smul]
+    have hA : (e₁₂ + star e₁₂) * (e₁₂ - star e₁₂) = P₂ - P₁ := by
+      simp only [add_mul, mul_sub, he12_sq, hs12_sq, he12_s, hs12_e]; abel
+    have hB : (e₁₂ - star e₁₂) * (e₁₂ + star e₁₂) = P₁ - P₂ := by
+      simp only [sub_mul, mul_add, he12_sq, hs12_sq, he12_s, hs12_e]; abel
+    rw [hA, hB, neg_smul, two_smul]; dsimp only [G₃]; abel
+  have hG1sa : IsSelfAdjoint G₁ := by
+    change star (e₁₂ + star e₁₂) = e₁₂ + star e₁₂; rw [star_add, star_star, add_comm]
+  have hG4sa : IsSelfAdjoint G₄ := by
+    change star (e₁₃ + star e₁₃) = e₁₃ + star e₁₃; rw [star_add, star_star, add_comm]
+  have hF_G14 : fieldStrength G₁ G₄ = -G₇ := by
+    have ha : e₁₂ * e₁₃ = 0 := by
+      calc (t₁ * star t₂) * (t₁ * star t₃) = t₁ * (star t₂ * t₁) * star t₃ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [ht21, mul_zero, zero_mul]
+    have hb : e₁₂ * star e₁₃ = 0 := by
+      calc (t₁ * star t₂) * star (t₁ * star t₃) = t₁ * (star t₂ * t₃) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht23, mul_zero, zero_mul]
+    have hc : star e₁₂ * e₁₃ = e₂₃ := by
+      calc star (t₁ * star t₂) * (t₁ * star t₃) = t₂ * (star t₁ * t₁) * star t₃ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = e₂₃ := by rw [ht1, mul_one]
+    have hd : star e₁₂ * star e₁₃ = 0 := by
+      calc star (t₁ * star t₂) * star (t₁ * star t₃) = t₂ * (star t₁ * t₃) * star t₁ := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht13, mul_zero, zero_mul]
+    have h14 : G₁ * G₄ = e₂₃ := by
+      dsimp only [G₁, G₄]; simp only [add_mul, mul_add, ha, hb, hc, hd, add_zero, zero_add]
+    have h41 : G₄ * G₁ = star e₂₃ := by
+      have h := congrArg star h14; simpa [star_mul, hG1sa.star_eq, hG4sa.star_eq] using h
+    rw [fieldStrength, adOp_apply, h14, h41]; dsimp only [G₇]; rw [neg_smul, neg_neg]
+  have hG7_ne : G₇ ≠ 0 := by
+    intro h0
+    have h := congrArg (fun x : B.Alg ↦ star t₂ * x * t₃) h0
+    simp only [mul_zero, zero_mul, G₇, mul_smul_comm, smul_mul_assoc, mul_sub, sub_mul] at h
+    have hl : star t₂ * e₂₃ * t₃ = 1 := by
+      calc star t₂ * (t₂ * star t₃) * t₃ = (star t₂ * t₂) * (star t₃ * t₃) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [ht2, ht3, mul_one]
+    have hr : star t₂ * star e₂₃ * t₃ = 0 := by
+      calc star t₂ * star (t₂ * star t₃) * t₃ = (star t₂ * t₃) * (star t₂ * t₃) := by
+            simp only [star_mul, star_star, mul_assoc]
+        _ = 0 := by rw [ht23, zero_mul]
+    rw [hl, hr, sub_zero] at h
+    exact one_ne_zero ((smul_eq_zero.mp h).resolve_left (neg_ne_zero.mpr Complex.I_ne_zero))
+  have hymG14_pos : 0 < ymAction ω G₁ G₄ := by
+    rw [ymAction, hF_G14]
+    have hnn := gnsNormSq_nonneg ω (-G₇)
+    have hpos : 0 < gnsNormSq ω (-G₇) := by
+      refine lt_of_le_of_ne hnn fun h0 ↦ ?_
+      have hre0 : (ω (star (-G₇) * (-G₇))).re = 0 := h0.symm
+      have him0 : (ω (star (-G₇) * (-G₇))).im = 0 :=
+        (Complex.nonneg_iff.mp (ω.map_nonneg (star_mul_self_nonneg (-G₇)))).2.symm
+      exact neg_ne_zero.mpr hG7_ne (hfaith (-G₇) (Complex.ext hre0 him0))
+    linarith
+  have hF_α : ∀ a b : B.Alg, fieldStrength (α a) (α b) = α (fieldStrength a b) := fun a b ↦ by
+    simp only [fieldStrength, adOp_apply, map_smul, map_sub, map_mul]
+  have hF_G12' : fieldStrength (α G₁) (α G₂) = (-2 : ℂ) • α G₃ := by
+    rw [hF_α, hF_G12, map_smul]
+  have hF_G14' : fieldStrength (α G₁) (α G₄) = -(α G₇) := by
+    rw [hF_α, hF_G14, map_neg]
+  have hymG14'_pos : 0 < ymAction ω (α G₁) (α G₄) := by
+    rwa [ymAction_starAlgHom_of_invariant (Φ := α) hinv G₁ G₄]
+  have hF_W1G1' : fieldStrength W₁ (α G₁) = 0 :=
+    (fieldStrength_eq_zero_iff W₁ (α G₁)).mpr (hW_comm_α G₁).1
+  have hym_W1G1' : ymAction ω W₁ (α G₁) = 0 :=
+    ymAction_eq_zero_of_commute ω (hW_comm_α G₁).1
+  have hαsa : ∀ {x : B.Alg}, IsSelfAdjoint x → IsSelfAdjoint (α x) := fun {x} hx ↦ by
+    change star (α x) = α x; rw [← map_star, hx.star_eq]
+  have hαsq : ∀ {x : B.Alg}, x * x = 1 → α x * α x = 1 := fun {x} hx ↦ by
+    rw [← map_mul, hx, map_one]
+  have hαanti : ∀ {x y : B.Alg}, x * y + y * x = 0 → α x * α y + α y * α x = 0 :=
+    fun {x y} hxy ↦ by
+    rw [← map_mul, ← map_mul, ← map_add, hxy, map_zero]
+  have hcliff := clifford4_of_commuting_pauli hW1sa hW2sa hW3sa
+    (hαsa hW1sa) (hαsa hW2sa) (hαsa hW3sa)
+    hW1sq hW2sq hW3sq (hαsq hW1sq) (hαsq hW2sq) (hαsq hW3sq)
+    hW12_anti hW13_anti hW23_anti (hαanti hW12_anti) (hαanti hW13_anti) (hαanti hW23_anti)
+    (hW_comm_α W₁).1 (hW_comm_α W₂).1 (hW_comm_α W₃).1
+    (hW_comm_α W₁).2.1 (hW_comm_α W₂).2.1 (hW_comm_α W₃).2.1
+    (hW_comm_α W₁).2.2 (hW_comm_α W₂).2.2 (hW_comm_α W₃).2.2
+  rcases hcliff with ⟨_, _, _, _, _, hc1, hc2, hc3, hc4, hc5,
+    ha12, ha13, ha14, ha23, ha24, ha34, ha51, ha52, ha53, ha54, _⟩
+  have hs1_not_cent : s₁ ∉ stateCentralizer ω :=
+    not_mem_stateCentralizer_of_kms_shift hω1 h1 (fun y ↦ by rw [hL1 y]; ring)
+  have he_dir : e ∈ B.dirOf s₁ s₂ := by simpa [e] using B.dirOf_cross_mem s₁ s₂ 1
+  have he_ne : e ≠ 0 := by
+    intro h0
+    have h := congrArg (fun a : B.Alg ↦ star s₁ * a * s₂) h0
+    simp only [e, mul_zero, zero_mul] at h
+    have heq : star s₁ * (s₁ * star s₂) * s₂ = 1 := by
+      calc star s₁ * (s₁ * star s₂) * s₂ = (star s₁ * s₁) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, h2, mul_one]
+    rw [heq] at h; exact one_ne_zero h
+  have hdec1 : dimlessCausalDecay e e = 1 := dimlessCausalDecay_self_of_sq_eq_zero he_ne he_sq
+  have hdec_sc : dimlessCausalDecay (scaleShift s₁ s₂ e) (scaleShift s₁ s₂ e) = 1 := by
+    rw [dimlessCausalDecay_scaleShift h1 h2 hsum, hdec1]
+  refine ⟨ω, s₁, s₂, e, W₁, W₂, W₃, α G₁, α G₂, α G₃, α G₄, α G₇, α G₈, α Y_BL,
+    hω1, hfaith, h1, h2, hsum, hinv, not_surjective_scaleShift h1 h2 hsum, hs1_not_cent,
+    he_dir, he_ne, he_sq, hdec1, hdec_sc, hno4,
+    hW1c, hW2c, hW3c, hα_cent G₁ hG1c, hα_cent G₂ hG2c, hα_cent G₃ hG3c,
+    hα_cent G₄ hG4c, hα_cent G₇ hG7c, hα_cent G₈ hG8c, hα_cent Y_BL hYc,
+    hωW1, hωW2, hωW3,
+    by rw [show ω (α G₁) = ω G₁ from hinv G₁, hωG1],
+    by rw [show ω (α G₃) = ω G₃ from hinv G₃, hωG3],
+    by rw [show ω (α G₈) = ω G₈ from hinv G₈, hωG8],
+    by rw [show ω (α Y_BL) = ω Y_BL from hinv Y_BL, hωY],
+    hF_W12, hF_G12', hF_G14',
+    hComm38.map α, hComm1Y.map α, hComm4Y.map α, hymG14'_pos,
+    hF_W1G1', hym_W1G1', (hW_comm_α G₈).2.2, (hW_comm_α Y_BL).2.2,
+    ymAction_starAlgHom_of_invariant (Φ := α) hinv W₁ W₂,
+    ymAction_starAlgHom_of_invariant (Φ := α) hinv (α G₁) (α G₄),
+    ⟨hc1, hc2, hc3, hc4, hc5, ha12, ha13, ha14, ha23, ha24, ha34, ha51, ha52, ha53, ha54⟩⟩
 
 end BoundedSystem

@@ -204,6 +204,122 @@ theorem not_surjective_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1
       _ = 0 := by rw [h0, mul_zero, zero_mul]
   exact one_ne_zero h10
 
+/-- Ternary scale-refinement endomorphism
+`x ↦ t₁ * x * star t₁ + t₂ * x * star t₂ + t₃ * x * star t₃` for a 3-branch splitting. -/
+def ternaryScaleShift (t₁ t₂ t₃ x : B.Alg) : B.Alg :=
+  t₁ * x * star t₁ + t₂ * x * star t₂ + t₃ * x * star t₃
+
+theorem ternaryScaleShift_one {t₁ t₂ t₃ : B.Alg}
+    (hsum : t₁ * star t₁ + t₂ * star t₂ + t₃ * star t₃ = 1) :
+    ternaryScaleShift t₁ t₂ t₃ 1 = 1 := by
+  simpa [ternaryScaleShift] using hsum
+
+theorem ternaryScaleShift_zero (t₁ t₂ t₃ : B.Alg) : ternaryScaleShift t₁ t₂ t₃ 0 = 0 := by
+  simp [ternaryScaleShift]
+
+theorem ternaryScaleShift_add (t₁ t₂ t₃ x y : B.Alg) :
+    ternaryScaleShift t₁ t₂ t₃ (x + y) =
+      ternaryScaleShift t₁ t₂ t₃ x + ternaryScaleShift t₁ t₂ t₃ y := by
+  simp only [ternaryScaleShift, mul_add, add_mul]; abel
+
+theorem ternaryScaleShift_star (t₁ t₂ t₃ x : B.Alg) :
+    ternaryScaleShift t₁ t₂ t₃ (star x) = star (ternaryScaleShift t₁ t₂ t₃ x) := by
+  simp only [ternaryScaleShift, star_add, star_mul, star_star, mul_assoc]
+
+theorem ternaryScaleShift_mul {t₁ t₂ t₃ : B.Alg}
+    (h1 : star t₁ * t₁ = 1) (h2 : star t₂ * t₂ = 1) (h3 : star t₃ * t₃ = 1)
+    (h12 : star t₁ * t₂ = 0) (h13 : star t₁ * t₃ = 0) (h23 : star t₂ * t₃ = 0) (x y : B.Alg) :
+    ternaryScaleShift t₁ t₂ t₃ (x * y) =
+      ternaryScaleShift t₁ t₂ t₃ x * ternaryScaleShift t₁ t₂ t₃ y := by
+  have h21 : star t₂ * t₁ = 0 := by have h := congrArg star h12; simpa [star_mul] using h
+  have h31 : star t₃ * t₁ = 0 := by have h := congrArg star h13; simpa [star_mul] using h
+  have h32 : star t₃ * t₂ = 0 := by have h := congrArg star h23; simpa [star_mul] using h
+  have hdiag : ∀ t : B.Alg, star t * t = 1 →
+      (t * x * star t) * (t * y * star t) = t * (x * y) * star t := fun t ht ↦ by
+    calc (t * x * star t) * (t * y * star t)
+        = t * x * (star t * t) * y * star t := by simp only [mul_assoc]
+      _ = t * (x * y) * star t := by rw [ht, mul_one]; simp only [mul_assoc]
+  have hcross : ∀ a b : B.Alg, star a * b = 0 →
+      (a * x * star a) * (b * y * star b) = 0 := fun a b hab ↦ by
+    calc (a * x * star a) * (b * y * star b)
+        = a * x * (star a * b) * y * star b := by simp only [mul_assoc]
+      _ = 0 := by rw [hab, mul_zero, zero_mul, zero_mul]
+  dsimp only [ternaryScaleShift]
+  rw [add_mul, add_mul, mul_add, mul_add, mul_add, mul_add, mul_add, mul_add]
+  rw [hdiag t₁ h1, hdiag t₂ h2, hdiag t₃ h3,
+    hcross t₁ t₂ h12, hcross t₁ t₃ h13, hcross t₂ t₁ h21, hcross t₂ t₃ h23,
+    hcross t₃ t₁ h31, hcross t₃ t₂ h32]
+  abel
+
+/-- Refining branch `s₂` of any binary Cuntz splitting `(s₁, s₂)` produces a ternary Cuntz splitting
+`(s₁, s₂ * s₁, s₂ * s₂)` (`O₃ ↪ O₂`), showing branching arity is gaugeable. -/
+theorem cuntz_branch_split {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
+    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
+    star s₁ * s₁ = 1 ∧
+    star (s₂ * s₁) * (s₂ * s₁) = 1 ∧
+    star (s₂ * s₂) * (s₂ * s₂) = 1 ∧
+    star s₁ * (s₂ * s₁) = 0 ∧
+    star s₁ * (s₂ * s₂) = 0 ∧
+    star (s₂ * s₁) * (s₂ * s₂) = 0 ∧
+    s₁ * star s₁ + (s₂ * s₁) * star (s₂ * s₁) + (s₂ * s₂) * star (s₂ * s₂) = 1 := by
+  rcases scaleShift_orth h1 h2 hsum with ⟨h12, _⟩
+  refine ⟨h1, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · calc star (s₂ * s₁) * (s₂ * s₁) = star s₁ * (star s₂ * s₂) * s₁ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h2, mul_one, h1]
+  · calc star (s₂ * s₂) * (s₂ * s₂) = star s₂ * (star s₂ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 1 := by rw [h2, mul_one, h2]
+  · calc star s₁ * (s₂ * s₁) = (star s₁ * s₂) * s₁ := by rw [mul_assoc]
+      _ = 0 := by rw [h12, zero_mul]
+  · calc star s₁ * (s₂ * s₂) = (star s₁ * s₂) * s₂ := by rw [mul_assoc]
+      _ = 0 := by rw [h12, zero_mul]
+  · calc star (s₂ * s₁) * (s₂ * s₂) = star s₁ * (star s₂ * s₂) * s₂ := by
+          simp only [star_mul, mul_assoc]
+      _ = 0 := by rw [h2, mul_one, h12]
+  · calc s₁ * star s₁ + (s₂ * s₁) * star (s₂ * s₁) + (s₂ * s₂) * star (s₂ * s₂)
+        = s₁ * star s₁ + s₂ * (s₁ * star s₁ + s₂ * star s₂) * star s₂ := by
+          simp only [star_mul, mul_add, add_mul, mul_assoc, add_assoc]
+      _ = 1 := by rw [hsum, mul_one, hsum]
+
+/-- `scaleShift s₁ s₂ x` commutes with every matrix unit `sᵢ * star sⱼ` of the Cuntz pair
+`(s₁, s₂)`, realizing the tensor-factor decoupling `B.Alg ≅ M₂(ℂ) ⊗ B.Alg` across depth layers. -/
+theorem scaleShift_commute_matrixUnits {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1)
+    (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (x : B.Alg) :
+    Commute (s₁ * star s₁) (scaleShift s₁ s₂ x) ∧
+    Commute (s₁ * star s₂) (scaleShift s₁ s₂ x) ∧
+    Commute (s₂ * star s₁) (scaleShift s₁ s₂ x) ∧
+    Commute (s₂ * star s₂) (scaleShift s₁ s₂ x) := by
+  have hL1 := scaleShift_intertwine_left h1 h2 hsum x
+  have hL2 := scaleShift_intertwine_right h1 h2 hsum x
+  have hR1 : star s₁ * scaleShift s₁ s₂ x = x * star s₁ := by
+    have h := congrArg star (scaleShift_intertwine_left h1 h2 hsum (star x))
+    simpa [star_mul, scaleShift_star] using h.symm
+  have hR2 : star s₂ * scaleShift s₁ s₂ x = x * star s₂ := by
+    have h := congrArg star (scaleShift_intertwine_right h1 h2 hsum (star x))
+    simpa [star_mul, scaleShift_star] using h.symm
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · change (s₁ * star s₁) * scaleShift s₁ s₂ x = scaleShift s₁ s₂ x * (s₁ * star s₁)
+    calc (s₁ * star s₁) * scaleShift s₁ s₂ x = s₁ * (star s₁ * scaleShift s₁ s₂ x) := by
+          rw [mul_assoc]
+      _ = (s₁ * x) * star s₁ := by rw [hR1, ← mul_assoc]
+      _ = scaleShift s₁ s₂ x * (s₁ * star s₁) := by rw [hL1, mul_assoc]
+  · change (s₁ * star s₂) * scaleShift s₁ s₂ x = scaleShift s₁ s₂ x * (s₁ * star s₂)
+    calc (s₁ * star s₂) * scaleShift s₁ s₂ x = s₁ * (star s₂ * scaleShift s₁ s₂ x) := by
+          rw [mul_assoc]
+      _ = (s₁ * x) * star s₂ := by rw [hR2, ← mul_assoc]
+      _ = scaleShift s₁ s₂ x * (s₁ * star s₂) := by rw [hL1, mul_assoc]
+  · change (s₂ * star s₁) * scaleShift s₁ s₂ x = scaleShift s₁ s₂ x * (s₂ * star s₁)
+    calc (s₂ * star s₁) * scaleShift s₁ s₂ x = s₂ * (star s₁ * scaleShift s₁ s₂ x) := by
+          rw [mul_assoc]
+      _ = (s₂ * x) * star s₁ := by rw [hR1, ← mul_assoc]
+      _ = scaleShift s₁ s₂ x * (s₂ * star s₁) := by rw [hL2, mul_assoc]
+  · change (s₂ * star s₂) * scaleShift s₁ s₂ x = scaleShift s₁ s₂ x * (s₂ * star s₂)
+    calc (s₂ * star s₂) * scaleShift s₁ s₂ x = s₂ * (star s₂ * scaleShift s₁ s₂ x) := by
+          rw [mul_assoc]
+      _ = (s₂ * x) * star s₂ := by rw [hR2, ← mul_assoc]
+      _ = scaleShift s₁ s₂ x * (s₂ * star s₂) := by rw [hL2, mul_assoc]
+
 end GeneralFoliation
 
 namespace BoundedSystem

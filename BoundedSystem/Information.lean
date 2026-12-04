@@ -105,6 +105,48 @@ theorem localizedSubalgebra_two_kraus
         star ((1 - P) * U * P) * X * ((1 - P) * U * P) :=
   compressedHeisenberg_two_kraus hP (commute_of_mem_localizedSubalgebra hP hX).symm
 
+/-- Ternary projective pinching `P₁ * x * P₁ + P₂ * x * P₂ + P₃ * x * P₃` for a 3-way partition of
+unity. -/
+def ternaryPinch (P₁ P₂ P₃ x : B.Alg) : B.Alg :=
+  P₁ * x * P₁ + P₂ * x * P₂ + P₃ * x * P₃
+
+theorem ternaryPinch_one {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
+    (hP₃ : IsProjection P₃) (hsum : P₁ + P₂ + P₃ = 1) :
+    ternaryPinch P₁ P₂ P₃ 1 = 1 := by
+  simp only [ternaryPinch, mul_one, hP₁.1, hP₂.1, hP₃.1, hsum]
+
+theorem ternaryPinch_add (P₁ P₂ P₃ x y : B.Alg) :
+    ternaryPinch P₁ P₂ P₃ (x + y) = ternaryPinch P₁ P₂ P₃ x + ternaryPinch P₁ P₂ P₃ y := by
+  simp only [ternaryPinch, mul_add, add_mul]; abel
+
+theorem ternaryPinch_star {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
+    (hP₃ : IsProjection P₃) (x : B.Alg) :
+    ternaryPinch P₁ P₂ P₃ (star x) = star (ternaryPinch P₁ P₂ P₃ x) := by
+  simp only [ternaryPinch, star_add, star_mul, hP₁.2.star_eq, hP₂.2.star_eq, hP₃.2.star_eq,
+    mul_assoc]
+
+theorem ternaryPinch_idempotent {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁)
+    (hP₂ : IsProjection P₂) (hP₃ : IsProjection P₃)
+    (h12 : P₁ * P₂ = 0) (h13 : P₁ * P₃ = 0) (h23 : P₂ * P₃ = 0) (x : B.Alg) :
+    ternaryPinch P₁ P₂ P₃ (ternaryPinch P₁ P₂ P₃ x) = ternaryPinch P₁ P₂ P₃ x := by
+  have h21 : P₂ * P₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, hP₁.2.star_eq, hP₂.2.star_eq] using h
+  have h31 : P₃ * P₁ = 0 := by
+    have h := congrArg star h13; simpa [star_mul, hP₁.2.star_eq, hP₃.2.star_eq] using h
+  have h32 : P₃ * P₂ = 0 := by
+    have h := congrArg star h23; simpa [star_mul, hP₂.2.star_eq, hP₃.2.star_eq] using h
+  have hdiag : ∀ P : B.Alg, IsProjection P → P * (P * x * P) * P = P * x * P := fun P hP ↦ by
+    calc P * (P * x * P) * P = (P * P) * x * (P * P) := by simp only [mul_assoc]
+      _ = P * x * P := by rw [hP.1]
+  have hkill : ∀ P Q : B.Alg, P * Q = 0 → P * (Q * x * Q) * P = 0 := fun P Q hPQ ↦ by
+    calc P * (Q * x * Q) * P = (P * Q) * x * Q * P := by simp only [mul_assoc]
+      _ = 0 := by rw [hPQ, zero_mul, zero_mul, zero_mul]
+  dsimp only [ternaryPinch]
+  simp only [mul_add, add_mul, hdiag P₁ hP₁, hdiag P₂ hP₂, hdiag P₃ hP₃,
+    hkill P₁ P₂ h12, hkill P₁ P₃ h13, hkill P₂ P₁ h21, hkill P₂ P₃ h23,
+    hkill P₃ P₁ h31, hkill P₃ P₂ h32]
+  abel
+
 end KrausAndDecoherence
 
 section ProjPinchingRing

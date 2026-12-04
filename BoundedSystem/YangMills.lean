@@ -8,9 +8,9 @@ This module develops non-abelian algebraic Yang–Mills gauge theory for any `Bo
 - Inhomogeneous unitary gauge transformations `gaugeTransform D U a = U * (D + a) * star U - D`,
   field strength `fieldStrength X Y = Complex.I • adOp X Y`, Bianchi identity, and Yang–Mills
   current `ymCurrent X Y = (-Complex.I) • adOp X (F X Y)`.
-- Yang–Mills action `ymAction ω X Y = (1 / 2) * purity ω (fieldStrength X Y)` with centralizer
+- Yang–Mills action `ymAction ω X Y = (1 / 2) * gnsNormSq ω (fieldStrength X Y)` with centralizer
   unitary and gauge invariance, scale-shift covariance, branch action halving, and current
-  orthogonality characterization `purity_ymCurrent_eq_zero_iff_ortho`.
+  orthogonality characterization `gnsNormSq_ymCurrent_eq_zero_iff_ortho`.
 -/
 
 @[expose] public section
@@ -160,33 +160,33 @@ theorem posMap_fieldStrength {ω : B.Alg →ₚ[ℂ] ℂ} {X : B.Alg} (hX_cent :
     ω (fieldStrength X Y) = 0 := by
   simp only [fieldStrength, adOp_apply, map_smul, map_sub, hX_cent Y, sub_self, smul_zero]
 
-/-- State-covariant Yang–Mills action `(1 / 2) * purity ω (fieldStrength X Y)`. -/
+/-- State-covariant Yang–Mills action `(1 / 2) * gnsNormSq ω (fieldStrength X Y)`. -/
 noncomputable def ymAction (ω : B.Alg →ₚ[ℂ] ℂ) (X Y : B.Alg) : ℝ :=
-  (1 / (1 + 1) : ℝ) * purity ω (fieldStrength X Y)
+  (1 / (1 + 1) : ℝ) * gnsNormSq ω (fieldStrength X Y)
 
 theorem ymAction_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (X Y : B.Alg) : 0 ≤ ymAction ω X Y :=
-  mul_nonneg (by norm_num) (purity_nonneg ω _)
+  mul_nonneg (by norm_num) (gnsNormSq_nonneg ω _)
 
 theorem ymAction_symm (ω : B.Alg →ₚ[ℂ] ℂ) (X Y : B.Alg) : ymAction ω Y X = ymAction ω X Y := by
-  rw [ymAction, ymAction, fieldStrength_antisymm, purity, purity, star_neg, neg_mul_neg]
+  rw [ymAction, ymAction, fieldStrength_antisymm, gnsNormSq, gnsNormSq, star_neg, neg_mul_neg]
 
 theorem ymAction_eq_zero_of_commute (ω : B.Alg →ₚ[ℂ] ℂ) {X Y : B.Alg} (h : Commute X Y) :
     ymAction ω X Y = 0 := by
-  rw [ymAction, (fieldStrength_eq_zero_iff X Y).mpr h, purity, star_zero, zero_mul, map_zero,
+  rw [ymAction, (fieldStrength_eq_zero_iff X Y).mpr h, gnsNormSq, star_zero, zero_mul, map_zero,
     Complex.zero_re, mul_zero]
 
 /-- Centralizer unitary gauge invariance of `ymAction ω`. -/
 theorem ymAction_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
     (hU : star U * U = 1) (X Y : B.Alg) :
     ymAction ω (U * X * star U) (U * Y * star U) = ymAction ω X Y := by
-  simp only [ymAction, fieldStrength_unitary_conj hU, purity_unitary_conj hU_cent hU]
+  simp only [ymAction, fieldStrength_unitary_conj hU, gnsNormSq_unitary_conj hU_cent hU]
 
 /-- Centralizer gauge invariance of `ymAction ω` under inhomogeneous connection transformations. -/
 theorem ymAction_gaugeTransform {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
     (hU : star U * U = 1) (D₁ D₂ a₁ a₂ : B.Alg) :
     ymAction ω (D₁ + gaugeTransform D₁ U a₁) (D₂ + gaugeTransform D₂ U a₂) =
       ymAction ω (D₁ + a₁) (D₂ + a₂) := by
-  simp only [ymAction, fieldStrength_gaugeTransform hU, purity_unitary_conj hU_cent hU]
+  simp only [ymAction, fieldStrength_gaugeTransform hU, gnsNormSq_unitary_conj hU_cent hU]
 
 /-- State expectation of `ymCurrent X Y` vanishes whenever `X ∈ stateCentralizer ω`. -/
 theorem posMap_ymCurrent {ω : B.Alg →ₚ[ℂ] ℂ} {X : B.Alg} (hX_cent : X ∈ stateCentralizer ω) (Y :
@@ -214,19 +214,19 @@ theorem posMap_fieldStrength_mul_delta {ω : B.Alg →ₚ[ℂ] ℂ} {X : B.Alg} 
   rw [h1, h2]
   ring
 
-/-- `purity ω (ymCurrent X Y) = 0` holds if and only if `ymCurrent X Y` is `ω`-orthogonal to every
-self-adjoint variation `δa`. -/
-theorem purity_ymCurrent_eq_zero_iff_ortho {ω : B.Alg →ₚ[ℂ] ℂ} {X Y : B.Alg}
+/-- `gnsNormSq ω (ymCurrent X Y) = 0` holds if and only if `ymCurrent X Y` is `ω`-orthogonal to
+every self-adjoint variation `δa`. -/
+theorem gnsNormSq_ymCurrent_eq_zero_iff_ortho {ω : B.Alg →ₚ[ℂ] ℂ} {X Y : B.Alg}
     (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y) :
-    purity ω (ymCurrent X Y) = 0 ↔
+    gnsNormSq ω (ymCurrent X Y) = 0 ↔
       ∀ δa : B.Alg, IsSelfAdjoint δa → (ω (ymCurrent X Y * δa)).re = 0 := by
   have hJ_sa : IsSelfAdjoint (ymCurrent X Y) := isSelfAdjoint_ymCurrent hX hY
   constructor
   · intro hpur0 δa _
     have hcs := gns_cauchy_schwarz ω (ymCurrent X Y) δa
     rw [hJ_sa.star_eq] at hcs
-    have hpur_eq : (ω (ymCurrent X Y * ymCurrent X Y)).re = purity ω (ymCurrent X Y) := by
-      unfold purity
+    have hpur_eq : (ω (ymCurrent X Y * ymCurrent X Y)).re = gnsNormSq ω (ymCurrent X Y) := by
+      unfold gnsNormSq
       rw [hJ_sa.star_eq]
     rw [hpur_eq, hpur0, zero_mul] at hcs
     have hnorm0 : ‖ω (ymCurrent X Y * δa)‖ = 0 := by
@@ -234,7 +234,7 @@ theorem purity_ymCurrent_eq_zero_iff_ortho {ω : B.Alg →ₚ[ℂ] ℂ} {X Y : B
     rw [norm_eq_zero.mp hnorm0, Complex.zero_re]
   · intro hortho
     have hre0 := hortho (ymCurrent X Y) hJ_sa
-    unfold purity
+    unfold gnsNormSq
     rwa [hJ_sa.star_eq]
 
 /-- Whenever `fieldStrength X Y = Z + Z` for a self-adjoint involution `Z * Z = 1`, the Yang–Mills
@@ -244,7 +244,7 @@ theorem ymAction_eq_two_of_fieldStrength_eq_two_smul {ω : B.Alg →ₚ[ℂ] ℂ
     (hF : fieldStrength X Y = Z + Z) :
     ymAction ω X Y = 2 := by
   have hF2 : fieldStrength X Y = (2 : ℂ) • Z := by rw [hF, two_smul]
-  rw [ymAction, hF2, purity, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZ, map_smul, h1,
+  rw [ymAction, hF2, gnsNormSq, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZ, map_smul, h1,
     smul_eq_mul, mul_one]
   have h2 : (star (2 : ℂ) * (2 : ℂ)).re = 4 := by norm_num
   rw [h2]
@@ -268,7 +268,7 @@ theorem ymCurrent_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (X Y : B.Alg) :
 theorem ymAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (X Y : B.Alg) :
     ymAction ω (Φ X) (Φ Y) = ymAction ω X Y := by
-  rw [ymAction, ymAction, ← fieldStrength_starAlgHom, purity_starAlgHom_of_invariant hinv]
+  rw [ymAction, ymAction, ← fieldStrength_starAlgHom, gnsNormSq_starAlgHom_of_invariant hinv]
 
 /-- Single-branch scale compression halves `ymAction ω` whenever `ω (s * x * star s) = 2⁻¹ * ω x`
 and `star s * s = 1`. -/
@@ -295,7 +295,7 @@ theorem ymAction_branch_shift {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg} (hs : sta
           simp only [mul_assoc]
       _ = s * (star (fieldStrength X Y) * fieldStrength X Y) * star s := by
           rw [hs, mul_one]; simp only [mul_assoc]
-  rw [ymAction, ymAction, hF, purity, purity, hsq, hbranch,
+  rw [ymAction, ymAction, hF, gnsNormSq, gnsNormSq, hsq, hbranch,
     show (1 + 1 : ℂ)⁻¹ = ((2⁻¹ : ℝ) : ℂ) by norm_num, Complex.mul_re, Complex.ofReal_re,
     Complex.ofReal_im, zero_mul, sub_zero]
   ring
@@ -433,8 +433,8 @@ theorem exists_yang_mills_gauge_covariance :
 self-adjoint partners `Y, Z`, and a nontrivial commuting projection `P` witnessing non-vanishing
 zero-mean field strength (`ymAction ω X Y = 2`) and nontrivial cancellation in the algebraic Bianchi
 identity (`adOp X (fieldStrength (X + Y) (Y + Z)) ≠ 0`), alongside a non-vanishing zero-mean
-self-adjoint Yang–Mills current (`purity ω (ymCurrent X Y) = 16`) with nonzero first variation `4`
-along `Y` and vanishing variation along `Z`, and a nontrivial stationary Yang–Mills solution
+self-adjoint Yang–Mills current (`gnsNormSq ω (ymCurrent X Y) = 16`) with nonzero first variation
+`4` along `Y` and vanishing variation along `Z`, and a nontrivial stationary Yang–Mills solution
 `(X, P)` with `ymCurrent X P = 0` whose action has zero first variation under every self-adjoint
 perturbation `δa`. -/
 theorem exists_yang_mills_euler_lagrange_and_bianchi :
@@ -448,11 +448,11 @@ theorem exists_yang_mills_euler_lagrange_and_bianchi :
         adOp (X + Y) (fieldStrength (Y + Z) X) +
         adOp (Y + Z) (fieldStrength X (X + Y)) = 0 ∧
       IsSelfAdjoint (ymCurrent X Y) ∧ ymCurrent X Y ≠ 0 ∧ ω (ymCurrent X Y) = 0 ∧
-      purity ω (ymCurrent X Y) = 16 ∧
+      gnsNormSq ω (ymCurrent X Y) = 16 ∧
       (ω (ymCurrent X Y * Y)).re = 4 ∧
       (ω (ymCurrent X Y * Z)).re = 0 ∧
       fieldStrength X P = 0 ∧ ymAction ω X P = 0 ∧ ymCurrent X P = 0 ∧
-      purity ω (ymCurrent X P) = 0 ∧
+      gnsNormSq ω (ymCurrent X P) = 0 ∧
       (∀ δa : B.Alg, IsSelfAdjoint δa → (ω (ymCurrent X P * δa)).re = 0) := by
   rcases B.exists_pauli_triple with
     ⟨ω, _, _, X, Y, Z, hω1, _, _, hX_cent, _, _, hX_sa, hY_sa, hZ_sa,
@@ -488,7 +488,7 @@ theorem exists_yang_mills_euler_lagrange_and_bianchi :
   have hF_XP : fieldStrength X P = 0 := (fieldStrength_eq_zero_iff X P).mpr hXP
   have hact_XP : ymAction ω X P = 0 := ymAction_eq_zero_of_commute ω hXP
   have hJ_XP : ymCurrent X P = 0 := by simp [ymCurrent, hF_XP]
-  have hpur_JXP : purity ω (ymCurrent X P) = 0 := by rw [hJ_XP]; simp [purity]
+  have hpur_JXP : gnsNormSq ω (ymCurrent X P) = 0 := by rw [hJ_XP]; simp [gnsNormSq]
   have hXZ : X * Z = Complex.I • Y := by
     have h := congrArg star hZX
     rw [star_mul, hZ_sa.star_eq, hX_sa.star_eq, star_smul, hY_sa.star_eq, star_neg,
@@ -556,8 +556,8 @@ theorem exists_yang_mills_euler_lagrange_and_bianchi :
     have h1 : Y * Y = 0 := by rw [hY0, zero_mul]
     rw [hYsq] at h1
     exact one_ne_zero h1
-  have hpur_JXY : purity ω (ymCurrent X Y) = 16 := by
-    rw [hJ_XY, purity, star_smul, smul_mul_smul_comm, hY_sa.star_eq, hYsq, map_smul, hω1,
+  have hpur_JXY : gnsNormSq ω (ymCurrent X Y) = 16 := by
+    rw [hJ_XY, gnsNormSq, star_smul, smul_mul_smul_comm, hY_sa.star_eq, hYsq, map_smul, hω1,
       smul_eq_mul, mul_one]
     norm_num
   have hωJY : ω (ymCurrent X Y * Y) = 4 := by
@@ -572,6 +572,6 @@ theorem exists_yang_mills_euler_lagrange_and_bianchi :
     by rw [hωJY]; norm_num,
     by rw [hωJZ, Complex.zero_re],
     hF_XP, hact_XP, hJ_XP, hpur_JXP,
-    (purity_ymCurrent_eq_zero_iff_ortho hX_sa hP.2).mp hpur_JXP⟩
+    (gnsNormSq_ymCurrent_eq_zero_iff_ortho hX_sa hP.2).mp hpur_JXP⟩
 
 end BoundedSystem

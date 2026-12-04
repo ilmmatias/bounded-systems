@@ -7,15 +7,15 @@ public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module develops binary Shannon entropy, Hilbert–Schmidt purity, automorphism-complementary
-`log 2` entropy, continuum projection weights, and measurement purity decrease:
+This module develops binary Shannon entropy, squared GNS seminorm, automorphism-complementary
+`log 2` entropy, continuum projection weights, and measurement GNS seminorm decrease:
 
 - Binary Shannon entropy `binaryShannonEntropy`, projection entropy `projectionEntropy ω P`,
-  Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and purity `purity ω ρ ≥ 1`.
+  Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and `gnsNormSq ω ρ ≥ 1`.
 - Half-weight and `Real.log 2` entropy laws for any `ω`-preserving automorphism `Φ` with
   `P + Φ P = 1` (`exists_flipAut_complement_proj`, `exists_log_two_projectionEntropy`).
-- Pythagorean purity-drop identity under `projPinch P n` when the partition lies in
-  `stateCentralizer ω` (`exists_strict_pinch_purity_drop`).
+- Pythagorean GNS seminorm drop identity under `projPinch P n` when the partition lies in
+  `stateCentralizer ω` (`exists_strict_pinch_gnsNormSq_drop`).
 - Density of centralizer projection weights in `[0, 1]` (`exists_continuum_projection_weights`).
 -/
 
@@ -29,21 +29,21 @@ section GeneralEntropy
 
 variable {B : BoundedSystem.{u}}
 
-/-- Hilbert–Schmidt purity `(ω (star ρ * ρ)).re` relative to any positive functional `ω`. -/
-noncomputable def purity (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : ℝ :=
+/-- Squared GNS seminorm `(ω (star ρ * ρ)).re` relative to any positive functional `ω`. -/
+noncomputable def gnsNormSq (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : ℝ :=
   (ω (star ρ * ρ)).re
 
 /-- Squared Hilbert–Schmidt distance `(ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re` relative to `ω`. -/
 noncomputable def hsDistSq (ω : B.Alg →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : B.Alg) : ℝ :=
   (ω (star (ρ₁ - ρ₂) * (ρ₁ - ρ₂))).re
 
-theorem purity_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : 0 ≤ purity ω ρ := by
+theorem gnsNormSq_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : 0 ≤ gnsNormSq ω ρ := by
   have h := posMap_nonneg ω (star_mul_self_nonneg ρ)
   exact (Complex.le_def.mp h).1
 
-theorem purity_le_norm_sq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : B.Alg) :
-    purity ω ρ ≤ ‖ρ‖ ^ 2 := by
-  unfold purity
+theorem gnsNormSq_le_norm_sq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) (ρ : B.Alg) :
+    gnsNormSq ω ρ ≤ ‖ρ‖ ^ 2 := by
+  unfold gnsNormSq
   calc
     (ω (star ρ * ρ)).re ≤ ‖ω (star ρ * ρ)‖ := Complex.re_le_norm _
     _ ≤ ‖star ρ * ρ‖ := norm_posMap_le_of_state h1 _
@@ -53,10 +53,10 @@ theorem hsDistSq_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) (ρ₁ ρ₂ : B.Alg) : 0 �
   have h := posMap_nonneg ω (star_mul_self_nonneg (ρ₁ - ρ₂))
   exact (Complex.le_def.mp h).1
 
-theorem purity_sub_one_eq_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
+theorem gnsNormSq_sub_one_eq_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
     (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
-    purity ω ρ - 1 = hsDistSq ω ρ 1 := by
-  unfold purity hsDistSq
+    gnsNormSq ω ρ - 1 = hsDistSq ω ρ 1 := by
+  unfold gnsNormSq hsDistSq
   have hexp : star (ρ - 1) * (ρ - 1) = star ρ * ρ - (2 : ℂ) • ρ + 1 := by
     rw [star_sub, star_one, hsa.star_eq]
     have h2 : (2 : ℂ) • ρ = ρ + ρ := two_smul ℂ ρ
@@ -66,16 +66,16 @@ theorem purity_sub_one_eq_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) 
   simp
   ring
 
-theorem one_le_purity {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
+theorem one_le_gnsNormSq {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) {ρ : B.Alg}
     (hsa : IsSelfAdjoint ρ) (hωρ : ω ρ = 1) :
-    1 ≤ purity ω ρ := by
-  have h := purity_sub_one_eq_hsDistSq h1 hsa hωρ
+    1 ≤ gnsNormSq ω ρ := by
+  have h := gnsNormSq_sub_one_eq_hsDistSq h1 hsa hωρ
   linarith [hsDistSq_nonneg ω ρ 1]
 
-theorem purity_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+theorem gnsNormSq_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ : B.Alg) :
-    purity ω (Φ ρ) = purity ω ρ := by
-  unfold purity
+    gnsNormSq ω (Φ ρ) = gnsNormSq ω ρ := by
+  unfold gnsNormSq
   rw [← map_star, ← map_mul, hinv]
 
 /-- Binary projection entropy `H(Re (ω P))` relative to any positive functional `ω`. -/
@@ -176,11 +176,11 @@ theorem projectionEntropy_eq_log_two_of_add_aut_eq_one {ω : B.Alg →ₚ[ℂ] �
   rw [h1', one_div, Real.log_inv]
   ring
 
-/-- Pythagorean purity identity under binary projective pinching
-`purity ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = purity ω ρ`. -/
-theorem purity_binaryPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
+/-- Pythagorean GNS seminorm identity under binary projective pinching
+`gnsNormSq ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = gnsNormSq ω ρ`. -/
+theorem gnsNormSq_binaryPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
     (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (ρ : B.Alg) :
-    purity ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = purity ω ρ := by
+    gnsNormSq ω (binaryPinch P ρ) + hsDistSq ω ρ (binaryPinch P ρ) = gnsNormSq ω ρ := by
   let x := binaryPinch P ρ
   have hcross1 : ω (star x * ρ) = ω (star x * x) := posMap_star_mul_binaryPinch hP hcent ρ ρ
   have hcross2 : ω (star ρ * x) = ω (star x * x) := by
@@ -192,22 +192,22 @@ theorem purity_binaryPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
         star ρ * ρ - star ρ * x - star x * ρ + star x * x := by
       rw [star_sub, sub_mul, mul_sub, mul_sub]; abel
     rw [hmul, map_add, map_sub, map_sub, hcross1, hcross2]; ring
-  unfold purity hsDistSq
+  unfold gnsNormSq hsDistSq
   rw [hexp, Complex.sub_re]; ring
 
-/-- Binary projective pinching never increases purity. -/
-theorem purity_binaryPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
+/-- Binary projective pinching never increases `gnsNormSq`. -/
+theorem gnsNormSq_binaryPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
     (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (ρ : B.Alg) :
-    purity ω (binaryPinch P ρ) ≤ purity ω ρ := by
-  have h := purity_binaryPinch_add_hsDistSq hP hcent ρ
+    gnsNormSq ω (binaryPinch P ρ) ≤ gnsNormSq ω ρ := by
+  have h := gnsNormSq_binaryPinch_add_hsDistSq hP hcent ρ
   linarith [hsDistSq_nonneg ω ρ (binaryPinch P ρ)]
 
 /-- Any `ω`-preserving unital `*-endomorphism` `Φ` (including the non-surjective scale shift
-`scaleShift`) preserves `purity ω`, `hsDistSq ω`, and `projectionEntropy ω`. -/
-theorem purity_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+`scaleShift`) preserves `gnsNormSq ω`, `hsDistSq ω`, and `projectionEntropy ω`. -/
+theorem gnsNormSq_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (x : B.Alg) :
-    purity ω (Φ x) = purity ω x := by
-  unfold purity
+    gnsNormSq ω (Φ x) = gnsNormSq ω x := by
+  unfold gnsNormSq
   rw [← map_star, ← map_mul, hinv]
 
 theorem hsDistSq_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
@@ -232,6 +232,78 @@ theorem projectionEntropy_branch_one {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg}
     rw [hwt, show (1 + 1 : ℂ)⁻¹ = ((2⁻¹ : ℝ) : ℂ) by norm_num, Complex.ofReal_re]
   rw [hre, show (1 : ℝ) - 2⁻¹ = 2⁻¹ by norm_num, Real.log_inv]
   ring
+
+/-- Ternary Shannon entropy `-∑ (ω Pᵢ).re * log (ω Pᵢ).re` of a 3-way partition `(P₁, P₂, P₃)`. -/
+noncomputable def ternaryEntropy (ω : B.Alg →ₚ[ℂ] ℂ) (P₁ P₂ P₃ : B.Alg) : ℝ :=
+  -((ω P₁).re * Real.log (ω P₁).re) - (ω P₂).re * Real.log (ω P₂).re -
+    (ω P₃).re * Real.log (ω P₃).re
+
+theorem ternaryEntropy_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (P₁ P₂ P₃ : B.Alg) :
+    ternaryEntropy ω (Φ P₁) (Φ P₂) (Φ P₃) = ternaryEntropy ω P₁ P₂ P₃ := by
+  unfold ternaryEntropy
+  rw [hinv, hinv, hinv]
+
+/-- Three-way Pythagorean `gnsNormSq` identity under `ternaryPinch P₁ P₂ P₃` for orthogonal
+centralizer projections. -/
+theorem gnsNormSq_ternaryPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P₁ P₂ P₃ : B.Alg}
+    (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂) (hP₃ : IsProjection P₃)
+    (hC₁ : P₁ ∈ stateCentralizer ω) (hC₂ : P₂ ∈ stateCentralizer ω)
+    (hC₃ : P₃ ∈ stateCentralizer ω)
+    (h12 : P₁ * P₂ = 0) (h13 : P₁ * P₃ = 0) (h23 : P₂ * P₃ = 0) (ρ : B.Alg) :
+    gnsNormSq ω (ternaryPinch P₁ P₂ P₃ ρ) + hsDistSq ω ρ (ternaryPinch P₁ P₂ P₃ ρ) =
+      gnsNormSq ω ρ := by
+  have h21 : P₂ * P₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, hP₁.2.star_eq, hP₂.2.star_eq] using h
+  have h31 : P₃ * P₁ = 0 := by
+    have h := congrArg star h13; simpa [star_mul, hP₁.2.star_eq, hP₃.2.star_eq] using h
+  have h32 : P₃ * P₂ = 0 := by
+    have h := congrArg star h23; simpa [star_mul, hP₂.2.star_eq, hP₃.2.star_eq] using h
+  have hdiag : ∀ P : B.Alg, IsProjection P → P ∈ stateCentralizer ω →
+      ω (star (P * ρ * P) * ρ) = ω (star (P * ρ * P) * (P * ρ * P)) := fun P hP hC ↦ by
+    rw [star_mul, star_mul, hP.2.star_eq, ← mul_assoc P (star ρ) P]
+    calc ω (P * star ρ * P * ρ)
+        = ω ((P * P) * star ρ * P * ρ) := by rw [hP.1]
+      _ = ω (P * (P * star ρ * P * ρ)) := by simp only [mul_assoc]
+      _ = ω ((P * star ρ * P * ρ) * P) := hC _
+      _ = ω (P * star ρ * (P * P) * ρ * P) := by rw [hP.1]
+      _ = ω (P * star ρ * P * (P * ρ * P)) := by simp only [mul_assoc]
+  have hcross : ∀ P Q : B.Alg, IsProjection P → P * Q = 0 →
+      star (P * ρ * P) * (Q * ρ * Q) = 0 := fun P Q hP hPQ ↦ by
+    rw [star_mul, star_mul, hP.2.star_eq, ← mul_assoc P (star ρ) P]
+    calc P * star ρ * P * (Q * ρ * Q) = P * star ρ * (P * Q) * ρ * Q := by simp only [mul_assoc]
+      _ = 0 := by rw [hPQ, mul_zero, zero_mul, zero_mul]
+  let y : B.Alg := ternaryPinch P₁ P₂ P₃ ρ
+  have hyy : ω (star y * y) = ω (star y * ρ) := by
+    dsimp only [y, ternaryPinch]
+    rw [star_add, star_add, add_mul, add_mul, mul_add, mul_add, mul_add, mul_add, mul_add, mul_add,
+      hcross P₁ P₂ hP₁ h12, hcross P₁ P₃ hP₁ h13, hcross P₂ P₁ hP₂ h21, hcross P₂ P₃ hP₂ h23,
+      hcross P₃ P₁ hP₃ h31, hcross P₃ P₂ hP₃ h32]
+    simp only [add_zero, zero_add, add_mul, map_add]
+    rw [hdiag P₁ hP₁ hC₁, hdiag P₂ hP₂ hC₂, hdiag P₃ hP₃ hC₃]
+  have h1 : ω (star y * (ρ - y)) = 0 := by rw [mul_sub, map_sub, hyy, sub_self]
+  have h2 : ω (star (ρ - y) * y) = 0 := by
+    have hs := congrArg star h1
+    rw [← posMap_star ω, star_mul, star_star, star_zero] at hs
+    exact hs
+  have hdecomp : star ρ * ρ =
+      star y * y + star y * (ρ - y) + star (ρ - y) * y + star (ρ - y) * (ρ - y) := by
+    have hρ : ρ = y + (ρ - y) := (add_sub_cancel y ρ).symm
+    conv_lhs => rw [hρ]
+    rw [star_add, add_mul, mul_add, mul_add]; abel
+  unfold gnsNormSq hsDistSq
+  change (ω (star y * y)).re + (ω (star (ρ - y) * (ρ - y))).re = (ω (star ρ * ρ)).re
+  rw [hdecomp, map_add, map_add, map_add, h1, h2, add_zero, add_zero, Complex.add_re]
+
+theorem gnsNormSq_ternaryPinch_le {ω : B.Alg →ₚ[ℂ] ℂ} {P₁ P₂ P₃ : B.Alg}
+    (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂) (hP₃ : IsProjection P₃)
+    (hC₁ : P₁ ∈ stateCentralizer ω) (hC₂ : P₂ ∈ stateCentralizer ω)
+    (hC₃ : P₃ ∈ stateCentralizer ω)
+    (h12 : P₁ * P₂ = 0) (h13 : P₁ * P₃ = 0) (h23 : P₂ * P₃ = 0) (ρ : B.Alg) :
+    gnsNormSq ω (ternaryPinch P₁ P₂ P₃ ρ) ≤ gnsNormSq ω ρ := by
+  have h := gnsNormSq_ternaryPinch_add_hsDistSq hP₁ hP₂ hP₃ hC₁ hC₂ hC₃ h12 h13 h23 ρ
+  have hnn := hsDistSq_nonneg ω ρ (ternaryPinch P₁ P₂ P₃ ρ)
+  linarith
 
 end GeneralEntropy
 
@@ -279,14 +351,14 @@ theorem exists_log_two_projectionEntropy :
     projectionEntropy_eq_log_two_of_add_aut_eq_one hω1 hωflip hadd⟩
 
 /-- `B` admits a normalized faithful state `ω`, a centralizer projection `P`, and a self-adjoint
-element `ρ` with `ω ρ = 1` whose binary projective pinching reduces purity
-(`purity ω (binaryPinch P ρ) < purity ω ρ`). -/
-theorem exists_strict_pinch_purity_drop :
+element `ρ` with `ω ρ = 1` whose binary projective pinching reduces `gnsNormSq`
+(`gnsNormSq ω (binaryPinch P ρ) < gnsNormSq ω ρ`). -/
+theorem exists_strict_pinch_gnsNormSq_drop :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ : B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ P ∈ stateCentralizer ω ∧
       IsSelfAdjoint ρ ∧ ω ρ = 1 ∧
       binaryPinch P ρ = 1 ∧
-      purity ω (binaryPinch P ρ) < purity ω ρ := by
+      gnsNormSq ω (binaryPinch P ρ) < gnsNormSq ω ρ := by
   rcases B.exists_symmetric_splitting_witness with
     ⟨ω, s₁, s₂, _, _, hω1, hfaith, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, _,
       hP1_cent, _, _, _, _, hω12⟩
@@ -344,7 +416,7 @@ theorem exists_strict_pinch_purity_drop :
     have him : (ω (star (e + star e) * (e + star e))).im = 0 :=
       (Complex.nonneg_iff.mp hnonneg).2.symm
     exact hne (hfaith _ (Complex.ext h0 him))
-  have hpyth := purity_binaryPinch_add_hsDistSq hP hP1_cent ρ
+  have hpyth := gnsNormSq_binaryPinch_add_hsDistSq hP hP1_cent ρ
   exact ⟨ω, P, ρ, hω1, hfaith, hP, hP1_cent, hρ_sa, hωρ, hpinch_ρ, by linarith⟩
 
 end BoundedSystem

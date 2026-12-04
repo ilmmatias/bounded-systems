@@ -488,7 +488,7 @@ theorem exists_measurement_disturbance :
 
 /-- `B` admits a faithful normalized state `ω`, a pure-sector density state `ρ`, a centralizer
 self-adjoint unitary involution `U`, and a projection `P` such that algebraic unitary conjugation
-`star U * ρ * U` preserves density states and purity, agrees with Heisenberg conjugation
+`star U * ρ * U` preserves density states and `gnsNormSq`, agrees with Heisenberg conjugation
 `U * Z * star U`, has nonzero inner derivation `innerDeriv U ρ ≠ 0`, and flips the Born probability
 from `1` to `0`. -/
 theorem exists_nontrivial_quantum_dynamics :
@@ -497,7 +497,7 @@ theorem exists_nontrivial_quantum_dynamics :
       U ∈ stateCentralizer ω ∧ IsSelfAdjoint U ∧ star U * U = 1 ∧ U * star U = 1 ∧
       IsProjection P ∧ P ∈ stateCentralizer ω ∧
       IsDensityState ω (star U * ρ * U) ∧
-      purity ω (star U * ρ * U) = purity ω ρ ∧
+      gnsNormSq ω (star U * ρ * U) = gnsNormSq ω ρ ∧
       expectation ω (star U * ρ * U) Z = expectation ω ρ (U * Z * star U) ∧
       bornProb ω (star U * ρ * U) P = bornProb ω ρ (U * P * star U) ∧
       bornProb ω ρ P = 1 ∧
@@ -585,8 +585,8 @@ theorem exists_nontrivial_quantum_dynamics :
         rw [← hsq]; exact star_mul_self_nonneg Q
       rw [two_smul]; exact add_nonneg hnn hnn
     · rw [← hX_cent (star X * ρ), ← mul_assoc, hU2, one_mul, hρ_ds.2.2]
-  have hpur_eq : purity ω (star X * ρ * X) = purity ω ρ := by
-    unfold purity
+  have hpur_eq : gnsNormSq ω (star X * ρ * X) = gnsNormSq ω ρ := by
+    unfold gnsNormSq
     have hmul : star (star X * ρ * X) * (star X * ρ * X) = star X * (star ρ * ρ) * X := by
       rw [star_mul, star_mul, star_star]
       calc star X * (star ρ * X) * (star X * ρ * X)
@@ -845,13 +845,13 @@ theorem exists_luders_collapse_and_bayes_witness :
 
 /-- `B` admits a faithful normalized state `ω`, a centralizer projection `P`, and a density state
 `ρ` whose binary projective pinching `binaryPinch P ρ` is again a density state (`1`) with lower
-purity (`purity ω (binaryPinch P ρ) < purity ω ρ`). -/
+gnsNormSq (`gnsNormSq ω (binaryPinch P ρ) < gnsNormSq ω ρ`). -/
 theorem exists_density_pinch_decoherence :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ : B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ P ∈ stateCentralizer ω ∧
       IsDensityState ω ρ ∧ IsDensityState ω (binaryPinch P ρ) ∧
       binaryPinch P ρ = 1 ∧
-      purity ω (binaryPinch P ρ) < purity ω ρ := by
+      gnsNormSq ω (binaryPinch P ρ) < gnsNormSq ω ρ := by
   rcases B.exists_symmetric_splitting_witness with
     ⟨ω, s₁, s₂, _, _, hω1, hfaith, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, _,
       hP_cent, _, he_cent, _, _, hωe⟩
@@ -943,14 +943,14 @@ theorem exists_density_pinch_decoherence :
     intro h0; unfold hsDistSq at h0; rw [hsub] at h0
     have hnn := posMap_nonneg ω (star_mul_self_nonneg (e + star e))
     exact hne (hfaith _ (Complex.ext h0 (Complex.nonneg_iff.mp hnn).2.symm))
-  have hpyth := purity_binaryPinch_add_hsDistSq hP hP_cent ρ
+  have hpyth := gnsNormSq_binaryPinch_add_hsDistSq hP hP_cent ρ
   exact ⟨ω, P, ρ, hω1, hfaith, hP, hP_cent, hρ_ds,
     isDensityState_binaryPinch hP hP_cent hρ_ds, hpinch_ρ, by linarith⟩
 
 theorem exists_density_uncertainty_saturation :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (ρ X Y : B.Alg)
       (hρ_cent : ρ ∈ stateCentralizer ω) (hρ_nn : 0 ≤ ρ),
-      ω 1 = 1 ∧ IsDensityState ω ρ ∧ ρ ≠ 1 ∧ purity ω ρ = 2 ∧
+      ω 1 = 1 ∧ IsDensityState ω ρ ∧ ρ ≠ 1 ∧ gnsNormSq ω ρ = 2 ∧
       IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
       ‖expectation ω ρ (X * Y - Y * X)‖ ^ 2 =
         4 * stateVariance (densityPosMap ω ρ hρ_cent hρ_nn) X *
@@ -994,8 +994,8 @@ theorem exists_density_uncertainty_saturation :
     have h0 : Z * Z = 0 := by rw [hZ0, zero_mul]
     rw [hZsq] at h0
     exact one_ne_zero h0
-  have hρ_pur : purity ω ρ = 2 := by
-    unfold purity
+  have hρ_pur : gnsNormSq ω ρ = 2 := by
+    unfold gnsNormSq
     rw [hρ_ds.isSelfAdjoint.star_eq, hρ_eq]
     have hsq : (1 + Z) * (1 + Z) = (2 : ℂ) • (1 + Z) := by
       simp only [add_mul, mul_add, mul_one, one_mul, hZsq, two_smul]; abel

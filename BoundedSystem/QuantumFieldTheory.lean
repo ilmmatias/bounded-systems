@@ -168,6 +168,27 @@ theorem twoPointFwd_scaleShift_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {s₁ s
   rw [dirPropagator_scaleShift h1 h2 hsum hL hR, ← scaleShift_mul h1 h2 hsum,
     ← scaleShift_mul h1 h2 hsum, hinv]
 
+/-- Reference-scaled two-point forward correlator `ω (X * resolventPropagator u f * Y)`. -/
+noncomputable def relTwoPointFwd (ω : B.Alg →ₚ[ℂ] ℂ) (u f X Y : B.Alg) : ℂ :=
+  ω (X * resolventPropagator u f * Y)
+
+theorem relTwoPointFwd_one (ω : B.Alg →ₚ[ℂ] ℂ) (f X Y : B.Alg) :
+    relTwoPointFwd ω 1 f X Y = twoPointFwd ω f X Y := by
+  rw [relTwoPointFwd, twoPointFwd, resolventPropagator_one]
+
+theorem relTwoPointFwd_schwinger_dyson (ω : B.Alg →ₚ[ℂ] ℂ) {u v f g : B.Alg}
+    (hvu : v * u = 1) (hL : (u - f) * g = 1) (hR : g * (u - f) = 1) (X Y : B.Alg) :
+    relTwoPointFwd ω u f X Y =
+      ω (X * v * Y) + ω (X * (v * f * resolventPropagator u f) * Y) := by
+  conv_lhs => rw [relTwoPointFwd, resolventPropagator_schwinger_dyson_left hvu hL hR]
+  rw [mul_add, add_mul, map_add]
+
+theorem relTwoPointFwd_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (u f X Y : B.Alg) :
+    relTwoPointFwd ω (Φ u) (Φ f) (Φ X) (Φ Y) = relTwoPointFwd ω u f X Y := by
+  unfold relTwoPointFwd
+  rw [← resolventPropagator_starAlgEquiv Φ u f, ← map_mul, ← map_mul, hinv]
+
 end GeneralQFTStates
 
 namespace BoundedSystem

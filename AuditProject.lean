@@ -29,17 +29,18 @@ def allowedExternalTypeTheorems : NameSet :=
 /-- Typeclasses allowed in theorem hypotheses and predicate bodies over `B.Alg`. -/
 def allowedHypClasses : NameSet :=
   { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne, `Algebra,
-    `BoundedOrder, `CStarAlgebra, `CStarRing, `CommCStarAlgebra, `CommSemiring, `CompleteLattice,
-    `DFunLike, `Distrib, `DivInvMonoid, `HAdd, `HDiv, `HMul, `HPow, `HSMul, `HSub, `Insert, `Inv,
-    `InvolutiveStar, `IsClosed, `IsSemitopologicalRing, `LE, `LT, `Lattice, `Membership, `Module,
-    `Monoid, `Mul, `MulZeroClass, `NatCast, `Neg, `NegZeroClass, `NonAssocRing, `NonAssocSemiring,
-    `NonUnitalCStarAlgebra, `NonUnitalCommRing, `NonUnitalNonAssocCommRing,
-    `NonUnitalNonAssocSemiring, `NonUnitalNormedRing, `NonUnitalRing, `NonUnitalSeminormedRing,
-    `NonUnitalSemiring, `Nontrivial, `Norm, `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace,
-    `OfNat, `One, `OrderTop, `PartialOrder, `Pow, `Preorder, `PseudoMetricSpace, `Ring, `Semifield,
-    `SemilatticeSup, `SeminormedAddCommGroup, `SeminormedCommRing, `SeminormedRing, `Semiring,
-    `SetLike, `Singleton, `Star, `StarAddMonoid, `StarModule, `StarOrderedRing, `StarRing, `Sub,
-    `SubNegMonoid, `SubNegZeroMonoid, `SubtractionCommMonoid, `Top, `UniformSpace, `Zero }
+    `BoundedOrder, `CStarAlgebra, `CStarRing, `CommCStarAlgebra, `ContinuousFunctionalCalculus,
+    `CommSemiring, `CompleteLattice, `DFunLike, `Distrib, `DivInvMonoid, `HAdd, `HDiv, `HMul, `HPow,
+    `HSMul, `HSub, `Insert, `Inv, `InvolutiveStar, `IsClosed, `IsSemitopologicalRing, `LE, `LT,
+    `Lattice, `Membership, `Module, `Monoid, `Mul, `MulZeroClass, `NatCast, `Neg, `NegZeroClass,
+    `NonAssocRing, `NonAssocSemiring, `NonUnitalCStarAlgebra, `NonUnitalCommRing,
+    `NonUnitalNonAssocCommRing, `NonUnitalNonAssocSemiring, `NonUnitalNormedRing, `NonUnitalRing,
+    `NonUnitalSeminormedRing, `NonUnitalSemiring, `Nontrivial, `Norm, `NormedAlgebra, `NormedField,
+    `NormedRing, `NormedSpace, `OfNat, `One, `OrderTop, `PartialOrder, `Pow, `Preorder,
+    `PseudoMetricSpace, `Ring, `Semifield, `SemilatticeSup, `SeminormedAddCommGroup,
+    `SeminormedCommRing, `SeminormedRing, `Semiring, `SetLike, `Singleton, `Star, `StarAddMonoid,
+    `StarModule, `StarOrderedRing, `StarRing, `Sub, `SubNegMonoid, `SubNegZeroMonoid,
+    `SubtractionCommMonoid, `Top, `UniformSpace, `Zero }
 
 /-- Constants allowed in theorem hypotheses and predicate bodies. -/
 def allowedHypConstants : NameSet :=
@@ -77,12 +78,13 @@ def allowedDefConstants : NameSet :=
     `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
     `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
     `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS, `Real,
-    `NormedSpace.exp, `Real.log, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `Set, `Set.centralizer,
-    `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgEquiv.symm,
-    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.toAlgHom,
-    `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `StrongDual, `Subalgebra.mk,
-    `Submonoid.mk, `Subsemigroup.mk, `Subsemiring.mk, `Submodule, `Submodule.mk, `AddSubmonoid.mk,
-    `AddSubsemigroup.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe', `iSup }
+    `NormedSpace.exp, `Real.log, `Real.sqrt, `cfc, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `Set,
+    `Set.centralizer, `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk,
+    `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike,
+    `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk, `StrongDual,
+    `Subalgebra.mk, `Submonoid.mk, `Subsemigroup.mk, `Subsemiring.mk, `Submodule, `Submodule.mk,
+    `AddSubmonoid.mk, `AddSubsemigroup.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe',
+    `iSup }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
   (env.getModuleIdxFor? c).bind fun i => env.header.moduleNames[i.toNat]?
@@ -136,19 +138,33 @@ private def isAlgOf (ty : Expr) (sIds : Array FVarId) : Bool :=
 
 private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
   let ty := ty.consumeMData
+  let args := ty.getAppArgs
+  let isObsSpace (e : Expr) : Bool :=
+    isAlgOf e sIds ||
+      ((e.isAppOf `PositiveLinearMap.GNS || e.isAppOf `PositiveLinearMap.PreGNS) &&
+        e.getAppArgs.size >= 1 && isAlgOf e.getAppArgs[0]! sIds)
   if isAlgOf ty sIds then true
   else if ty.isAppOf `ContinuousLinearMap then
     -- `ContinuousLinearMap` args: R, S, [Semiring R], [Semiring S], σ, M₁, ..., M₂, ...
-    let args := ty.getAppArgs
-    let isObsSpace (e : Expr) : Bool :=
-      isAlgOf e sIds || e.isAppOf `PositiveLinearMap.GNS || e.isAppOf `PositiveLinearMap.PreGNS
     args.size >= 10 && isObsSpace args[5]! &&
       (isObsSpace args[9]! || args[9]!.isConstOf `Complex)
-  else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgEquiv ||
-      ty.isAppOf `StarAlgHom || ty.isAppOf `Set || ty.isAppOf `StarSubalgebra ||
-      ty.isAppOf `StrongDual || ty.isAppOf `Submodule ||
-      ty.isAppOf `PositiveLinearMap.GNS || ty.isAppOf `PositiveLinearMap.PreGNS then
-    ty.getAppArgs.any fun a => isAlgOf a sIds
+  else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgHom then
+    -- args: R, A, B, ...
+    args.size >= 3 && isAlgOf args[1]! sIds &&
+      (isAlgOf args[2]! sIds || args[2]!.isConstOf `Complex)
+  else if ty.isAppOf `StarAlgEquiv then
+    -- args: R, A, B, ...
+    args.size >= 3 && isAlgOf args[1]! sIds && isAlgOf args[2]! sIds
+  else if ty.isAppOf `Set then
+    args.size >= 1 && isAlgOf args[0]! sIds
+  else if ty.isAppOf `StarSubalgebra || ty.isAppOf `Submodule then
+    -- args: R, A, ...
+    args.size >= 2 && isAlgOf args[1]! sIds
+  else if ty.isAppOf `StrongDual then
+    -- `StrongDual 𝕜 E` args: 𝕜, [Semiring 𝕜], [TopologicalSpace 𝕜], E, ...
+    args.size >= 4 && isAlgOf args[3]! sIds
+  else if ty.isAppOf `PositiveLinearMap.GNS || ty.isAppOf `PositiveLinearMap.PreGNS then
+    args.size >= 1 && isAlgOf args[0]! sIds
   else
     false
 
@@ -195,16 +211,27 @@ private partial def splitConjuncts (e : Expr) : List Expr :=
 
 private partial def findExternalLambdas (sIds : Array FVarId) (e : Expr) :
     MetaM (Array String) := do
-  let e := e.consumeMData
   match e with
+  | .mdata _ inner => findExternalLambdas sIds inner
+  | .proj _ _ s => findExternalLambdas sIds s
   | .lam n ty body _ =>
     let mut errs : Array String := #[]
     if !(← isProp ty) && (← isClass? ty).isNone &&
         !ty.isSort && !ty.isAppOf `BoundedSystem && !isIntrinsicObsType ty sIds then
       errs := errs.push s!"external lambda binder ({n} : {← ppExpr ty})"
+    let tyErrs ← findExternalLambdas sIds ty
     let tail ← withLocalDeclD n ty fun fv =>
       findExternalLambdas sIds (body.instantiate1 fv)
-    pure (errs ++ tail)
+    pure (errs ++ tyErrs ++ tail)
+  | .forallE n ty body _ =>
+    let mut errs : Array String := #[]
+    if !(← isProp ty) && (← isClass? ty).isNone &&
+        !ty.isSort && !ty.isAppOf `BoundedSystem && !isIntrinsicObsType ty sIds then
+      errs := errs.push s!"external ∀ binder ({n} : {← ppExpr ty})"
+    let tyErrs ← findExternalLambdas sIds ty
+    let tail ← withLocalDeclD n ty fun fv =>
+      findExternalLambdas sIds (body.instantiate1 fv)
+    pure (errs ++ tyErrs ++ tail)
   | .app fn arg =>
     let mut errs ← findExternalLambdas sIds fn
     let argTy ← inferType arg
@@ -212,10 +239,11 @@ private partial def findExternalLambdas (sIds : Array FVarId) (e : Expr) :
       errs := errs ++ (← findExternalLambdas sIds arg)
     pure errs
   | .letE n t v b _ =>
+    let e0 ← findExternalLambdas sIds t
     let e1 ← findExternalLambdas sIds v
     let e2 ← withLetDecl n t v fun fv => findExternalLambdas sIds (b.instantiate1 fv)
-    pure (e1 ++ e2)
-  | _ => pure #[]
+    pure (e0 ++ e1 ++ e2)
+  | .bvar _ | .fvar _ | .mvar _ | .sort _ | .const _ _ | .lit _ => pure #[]
 
 private partial def auditNestedBody (env : Environment) (modName declName : Name)
     (okClasses okConsts : NameSet) (systemIds otherIds : Array FVarId) (e : Expr) :

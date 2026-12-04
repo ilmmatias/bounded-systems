@@ -11,8 +11,9 @@ This module develops the GKSL / Lindblad dissipative layer for any `BoundedSyste
 - Carré du champ `carreDuChamp H L X Y = [L, X]* [L, Y]`, Leibniz cancellation of `H`, positivity
   `0 ≤ carreDuChamp H L X X`, and commutant characterization.
 - Two-channel GKSL identities for `scaleShift s₁ s₂ X - X` and `binaryPinch P X - X`.
-- Purity-decay identity `2 * (ω (X * lindbladGen H L X)).re = -purity ω (L * X - X * L) ≤ 0` and
-  witness `exists_open_quantum_lindblad_witness`.
+- Squared GNS seminorm decay identity
+  `2 * (ω (X * lindbladGen H L X)).re = -gnsNormSq ω (L * X - X * L) ≤ 0` and witness
+  `exists_open_quantum_lindblad_witness`.
 -/
 
 @[expose] public section
@@ -212,11 +213,11 @@ theorem posMap_lindbladGen_eq_zero_of_mem_stateCentralizer {ω : B.Alg →ₚ[�
     zero_add, posMap_dissipator_eq_zero_of_mem_stateCentralizer hL hLn]
 
 /-- For centralizer `H, L` with `L` normal and `H, X` self-adjoint,
-`2 * (ω (X * lindbladGen H L X)).re = -purity ω (L * X - X * L)`. -/
+`2 * (ω (X * lindbladGen H L X)).re = -gnsNormSq ω (L * X - X * L)`. -/
 theorem two_mul_re_posMap_mul_lindbladGen {ω : B.Alg →ₚ[ℂ] ℂ} {H L X : B.Alg}
     (hH_cent : H ∈ stateCentralizer ω) (hL_cent : L ∈ stateCentralizer ω)
     (hLn : L * star L = star L * L) (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X) :
-    2 * (ω (X * lindbladGen H L X)).re = -purity ω (L * X - X * L) := by
+    2 * (ω (X * lindbladGen H L X)).re = -gnsNormSq ω (L * X - X * L) := by
   have h0 : ω (lindbladGen H L (star X * X)) = 0 :=
     posMap_lindbladGen_eq_zero_of_mem_stateCentralizer hH_cent hL_cent hLn (star X * X)
   have hcdc :
@@ -228,7 +229,7 @@ theorem two_mul_re_posMap_mul_lindbladGen {ω : B.Alg →ₚ[ℂ] ℂ} {H L X : 
     have hst : star (X * lindbladGen H L X) = lindbladGen H L X * X := by
       rw [star_mul, lindbladGen_star hH, hX.star_eq]
     rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
-  have hpur : (ω (carreDuChamp H L X X)).re = purity ω (L * X - X * L) := by
+  have hpur : (ω (carreDuChamp H L X X)).re = gnsNormSq ω (L * X - X * L) := by
     rw [carreDuChamp_eq_comm_mul hH]
     rfl
   rw [hcdc, map_sub, map_sub, h0, zero_sub, Complex.sub_re, Complex.neg_re, hre_symm] at hpur
@@ -241,7 +242,7 @@ theorem re_posMap_mul_lindbladGen_nonpos {ω : B.Alg →ₚ[ℂ] ℂ} {H L X : B
     (hLn : L * star L = star L * L) (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X) :
     (ω (X * lindbladGen H L X)).re ≤ 0 := by
   have h := two_mul_re_posMap_mul_lindbladGen hH_cent hL_cent hLn hH hX
-  have hnn : 0 ≤ purity ω (L * X - X * L) := purity_nonneg ω (L * X - X * L)
+  have hnn : 0 ≤ gnsNormSq ω (L * X - X * L) := gnsNormSq_nonneg ω (L * X - X * L)
   linarith
 
 /-- Non-Hermitian GKSL operator `exp (Complex.I • H - (1/2) • (star L * L))` combining unitary phase
@@ -259,7 +260,7 @@ theorem dissipativeEvol_eq_mul_of_commute {H L : B.Alg} (h : Commute H (star L *
   let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
   let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
   unfold dissipativeEvol unitaryEvol
-  have hc : Commute (Complex.I • H) (-(((1 + 1 : ℂ)⁻¹) • (star L * L))) :=
+  have hc : Commute (Complex.I • H) (-((1 + 1 : ℂ)⁻¹ • (star L * L))) :=
     ((h.smul_left Complex.I).smul_right ((1 + 1 : ℂ)⁻¹)).neg_right
   rw [sub_eq_add_neg, NormedSpace.exp_add_of_commute hc, smul_zero, zero_sub]
 
@@ -280,6 +281,142 @@ theorem dissipativeEvol_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (H L : B.Al
         change NormedSpace.exp (Φ (Complex.I • H - ((1 + 1 : ℂ)⁻¹) • (star L * L))) = _
         simp only [map_sub, map_smul, map_mul, map_star]
 
+/-- Unitality of `X ↦ star L * X * L - C * (star L * L * X + X * (star L * L))` at `X = 1` forces
+`C = ((1 + 1 : ℂ)⁻¹) • 1` whenever `star L * L` admits a right inverse `V`. -/
+theorem dissipator_coeff_unique {C L V : B.Alg} (hV : star L * L * V = 1)
+    (hunital : star L * (1 : B.Alg) * L - C * (star L * L * 1 + 1 * (star L * L)) = 0) :
+    C = ((1 + 1 : ℂ)⁻¹) • (1 : B.Alg) := by
+  simp only [mul_one, one_mul] at hunital
+  have heq : C * (star L * L + star L * L) = star L * L := (sub_eq_zero.mp hunital).symm
+  have h2 : (2 : ℂ) • C = 1 := by
+    have hm := congrArg (· * V) heq
+    rw [mul_add, add_mul, mul_assoc C (star L * L) V, hV, mul_one, ← two_smul ℂ C] at hm
+    exact hm
+  calc C = ((1 + 1 : ℂ)⁻¹) • ((2 : ℂ) • C) := by rw [smul_smul]; norm_num
+    _ = ((1 + 1 : ℂ)⁻¹) • (1 : B.Alg) := by rw [h2]
+
+/-- Adding a second normal centralizer jump channel adds its nonpositive commutator GNS seminorm to
+the decay rate. -/
+theorem two_mul_re_posMap_mul_two_dissipators {ω : B.Alg →ₚ[ℂ] ℂ} {H L₁ L₂ X : B.Alg}
+    (hH_cent : H ∈ stateCentralizer ω) (hL₁_cent : L₁ ∈ stateCentralizer ω)
+    (hL₂_cent : L₂ ∈ stateCentralizer ω)
+    (hL₁n : L₁ * star L₁ = star L₁ * L₁) (hL₂n : L₂ * star L₂ = star L₂ * L₂)
+    (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X) :
+    2 * (ω (X * (innerDeriv H X + dissipator L₁ X + dissipator L₂ X))).re =
+      -(gnsNormSq ω (L₁ * X - X * L₁) + gnsNormSq ω (L₂ * X - X * L₂)) := by
+  have h1 := two_mul_re_posMap_mul_lindbladGen hH_cent hL₁_cent hL₁n hH hX
+  have h2 := two_mul_re_posMap_mul_lindbladGen (zero_mem (stateCentralizer ω)) hL₂_cent hL₂n
+    (by change star (0 : B.Alg) = 0; exact star_zero B.Alg) hX
+  unfold lindbladGen at h1 h2
+  have h0 : innerDeriv (0 : B.Alg) X = 0 := by simp [innerDeriv_apply]
+  rw [h0, zero_add] at h2
+  rw [mul_add, map_add, Complex.add_re]
+  linarith
+
+/-- For faithful `ω`, two-channel GKSL decay vanishes if and only if `X` commutes with both normal
+centralizer jump operators `L₁` and `L₂`. -/
+theorem re_posMap_mul_two_dissipators_eq_zero_iff {ω : B.Alg →ₚ[ℂ] ℂ} {H L₁ L₂ X : B.Alg}
+    (hfaith : IsFaithful ω) (hH_cent : H ∈ stateCentralizer ω)
+    (hL₁_cent : L₁ ∈ stateCentralizer ω) (hL₂_cent : L₂ ∈ stateCentralizer ω)
+    (hL₁n : L₁ * star L₁ = star L₁ * L₁) (hL₂n : L₂ * star L₂ = star L₂ * L₂)
+    (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X) :
+    (ω (X * (innerDeriv H X + dissipator L₁ X + dissipator L₂ X))).re = 0 ↔
+      Commute L₁ X ∧ Commute L₂ X := by
+  have hdec := two_mul_re_posMap_mul_two_dissipators hH_cent hL₁_cent hL₂_cent hL₁n hL₂n hH hX
+  constructor
+  · intro h0
+    have hnn1 := gnsNormSq_nonneg ω (L₁ * X - X * L₁)
+    have hnn2 := gnsNormSq_nonneg ω (L₂ * X - X * L₂)
+    have hp1 : gnsNormSq ω (L₁ * X - X * L₁) = 0 := by linarith
+    have hp2 : gnsNormSq ω (L₂ * X - X * L₂) = 0 := by linarith
+    have hc : ∀ L : B.Alg, gnsNormSq ω (L * X - X * L) = 0 → Commute L X := fun L hp ↦ by
+      have him : (ω (star (L * X - X * L) * (L * X - X * L))).im = 0 :=
+        (Complex.nonneg_iff.mp (ω.map_nonneg (star_mul_self_nonneg (L * X - X * L)))).2.symm
+      exact sub_eq_zero.mp (hfaith (L * X - X * L) (Complex.ext hp him))
+    exact ⟨hc L₁ hp1, hc L₂ hp2⟩
+  · rintro ⟨hc1, hc2⟩
+    have hp1 : gnsNormSq ω (L₁ * X - X * L₁) = 0 := by
+      rw [sub_eq_zero.mpr hc1.eq]; simp [gnsNormSq]
+    have hp2 : gnsNormSq ω (L₂ * X - X * L₂) = 0 := by
+      rw [sub_eq_zero.mpr hc2.eq]; simp [gnsNormSq]
+    linarith
+
+/-- Splitting any jump channel `L` through a Cuntz pair `(s₁, s₂)` refines the jump term by
+`scaleShift s₁ s₂` while preserving the anticommutator damping term. -/
+theorem dissipator_branch_split {s₁ s₂ : B.Alg} (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (L X : B.Alg) :
+    dissipator (star s₁ * L) X + dissipator (star s₂ * L) X =
+      star L * scaleShift s₁ s₂ X * L - ((1 + 1 : ℂ)⁻¹) • (star L * L * X + X * (star L * L)) := by
+  unfold dissipator scaleShift
+  have h1 : star (star s₁ * L) * X * (star s₁ * L) + star (star s₂ * L) * X * (star s₂ * L) =
+      star L * (s₁ * X * star s₁ + s₂ * X * star s₂) * L := by
+    simp only [star_mul, star_star, mul_add, add_mul, mul_assoc]
+  have h2 : star (star s₁ * L) * (star s₁ * L) + star (star s₂ * L) * (star s₂ * L) =
+      star L * L := by
+    calc star (star s₁ * L) * (star s₁ * L) + star (star s₂ * L) * (star s₂ * L)
+        = star L * (s₁ * star s₁ + s₂ * star s₂) * L := by
+          simp only [star_mul, star_star, mul_add, add_mul, mul_assoc]
+      _ = star L * L := by rw [hsum, mul_one]
+  calc (star (star s₁ * L) * X * (star s₁ * L) -
+          ((1 + 1 : ℂ)⁻¹) • (star (star s₁ * L) * (star s₁ * L) * X +
+            X * (star (star s₁ * L) * (star s₁ * L)))) +
+        (star (star s₂ * L) * X * (star s₂ * L) -
+          ((1 + 1 : ℂ)⁻¹) • (star (star s₂ * L) * (star s₂ * L) * X +
+            X * (star (star s₂ * L) * (star s₂ * L))))
+      = (star (star s₁ * L) * X * (star s₁ * L) + star (star s₂ * L) * X * (star s₂ * L)) -
+          ((1 + 1 : ℂ)⁻¹) • ((star (star s₁ * L) * (star s₁ * L) +
+            star (star s₂ * L) * (star s₂ * L)) * X +
+            X * (star (star s₁ * L) * (star s₁ * L) + star (star s₂ * L) * (star s₂ * L))) := by
+        simp only [add_mul, mul_add, smul_add]; abel
+    _ = star L * (s₁ * X * star s₁ + s₂ * X * star s₂) * L -
+          ((1 + 1 : ℂ)⁻¹) • (star L * L * X + X * (star L * L)) := by rw [h1, h2]
+
+/-- Three-channel GKSL dissipator identity for any ternary Cuntz splitting `(t₁, t₂, t₃)`. -/
+theorem dissipator_ternary_star_add {t₁ t₂ t₃ : B.Alg}
+    (hsum : t₁ * star t₁ + t₂ * star t₂ + t₃ * star t₃ = 1) (X : B.Alg) :
+    dissipator (star t₁) X + dissipator (star t₂) X + dissipator (star t₃) X =
+      ternaryScaleShift t₁ t₂ t₃ X - X := by
+  unfold dissipator ternaryScaleShift
+  simp only [star_star]
+  have hL : (t₁ * star t₁ * X + X * (t₁ * star t₁)) + (t₂ * star t₂ * X + X * (t₂ * star t₂)) +
+      (t₃ * star t₃ * X + X * (t₃ * star t₃)) = (2 : ℂ) • X := by
+    calc (t₁ * star t₁ * X + X * (t₁ * star t₁)) + (t₂ * star t₂ * X + X * (t₂ * star t₂)) +
+          (t₃ * star t₃ * X + X * (t₃ * star t₃))
+        = (t₁ * star t₁ + t₂ * star t₂ + t₃ * star t₃) * X +
+          X * (t₁ * star t₁ + t₂ * star t₂ + t₃ * star t₃) := by simp only [add_mul, mul_add]; abel
+      _ = X + X := by rw [hsum, one_mul, mul_one]
+      _ = (2 : ℂ) • X := (two_smul ℂ X).symm
+  calc (t₁ * X * star t₁ - ((1 + 1 : ℂ)⁻¹) • (t₁ * star t₁ * X + X * (t₁ * star t₁))) +
+        (t₂ * X * star t₂ - ((1 + 1 : ℂ)⁻¹) • (t₂ * star t₂ * X + X * (t₂ * star t₂))) +
+        (t₃ * X * star t₃ - ((1 + 1 : ℂ)⁻¹) • (t₃ * star t₃ * X + X * (t₃ * star t₃)))
+      = (t₁ * X * star t₁ + t₂ * X * star t₂ + t₃ * X * star t₃) -
+          ((1 + 1 : ℂ)⁻¹) • ((t₁ * star t₁ * X + X * (t₁ * star t₁)) +
+            (t₂ * star t₂ * X + X * (t₂ * star t₂)) +
+            (t₃ * star t₃ * X + X * (t₃ * star t₃))) := by simp only [smul_add]; abel
+    _ = (t₁ * X * star t₁ + t₂ * X * star t₂ + t₃ * X * star t₃) - X := by
+        rw [hL, smul_smul]; norm_num
+
+/-- Three-channel GKSL dephasing identity for orthogonal projections `P₁ + P₂ + P₃ = 1`. -/
+theorem dissipator_ternary_proj_add {P₁ P₂ P₃ : B.Alg}
+    (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂) (hP₃ : IsProjection P₃)
+    (hsum : P₁ + P₂ + P₃ = 1) (X : B.Alg) :
+    dissipator P₁ X + dissipator P₂ X + dissipator P₃ X = ternaryPinch P₁ P₂ P₃ X - X := by
+  unfold dissipator ternaryPinch
+  rw [hP₁.2.star_eq, hP₂.2.star_eq, hP₃.2.star_eq, hP₁.1, hP₂.1, hP₃.1]
+  have hL : (P₁ * X + X * P₁) + (P₂ * X + X * P₂) + (P₃ * X + X * P₃) = (2 : ℂ) • X := by
+    calc (P₁ * X + X * P₁) + (P₂ * X + X * P₂) + (P₃ * X + X * P₃)
+        = (P₁ + P₂ + P₃) * X + X * (P₁ + P₂ + P₃) := by simp only [add_mul, mul_add]; abel
+      _ = X + X := by rw [hsum, one_mul, mul_one]
+      _ = (2 : ℂ) • X := (two_smul ℂ X).symm
+  calc (P₁ * X * P₁ - ((1 + 1 : ℂ)⁻¹) • (P₁ * X + X * P₁)) +
+        (P₂ * X * P₂ - ((1 + 1 : ℂ)⁻¹) • (P₂ * X + X * P₂)) +
+        (P₃ * X * P₃ - ((1 + 1 : ℂ)⁻¹) • (P₃ * X + X * P₃))
+      = (P₁ * X * P₁ + P₂ * X * P₂ + P₃ * X * P₃) -
+          ((1 + 1 : ℂ)⁻¹) • ((P₁ * X + X * P₁) + (P₂ * X + X * P₂) + (P₃ * X + X * P₃)) := by
+        simp only [smul_add]; abel
+    _ = (P₁ * X * P₁ + P₂ * X * P₂ + P₃ * X * P₃) - X := by
+        rw [hL, smul_smul]; norm_num
+
 end GeneralDissipation
 
 namespace BoundedSystem
@@ -290,7 +427,7 @@ variable (B : BoundedSystem.{u})
 a centralizer self-adjoint Hamiltonian `H`, a projection jump operator `P = s₁ * star s₁`, and a
 self-adjoint element `X` witnessing simultaneous nontrivial unitary evolution
 (`innerDeriv H X ≠ 0`), nontrivial dissipation (`dissipator P X ≠ 0`), positive carré du
-champ (`0 < (ω (carreDuChamp H P X X)).re`), dissipative purity decay
+champ (`0 < (ω (carreDuChamp H P X X)).re`), dissipative GNS seminorm decay
 (`(ω (X * lindbladGen H P X)).re < 0`), and the two-channel scale-growth and dephasing GKSL
 identities. -/
 theorem exists_open_quantum_lindblad_witness :
@@ -304,7 +441,7 @@ theorem exists_open_quantum_lindblad_witness :
       dissipator P X ≠ 0 ∧
       carreDuChamp H P X X = star (P * X - X * P) * (P * X - X * P) ∧
       0 < (ω (carreDuChamp H P X X)).re ∧
-      2 * (ω (X * lindbladGen H P X)).re = -purity ω (P * X - X * P) ∧
+      2 * (ω (X * lindbladGen H P X)).re = -gnsNormSq ω (P * X - X * P) ∧
       (ω (X * lindbladGen H P X)).re < 0 ∧
       dissipator (star s₁) X + dissipator (star s₂) X = scaleDissipator s₁ s₂ X ∧
       dissipator P X + dissipator (1 - P) X = dephasingDissipator P X := by
@@ -384,8 +521,8 @@ theorem exists_open_quantum_lindblad_witness :
     have hX0 : X = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
     rw [hX0, mul_zero, zero_mul, sub_self] at hcomm_ne
     exact hcomm_ne rfl
-  have hpur_pos : 0 < purity ω (P * X - X * P) := by
-    have hnn : 0 ≤ purity ω (P * X - X * P) := purity_nonneg ω (P * X - X * P)
+  have hpur_pos : 0 < gnsNormSq ω (P * X - X * P) := by
+    have hnn : 0 ≤ gnsNormSq ω (P * X - X * P) := gnsNormSq_nonneg ω (P * X - X * P)
     refine lt_of_le_of_ne hnn fun h0 ↦ ?_
     have hre0 : (ω (star (P * X - X * P) * (P * X - X * P))).re = 0 := h0.symm
     have hpos : (0 : B.Alg) ≤ star (P * X - X * P) * (P * X - X * P) :=
