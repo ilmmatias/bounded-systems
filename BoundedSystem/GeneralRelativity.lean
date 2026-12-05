@@ -1,6 +1,7 @@
 module
 
 public import BoundedSystem.QuantumFieldTheory
+public import BoundedSystem.SpectralTriple
 
 /-!
 This module develops algebraic spacetime geometry, unitary gauge invariance, causal focusing,
@@ -15,9 +16,11 @@ holographic horizon capacity bounds, and quadratic GNS seminorm thermodynamics f
   invariant under centralizer unitaries and monotone under `ω`-preserving `*-endomorphisms` and
   `scaleShift s₁ s₂`.
 - Causal focusing (`exists_dir_causalFocusingDefect_pos`), horizon capacity bound
-  `1 ≤ (ω P).re * gnsNormSq ω ρ`, quadratic GNS seminorm expansion `gnsNormSq_add_eq`, and
-  off-fixed-point RG horizon-capacity running (`exists_rg_horizon_capacity_flow_witness`) alongside
-  the finite anisotropic RG scale-metric (`exists_anisotropic_rg_scale_metric_witness`).
+  `1 ≤ (ω P).re * gnsNormSq ω ρ`, quadratic GNS seminorm expansion `gnsNormSq_add_eq`,
+  off-fixed-point RG horizon-capacity running (`exists_rg_horizon_capacity_flow_witness`), finite
+  anisotropic RG scale-metric (`exists_anisotropic_rg_scale_metric_witness`), and the
+  Christensen–Ivan unbounded-Dirac spectral-geometry horizon witness
+  (`exists_spectral_geometry_rg_horizon_witness`).
 -/
 
 @[expose] public section
@@ -1013,8 +1016,8 @@ theorem exists_rg_horizon_capacity_flow_witness :
     have hgns : gnsNormSq φ ((φ P)⁻¹ • P) = (φ P).re⁻¹ := by
       unfold gnsNormSq
       rw [star_smul, hinv_star, smul_mul_smul_comm, hP.2.star_eq, hP.1, map_smul, smul_eq_mul,
-        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul,
-        Complex.ofReal_re, Complex.ofReal_re]
+        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul, Complex.ofReal_re,
+        Complex.ofReal_re]
       field_simp [hpos.ne']
     exact ⟨hφρ, hPρ, hgns, by rw [hgns, mul_inv_cancel₀ hpos.ne']⟩
   have hψ2P_pos : 0 < (ψ₂ P).re := by dsimp only [ψ₂, ψ₁, L]; rwa [hψ2P_eq]
@@ -1037,5 +1040,76 @@ theorem exists_rg_horizon_capacity_flow_witness :
     h1, h2, hsum, hP, hω1, hψ1, hωfix, hψ_ne,
     hs0.1, hs1.1, hs2.1, hsω.1, hs0.2.1, hs1.2.1, hs2.2.1, hsω.2.1,
     hs0.2.2.2, hs1.2.2.2, hs2.2.2.2, hsω.2.2.2, hlt01, hlt12, heq2ω⟩
+
+
+/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω` and horizon projection `P₁`
+simultaneously carrying a Christensen–Ivan unbounded-Dirac spectral triple `(Q₀, Q₁, Q₂, R_D)` on
+`ω.GNS` with positive spectral dimension `B.spectralDim s₁ s₂ ω`, critical `p`-summability balance,
+nontrivial Dirac commutator `B.gnsComm ω R_D P₁ ≠ 0`, and a saturated horizon-capacity state `ρ_ω`
+with `(ω P₁).re * gnsNormSq ω ρ_ω = 1` and `1 < gnsNormSq ω ρ_ω`. -/
+theorem exists_spectral_geometry_rg_horizon_witness :
+    ∃ (s₁ s₂ P₁ ρ_ω : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
+      (Q₀ Q₁ Q₂ R_D : ω.GNS →L[ℂ] ω.GNS),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+      ω 1 = 1 ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
+      IsSelfAdjoint R_D ∧
+      ¬ Function.Surjective R_D ∧
+      0 < ‖R_D.comp Q₂‖ ∧
+      ‖R_D.comp Q₂‖ < ‖R_D.comp Q₁‖ ∧
+      ‖R_D.comp Q₁‖ < ‖R_D.comp Q₀‖ ∧
+      ‖R_D.comp Q₀‖ = 1 ∧
+      B.gnsComm ω Q₂ P₁ = 0 ∧
+      B.gnsComm ω (R_D.comp Q₂) P₁ = 0 ∧
+      B.gnsComm ω R_D P₁ ≠ 0 ∧
+      0 < B.spectralDim s₁ s₂ ω ∧
+      Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) +
+        B.spectralDim s₁ s₂ ω * Real.log ‖R_D.comp Q₁‖ = 0 ∧
+      ω ρ_ω = 1 ∧
+      P₁ * ρ_ω = ρ_ω ∧
+      (ω P₁).re * gnsNormSq ω ρ_ω = 1 ∧
+      1 < gnsNormSq ω ρ_ω := by
+  rcases B.exists_christensen_ivan_spectral_dimension_witness with
+    ⟨s₁, s₂, P₁, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix, hw1, hw12,
+      _, _, _, _, _, _, _, _, _, hRDs, hnsurj,
+      hn2p, hn21, hn10, hn0, _, hcq2, hcrdq2, hcrdne, hd_pos, hcrit, _⟩
+  have hP₁_nonneg : (0 : B.Alg) ≤ P₁ := by
+    have hsq : star P₁ * P₁ = P₁ := by rw [hP₁.2.star_eq, hP₁.1]
+    rw [← hsq]; exact star_mul_self_nonneg P₁
+  have hωP₁_pos : 0 < (ω P₁).re := by rw [hP₁_eq]; exact hw1
+  have hωP₁_lt1 : (ω P₁).re < 1 := by
+    have hs : (ω (s₁ * star s₁)).re + (ω (s₂ * star s₂)).re = 1 := by
+      have h := congrArg Complex.re (by rw [← map_add, hsum, hω1] :
+        ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1)
+      simpa only [Complex.add_re, Complex.one_re] using h
+    rw [hP₁_eq]; linarith
+  have hωP₁_eq : ω P₁ = ((ω P₁).re : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg ω hP₁_nonneg)).2.symm])
+  have hωP₁_ne : ω P₁ ≠ 0 := by rw [hωP₁_eq]; exact Complex.ofReal_ne_zero.mpr hωP₁_pos.ne'
+  have hinv_eq : (ω P₁)⁻¹ = (((ω P₁).re⁻¹ : ℝ) : ℂ) := by
+    conv_lhs => rw [hωP₁_eq]
+    push_cast; rfl
+  have hinv_star : star (ω P₁)⁻¹ = (ω P₁)⁻¹ := by
+    rw [hinv_eq, Complex.star_def, Complex.conj_ofReal]
+  let ρ_ω : B.Alg := (ω P₁)⁻¹ • P₁
+  have hωρ : ω ρ_ω = 1 := by
+    dsimp only [ρ_ω]; rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hωP₁_ne]
+  have hPρ : P₁ * ρ_ω = ρ_ω := by
+    dsimp only [ρ_ω]; rw [mul_smul_comm, hP₁.1]
+  have hgns : gnsNormSq ω ρ_ω = (ω P₁).re⁻¹ := by
+    unfold gnsNormSq
+    dsimp only [ρ_ω]
+    rw [star_smul, hinv_star, smul_mul_smul_comm, hP₁.2.star_eq, hP₁.1, map_smul, smul_eq_mul,
+      hinv_eq, hωP₁_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul, Complex.ofReal_re,
+      Complex.ofReal_re]
+    field_simp [hωP₁_pos.ne']
+  have hsat : (ω P₁).re * gnsNormSq ω ρ_ω = 1 := by
+    rw [hgns, mul_inv_cancel₀ hωP₁_pos.ne']
+  have hgt1 : 1 < gnsNormSq ω ρ_ω := by
+    rw [hgns]; exact (one_lt_inv₀ hωP₁_pos).mpr hωP₁_lt1
+  exact ⟨s₁, s₂, P₁, ρ_ω, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix,
+    hRDs, hnsurj, hn2p, hn21, hn10, hn0, hcq2, hcrdq2, hcrdne, hd_pos, hcrit,
+    hωρ, hPρ, hsat, hgt1⟩
 
 end BoundedSystem

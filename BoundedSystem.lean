@@ -9,6 +9,7 @@ public import BoundedSystem.Propagator
 public import BoundedSystem.GNS
 public import BoundedSystem.States
 public import BoundedSystem.RGFlow
+public import BoundedSystem.SpectralTriple
 public import BoundedSystem.Dynamics
 public import BoundedSystem.CausalFiltration
 public import BoundedSystem.CausalDiamonds

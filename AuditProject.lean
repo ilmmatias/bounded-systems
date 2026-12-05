@@ -152,13 +152,15 @@ private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
   let ty := ty.consumeMData
   let args := ty.getAppArgs
   let isObsSpace (e : Expr) : Bool :=
+    let e := e.consumeMData
     isAlgOf e sIds ||
       ((e.isAppOf `PositiveLinearMap.GNS || e.isAppOf `PositiveLinearMap.PreGNS) &&
         e.getAppArgs.size >= 1 && isAlgOf e.getAppArgs[0]! sIds)
   if isAlgOf ty sIds then true
   else if ty.isAppOf `ContinuousLinearMap then
-    args.size >= 10 && isObsSpace args[5]! &&
-      (isObsSpace args[9]! || args[9]!.isConstOf `Complex)
+    args.size >= 9 && isObsSpace args[5]! &&
+      ((isObsSpace args[8]! || args[8]!.isConstOf `Complex) ||
+        (args.size >= 10 && (isObsSpace args[9]! || args[9]!.isConstOf `Complex)))
   else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgHom then
     args.size >= 3 && isAlgOf args[1]! sIds &&
       (isAlgOf args[2]! sIds || args[2]!.isConstOf `Complex)
