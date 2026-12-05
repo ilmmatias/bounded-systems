@@ -553,9 +553,9 @@ theorem relSpectralAction_eq_gnsNormSq_sub (ω : B.Alg →ₚ[ℂ] ℂ) {D D₀ 
   rw [hsq, map_add, map_sub, map_sub, Complex.add_re, Complex.sub_re, Complex.sub_re]
   rfl
 
-/-- Under any `ω`-preserving `*-automorphism` `Ψ` with `Ψ D = -D` and `Ψ J = J`, the matter
-coupling `expectation ω J D` vanishes by parity and `relSpectralMatterAction` decouples to the pure
-relative spectral action `relSpectralAction ω D D₀`. -/
+/-- Under any `ω`-preserving `*-automorphism` `Ψ` with `Ψ D = -D` and `Ψ J = J`, the matter coupling
+`expectation ω J D` vanishes by parity and `relSpectralMatterAction` decouples to the pure relative
+spectral action `relSpectralAction ω D D₀`. -/
 theorem relSpectralMatter_parity_selection {ω : B.Alg →ₚ[ℂ] ℂ} {Ψ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     {J D : B.Alg} (hinv : ∀ x : B.Alg, ω (Ψ x) = ω x)
     (hD : Ψ D = -D) (hJ : Ψ J = J) (D₀ : B.Alg) :
@@ -750,9 +750,9 @@ theorem relYmHiggsAction_field_redef (ω : B.Alg →ₚ[ℂ] ℂ) {sX sY sΦ : B
     rwa [hcn] at h
   rw [hS]
 
-/-- The dimensionless Yang–Mills–Higgs ratio
-`relYmHiggsAction ω X Y Φ D₀ / gnsNormSq ω (D₀ * D₀)` is invariant under uniform positive
-rescaling of `(X, Y, Φ, D₀)` by any nonzero element's norm `‖s‖`. -/
+/-- The dimensionless Yang–Mills–Higgs ratio `relYmHiggsAction ω X Y Φ D₀ / gnsNormSq ω (D₀ * D₀)`
+is invariant under uniform positive rescaling of `(X, Y, Φ, D₀)` by any nonzero element's norm
+`‖s‖`. -/
 theorem relYmHiggsAction_ratio_rescale (ω : B.Alg →ₚ[ℂ] ℂ) {s : B.Alg} (hs : s ≠ 0)
     (X Y Φ : B.Alg) {D₀ : B.Alg} (_hD₀ : 0 < gnsNormSq ω (D₀ * D₀)) :
     relYmHiggsAction ω (((‖s‖ : ℝ) : ℂ) • X) (((‖s‖ : ℝ) : ℂ) • Y)
@@ -1041,8 +1041,8 @@ theorem exists_coupled_matter_gauge_dynamics :
   simpa using hsol
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a `Ψ`-odd centralizer Higgs vacuum `D`
-(`D * D = 1`) globally minimizing `spectralAction ω` at `0`, an anticommuting Goldstone mode `δG`,
-a commuting radial Higgs mode `δH` with positive quadratic stiffness, and an excited `Ψ`-odd Dirac
+(`D * D = 1`) globally minimizing `spectralAction ω` at `0`, an anticommuting Goldstone mode `δG`, a
+commuting radial Higgs mode `δH` with positive quadratic stiffness, and an excited `Ψ`-odd Dirac
 operator `D'` with nonzero `Ψ`-odd zero-mean matter source `ρ_src` satisfying Euler–Lagrange
 stationarity and lowering `spectralMatterAction ω ρ_src D'` below `spectralAction ω D'`. -/
 theorem exists_spectral_action_higgs_and_goldstone_witness :
@@ -1450,9 +1450,9 @@ theorem exists_klein4_cpt_unified_symmetry :
     spectralAction_aut_of_invariant hωsign Z⟩
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, orthogonal centralizer horizon projections
-`P₁, P₂` (`P₁ * P₂ = 0`, `P₁ + P₂ = 1`) with equal positive holographic weights and
-uniform horizon states `ρ₁, ρ₂` saturating `(ω P).re * gnsNormSq ω ρ = 1`, together with localized
-non-abelian gauge fields `(H₁, X₁)` in `P₁` and `(H₂, X₂)` in `P₂` that decouple across `P₁, P₂`. -/
+`P₁, P₂` (`P₁ * P₂ = 0`, `P₁ + P₂ = 1`) with equal positive holographic weights and uniform horizon
+states `ρ₁, ρ₂` saturating `(ω P).re * gnsNormSq ω ρ = 1`, together with localized non-abelian gauge
+fields `(H₁, X₁)` in `P₁` and `(H₂, X₂)` in `P₂` that decouple across `P₁, P₂`. -/
 theorem exists_multiscale_holographic_gauge_net :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P₁ P₂ : B.Alg) (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
       (ρ₁ ρ₂ H₁ X₁ H₂ X₂ : B.Alg),
@@ -1712,8 +1712,8 @@ theorem exists_spin3_and_unimodular_ym_witness :
   simpa using hsol
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a centralizer gauge-field triple
-`(X, Y, Z)`, and nonzero neutral matter currents `(ρ₁, ρ₂, ρ₃)` with nontrivial individual
-covariant divergences summing to zero (`adOp X ρ₁ + adOp Y ρ₂ + adOp Z ρ₃ = 0`). -/
+`(X, Y, Z)`, and nonzero neutral matter currents `(ρ₁, ρ₂, ρ₃)` with nontrivial individual covariant
+divergences summing to zero (`adOp X ρ₁ + adOp Y ρ₂ + adOp Z ρ₃ = 0`). -/
 theorem exists_multi_ym_covariant_conservation :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Z ρ₁ ρ₂ ρ₃ : B.Alg),
       ω 1 = 1 ∧
@@ -1797,7 +1797,7 @@ theorem exists_multi_ym_covariant_conservation :
     hρ₁_ne, hρ₂_ne, hρ₃_ne, hωρ₁, hωρ₂, hωρ₃, had1_ne, had2_ne, had3_ne, hcons⟩
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a non-surjective `ω`-preserving
-`*-endomorphism` `α`, a projection `P`, and observables `(X, Y, Z)` witnessing `α`-invariance of
+`*-endomorphism` `α`, a projection `P`, and elements `(X, Y, Z)` witnessing `α`-invariance of
 `projectionEntropy`, `ymAction`, `spectralAction`, `unifiedAction`, `spectralMatterAction`, and
 `ymHiggsAction`, together with Connes spectral-distance monotonicity. -/
 theorem exists_scale_covariant_unified_dynamics :
@@ -1829,7 +1829,7 @@ theorem exists_scale_covariant_unified_dynamics :
 
 /-- Every `BoundedSystem` admits a faithful normalized state `ω`, a non-surjective `ω`-preserving
 `*-endomorphism` `α`, a nontrivial causal reference unit `u`, a square-zero transition `c`,
-observables `(X, Y, Z)`, and an idempotent channel `Φ` witnessing reference-scaled resolvent
+elements `(X, Y, Z)`, and an idempotent channel `Φ` witnessing reference-scaled resolvent
 propagation, unit dimensionless causal dispersion invariant under `α`, Connes spectral-distance
 monotonicity, `α`-invariance of `relYmHiggsAction`, and open-quantum GKSL / Lindblad dissipation
 (`carreDuChamp > 0` and GNS seminorm decay). -/
@@ -1936,10 +1936,10 @@ theorem exists_unit_covariant_open_unified_witness :
     carreDuChamp_eq_of_mul hZ_sa (fun y ↦ (map_star α y).symm) (map_mul α) X X⟩
 
 /-- Every `BoundedSystem` admits a faithful normalized state `ω`, a non-surjective `ω`-preserving
-`*-endomorphism` `α`, a projection `P` (`α P ≠ P`), observables `(X, Y, Z)`, and an idempotent
-channel `Φ` witnessing continuous `heisenbergEvol` conservation of `relSpectralAction`,
-`relSpectralMatterAction`, `relYmHiggsAction`, and `relFracSpectralAction`, steady-state vs.
-decaying GKSL modes, fractional degree-gauging, and `α`-invariance of `relFracSpectralAction`. -/
+`*-endomorphism` `α`, a projection `P` (`α P ≠ P`), elements `(X, Y, Z)`, and an idempotent channel
+`Φ` witnessing continuous `heisenbergEvol` conservation of `relSpectralAction`,
+`relSpectralMatterAction`, `relYmHiggsAction`, and `relFracSpectralAction`, steady-state vs decaying
+GKSL modes, fractional degree-gauging, and `α`-invariance of `relFracSpectralAction`. -/
 theorem exists_continuous_fractional_open_uft_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (α : B.Alg →⋆ₐ[ℂ] B.Alg) (P X Y Z : B.Alg) (hZ : IsSelfAdjoint Z)
       (Φ : B.Alg →ₚ[ℂ] B.Alg),

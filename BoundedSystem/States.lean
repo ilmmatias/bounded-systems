@@ -510,8 +510,8 @@ private theorem exists_weighted_pair_state {s₁ s₂ : B.Alg}
   change ω (w₁ • (star s₁ * x * s₁) + w₂ • (star s₂ * x * s₂)) = ω x at hc
   rwa [map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul] at hc
 
-/-- Equal-weight invariant normalized state for a Cuntz pair `(s₁, s₂)` linked by a
-branch-exchange automorphism `Φ`. -/
+/-- Equal-weight invariant normalized state for a Cuntz pair `(s₁, s₂)` linked by a branch-exchange
+automorphism `Φ`. -/
 private theorem exists_pair_state {s₁ s₂ : B.Alg} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hΦ : Φ s₁ = s₂) :
@@ -910,7 +910,6 @@ private theorem pair_state_unique {s₁ s₂ : B.Alg}
   ext x
   exact hcl (by rw [hgen]; trivial)
 
-
 end PrivateBinaryState
 
 namespace BoundedSystem
@@ -994,9 +993,9 @@ private theorem exists_faithful_pair_base :
     hω2, hc11, hc22, hc12, hL1, hL2, hR1, hR2, hgen⟩
 
 /-- `B` admits a faithful Klein-4-invariant normalized state `ω` together with a symmetric pair of
-orthogonal isometries `(s₁, s₂)` and Klein-4 symmetries `(flipAut, signAut)` whose matrix
-units lie in `stateCentralizer ω`, such that `ω` is the unique normalized equal-weight invariant
-state for `(s₁, s₂)`. -/
+orthogonal isometries `(s₁, s₂)` and Klein-4 symmetries `(flipAut, signAut)` whose matrix units lie
+in `stateCentralizer ω`, such that `ω` is the unique normalized equal-weight invariant state for
+`(s₁, s₂)`. -/
 theorem exists_symmetric_splitting_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ : B.Alg) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧
@@ -1301,8 +1300,8 @@ theorem exists_faithful_scale_covariant_matrix_factor :
     fun x ↦ by rw [hQα_eq, hc22],
     fun x ↦ by rw [heα_eq, hc12]⟩
 
-/-- `B` admits a faithful normalized state `ω` and nested nontrivial centralizer projections
-`P, Q` (`P * Q = Q`, `0 < (ω Q).re < (ω P).re < 1`). -/
+/-- `B` admits a faithful normalized state `ω` and nested nontrivial centralizer projections `P, Q`
+(`P * Q = Q`, `0 < (ω Q).re < (ω P).re < 1`). -/
 theorem exists_faithful_centralizer_subproj :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P Q : B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧
@@ -1331,7 +1330,7 @@ theorem exists_faithful_centralizer_subproj :
 
 /-- `B` admits a faithful normalized state `ω`, a pair of independent commuting centralizer
 projections `P, R` (`ω (P * R) = ω P * ω R`, `0 < (ω P).re, (ω R).re < 1`), and a self-adjoint
-observable `X` not commuting with `P`. -/
+element `X` not commuting with `P`. -/
 theorem exists_faithful_independent_proj_pair :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (P R X : B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧

@@ -83,8 +83,8 @@ section GeneralLocalizedSubalgebra
 
 variable {B : BoundedSystem.{u}}
 
-/-- Unital `StarSubalgebra` of elements commuting with `P` whose `(1 - P)`-corner is central in
-the `(1 - P)`-corner algebra. -/
+/-- Unital `StarSubalgebra` of elements commuting with `P` whose `(1 - P)`-corner is central in the
+`(1 - P)`-corner algebra. -/
 def localizedSubalgebra (P : B.Alg) (hP : IsProjection P) : StarSubalgebra ℂ B.Alg where
   carrier := { x : B.Alg |
     x * P = P * x ∧

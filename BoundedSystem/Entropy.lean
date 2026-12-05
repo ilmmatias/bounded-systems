@@ -111,8 +111,6 @@ theorem projectionEntropy_proj_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 
       (by linarith))
   linarith
 
-
-
 /-- Pythagorean GNS seminorm identity under projective pinching. -/
 theorem gnsNormSq_projPinch_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P Q : B.Alg}
     (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1) (horth : P * Q = 0)

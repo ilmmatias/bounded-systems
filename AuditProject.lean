@@ -94,9 +94,9 @@ def allowedDefConstants : NameSet :=
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
 def allowedConclConstantsExtra : NameSet :=
   { `Complex.im, `Continuous, `DenseRange, `Eq.ndrec, `ExistsUnique, `False, `FiniteDimensional,
-    `Function.Injective, `Function.Surjective, `LinearIsometry.instFunLike, `Monotone,
-    `Nonempty, `Or, `Set.image, `StarAlgEquiv.refl, `StarAlgEquiv.trans, `StarAlgHom.comp,
-    `StarAlgHom.id, `StarAlgebra.elemental, `StarSubalgebra.map, `True, `abs, `spectrum }
+    `Function.Injective, `Function.Surjective, `LinearIsometry.instFunLike, `Monotone, `Nonempty,
+    `Or, `Set.image, `StarAlgEquiv.refl, `StarAlgEquiv.trans, `StarAlgHom.comp, `StarAlgHom.id,
+    `StarAlgebra.elemental, `StarSubalgebra.map, `True, `abs, `spectrum }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
   (env.getModuleIdxFor? c).bind fun i => env.header.moduleNames[i.toNat]?
@@ -157,23 +157,18 @@ private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
         e.getAppArgs.size >= 1 && isAlgOf e.getAppArgs[0]! sIds)
   if isAlgOf ty sIds then true
   else if ty.isAppOf `ContinuousLinearMap then
-    -- `ContinuousLinearMap` args: R, S, [Semiring R], [Semiring S], σ, M₁, ..., M₂, ...
     args.size >= 10 && isObsSpace args[5]! &&
       (isObsSpace args[9]! || args[9]!.isConstOf `Complex)
   else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgHom then
-    -- args: R, A, B, ...
     args.size >= 3 && isAlgOf args[1]! sIds &&
       (isAlgOf args[2]! sIds || args[2]!.isConstOf `Complex)
   else if ty.isAppOf `StarAlgEquiv then
-    -- args: R, A, B, ...
     args.size >= 3 && isAlgOf args[1]! sIds && isAlgOf args[2]! sIds
   else if ty.isAppOf `Set then
     args.size >= 1 && isAlgOf args[0]! sIds
   else if ty.isAppOf `StarSubalgebra || ty.isAppOf `Submodule then
-    -- args: R, A, ...
     args.size >= 2 && isAlgOf args[1]! sIds
   else if ty.isAppOf `StrongDual then
-    -- `StrongDual 𝕜 E` args: 𝕜, [Semiring 𝕜], [TopologicalSpace 𝕜], E, ...
     args.size >= 4 && isAlgOf args[3]! sIds
   else if ty.isAppOf `PositiveLinearMap.GNS || ty.isAppOf `PositiveLinearMap.PreGNS then
     args.size >= 1 && isAlgOf args[0]! sIds
@@ -219,21 +214,78 @@ private def inspectConsts (env : Environment) (okClasses okConsts : NameSet) (e 
       if !okConsts.contains c then bad := bad.push c
   pure bad.toList.eraseDups
 
-/-- Split logical connectives (`∧`, `∨`, `↔`, `¬`, non-dependent `→`) into atomic propositions so
-system-only hypotheses cannot hide behind wrappers like `x = x → P B`. -/
-private partial def splitHypAtoms (e : Expr) : MetaM (List Expr) := do
+/-- Recursively splits logical connectives (`∧`, `∨`, `↔`, `¬`, `→`, and `∀`) and returns
+pretty-printed atomic propositions that depend on `BoundedSystem` (`sIds`) without referencing any
+observable (`oIds`) or locally bound variable. -/
+private partial def findSystemOnlyHypAtoms (sIds oIds : Array FVarId) (e : Expr) :
+    MetaM (Array String) := do
   let e := e.consumeMData
   if e.isAppOfArity ``And 2 || e.isAppOfArity ``Or 2 || e.isAppOfArity ``Iff 2 then
-    return (← splitHypAtoms (e.getArg! 0)) ++ (← splitHypAtoms (e.getArg! 1))
+    return (← findSystemOnlyHypAtoms sIds oIds (e.getArg! 0)) ++
+           (← findSystemOnlyHypAtoms sIds oIds (e.getArg! 1))
   else if e.isAppOfArity ``Not 1 then
-    splitHypAtoms (e.getArg! 0)
-  else if let .forallE _ dom body _ := e then
+    findSystemOnlyHypAtoms sIds oIds (e.getArg! 0)
+  else if let .forallE n dom body _ := e then
     if !body.hasLooseBVars && (← isProp dom) && (← isProp body) then
-      return (← splitHypAtoms dom) ++ (← splitHypAtoms body)
+      return (← findSystemOnlyHypAtoms sIds oIds dom) ++
+             (← findSystemOnlyHypAtoms sIds oIds body)
     else
-      return [e]
+      -- Peel dependent `∀` quantifiers so `∀ y : B.Alg, y = x → SystemOnlyProp B` is caught.
+      withLocalDeclD n dom fun fv => do
+        let body' := body.instantiate1 fv
+        if ← isProp body' then
+          let nextOIds := if !(← isProp dom) then oIds.push fv.fvarId! else oIds
+          findSystemOnlyHypAtoms sIds nextOIds body'
+        else
+          pure #[]
   else
-    return [e]
+    if dependsOnAny e sIds && !dependsOnAny e oIds then
+      return #[s!"{← ppExpr e}"]
+    else
+      return #[]
+
+/-- Builds a `Simp.Context` used for algebraic canonicalization in the numeric/multiplicity check,
+by unfolding all non-witness project `def`s, collapsing `let`/`β`/`ι`/projections, and distributing
+noncommutative products, scalar multiplications, stars, and linear maps over sums and
+differences. -/
+private def mkAuditSimpContext (env : Environment) : MetaM Simp.Context := do
+  let mut thms : SimpTheorems := {}
+  for (c, info) in env.constants.map₁.toList do
+    if isProjectConst env c then
+      let mod? := moduleOf env c
+      if mod?.any witnessModules.contains || mod?.any cuntzEngineModules.contains then continue
+      if (← isSystemMember env c) || (← isCompilerAux env c) then continue
+      if info matches .defnInfo _ then
+        if !(← isProp info.type) then
+          try
+            thms ← thms.addDeclToUnfold c
+          catch _ => pure ()
+  let normRules : Array Name := #[
+    ``mul_add, ``add_mul, ``sub_eq_add_neg, ``neg_add, ``neg_neg,
+    ``mul_neg, ``neg_mul, ``smul_add, ``add_smul, ``smul_neg, ``neg_smul,
+    ``one_mul, ``mul_one, ``zero_mul, ``mul_zero,
+    ``zero_add, ``add_zero, ``one_smul, ``zero_smul, ``smul_zero,
+    ``add_assoc, ``mul_assoc,
+    ``star_add, ``star_sub, ``star_neg, ``star_mul, ``star_star, ``star_one, ``star_zero,
+    ``map_add, ``map_sub, ``map_neg, ``map_smul, ``map_zero
+  ]
+  for r in normRules do
+    if env.contains r then
+      try
+        thms ← thms.addConst r
+      catch _ => pure ()
+  Simp.mkContext
+    (config := { zeta := true, beta := true, iota := true, proj := true, maxSteps := 2000 })
+    (simpTheorems := #[thms])
+
+/-- Canonicalizes an algebraic expression via `Meta.simp`. Returns `none` if `simp` throws, (e.g.
+`maxSteps` exceeded). -/
+private def canonicalizeAlgExpr (ctx : Simp.Context) (e : Expr) : MetaM (Option Expr) := do
+  try
+    let (res, _) ← Meta.simp e ctx
+    return some res.expr
+  catch _ =>
+    return none
 
 /-- Recognizes closed numeric expressions built from `0`, `1`, raw `Nat` literals, and arithmetic
 operations. Returns `some (true, s)` for `0`, `1`, `-1` (and casts), and `some (false, s)` for
@@ -304,11 +356,6 @@ private def isZeroAtom (e : Expr) : Bool :=
   e.isAppOfArity ``Zero.zero 2 ||
   (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).consumeMData == .lit (.natVal 0))
 
-private def isOneAtom (e : Expr) : Bool :=
-  let e := e.consumeMData
-  e.isAppOfArity ``One.one 2 ||
-  (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).consumeMData == .lit (.natVal 1))
-
 private def isAlgOpRoot (e : Expr) : Bool :=
   let e := e.consumeMData
   e.isAppOfArity ``HAdd.hAdd 6 || e.isAppOfArity ``Add.add 4 ||
@@ -317,111 +364,52 @@ private def isAlgOpRoot (e : Expr) : Bool :=
   e.isAppOfArity ``HMul.hMul 6 || e.isAppOfArity ``Mul.mul 4 ||
   e.isAppOfArity ``HSMul.hSMul 6 || e.isAppOfArity ``SMul.smul 4
 
-/-- Normalizes `star (star x) = x` on atomic factors. -/
-private def mkStarFactor (starFn starInst f : Expr) : Expr :=
-  let f := f.consumeMData
-  if f.isAppOfArity ``Star.star 3 then
-    (f.getArg! 2).consumeMData
-  else
-    mkApp3 starFn (f.consumeMData) starInst f -- unreachable fallback; we use raw `Star.star` below
-
-private def applyStarToFactor (origStar : Expr) (f : Expr) : Expr :=
-  let f := f.consumeMData
-  if f.isAppOfArity ``Star.star 3 then
-    (f.getArg! 2).consumeMData
-  else
-    -- `origStar` is `Star.star α inst _`; reuse its `α` and `inst`
-    mkApp3 origStar.getAppFn (origStar.getArg! 0) (origStar.getArg! 1) f
-
-/-- Distributes `*`, `•`, `star`, `+`, `-`, unary `-`, and unfolds project `def`s (up to `fuel`
-steps) into signed normalized monomials `(isPos, factors)`. Returns `none` if expansion exceeds
-128 monomials. -/
-private partial def expandSignedMonomials (env : Environment) (fuel : Nat) (e : Expr) :
-    MetaM (Option (List (Bool × List Expr))) := do
+/-- Flattens a `Meta.simp`-canonicalized additive expression into signed atomic terms
+`(isPos, term)`. Returns `none` if more than 512 additive terms are generated. -/
+private partial def collectSignedAddTerms (e : Expr) (sign : Bool := true) :
+    Option (List (Bool × Expr)) :=
   let e := e.consumeMData
   if isZeroAtom e then
-    return some []
-  if isOneAtom e then
-    return some [(true, [])]
-  -- Unfold project `def`s (not Mathlib defs) so helper splits cannot hide multiplicities.
-  if fuel > 0 then
-    if let some c := e.getAppFn.constName? then
-      if isProjectConst env c then
-        if let some (.defnInfo _) := env.find? c then
-          if let some unfolded ← unfoldDefinition? e then
-            return ← expandSignedMonomials env (fuel - 1) unfolded
-  if e.isAppOfArity ``HAdd.hAdd 6 || e.isAppOfArity ``Add.add 4 then
+    some []
+  else if e.isAppOfArity ``HAdd.hAdd 6 || e.isAppOfArity ``Add.add 4 then
     let (a, b) := if e.isAppOfArity ``HAdd.hAdd 6 then (e.getArg! 4, e.getArg! 5)
                   else (e.getArg! 2, e.getArg! 3)
-    let some ma ← expandSignedMonomials env fuel a | return none
-    let some mb ← expandSignedMonomials env fuel b | return none
-    let res := ma ++ mb
-    return if res.length <= 128 then some res else none
+    match collectSignedAddTerms a sign, collectSignedAddTerms b sign with
+    | some la, some lb =>
+      let res := la ++ lb
+      if res.length <= 512 then some res else none
+    | _, _ => none
   else if e.isAppOfArity ``HSub.hSub 6 || e.isAppOfArity ``Sub.sub 4 then
     let (a, b) := if e.isAppOfArity ``HSub.hSub 6 then (e.getArg! 4, e.getArg! 5)
                   else (e.getArg! 2, e.getArg! 3)
-    let some ma ← expandSignedMonomials env fuel a | return none
-    let some mb ← expandSignedMonomials env fuel b | return none
-    let res := ma ++ mb.map fun (s, fs) => (!s, fs)
-    return if res.length <= 128 then some res else none
+    match collectSignedAddTerms a sign, collectSignedAddTerms b (!sign) with
+    | some la, some lb =>
+      let res := la ++ lb
+      if res.length <= 512 then some res else none
+    | _, _ => none
   else if e.isAppOfArity ``Neg.neg 3 then
-    let some ma ← expandSignedMonomials env fuel (e.getArg! 2) | return none
-    return some (ma.map fun (s, fs) => (!s, fs))
-  else if e.isAppOfArity ``HMul.hMul 6 || e.isAppOfArity ``Mul.mul 4 then
-    let (a, b) := if e.isAppOfArity ``HMul.hMul 6 then (e.getArg! 4, e.getArg! 5)
-                  else (e.getArg! 2, e.getArg! 3)
-    let some ma ← expandSignedMonomials env fuel a | return none
-    let some mb ← expandSignedMonomials env fuel b | return none
-    if ma.length * mb.length > 128 then return none
-    let mut out : List (Bool × List Expr) := []
-    for (sa, fa) in ma do
-      for (sb, fb) in mb do
-        out := out ++ [(sa == sb, fa ++ fb)]
-    return some out
-  else if e.isAppOfArity ``HSMul.hSMul 6 || e.isAppOfArity ``SMul.smul 4 then
-    let (c, a) := if e.isAppOfArity ``HSMul.hSMul 6 then (e.getArg! 4, e.getArg! 5)
-                  else (e.getArg! 2, e.getArg! 3)
-    let some mc ← expandSignedMonomials env fuel c | return none
-    let some ma ← expandSignedMonomials env fuel a | return none
-    if mc.length * ma.length > 128 then return none
-    let mut out : List (Bool × List Expr) := []
-    for (sc, fc) in mc do
-      for (sa, fa) in ma do
-        out := out ++ [(sc == sa, fc ++ fa)]
-    return some out
-  else if e.isAppOfArity ``Star.star 3 then
-    let inner := (e.getArg! 2).consumeMData
-    if inner.isAppOfArity ``Star.star 3 then
-      return ← expandSignedMonomials env fuel (inner.getArg! 2)
-    let some ma ← expandSignedMonomials env fuel inner | return none
-    return some (ma.map fun (s, fs) => (s, fs.reverse.map (applyStarToFactor e)))
+    collectSignedAddTerms (e.getArg! 2) (!sign)
   else
-    return some [(true, [e])]
+    some [(sign, e)]
 
-/-- Computes net integer multiplicity of each monomial and returns those with
-`|multiplicity| ≥ 2`. -/
-private def findMultiplicityViolations (terms : List (Bool × List Expr)) :
-    List (Int × List Expr) :=
-  let rec tally (acc : List (Int × List Expr)) : List (Bool × List Expr) → List (Int × List Expr)
+/-- Tallies net integer multiplicity of each additive term and returns those with `|k| ≥ 2`. -/
+private def findTermMultiplicityViolations (terms : List (Bool × Expr)) :
+    List (Int × Expr) :=
+  let rec tally (acc : List (Int × Expr)) : List (Bool × Expr) → List (Int × Expr)
     | [] => acc
-    | (s, fs) :: rest =>
+    | (s, t) :: rest =>
       let delta : Int := if s then 1 else -1
-      let rec update : List (Int × List Expr) → Option (List (Int × List Expr))
+      let rec update : List (Int × Expr) → Option (List (Int × Expr))
         | [] => none
-        | (k, fs') :: tl =>
-          if fs == fs' then some ((k + delta, fs') :: tl)
-          else (update tl).map ((k, fs') :: ·)
+        | (k, t') :: tl =>
+          if t == t' then some ((k + delta, t') :: tl)
+          else (update tl).map ((k, t') :: ·)
       match update acc with
       | some acc' => tally acc' rest
-      | none => tally ((delta, fs) :: acc) rest
+      | none => tally ((delta, t) :: acc) rest
   (tally [] terms).filter fun (k, _) => k.natAbs >= 2
 
-private def ppMonomial (fs : List Expr) : MetaM String := do
-  if fs.isEmpty then return "1"
-  let parts ← fs.mapM fun f => do pure s!"{← ppExpr f}"
-  return String.intercalate " * " parts
-
-private partial def findDisallowedNumericConsts (env : Environment) (e : Expr) :
+private partial def findDisallowedNumericConsts (ctx : Simp.Context) (env : Environment) (e : Expr) :
     MetaM (Array String) := do
   match evalPureNum? e with
   | some (true, _) => return #[]
@@ -429,40 +417,77 @@ private partial def findDisallowedNumericConsts (env : Environment) (e : Expr) :
   | none =>
     let e := e.consumeMData
     let mut errs : Array String := #[]
+    -- Check `lhs = rhs` as `lhs - rhs` so rearrangements like `x = y - x` cannot hide `2 • x`.
+    if e.isAppOfArity ``Eq 3 then
+      let lhs := e.getArg! 1
+      let rhs := e.getArg! 2
+      if isAlgOpRoot lhs || isAlgOpRoot rhs then
+        match ← canonicalizeAlgExpr ctx lhs, ← canonicalizeAlgExpr ctx rhs with
+        | some cl, some cr =>
+          match collectSignedAddTerms cl true, collectSignedAddTerms cr false with
+          | some tl, some tr =>
+            for (k, t) in findTermMultiplicityViolations (tl ++ tr) do
+              errs := errs.push s!"eq mult {k} ({← ppExpr t})"
+          | _, _ =>
+            errs := errs.push "eq additive term cap (512) exceeded"
+        | _, _ =>
+          errs := errs.push "eq canonicalization failed (simp maxSteps exceeded)"
     if isAlgOpRoot e then
-      if let some terms ← expandSignedMonomials env 4 e then
-        for (k, fs) in findMultiplicityViolations terms do
-          errs := errs.push s!"mult {k} ({← ppMonomial fs})"
-        -- Also recurse into atomic factors so nested expressions like `ω (x + x)` are caught.
-        let mut seenFactors : List Expr := []
-        for (_, fs) in terms do
-          for f in fs do
-            if !seenFactors.any (· == f) then
-              seenFactors := f :: seenFactors
-              errs := errs ++ (← findDisallowedNumericConsts env f)
-        return errs
+      match ← canonicalizeAlgExpr ctx e with
+      | none =>
+        return errs.push "algebraic canonicalization failed (simp maxSteps exceeded)"
+      | some e' =>
+        match evalPureNum? e' with
+        | some (true, _) => return errs
+        | some (false, desc) => return errs.push desc
+        | none =>
+          match collectSignedAddTerms e' true with
+          | none =>
+            return errs.push "additive term cap (512) exceeded"
+          | some terms =>
+            for (k, t) in findTermMultiplicityViolations terms do
+              errs := errs.push s!"mult {k} ({← ppExpr t})"
+            -- Recurse into each distinct atomic term (stripping top-level alg ops already tallied)
+            -- so nested expressions like `ω (x + x)` are still caught.
+            let mut seen : List Expr := []
+            for (_, t) in terms do
+              if !seen.any (· == t) then
+                seen := t :: seen
+                match t with
+                | .app fn arg =>
+                  errs := errs ++ (← findDisallowedNumericConsts ctx env fn)
+                  let argTy ← inferType arg
+                  if !(← isProp argTy) && (← isClass? argTy).isNone then
+                    errs := errs ++ (← findDisallowedNumericConsts ctx env arg)
+                | _ =>
+                  if !isAlgOpRoot t then
+                    errs := errs ++ (← findDisallowedNumericConsts ctx env t)
+            return errs
     match e with
     | .proj _ _ s =>
-      let sub ← findDisallowedNumericConsts env s
+      let sub ← findDisallowedNumericConsts ctx env s
       pure (errs ++ sub)
     | .lam n ty body _ =>
-      let e1 ← findDisallowedNumericConsts env ty
-      let e2 ← withLocalDeclD n ty fun fv => findDisallowedNumericConsts env (body.instantiate1 fv)
+      let e1 ← findDisallowedNumericConsts ctx env ty
+      let e2 ← withLocalDeclD n ty fun fv =>
+        findDisallowedNumericConsts ctx env (body.instantiate1 fv)
       pure (errs ++ e1 ++ e2)
     | .forallE n ty body _ =>
-      let e1 ← findDisallowedNumericConsts env ty
-      let e2 ← withLocalDeclD n ty fun fv => findDisallowedNumericConsts env (body.instantiate1 fv)
+      let e1 ← findDisallowedNumericConsts ctx env ty
+      let e2 ← withLocalDeclD n ty fun fv =>
+        findDisallowedNumericConsts ctx env (body.instantiate1 fv)
       pure (errs ++ e1 ++ e2)
     | .app fn arg =>
-      let mut sub ← findDisallowedNumericConsts env fn
+      let mut sub ← findDisallowedNumericConsts ctx env fn
       let argTy ← inferType arg
       if !(← isProp argTy) && (← isClass? argTy).isNone then
-        sub := sub ++ (← findDisallowedNumericConsts env arg)
+        sub := sub ++ (← findDisallowedNumericConsts ctx env arg)
       pure (errs ++ sub)
     | .letE n t v b _ =>
-      let e0 ← findDisallowedNumericConsts env t
-      let e1 ← findDisallowedNumericConsts env v
-      let e2 ← withLetDecl n t v fun fv => findDisallowedNumericConsts env (b.instantiate1 fv)
+      let e0 ← findDisallowedNumericConsts ctx env t
+      let e1 ← findDisallowedNumericConsts ctx env v
+      let e2 ← withLetDecl n t v fun fv =>
+        findDisallowedNumericConsts ctx env (b.instantiate1 fv)
       pure (errs ++ e0 ++ e1 ++ e2)
     | .bvar _ | .fvar _ | .mvar _ | .sort _ | .const _ _ | .lit _ | .mdata _ _ => pure errs
 
@@ -502,18 +527,18 @@ private partial def findExternalLambdas (sIds : Array FVarId) (e : Expr) :
     pure (e0 ++ e1 ++ e2)
   | .bvar _ | .fvar _ | .mvar _ | .sort _ | .const _ _ | .lit _ => pure #[]
 
-private partial def auditNestedBody (env : Environment) (modName declName : Name)
+private partial def auditNestedBody (ctx : Simp.Context) (env : Environment) (modName declName : Name)
     (okClasses okConsts conclClasses conclConsts : NameSet)
     (systemIds otherIds : Array FVarId) (e : Expr) : MetaM (Array String) := do
   let e := e.consumeMData
   if e.isAppOfArity ``And 2 || e.isAppOfArity ``Iff 2 || e.isAppOfArity ``Or 2 then
-    let b1 ← auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+    let b1 ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
       systemIds otherIds (e.getArg! 0)
-    let b2 ← auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+    let b2 ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
       systemIds otherIds (e.getArg! 1)
     pure (b1 ++ b2)
   else if e.isAppOfArity ``Not 1 then
-    auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+    auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
       systemIds otherIds (e.getArg! 0)
   else if e.isAppOfArity ``Exists 2 || e.isAppOfArity ``ExistsUnique 2 then
     lambdaTelescope (e.getArg! 1) fun fvars body => do
@@ -532,13 +557,13 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
           unless badTy.isEmpty do
             errs := errs.push
               s!"({modName}) {declName} [{decl.userName}]: disallowed ∃ binder const(s) {badTy}"
-          let badNums ← findDisallowedNumericConsts env ty
+          let badNums ← findDisallowedNumericConsts ctx env ty
           unless badNums.isEmpty do
             let nums := badNums.toList.eraseDups
             errs := errs.push
               s!"({modName}) {declName} [{decl.userName}]: disallowed ∃ binder num(s) {nums}"
         oIds := oIds.push fv.fvarId!
-      let tail ← auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
         systemIds oIds body
       pure (errs ++ tail)
   else if let .letE n t v b _ := e then
@@ -550,7 +575,8 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
       let badV ← inspectConsts env conclClasses conclConsts v
       unless badV.isEmpty do
         lErrs := lErrs.push s!"({modName}) {declName} [{n}]: disallowed let value const(s) {badV}"
-      let badNums := (← findDisallowedNumericConsts env t) ++ (← findDisallowedNumericConsts env v)
+      let badNums :=
+        (← findDisallowedNumericConsts ctx env t) ++ (← findDisallowedNumericConsts ctx env v)
       unless badNums.isEmpty do
         lErrs := lErrs.push
           s!"({modName}) {declName} [{n}]: disallowed let num(s) {badNums.toList.eraseDups}"
@@ -559,7 +585,7 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
     let tIsObs := !(← isProp t) && isIntrinsicObsType t systemIds
     withLetDecl n t v fun fv => do
       let nextOIds := if tIsObs then otherIds.push fv.fvarId! else otherIds
-      let tail ← auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
         systemIds nextOIds (b.instantiate1 fv)
       pure (lErrs ++ vErrs ++ tail)
   else if e.isForall then
@@ -589,23 +615,21 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
         let bad ← inspectConsts env okClasses okConsts ty
         if !bad.isEmpty then
           errs := errs.push s!"({modName}) {declName} [{decl.userName}]: disallowed {bad}"
-        let badNums ← findDisallowedNumericConsts env ty
+        let badNums ← findDisallowedNumericConsts ctx env ty
         unless badNums.isEmpty do
           let nums := badNums.toList.eraseDups
           errs := errs.push
             s!"({modName}) {declName} [{decl.userName}]: disallowed numeric const(s) {nums}"
-        if (← isProp ty) && !systemIds.isEmpty then
-          for c in ← splitHypAtoms ty do
-            if dependsOnAny c systemIds && !dependsOnAny c oIds && bad.isEmpty then
-              let rendered ← ppExpr c
-              errs := errs.push
-                s!"({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
+        if (← isProp ty) && !systemIds.isEmpty && bad.isEmpty then
+          for rendered in ← findSystemOnlyHypAtoms systemIds oIds ty do
+            errs := errs.push
+              s!"({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
       let negErrs ← match negTarget? with
         | some nt =>
-          auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+          auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
             systemIds oIds nt
         | none => pure #[]
-      let tail ← auditNestedBody env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
         systemIds oIds body
       pure (errs ++ negErrs ++ tail)
   else
@@ -614,7 +638,7 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
       let bad ← inspectConsts env conclClasses conclConsts e
       unless bad.isEmpty do
         errs := errs.push s!"({modName}) {declName}: disallowed conclusion const(s) {bad}"
-      let badNums ← findDisallowedNumericConsts env e
+      let badNums ← findDisallowedNumericConsts ctx env e
       unless badNums.isEmpty do
         errs := errs.push
           s!"({modName}) {declName}: disallowed conclusion num(s) {badNums.toList.eraseDups}"
@@ -626,7 +650,7 @@ private partial def auditNestedBody (env : Environment) (modName declName : Name
       errs := errs.push s!"({modName}) {declName}: {msg}"
     pure errs
 
-private def auditPropType (env : Environment) (modName declName : Name)
+private def auditPropType (ctx : Simp.Context) (env : Environment) (modName declName : Name)
     (conclClasses conclConsts : NameSet) (propTy : Expr) :
     MetaM (Nat × Bool × Array String) :=
   forallTelescope propTy fun fvars body => do
@@ -664,28 +688,32 @@ private def auditPropType (env : Environment) (modName declName : Name)
       let bad ← inspectConsts env allowedHypClasses allowedHypConstants ty
       if !bad.isEmpty then
         eAcc := eAcc.push s!"({modName}) {declName} [{decl.userName}]: disallowed {bad}"
-      let badNums ← findDisallowedNumericConsts env ty
+      let badNums ← findDisallowedNumericConsts ctx env ty
       unless badNums.isEmpty do
         let nums := badNums.toList.eraseDups
         eAcc := eAcc.push
           s!"({modName}) {declName} [{decl.userName}]: disallowed numeric const(s) {nums}"
-      if (← isProp ty) && !sIds.isEmpty then
-        for c in ← splitHypAtoms ty do
-          if dependsOnAny c sIds && !dependsOnAny c oIds && bad.isEmpty then
-            let rendered ← ppExpr c
+      if (← isProp ty) then
+        if !sIds.isEmpty && bad.isEmpty then
+          for rendered in ← findSystemOnlyHypAtoms sIds oIds ty do
             eAcc := eAcc.push
               s!"({modName}) {declName} [{decl.userName}]: system-only hyp {rendered}"
+        -- Close asymmetry with `.defnInfo`: also audit nested binders/lambdas inside top-level
+        -- `Prop` hypotheses.
+        eAcc := eAcc ++ (← auditNestedBody ctx env modName declName allowedHypClasses
+          allowedHypConstants conclClasses conclConsts sIds oIds ty)
     let negErrs ← match negTarget? with
       | some nt =>
-        auditNestedBody env modName declName allowedHypClasses allowedHypConstants
+        auditNestedBody ctx env modName declName allowedHypClasses allowedHypConstants
           conclClasses conclConsts sIds oIds nt
       | none => pure #[]
-    let nestErrs ← auditNestedBody env modName declName allowedHypClasses allowedHypConstants
+    let nestErrs ← auditNestedBody ctx env modName declName allowedHypClasses allowedHypConstants
       conclClasses conclConsts sIds oIds body
     pure (sIds.size, firstOk, eAcc ++ negErrs ++ nestErrs)
 
 def auditProject : MetaM Unit := do
   let env ← getEnv
+  let simpCtx ← mkAuditSimpContext env
   let mut errs : Array String := #[]
 
   -- Check every `.lean` source file in the repo is imported and audited.
@@ -756,7 +784,7 @@ def auditProject : MetaM Unit := do
           body.isSort && body != .sort .zero)
       if !isDataDef && !isPredDef && !isTypeDef then
         let (sysCount, firstIsSys, localErrs) ←
-          auditPropType env modName declName conclClasses conclConsts d.type
+          auditPropType simpCtx env modName declName conclClasses conclConsts d.type
         if sysCount != 1 || !firstIsSys then
           let msg := s!"proof def must take 1 `BoundedSystem` first (found {sysCount})"
           errs := errs.push s!"({modName}) {declName}: {msg}"
@@ -791,18 +819,16 @@ def auditProject : MetaM Unit := do
                 unless badH.isEmpty do
                   hErrs := hErrs.push
                     s!"({modName}) {declName} [{decl.userName}]: disallowed def hyp {badH}"
-                let badNums ← findDisallowedNumericConsts env ty
+                let badNums ← findDisallowedNumericConsts simpCtx env ty
                 unless badNums.isEmpty do
                   let nums := badNums.toList.eraseDups
                   let msg := s!"disallowed def hyp num(s) {nums}"
                   hErrs := hErrs.push s!"({modName}) {declName} [{decl.userName}]: {msg}"
-                if !sIds.isEmpty then
-                  for c in ← splitHypAtoms ty do
-                    if dependsOnAny c sIds && !dependsOnAny c oIds && badH.isEmpty then
-                      let rendered ← ppExpr c
-                      hErrs := hErrs.push
-                        s!"({modName}) {declName} [{decl.userName}]: system-only def hyp {rendered}"
-                let nestH ← auditNestedBody env modName declName allowedHypClasses
+                if !sIds.isEmpty && badH.isEmpty then
+                  for rendered in ← findSystemOnlyHypAtoms sIds oIds ty do
+                    hErrs := hErrs.push
+                      s!"({modName}) {declName} [{decl.userName}]: system-only def hyp {rendered}"
+                let nestH ← auditNestedBody simpCtx env modName declName allowedHypClasses
                   allowedHypConstants conclClasses conclConsts sIds oIds ty
                 hErrs := hErrs ++ nestH
             pure (sIds.size, firstOk, allValid && hasObs, hErrs)
@@ -813,6 +839,22 @@ def auditProject : MetaM Unit := do
           errs := errs.push
             s!"({modName}) {declName}: system-only data def without internal observable args"
         errs := errs ++ defHypErrs
+        -- Verify the body actually references at least one declared observable argument
+        -- (blocks dummy `(_x : B.Alg)` bypasses of the system-only hypothesis ban).
+        let (usesObs, defLamErrs) ← lambdaTelescope d.value fun fvars body => do
+          let mut sIds : Array FVarId := #[]
+          let mut oIds : Array FVarId := #[]
+          for fv in fvars do
+            let ty ← inferType fv
+            if ty.isAppOf `BoundedSystem then
+              sIds := sIds.push fv.fvarId!
+            else if !(← isProp ty) && isIntrinsicObsType ty sIds then
+              oIds := oIds.push fv.fvarId!
+          let lamErrs ← if sIds.isEmpty then pure #[] else findExternalLambdas sIds body
+          pure (dependsOnAny body oIds, lamErrs)
+        if sysCount > 0 && hasDepDataArg && !usesObs then
+          errs := errs.push
+            s!"({modName}) {declName}: def declares observable arg(s) but body ignores them"
         if isPredDef then
           let bad ← inspectConsts env allowedHypClasses allowedHypConstants d.value
           unless bad.isEmpty do
@@ -824,24 +866,15 @@ def auditProject : MetaM Unit := do
           let badAll := (badV ++ badR).eraseDups
           unless badAll.isEmpty do
             errs := errs.push s!"({modName}) {declName}: disallowed def const(s) {badAll}"
-        let badDefNums ← findDisallowedNumericConsts env d.value
+        let badDefNums ← findDisallowedNumericConsts simpCtx env d.value
         unless badDefNums.isEmpty do
           errs := errs.push
             s!"({modName}) {declName}: disallowed def num(s) {badDefNums.toList.eraseDups}"
-        -- Audit internal lambdas inside the definition body using `d.value`'s own `BoundedSystem`
-        -- FVar.
-        let defLamErrs ← lambdaTelescope d.value fun fvars body => do
-          let mut sIds : Array FVarId := #[]
-          for fv in fvars do
-            if (← inferType fv).isAppOf `BoundedSystem then
-              sIds := sIds.push fv.fvarId!
-          if sIds.isEmpty then pure #[]
-          else findExternalLambdas sIds body
         for msg in defLamErrs do
           errs := errs.push s!"({modName}) {declName}: {msg}"
     | .thmInfo t =>
       let (sysCount, firstIsSys, localErrs) ←
-        auditPropType env modName declName conclClasses conclConsts t.type
+        auditPropType simpCtx env modName declName conclClasses conclConsts t.type
       if sysCount != 1 || !firstIsSys then
         errs := errs.push
           s!"({modName}) {declName}: thm must take 1 `BoundedSystem` first (found {sysCount})"

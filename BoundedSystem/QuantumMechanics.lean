@@ -366,8 +366,7 @@ theorem density_robertson_heisenberg_uncertainty {ω : B.Alg →ₚ[ℂ] ℂ} {�
         stateVariance (densityPosMap ω ρ hρ_cent hρ) y :=
   robertson_heisenberg_uncertainty (densityPosMap ω ρ hρ_cent hρ) hx hy
 
-/-- Any `ω`-preserving unital `*-endomorphism` `Φ` preserves `bornProb ω` and
-`stateVariance ω`. -/
+/-- Any `ω`-preserving unital `*-endomorphism` `Φ` preserves `bornProb ω` and `stateVariance ω`. -/
 theorem bornProb_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ P : B.Alg) :
     bornProb ω (Φ ρ) (Φ P) = bornProb ω ρ P := by

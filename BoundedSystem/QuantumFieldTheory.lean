@@ -525,8 +525,8 @@ theorem exists_local_net_dynamics :
     fun X ↦ unitary_conj_comm_of_orthogonal_proj hP hP.complement hP.mul_complement
       hU₁_mem hU₂_mem X⟩
 
-/-- `B` admits a normalized faithful state `ω`, a projection `P`, and a nonzero square-zero
-directed transition `c ∈ B.dirOf s₁ s₂` satisfying the left and right Schwinger–Dyson equations with
+/-- `B` admits a normalized faithful state `ω`, a projection `P`, and a nonzero square-zero directed
+transition `c ∈ B.dirOf s₁ s₂` satisfying the left and right Schwinger–Dyson equations with
 `ω (dirPropagator c) = 1` and `twoPointFwd ω c (1 - P) P = 0`. -/
 theorem exists_schwinger_dyson_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ P c : B.Alg),
@@ -574,10 +574,10 @@ theorem exists_schwinger_dyson_witness :
   unfold twoPointFwd
   rw [proj_mul_dirPropagator_eq_zero_of_uncoupled hP.complement_mul hc_sq hQcP, map_zero]
 
-/-- `B` admits a time-reversal involution `Φ`, a nonzero square-zero directed transition `c`
-with `Φ c = star c`, a source projection `P`, a spacelike projection `Q_sp` where
-`causalPropagator Φ c` vanishes on `(P * x * P, Q_sp * y * Q_sp)`, and a timelike projection
-`Q_tl` where `P * causalPropagator Φ c * Q_tl ≠ 0`. -/
+/-- `B` admits a time-reversal involution `Φ`, a nonzero square-zero directed transition `c` with
+`Φ c = star c`, a source projection `P`, a spacelike projection `Q_sp` where `causalPropagator Φ c`
+vanishes on `(P * x * P, Q_sp * y * Q_sp)`, and a timelike projection `Q_tl` where
+`P * causalPropagator Φ c * Q_tl ≠ 0`. -/
 theorem exists_pauli_jordan_lightcone :
     ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P Q_sp Q_tl c : B.Alg),
       (∀ x : B.Alg, Φ (Φ x) = x) ∧

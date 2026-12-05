@@ -159,8 +159,8 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a self-adjoint Pauli triple whose elements each carry the
-2-point spectrum `{1, -1}`. -/
+/-- Every `BoundedSystem` contains a self-adjoint Pauli triple whose elements each carry the 2-point
+spectrum `{1, -1}`. -/
 theorem exists_pauli_two_point_spectrum :
     ∃ X Y Z : B.Alg,
       IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint Z ∧
@@ -175,8 +175,8 @@ theorem exists_pauli_two_point_spectrum :
     spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hYsq hflipY,
     spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hZsq hflipZ⟩
 
-/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint element `T`
-with non-scalar square `T * T ≠ ω (T * T) • 1`, `T * T * T ≠ T`, reflection-symmetric spectrum
+/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint element `T` with
+non-scalar square `T * T ≠ ω (T * T) • 1`, `T * T * T ≠ T`, reflection-symmetric spectrum
 `spectrum ℂ (-T) = spectrum ℂ T`, and vanishing odd moments `ω T = 0` and `ω (T * T * T) = 0`. -/
 theorem exists_symmetric_spectrum_odd_moments :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (T : B.Alg),

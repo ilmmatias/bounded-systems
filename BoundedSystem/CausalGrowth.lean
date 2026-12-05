@@ -103,9 +103,9 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a nonzero square-zero element `f` with positive causal
-dispersion and unit dimensionless causal dispersion, together with a non-surjective
-`*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` preserving `dimlessCausalDecay`. -/
+/-- Every `BoundedSystem` contains a nonzero square-zero element `f` with positive causal dispersion
+and unit dimensionless causal dispersion, together with a non-surjective `*-endomorphism`
+`α : B.Alg →⋆ₐ[ℂ] B.Alg` preserving `dimlessCausalDecay`. -/
 theorem exists_causalDecay_pos :
     ∃ (f : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
       f ≠ 0 ∧ f * f = 0 ∧ 0 < causalDecay f ∧ dimlessCausalDecay f f = 1 ∧

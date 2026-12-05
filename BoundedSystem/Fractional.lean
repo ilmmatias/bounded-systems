@@ -259,8 +259,8 @@ theorem hellingerDistSq_self (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) :
     hellingerDistSq ω ρ ρ = 0 := by
   simp [hellingerDistSq, hsDistSq]
 
-/-- Expansion of `hellingerDistSq ω ρ₁ ρ₂` in terms of `opSqrt ρ₁` and `opSqrt ρ₂` for
-nonnegative elements `ρ₁, ρ₂`. -/
+/-- Expansion of `hellingerDistSq ω ρ₁ ρ₂` in terms of `opSqrt ρ₁` and `opSqrt ρ₂` for nonnegative
+elements `ρ₁, ρ₂`. -/
 theorem hellingerDistSq_eq_sub_opSqrt_mul (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₁ ρ₂ : B.Alg}
     (h1 : (0 : B.Alg) ≤ ρ₁) (h2 : (0 : B.Alg) ≤ ρ₂) :
     hellingerDistSq ω ρ₁ ρ₂ =

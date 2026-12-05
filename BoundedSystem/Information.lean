@@ -52,11 +52,13 @@ theorem compressedHeisenberg_two_kraus {P Q U X : B.Alg} (hP : IsProjection P) (
         rw [hsum, one_mul]; simp only [mul_assoc]
     _ = P * star U * (P * X) * U * P + P * star U * (Q * X) * U * P := by noncomm_ring
 
-theorem compressedHeisenberg_decoherence_defect {P U X : B.Alg}
-    (hP : IsProjection P) (hU : U * star U = 1) :
+theorem compressedHeisenberg_decoherence_defect {P Q U X : B.Alg}
+    (hP : IsProjection P) (hsum : P + Q = 1) (hU : U * star U = 1) :
     compressedHeisenberg P U (star X * X) -
         star (compressedHeisenberg P U X) * compressedHeisenberg P U X =
-      star ((1 - P) * star U * X * U * P) * ((1 - P) * star U * X * U * P) := by
+      star (Q * star U * X * U * P) * (Q * star U * X * U * P) := by
+  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+  subst hQeq
   have hPc := hP.complement
   have hlhs1 : compressedHeisenberg P U (star X * X) =
       P * star U * star X * (U * star U) * X * U * P := by
@@ -80,7 +82,7 @@ theorem compressedHeisenberg_decoherence_zero_of_commute {P U X : B.Alg}
     (hPU : Commute P U) (hPX : Commute P X) :
     compressedHeisenberg P U (star X * X) -
       star (compressedHeisenberg P U X) * compressedHeisenberg P U X = 0 := by
-  rw [compressedHeisenberg_decoherence_defect hP hU1]
+  rw [compressedHeisenberg_decoherence_defect hP (by abel : P + (1 - P) = 1) hU1]
   have hPsU : P * star U = star U * P := by
     calc
       P * star U = (star U * U) * P * star U := by rw [hU2, one_mul]
@@ -110,8 +112,8 @@ theorem localizedSubalgebra_two_kraus
         star (Q * U * P) * X * (Q * U * P) :=
   compressedHeisenberg_two_kraus hP hQ hsum (commute_of_mem_localizedSubalgebra hP hX).symm
 
-/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)`, refining the
-`(1 - P)` corner by a positive linear map `E`. -/
+/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)`, refining the `(1 - P)`
+corner by a positive linear map `E`. -/
 def refinePinch (P : B.Alg) (E : B.Alg →ₚ[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
   P * x * P + (1 - P) * E x * (1 - P)
 
@@ -293,8 +295,8 @@ theorem posMap_star_mul_projPinch {P Q : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
       _ = star (projPinch P Q x) * (Q * y * Q) := by simp only [mul_assoc]
   rw [h1, h2]
 
-/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)` packaged as a
-positive linear map. -/
+/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)` packaged as a positive
+linear map. -/
 def refinePinchPosMap {P : B.Alg} (hP : IsProjection P) (E : B.Alg →ₚ[ℂ] B.Alg) :
     B.Alg →ₚ[ℂ] B.Alg where
   toLinearMap :=

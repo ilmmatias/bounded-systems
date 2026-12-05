@@ -160,9 +160,9 @@ namespace BoundedSystem
 variable (B : BoundedSystem.{u})
 
 /-- Every `BoundedSystem` admits a faithful state `ω` invariant under a proper injective
-`*-endomorphism` `α`, complementary projections `P_A, P_B`, a traceless centralizer involution
-`T` supported on `P_B`, and a centralizer Hamiltonian `H` acting nontrivially on `P_A` while
-both `α` and `heisenbergEvol H hH` preserve `mixingAngle`. -/
+`*-endomorphism` `α`, complementary projections `P_A, P_B`, a traceless centralizer involution `T`
+supported on `P_B`, and a centralizer Hamiltonian `H` acting nontrivially on `P_A` while both `α`
+and `heisenbergEvol H hH` preserve `mixingAngle`. -/
 theorem exists_block_mixing_witness :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (α : B.Alg →⋆ₐ[ℂ] B.Alg) (P_A P_B T H : B.Alg)
       (hH : IsSelfAdjoint H),

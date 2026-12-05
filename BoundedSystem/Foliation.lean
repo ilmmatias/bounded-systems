@@ -205,8 +205,8 @@ theorem not_surjective_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1
       _ = 0 := by rw [h0, mul_zero, zero_mul]
   exact one_ne_zero h10
 
-/-- Refining branch `s₂` of any binary Cuntz splitting `(s₁, s₂)` produces a ternary Cuntz
-splitting `(s₁, s₂ * s₁, s₂ * s₂)` (`O₃ ↪ O₂`), showing branching arity is gaugeable. -/
+/-- Refining branch `s₂` of any binary Cuntz splitting `(s₁, s₂)` produces a ternary Cuntz splitting
+`(s₁, s₂ * s₁, s₂ * s₂)` (`O₃ ↪ O₂`), showing branching arity is gaugeable. -/
 theorem cuntz_branch_split {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
     star s₁ * s₁ = 1 ∧
@@ -274,8 +274,8 @@ theorem scaleShift_commute_matrixUnits {s₁ s₂ : B.Alg} (h1 : star s₁ * s�
       _ = (s₂ * x) * star s₂ := by rw [hR2, ← mul_assoc]
       _ = scaleShift s₁ s₂ x * (s₂ * star s₂) := by rw [hL2, mul_assoc]
 
-/-- Inductive scale-shift endomorphism `x ↦ t₁ * x * star t₁ + t₂ * Φ x * star t₂`, refining
-branch `t₂` by a unital `*-endomorphism` `Φ`. -/
+/-- Inductive scale-shift endomorphism `x ↦ t₁ * x * star t₁ + t₂ * Φ x * star t₂`, refining branch
+`t₂` by a unital `*-endomorphism` `Φ`. -/
 def refineScaleShift (t₁ t₂ : B.Alg) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
   t₁ * x * star t₁ + t₂ * Φ x * star t₂
 

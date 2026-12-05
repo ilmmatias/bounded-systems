@@ -138,7 +138,6 @@ theorem ymCurrent_unitary_conj {U : B.Alg} (hU : star U * U = 1) (X Y : B.Alg) :
   rw [← mul_assoc (star U) U, hU, one_mul, ← mul_assoc (star U) U, hU, one_mul]
   noncomm_ring
 
-
 end GeneralYangMillsAlgebra
 
 section StateCovariantYangMills
@@ -262,8 +261,8 @@ theorem ymAction_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Al
     ymAction ω (Φ X) (Φ Y) = ymAction ω X Y := by
   rw [ymAction, ymAction, ← fieldStrength_starAlgHom, gnsNormSq_starAlgHom_of_invariant hinv]
 
-/-- For an isometry `s` with factorizing branch compression and `(ω (s * star s)).re ≠ 0`,
-the branch-normalized Yang–Mills action is invariant under `x ↦ s * x * star s`. -/
+/-- For an isometry `s` with factorizing branch compression and `(ω (s * star s)).re ≠ 0`, the
+branch-normalized Yang–Mills action is invariant under `x ↦ s * x * star s`. -/
 theorem ymAction_branch_shift_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg} (hs : star s * s = 1)
     (hbranch : ∀ x : B.Alg, ω (s * x * star s) = ω (s * star s) * ω x)
     (hre : (ω (s * star s)).re ≠ 0) (X Y : B.Alg) :
@@ -455,12 +454,12 @@ theorem exists_yang_mills_gauge_covariance :
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a centralizer self-adjoint operator `X`,
 self-adjoint partners `Y, Z`, and a nontrivial commuting projection `P` witnessing non-vanishing
-zero-mean field strength (`0 < ymAction ω X Y`) and nontrivial cancellation in the algebraic
-Bianchi identity (`adOp X (fieldStrength (X + Y) (Y + Z)) ≠ 0`), alongside a non-vanishing
-zero-mean self-adjoint Yang–Mills current (`0 < gnsNormSq ω (ymCurrent X Y)`) with positive
-first variation along `Y` and vanishing variation along `Z`, and a nontrivial stationary solution
-`(X, P)` with `ymCurrent X P = 0` whose action has zero first variation under every self-adjoint
-perturbation `δa`. -/
+zero-mean field strength (`0 < ymAction ω X Y`) and nontrivial cancellation in the algebraic Bianchi
+identity (`adOp X (fieldStrength (X + Y) (Y + Z)) ≠ 0`), alongside a non-vanishing zero-mean
+self-adjoint Yang–Mills current (`0 < gnsNormSq ω (ymCurrent X Y)`) with positive first variation
+along `Y` and vanishing variation along `Z`, and a nontrivial stationary solution `(X, P)` with
+`ymCurrent X P = 0` whose action has zero first variation under every self-adjoint perturbation
+`δa`. -/
 theorem exists_yang_mills_euler_lagrange_and_bianchi :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y Z P : B.Alg),
       ω 1 = 1 ∧

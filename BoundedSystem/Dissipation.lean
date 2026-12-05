@@ -119,8 +119,8 @@ theorem carreDuChamp_eq_kadison_schwarz {H : B.Alg} (hH : IsSelfAdjoint H) {Φ :
   rw [star_sub, hΦstar]
   noncomm_ring
 
-/-- Operator positivity `0 ≤ carreDuChamp H Φ X X` for a `*-preserving` Kadison–Schwarz
-channel `Φ`. -/
+/-- Operator positivity `0 ≤ carreDuChamp H Φ X X` for a `*-preserving` Kadison–Schwarz channel
+`Φ`. -/
 theorem carreDuChamp_self_nonneg {H : B.Alg} (hH : IsSelfAdjoint H) {Φ : B.Alg →ₚ[ℂ] B.Alg}
     (hΦstar : ∀ x : B.Alg, star (Φ x) = Φ (star x))
     (hKS : ∀ a : B.Alg, Φ (star a) * Φ a ≤ Φ (star a * a)) (X : B.Alg) :
@@ -316,8 +316,8 @@ theorem re_posMap_mul_lindbladGen {ω : B.Alg →ₚ[ℂ] ℂ} {H X : B.Alg} {Φ
     ring
   rw [lindbladGen, mul_add, map_add, Complex.add_re, hHre, zero_add, hre_diss]
 
-/-- `(ω (X * lindbladGen H Φ X)).re ≤ 0` for centralizer self-adjoint `H`, self-adjoint `X`, and
-an `ω`-invariant `*-preserving` Kadison–Schwarz channel `Φ`. -/
+/-- `(ω (X * lindbladGen H Φ X)).re ≤ 0` for centralizer self-adjoint `H`, self-adjoint `X`, and an
+`ω`-invariant `*-preserving` Kadison–Schwarz channel `Φ`. -/
 theorem re_posMap_mul_lindbladGen_nonpos {ω : B.Alg →ₚ[ℂ] ℂ} {H X : B.Alg} {Φ : B.Alg →ₚ[ℂ] B.Alg}
     (hH_cent : H ∈ stateCentralizer ω) (hH : IsSelfAdjoint H) (hX : IsSelfAdjoint X)
     (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (hΦstar : ∀ x : B.Alg, star (Φ x) = Φ (star x))
@@ -434,9 +434,9 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` admits a normalized faithful state `ω`, a centralizer Hamiltonian `H`,
-a unital `ω`-invariant `ω`-symmetric idempotent Kadison–Schwarz channel `Φ`, and a self-adjoint
-observable `X` with nontrivial unitary evolution, nontrivial dissipation,
+/-- Every `BoundedSystem` admits a normalized faithful state `ω`, a centralizer Hamiltonian `H`, a
+unital `ω`-invariant `ω`-symmetric idempotent Kadison–Schwarz channel `Φ`, and a self-adjoint
+element `X` with nontrivial unitary evolution, nontrivial dissipation,
 `0 ≤ carreDuChamp H Φ X X`, `0 < (ω (carreDuChamp H Φ X X)).re`, and
 `(ω (X * lindbladGen H Φ X)).re = -gnsNormSq ω (X - Φ X) < 0`. -/
 theorem exists_open_quantum_lindblad_witness :

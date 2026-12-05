@@ -303,7 +303,7 @@ theorem spectralDist_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg �
     rw [← hvac a]
     exact le_iSup₂_of_le (Φ a) hb le_rfl
 
-/-- Any observable `a` with positive `lipNorm D a ≤ ‖ω ((ρ₁ - ρ₂) * a)‖` bounds
+/-- Any element `a` with positive `lipNorm D a ≤ ‖ω ((ρ₁ - ρ₂) * a)‖` bounds
 `spectralDist ω D ρ₁ ρ₂` below by `1`. -/
 theorem one_le_spectralDist_of_lipNorm_le (ω : B.Alg →ₚ[ℂ] ℂ) {D ρ₁ ρ₂ a : B.Alg}
     (hlip_pos : 0 < lipNorm D a) (hle : lipNorm D a ≤ ‖ω ((ρ₁ - ρ₂) * a)‖) :
@@ -483,8 +483,8 @@ theorem relSpectralDist_le_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} 
   rw [← hω]
   exact le_iSup₂_of_le (α a) hb le_rfl
 
-/-- Reference-scaled Connes spectral distance is monotone under an `ω`-preserving scale
-refinement `scaleShift s₁ s₂`. -/
+/-- Reference-scaled Connes spectral distance is monotone under an `ω`-preserving scale refinement
+`scaleShift s₁ s₂`. -/
 theorem relSpectralDist_le_scaleShift_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hinv : ∀ x : B.Alg, ω (scaleShift s₁ s₂ x) = ω x) (D D₀ ρ₁ ρ₂ : B.Alg) :
@@ -513,9 +513,9 @@ theorem exists_dir_causalFocusingDefect_pos :
   rcases B.exists_square_zero_in_dir with ⟨s₁, s₂, f, hf_dir, hf_ne, hsq⟩
   exact ⟨s₁, s₂, f, hf_dir, hf_ne, causalDecay_pos_of_sq_eq_zero hf_ne hsq⟩
 
-/-- Every `BoundedSystem` admits a normalized state `ω`, a unit-norm self-adjoint Dirac operator
-`D` (`D * D = 1`), and two normalized density states `ρ₁, ρ₂` supported on complementary
-projections `P₁, P₂` (`P₁ + P₂ = 1`) separated by Connes spectral distance at least `1`. -/
+/-- Every `BoundedSystem` admits a normalized state `ω`, a unit-norm self-adjoint Dirac operator `D`
+(`D * D = 1`), and two normalized density states `ρ₁, ρ₂` supported on complementary projections
+`P₁, P₂` (`P₁ + P₂ = 1`) separated by Connes spectral distance at least `1`. -/
 theorem exists_unit_spectralDist_separation :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (D P₁ P₂ ρ₁ ρ₂ : B.Alg),
       ω 1 = 1 ∧ IsSelfAdjoint D ∧ D * D = 1 ∧
@@ -856,9 +856,9 @@ theorem exists_holographic_horizon_capacity_witness :
     hρu_ds, hρu_supp, hρu_sat, hρu_hs, hρl_ds, hρl_supp, hρl_cap, hρl_hs⟩
 
 /-- Every `BoundedSystem` admits a normalized state `ω`, a non-commuting centralizer Hamiltonian
-`H`, a nontrivial density state `ρ₀ ≠ 1`, and a zero-mean self-adjoint perturbation `δρ ≠ 0`
-with stationarity of `gnsNormSq ω` at `1`, positive first-order `gnsNormSq` response at `ρ₀`
-along `δρ` contrasted with zero first-order response along `H`, and unitary invariance
+`H`, a nontrivial density state `ρ₀ ≠ 1`, and a zero-mean self-adjoint perturbation `δρ ≠ 0` with
+stationarity of `gnsNormSq ω` at `1`, positive first-order `gnsNormSq` response at `ρ₀` along `δρ`
+contrasted with zero first-order response along `H`, and unitary invariance
 `gnsNormSq ω (H * ρ₀ * star H) = gnsNormSq ω ρ₀`. -/
 theorem exists_linearized_gnsNormSq_thermodynamics :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (H ρ₀ δρ : B.Alg),

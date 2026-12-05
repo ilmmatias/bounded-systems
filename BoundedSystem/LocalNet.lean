@@ -126,8 +126,8 @@ theorem localizedSubalgebra_sup_complement_ne_top {P : B.Alg} (hP : P * P = P) (
   rcases hex with ⟨x, hnc⟩
   exact localizedSubalgebra_sup_ne_top_of_not_commute ⟨hP, hsa⟩ hnc
 
-/-- Any nontrivial projection `P` generates complementary localized subalgebras between `⊥` and
-`⊤` that satisfy Einstein locality and fail additivity. -/
+/-- Any nontrivial projection `P` generates complementary localized subalgebras between `⊥` and `⊤`
+that satisfy Einstein locality and fail additivity. -/
 theorem local_net_of_nontrivial_proj {P : B.Alg} (hP : IsProjection P)
     (hP0 : P ≠ 0) (hP1 : P ≠ 1) :
     ⊥ < localizedSubalgebra P hP ∧ localizedSubalgebra P hP < ⊤ ∧
@@ -145,8 +145,8 @@ theorem local_net_of_nontrivial_proj {P : B.Alg} (hP : IsProjection P)
     localizedSubalgebra_einstein_local_complement hP,
     B.localizedSubalgebra_sup_complement_ne_top hP.1 hP.2 hP0 hP1⟩
 
-/-- `B` admits a nontrivial projection `P` whose localized subalgebra and complement lie between
-`⊥` and `⊤`, satisfy Einstein locality, and fail additivity. -/
+/-- `B` admits a nontrivial projection `P` whose localized subalgebra and complement lie between `⊥`
+and `⊤`, satisfy Einstein locality, and fail additivity. -/
 theorem exists_nontrivial_local_net :
     ∃ (P : B.Alg) (hP : IsProjection P),
       ⊥ < localizedSubalgebra P hP ∧ localizedSubalgebra P hP < ⊤ ∧

@@ -65,8 +65,11 @@ theorem IsProjection.mul_of_commute {P Q : B.Alg} (hP : IsProjection P) (hQ : Is
   · change star (P * Q) = P * Q
     rw [star_mul, hP.2.star_eq, hQ.2.star_eq, hcomm.symm.eq]
 
-theorem projection_compression_defect {P U : B.Alg} (hP : IsProjection P) (hU : star U * U = 1) :
-    P - star (P * U * P) * (P * U * P) = star ((1 - P) * U * P) * ((1 - P) * U * P) := by
+theorem projection_compression_defect {P Q U : B.Alg} (hP : IsProjection P)
+    (hsum : P + Q = 1) (hU : star U * U = 1) :
+    P - star (P * U * P) * (P * U * P) = star (Q * U * P) * (Q * U * P) := by
+  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+  subst hQeq
   have hPc := hP.complement
   have h1 : star (P * U * P) * (P * U * P) = P * star U * P * U * P := by
     rw [star_mul, star_mul, hP.2.star_eq]
@@ -87,13 +90,13 @@ theorem projection_compression_isometric_iff
     star (P * U * P) * (P * U * P) = P ↔ (1 - P) * U * P = 0 := by
   constructor
   · intro hiso
-    have hdef := projection_compression_defect hP hU
+    have hdef := projection_compression_defect hP (by abel : P + (1 - P) = 1) hU
     rw [hiso, sub_self] at hdef
     have hnorm : ‖(1 - P) * U * P‖ * ‖(1 - P) * U * P‖ = 0 := by
       rw [← CStarRing.norm_star_mul_self, ← hdef, norm_zero]
     exact norm_eq_zero.mp (mul_self_eq_zero.mp hnorm)
   · intro hleak
-    have hdef := projection_compression_defect hP hU
+    have hdef := projection_compression_defect hP (by abel : P + (1 - P) = 1) hU
     rw [hleak, star_zero, zero_mul, sub_eq_zero] at hdef
     exact hdef.symm
 
