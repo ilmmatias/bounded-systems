@@ -4,15 +4,17 @@ public import BoundedSystem.Dynamics
 public import BoundedSystem.LocalNet
 
 /-!
-This module derives quantum channels, decoherence defects, and binary projective pinching on
+This module derives quantum channels, decoherence defects, and projective pinching on
 `BoundedSystem`:
 
 - Compressed Heisenberg dynamics `compressedHeisenberg P U X = P * (star U * X * U) * P` with
   two-Kraus decomposition and non-negative decoherence defect vanishing under commutativity.
-- Binary projective pinching `binaryPinch P x = P * x * P + (1 - P) * x * (1 - P)` and its positive
-  linear map `binaryPinchPosMap hP`, which is unital, star-preserving, idempotent, state-preserving
+- Complementary projective pinching `projPinch P Q x = P * x * P + Q * x * Q` and its positive
+  linear map `projPinchPosMap hP hQ`, which is unital, star-preserving, idempotent, state-preserving
   on `stateCentralizer ω`, fixes the commutant of `P`, and sends off-diagonal square-zero
   propagators `dirPropagator f` to `1`.
+- Inductive projective pinching `refinePinch P E x = P * x * P + (1 - P) * E x * (1 - P)` and its
+  positive linear map `refinePinchPosMap hP E`.
 -/
 
 @[expose] public section
@@ -28,25 +30,27 @@ variable {B : BoundedSystem.{u}}
 def compressedHeisenberg (P U X : B.Alg) : B.Alg :=
   P * (star U * X * U) * P
 
-theorem compressedHeisenberg_two_kraus {P U X : B.Alg} (hP : IsProjection P) (hcomm : Commute P X) :
+theorem compressedHeisenberg_two_kraus {P Q U X : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (hsum : P + Q = 1) (hcomm : Commute P X) :
     compressedHeisenberg P U X =
       star (P * U * P) * X * (P * U * P) +
-        star ((1 - P) * U * P) * X * ((1 - P) * U * P) := by
-  have hPc := hP.complement
+        star (Q * U * P) * X * (Q * U * P) := by
+  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+  have hcommQ : Commute Q X := by rw [hQeq]; exact (Commute.one_left X).sub_left hcomm
   have h1 : star (P * U * P) * X * (P * U * P) = P * star U * (P * X) * U * P := by
     rw [star_mul, star_mul, hP.2.star_eq]
     simp only [mul_assoc]
     rw [← mul_assoc P X, hcomm.eq, mul_assoc X P (P * (U * P)), ← mul_assoc P P, hP.1,
         ← mul_assoc X P, ← hcomm.eq, mul_assoc]
-  have h2 : star ((1 - P) * U * P) * X * ((1 - P) * U * P) =
-      P * star U * ((1 - P) * X) * U * P := by
-    rw [star_mul, star_mul, hP.2.star_eq, hPc.2.star_eq]
-    have hcommc : Commute (1 - P) X := (Commute.one_left X).sub_left hcomm
+  have h2 : star (Q * U * P) * X * (Q * U * P) = P * star U * (Q * X) * U * P := by
+    rw [star_mul, star_mul, hP.2.star_eq, hQ.2.star_eq]
     simp only [mul_assoc]
-    rw [← mul_assoc (1 - P) X, hcommc.eq, mul_assoc X (1 - P) ((1 - P) * (U * P)),
-        ← mul_assoc (1 - P) (1 - P), hPc.1, ← mul_assoc X (1 - P), ← hcommc.eq, mul_assoc]
+    rw [← mul_assoc Q X, hcommQ.eq, mul_assoc X Q (Q * (U * P)), ← mul_assoc Q Q, hQ.1,
+        ← mul_assoc X Q, ← hcommQ.eq, mul_assoc]
   rw [h1, h2, compressedHeisenberg]
-  noncomm_ring
+  calc P * (star U * X * U) * P = P * star U * ((P + Q) * X) * U * P := by
+        rw [hsum, one_mul]; simp only [mul_assoc]
+    _ = P * star U * (P * X) * U * P + P * star U * (Q * X) * U * P := by noncomm_ring
 
 theorem compressedHeisenberg_decoherence_defect {P U X : B.Alg}
     (hP : IsProjection P) (hU : U * star U = 1) :
@@ -97,55 +101,33 @@ theorem compressedHeisenberg_decoherence_zero_of_commute {P U X : B.Alg}
       _ = 0 := by rw [hP.complement_mul, mul_zero]
   rw [hD, star_zero, zero_mul]
 
-/-- Any element in `localizedSubalgebra P hP` admits the two-Kraus compression formula. -/
+/-- Any element in `localizedSubalgebra P hP` admits the corner compression formula. -/
 theorem localizedSubalgebra_two_kraus
-    {P U X : B.Alg} (hP : IsProjection P) (hX : X ∈ localizedSubalgebra P hP) :
+    {P Q U X : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1)
+    (hX : X ∈ localizedSubalgebra P hP) :
     compressedHeisenberg P U X =
       star (P * U * P) * X * (P * U * P) +
-        star ((1 - P) * U * P) * X * ((1 - P) * U * P) :=
-  compressedHeisenberg_two_kraus hP (commute_of_mem_localizedSubalgebra hP hX).symm
+        star (Q * U * P) * X * (Q * U * P) :=
+  compressedHeisenberg_two_kraus hP hQ hsum (commute_of_mem_localizedSubalgebra hP hX).symm
 
-/-- Ternary projective pinching `P₁ * x * P₁ + P₂ * x * P₂ + P₃ * x * P₃` for a 3-way partition of
-unity. -/
-def ternaryPinch (P₁ P₂ P₃ x : B.Alg) : B.Alg :=
-  P₁ * x * P₁ + P₂ * x * P₂ + P₃ * x * P₃
+/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)`, refining the
+`(1 - P)` corner by a positive linear map `E`. -/
+def refinePinch (P : B.Alg) (E : B.Alg →ₚ[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
+  P * x * P + (1 - P) * E x * (1 - P)
 
-theorem ternaryPinch_one {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
-    (hP₃ : IsProjection P₃) (hsum : P₁ + P₂ + P₃ = 1) :
-    ternaryPinch P₁ P₂ P₃ 1 = 1 := by
-  simp only [ternaryPinch, mul_one, hP₁.1, hP₂.1, hP₃.1, hsum]
+theorem refinePinch_one {P : B.Alg} (hP : IsProjection P) {E : B.Alg →ₚ[ℂ] B.Alg}
+    (hE1 : E 1 = 1) : refinePinch P E 1 = 1 := by
+  simp only [refinePinch, hE1, mul_one, hP.1, hP.complement.1, add_sub_cancel]
 
-theorem ternaryPinch_add (P₁ P₂ P₃ x y : B.Alg) :
-    ternaryPinch P₁ P₂ P₃ (x + y) = ternaryPinch P₁ P₂ P₃ x + ternaryPinch P₁ P₂ P₃ y := by
-  simp only [ternaryPinch, mul_add, add_mul]; abel
+theorem refinePinch_add (P : B.Alg) (E : B.Alg →ₚ[ℂ] B.Alg) (x y : B.Alg) :
+    refinePinch P E (x + y) = refinePinch P E x + refinePinch P E y := by
+  simp only [refinePinch, map_add, mul_add, add_mul]; abel
 
-theorem ternaryPinch_star {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
-    (hP₃ : IsProjection P₃) (x : B.Alg) :
-    ternaryPinch P₁ P₂ P₃ (star x) = star (ternaryPinch P₁ P₂ P₃ x) := by
-  simp only [ternaryPinch, star_add, star_mul, hP₁.2.star_eq, hP₂.2.star_eq, hP₃.2.star_eq,
+theorem refinePinch_star {P : B.Alg} (hP : IsProjection P) {E : B.Alg →ₚ[ℂ] B.Alg}
+    (hEstar : ∀ u : B.Alg, E (star u) = star (E u)) (x : B.Alg) :
+    refinePinch P E (star x) = star (refinePinch P E x) := by
+  simp only [refinePinch, hEstar, star_add, star_mul, hP.2.star_eq, hP.complement.2.star_eq,
     mul_assoc]
-
-theorem ternaryPinch_idempotent {P₁ P₂ P₃ : B.Alg} (hP₁ : IsProjection P₁)
-    (hP₂ : IsProjection P₂) (hP₃ : IsProjection P₃)
-    (h12 : P₁ * P₂ = 0) (h13 : P₁ * P₃ = 0) (h23 : P₂ * P₃ = 0) (x : B.Alg) :
-    ternaryPinch P₁ P₂ P₃ (ternaryPinch P₁ P₂ P₃ x) = ternaryPinch P₁ P₂ P₃ x := by
-  have h21 : P₂ * P₁ = 0 := by
-    have h := congrArg star h12; simpa [star_mul, hP₁.2.star_eq, hP₂.2.star_eq] using h
-  have h31 : P₃ * P₁ = 0 := by
-    have h := congrArg star h13; simpa [star_mul, hP₁.2.star_eq, hP₃.2.star_eq] using h
-  have h32 : P₃ * P₂ = 0 := by
-    have h := congrArg star h23; simpa [star_mul, hP₂.2.star_eq, hP₃.2.star_eq] using h
-  have hdiag : ∀ P : B.Alg, IsProjection P → P * (P * x * P) * P = P * x * P := fun P hP ↦ by
-    calc P * (P * x * P) * P = (P * P) * x * (P * P) := by simp only [mul_assoc]
-      _ = P * x * P := by rw [hP.1]
-  have hkill : ∀ P Q : B.Alg, P * Q = 0 → P * (Q * x * Q) * P = 0 := fun P Q hPQ ↦ by
-    calc P * (Q * x * Q) * P = (P * Q) * x * Q * P := by simp only [mul_assoc]
-      _ = 0 := by rw [hPQ, zero_mul, zero_mul, zero_mul]
-  dsimp only [ternaryPinch]
-  simp only [mul_add, add_mul, hdiag P₁ hP₁, hdiag P₂ hP₂, hdiag P₃ hP₃,
-    hkill P₁ P₂ h12, hkill P₁ P₃ h13, hkill P₂ P₁ h21, hkill P₂ P₃ h23,
-    hkill P₃ P₁ h31, hkill P₃ P₂ h32]
-  abel
 
 end KrausAndDecoherence
 
@@ -153,152 +135,267 @@ section ProjPinchingRing
 
 variable {B : BoundedSystem.{u}}
 
-/-- Binary projective pinching `P * x * P + (1 - P) * x * (1 - P)` on `B.Alg`. -/
-def binaryPinch (P x : B.Alg) : B.Alg :=
-  P * x * P + (1 - P) * x * (1 - P)
+/-- Projective pinching `P * x * P + Q * x * Q` along complementary projections `P, Q`. -/
+def projPinch (P Q x : B.Alg) : B.Alg :=
+  P * x * P + Q * x * Q
 
-theorem binaryPinch_zero (P : B.Alg) : binaryPinch P 0 = 0 := by
-  simp [binaryPinch]
+theorem projPinch_zero (P Q : B.Alg) : projPinch P Q 0 = 0 := by
+  simp [projPinch]
 
-theorem binaryPinch_add (P x y : B.Alg) :
-    binaryPinch P (x + y) = binaryPinch P x + binaryPinch P y := by
-  unfold binaryPinch; noncomm_ring
+theorem projPinch_add (P Q x y : B.Alg) :
+    projPinch P Q (x + y) = projPinch P Q x + projPinch P Q y := by
+  unfold projPinch; noncomm_ring
 
-theorem binaryPinch_one {P : B.Alg} (hP : IsProjection P) : binaryPinch P 1 = 1 := by
-  unfold binaryPinch
-  rw [mul_one, mul_one, hP.1, hP.complement.1]; abel
+theorem projPinch_one {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (hsum : P + Q = 1) : projPinch P Q 1 = 1 := by
+  unfold projPinch
+  rw [mul_one, mul_one, hP.1, hQ.1, hsum]
 
-theorem binaryPinch_star {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    star (binaryPinch P x) = binaryPinch P (star x) := by
-  unfold binaryPinch
-  rw [star_add, star_mul, star_mul, star_mul, star_mul, hP.2.star_eq, hP.complement.2.star_eq,
+theorem projPinch_star {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q) (x : B.Alg) :
+    star (projPinch P Q x) = projPinch P Q (star x) := by
+  unfold projPinch
+  rw [star_add, star_mul, star_mul, star_mul, star_mul, hP.2.star_eq, hQ.2.star_eq,
     mul_assoc, mul_assoc]
 
-theorem isSelfAdjoint_binaryPinch {P : B.Alg} (hP : IsProjection P) {x : B.Alg}
-    (hx : IsSelfAdjoint x) : IsSelfAdjoint (binaryPinch P x) := by
-  change star (binaryPinch P x) = binaryPinch P x
-  rw [binaryPinch_star hP, hx.star_eq]
+theorem isSelfAdjoint_projPinch {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    {x : B.Alg} (hx : IsSelfAdjoint x) : IsSelfAdjoint (projPinch P Q x) := by
+  change star (projPinch P Q x) = projPinch P Q x
+  rw [projPinch_star hP hQ, hx.star_eq]
 
-theorem proj_mul_binaryPinch {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    P * binaryPinch P x = P * x * P := by
-  unfold binaryPinch
-  calc P * (P * x * P + (1 - P) * x * (1 - P))
-      = (P * P) * x * P + (P * (1 - P)) * x * (1 - P) := by noncomm_ring
-    _ = P * x * P := by rw [hP.1, hP.mul_complement, zero_mul, zero_mul, add_zero]
+theorem proj_mul_projPinch {P Q : B.Alg} (hP : IsProjection P) (horth : P * Q = 0) (x : B.Alg) :
+    P * projPinch P Q x = P * x * P := by
+  unfold projPinch
+  calc P * (P * x * P + Q * x * Q)
+      = (P * P) * x * P + (P * Q) * x * Q := by noncomm_ring
+    _ = P * x * P := by rw [hP.1, horth, zero_mul, zero_mul, add_zero]
 
-theorem binaryPinch_mul_proj {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    binaryPinch P x * P = P * x * P := by
-  unfold binaryPinch
-  rw [add_mul, mul_assoc (P * x) P P, hP.1, mul_assoc ((1 - P) * x) (1 - P) P, hP.complement_mul,
-    mul_zero, add_zero]
+theorem projPinch_mul_proj {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (horth : P * Q = 0) (x : B.Alg) :
+    projPinch P Q x * P = P * x * P := by
+  have hQP : Q * P = 0 := by
+    have h := congrArg star horth; simpa [star_mul, hP.2.star_eq, hQ.2.star_eq] using h
+  unfold projPinch
+  rw [add_mul, mul_assoc (P * x) P P, hP.1, mul_assoc (Q * x) Q P, hQP, mul_zero, add_zero]
 
-theorem commute_proj_binaryPinch {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    Commute P (binaryPinch P x) := by
-  change P * binaryPinch P x = binaryPinch P x * P
-  rw [proj_mul_binaryPinch hP, binaryPinch_mul_proj hP]
+theorem commute_proj_projPinch {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (horth : P * Q = 0) (x : B.Alg) :
+    Commute P (projPinch P Q x) := by
+  change P * projPinch P Q x = projPinch P Q x * P
+  rw [proj_mul_projPinch hP horth, projPinch_mul_proj hP hQ horth]
 
-theorem binaryPinch_idem {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    binaryPinch P (binaryPinch P x) = binaryPinch P x := by
-  unfold binaryPinch
-  have h1 : P * (P * x * P + (1 - P) * x * (1 - P)) * P = P * x * P := by
-    calc P * (P * x * P + (1 - P) * x * (1 - P)) * P
-        = (P * P) * x * (P * P) + (P * (1 - P)) * x * ((1 - P) * P) := by noncomm_ring
-      _ = P * x * P := by rw [hP.1, hP.mul_complement, zero_mul, zero_mul, add_zero]
-  have h2 : (1 - P) * (P * x * P + (1 - P) * x * (1 - P)) * (1 - P) = (1 - P) * x * (1 - P) := by
-    calc (1 - P) * (P * x * P + (1 - P) * x * (1 - P)) * (1 - P)
-        = ((1 - P) * P) * x * (P * (1 - P)) +
-            ((1 - P) * (1 - P)) * x * ((1 - P) * (1 - P)) := by noncomm_ring
-      _ = (1 - P) * x * (1 - P) := by
-            rw [hP.complement_mul, hP.complement.1, zero_mul, zero_mul, zero_add]
+theorem projPinch_idem {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (horth : P * Q = 0) (x : B.Alg) :
+    projPinch P Q (projPinch P Q x) = projPinch P Q x := by
+  have hQP : Q * P = 0 := by
+    have h := congrArg star horth; simpa [star_mul, hP.2.star_eq, hQ.2.star_eq] using h
+  unfold projPinch
+  have h1 : P * (P * x * P + Q * x * Q) * P = P * x * P := by
+    calc P * (P * x * P + Q * x * Q) * P
+        = (P * P) * x * (P * P) + (P * Q) * x * (Q * P) := by noncomm_ring
+      _ = P * x * P := by rw [hP.1, horth, zero_mul, zero_mul, add_zero]
+  have h2 : Q * (P * x * P + Q * x * Q) * Q = Q * x * Q := by
+    calc Q * (P * x * P + Q * x * Q) * Q
+        = (Q * P) * x * (P * Q) + (Q * Q) * x * (Q * Q) := by noncomm_ring
+      _ = Q * x * Q := by rw [hQP, hQ.1, zero_mul, zero_mul, zero_add]
   rw [h1, h2]
 
-theorem binaryPinch_eq_self_iff_commute {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    binaryPinch P x = x ↔ Commute P x := by
+theorem projPinch_eq_self_iff_commute {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (hsum : P + Q = 1) (horth : P * Q = 0) (x : B.Alg) :
+    projPinch P Q x = x ↔ Commute P x := by
   constructor
-  · intro heq; rw [← heq]; exact commute_proj_binaryPinch hP x
+  · intro heq; rw [← heq]; exact commute_proj_projPinch hP hQ horth x
   · intro hcomm
-    unfold binaryPinch
-    have hc : Commute (1 - P) x := (Commute.one_left x).sub_left hcomm
-    rw [hcomm.eq, mul_assoc, hP.1, hc.eq, mul_assoc, hP.complement.1, ← mul_add,
-      add_sub_cancel, mul_one]
+    have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+    have hc : Commute Q x := by rw [hQeq]; exact (Commute.one_left x).sub_left hcomm
+    unfold projPinch
+    rw [hcomm.eq, mul_assoc, hP.1, hc.eq, mul_assoc, hQ.1, ← mul_add, hsum, mul_one]
 
-theorem binaryPinch_dirPropagator_eq_one {P f : B.Alg} (hP : IsProjection P)
-    (hsq : f * f = 0) (h1 : P * f * P = 0) (h2 : (1 - P) * f * (1 - P) = 0) :
-    binaryPinch P (dirPropagator f) = 1 := by
-  rw [dirPropagator_eq_one_add_of_sq_eq_zero hsq, binaryPinch_add, binaryPinch_one hP]
-  unfold binaryPinch; rw [h1, h2, add_zero, add_zero]
+theorem projPinch_dirPropagator_eq_one {P Q f : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (hsum : P + Q = 1) (hsq : f * f = 0) (h1 : P * f * P = 0) (h2 : Q * f * Q = 0) :
+    projPinch P Q (dirPropagator f) = 1 := by
+  rw [dirPropagator_eq_one_add_of_sq_eq_zero hsq, projPinch_add, projPinch_one hP hQ hsum]
+  unfold projPinch; rw [h1, h2, add_zero, add_zero]
 
-theorem aut_binaryPinch_of_fixed (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {P : B.Alg}
-    (hfix : Φ P = P) (x : B.Alg) :
-    Φ (binaryPinch P x) = binaryPinch P (Φ x) := by
-  unfold binaryPinch
-  rw [map_add, map_mul, map_mul, map_mul, map_mul, map_sub, map_one, hfix]
+theorem aut_projPinch_of_fixed (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {P Q : B.Alg}
+    (hfixP : Φ P = P) (hfixQ : Φ Q = Q) (x : B.Alg) :
+    Φ (projPinch P Q x) = projPinch P Q (Φ x) := by
+  unfold projPinch
+  rw [map_add, map_mul, map_mul, map_mul, map_mul, hfixP, hfixQ]
 
-/-- Binary projective pinching packaged as a positive linear map on `B.Alg`. -/
-def binaryPinchPosMap {P : B.Alg} (hP : IsProjection P) : B.Alg →ₚ[ℂ] B.Alg where
+/-- Projective pinching `x ↦ P * x * P + Q * x * Q` packaged as a positive linear map. -/
+def projPinchPosMap {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q) :
+    B.Alg →ₚ[ℂ] B.Alg where
   toLinearMap :=
-    { toFun := binaryPinch P
-      map_add' := fun x y ↦ binaryPinch_add P x y
+    { toFun := projPinch P Q
+      map_add' := fun x y ↦ projPinch_add P Q x y
       map_smul' := fun c x ↦ by
-        change binaryPinch P (c • x) = c • binaryPinch P x
-        unfold binaryPinch; simp only [mul_smul_comm, smul_mul_assoc, smul_add] }
+        change projPinch P Q (c • x) = c • projPinch P Q x
+        unfold projPinch; simp only [mul_smul_comm, smul_mul_assoc, smul_add] }
   monotone' := by
     intro x y hxy
     rw [StarOrderedRing.le_iff] at hxy
     rcases hxy with ⟨p, hp, rfl⟩
-    change binaryPinch P x ≤ binaryPinch P (x + p)
-    rw [binaryPinch_add]
-    have hfp : (0 : B.Alg) ≤ binaryPinch P p := by
+    change projPinch P Q x ≤ projPinch P Q (x + p)
+    rw [projPinch_add]
+    have hfp : (0 : B.Alg) ≤ projPinch P Q p := by
       induction hp using AddSubmonoid.closure_induction with
       | mem _ hs =>
         rcases hs with ⟨s, rfl⟩
-        unfold binaryPinch
+        unfold projPinch
         have h1 : P * (star s * s) * P = star (s * P) * (s * P) := by
           rw [star_mul, hP.2.star_eq]; simp only [mul_assoc]
-        have h2 : (1 - P) * (star s * s) * (1 - P) = star (s * (1 - P)) * (s * (1 - P)) := by
-          rw [star_mul, hP.complement.2.star_eq]; simp only [mul_assoc]
+        have h2 : Q * (star s * s) * Q = star (s * Q) * (s * Q) := by
+          rw [star_mul, hQ.2.star_eq]; simp only [mul_assoc]
         rw [h1, h2]
         exact add_nonneg (star_mul_self_nonneg _) (star_mul_self_nonneg _)
-      | zero => rw [binaryPinch_zero]
-      | add _ _ _ _ ha hb => rw [binaryPinch_add]; exact add_nonneg ha hb
+      | zero => rw [projPinch_zero]
+      | add _ _ _ _ ha hb => rw [projPinch_add]; exact add_nonneg ha hb
     exact le_add_of_nonneg_right hfp
 
-theorem binaryPinchPosMap_apply {P : B.Alg} (hP : IsProjection P) (x : B.Alg) :
-    binaryPinchPosMap hP x = binaryPinch P x := rfl
+theorem projPinchPosMap_apply {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (x : B.Alg) : projPinchPosMap hP hQ x = projPinch P Q x := rfl
 
-theorem posMap_binaryPinch {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (x : B.Alg) :
-    ω (binaryPinch P x) = ω x := by
-  have hQ_cent : 1 - P ∈ stateCentralizer ω := sub_mem (one_mem _) hcent
-  unfold binaryPinch
+theorem posMap_projPinch {P Q : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1)
+    (hcent : P ∈ stateCentralizer ω) (x : B.Alg) :
+    ω (projPinch P Q x) = ω x := by
+  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+  have hQ_cent : Q ∈ stateCentralizer ω := by rw [hQeq]; exact sub_mem (one_mem _) hcent
+  unfold projPinch
   rw [map_add, mul_assoc P x P, hcent (x * P), mul_assoc x P P, hP.1,
-    mul_assoc (1 - P) x (1 - P), hQ_cent (x * (1 - P)), mul_assoc x (1 - P) (1 - P),
-    hP.complement.1, ← map_add, ← mul_add, add_sub_cancel, mul_one]
+    mul_assoc Q x Q, hQ_cent (x * Q), mul_assoc x Q Q, hQ.1,
+    ← map_add, ← mul_add, hsum, mul_one]
 
-theorem posMap_star_mul_binaryPinch {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω) (x y : B.Alg) :
-    ω (star (binaryPinch P x) * y) = ω (star (binaryPinch P x) * binaryPinch P y) := by
-  rw [← posMap_binaryPinch hP hcent (star (binaryPinch P x) * y)]
+theorem posMap_star_mul_projPinch {P Q : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1) (horth : P * Q = 0)
+    (hcent : P ∈ stateCentralizer ω) (x y : B.Alg) :
+    ω (star (projPinch P Q x) * y) = ω (star (projPinch P Q x) * projPinch P Q y) := by
+  rw [← posMap_projPinch hP hQ hsum hcent (star (projPinch P Q x) * y)]
   congr 1
-  have hcomm : Commute P (star (binaryPinch P x)) := by
-    rw [binaryPinch_star hP]; exact commute_proj_binaryPinch hP (star x)
-  have hcommQ : Commute (1 - P) (star (binaryPinch P x)) :=
-    (Commute.one_left _).sub_left hcomm
-  change P * (star (binaryPinch P x) * y) * P +
-      (1 - P) * (star (binaryPinch P x) * y) * (1 - P) =
-    star (binaryPinch P x) * (P * y * P + (1 - P) * y * (1 - P))
+  have hcomm : Commute P (star (projPinch P Q x)) := by
+    rw [projPinch_star hP hQ]; exact commute_proj_projPinch hP hQ horth (star x)
+  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
+  have hcommQ : Commute Q (star (projPinch P Q x)) := by
+    have h := (Commute.one_left (star (projPinch P Q x))).sub_left hcomm
+    rwa [← hQeq] at h
+  change P * (star (projPinch P Q x) * y) * P + Q * (star (projPinch P Q x) * y) * Q =
+    star (projPinch P Q x) * (P * y * P + Q * y * Q)
   rw [mul_add]
-  have h1 : P * (star (binaryPinch P x) * y) * P = star (binaryPinch P x) * (P * y * P) := by
-    calc P * (star (binaryPinch P x) * y) * P
-        = (P * star (binaryPinch P x)) * y * P := by simp only [mul_assoc]
-      _ = (star (binaryPinch P x) * P) * y * P := by rw [hcomm.eq]
-      _ = star (binaryPinch P x) * (P * y * P) := by simp only [mul_assoc]
-  have h2 : (1 - P) * (star (binaryPinch P x) * y) * (1 - P) =
-      star (binaryPinch P x) * ((1 - P) * y * (1 - P)) := by
-    calc (1 - P) * (star (binaryPinch P x) * y) * (1 - P)
-        = ((1 - P) * star (binaryPinch P x)) * y * (1 - P) := by simp only [mul_assoc]
-      _ = (star (binaryPinch P x) * (1 - P)) * y * (1 - P) := by rw [hcommQ.eq]
-      _ = star (binaryPinch P x) * ((1 - P) * y * (1 - P)) := by simp only [mul_assoc]
+  have h1 : P * (star (projPinch P Q x) * y) * P = star (projPinch P Q x) * (P * y * P) := by
+    calc P * (star (projPinch P Q x) * y) * P
+        = (P * star (projPinch P Q x)) * y * P := by simp only [mul_assoc]
+      _ = (star (projPinch P Q x) * P) * y * P := by rw [hcomm.eq]
+      _ = star (projPinch P Q x) * (P * y * P) := by simp only [mul_assoc]
+  have h2 : Q * (star (projPinch P Q x) * y) * Q = star (projPinch P Q x) * (Q * y * Q) := by
+    calc Q * (star (projPinch P Q x) * y) * Q
+        = (Q * star (projPinch P Q x)) * y * Q := by simp only [mul_assoc]
+      _ = (star (projPinch P Q x) * Q) * y * Q := by rw [hcommQ.eq]
+      _ = star (projPinch P Q x) * (Q * y * Q) := by simp only [mul_assoc]
+  rw [h1, h2]
+
+/-- Inductive projective pinching `x ↦ P * x * P + (1 - P) * E x * (1 - P)` packaged as a
+positive linear map. -/
+def refinePinchPosMap {P : B.Alg} (hP : IsProjection P) (E : B.Alg →ₚ[ℂ] B.Alg) :
+    B.Alg →ₚ[ℂ] B.Alg where
+  toLinearMap :=
+    { toFun := refinePinch P E
+      map_add' := refinePinch_add P E
+      map_smul' := fun c x ↦ by
+        change refinePinch P E (c • x) = c • refinePinch P E x
+        unfold refinePinch
+        simp only [map_smul, mul_smul_comm, smul_mul_assoc, smul_add] }
+  monotone' := by
+    intro x y hxy
+    rw [StarOrderedRing.le_iff] at hxy
+    rcases hxy with ⟨p, hp, rfl⟩
+    change refinePinch P E x ≤ refinePinch P E (x + p)
+    rw [refinePinch_add]
+    have hconj : ∀ (Q a : B.Alg), IsProjection Q → (0 : B.Alg) ≤ a →
+        (0 : B.Alg) ≤ Q * a * Q := fun Q a hQ ha ↦ by
+      rw [StarOrderedRing.nonneg_iff] at ha
+      induction ha using AddSubmonoid.closure_induction with
+      | mem _ hs =>
+        rcases hs with ⟨s, rfl⟩
+        have h1 : Q * (star s * s) * Q = star (s * Q) * (s * Q) := by
+          rw [star_mul, hQ.2.star_eq]; simp only [mul_assoc]
+        rw [h1]
+        exact star_mul_self_nonneg _
+      | zero => simp
+      | add _ _ _ _ ha hb =>
+        rw [mul_add, add_mul]
+        exact add_nonneg ha hb
+    have hp_nn : (0 : B.Alg) ≤ p := StarOrderedRing.nonneg_iff.mpr hp
+    have h1 : (0 : B.Alg) ≤ P * p * P := hconj P p hP hp_nn
+    have h2 : (0 : B.Alg) ≤ (1 - P) * E p * (1 - P) :=
+      hconj (1 - P) (E p) hP.complement (E.map_nonneg hp_nn)
+    exact le_add_of_nonneg_right (add_nonneg h1 h2)
+
+theorem refinePinchPosMap_apply {P : B.Alg} (hP : IsProjection P) (E : B.Alg →ₚ[ℂ] B.Alg)
+    (x : B.Alg) : refinePinchPosMap hP E x = refinePinch P E x := rfl
+
+theorem refinePinchPosMap_one {P : B.Alg} (hP : IsProjection P) {E : B.Alg →ₚ[ℂ] B.Alg}
+    (hE1 : E 1 = 1) : refinePinchPosMap hP E 1 = 1 :=
+  refinePinch_one hP hE1
+
+/-- If `E` is a `P`-bimodule map preserving `ω` and `P ∈ stateCentralizer ω`, then
+`refinePinchPosMap hP E` preserves `ω`. -/
+theorem posMap_refinePinchPosMap {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ} {E : B.Alg →ₚ[ℂ] B.Alg}
+    (hP : IsProjection P) (hcent : P ∈ stateCentralizer ω)
+    (hEω : ∀ y : B.Alg, ω (E y) = ω y)
+    (hEL : ∀ y : B.Alg, E (P * y) = P * E y)
+    (hER : ∀ y : B.Alg, E (y * P) = E y * P) (x : B.Alg) :
+    ω (refinePinchPosMap hP E x) = ω x := by
+  have hEQ : ∀ y : B.Alg, E ((1 - P) * y * (1 - P)) = (1 - P) * E y * (1 - P) := fun y ↦ by
+    have h1 : E ((1 - P) * y) = (1 - P) * E y := by
+      rw [sub_mul, one_mul, map_sub, hEL, sub_mul, one_mul]
+    have h2 : E ((1 - P) * y * (1 - P)) = E ((1 - P) * y) * (1 - P) := by
+      rw [mul_sub, mul_one, map_sub, hER, mul_sub, mul_one]
+    rw [h2, h1]
+  change ω (P * x * P + (1 - P) * E x * (1 - P)) = ω x
+  rw [map_add, ← hEQ x, hEω, ← map_add]
+  exact posMap_projPinch hP hP.complement (add_sub_cancel _ _) hcent x
+
+/-- If `E` is an idempotent `P`-bimodule map, then `refinePinchPosMap hP E` is idempotent. -/
+theorem refinePinchPosMap_idempotent {P : B.Alg} {E : B.Alg →ₚ[ℂ] B.Alg}
+    (hP : IsProjection P) (hEidem : ∀ y : B.Alg, E (E y) = E y)
+    (hEL : ∀ y : B.Alg, E (P * y) = P * E y)
+    (hER : ∀ y : B.Alg, E (y * P) = E y * P) (x : B.Alg) :
+    refinePinchPosMap hP E (refinePinchPosMap hP E x) = refinePinchPosMap hP E x := by
+  have hPQ : P * (1 - P) = 0 := by rw [mul_sub, mul_one, hP.1, sub_self]
+  have hQP : (1 - P) * P = 0 := by rw [sub_mul, one_mul, hP.1, sub_self]
+  have hEQ : ∀ y : B.Alg, E ((1 - P) * y * (1 - P)) = (1 - P) * E y * (1 - P) := fun y ↦ by
+    have h1 : E ((1 - P) * y) = (1 - P) * E y := by
+      rw [sub_mul, one_mul, map_sub, hEL, sub_mul, one_mul]
+    have h2 : E ((1 - P) * y * (1 - P)) = E ((1 - P) * y) * (1 - P) := by
+      rw [mul_sub, mul_one, map_sub, hER, mul_sub, mul_one]
+    rw [h2, h1]
+  change P * (P * x * P + (1 - P) * E x * (1 - P)) * P +
+      (1 - P) * E (P * x * P + (1 - P) * E x * (1 - P)) * (1 - P) =
+    P * x * P + (1 - P) * E x * (1 - P)
+  have h1 : P * (P * x * P + (1 - P) * E x * (1 - P)) * P = P * x * P := by
+    rw [mul_add, add_mul]
+    have ha : P * (P * x * P) * P = P * x * P := by
+      calc P * (P * x * P) * P = (P * P) * x * (P * P) := by simp only [mul_assoc]
+        _ = P * x * P := by rw [hP.1]
+    have hb : P * ((1 - P) * E x * (1 - P)) * P = 0 := by
+      calc P * ((1 - P) * E x * (1 - P)) * P = (P * (1 - P)) * E x * (1 - P) * P := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [hPQ, zero_mul, zero_mul, zero_mul]
+    rw [ha, hb, add_zero]
+  have h2 : (1 - P) * E (P * x * P + (1 - P) * E x * (1 - P)) * (1 - P) =
+      (1 - P) * E x * (1 - P) := by
+    rw [map_add, hER, hEL, hEQ, mul_add, add_mul]
+    have ha : (1 - P) * (P * E x * P) * (1 - P) = 0 := by
+      calc (1 - P) * (P * E x * P) * (1 - P) = ((1 - P) * P) * E x * P * (1 - P) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [hQP, zero_mul, zero_mul, zero_mul]
+    have hb : (1 - P) * ((1 - P) * E (E x) * (1 - P)) * (1 - P) =
+        (1 - P) * E x * (1 - P) := by
+      rw [hEidem]
+      calc (1 - P) * ((1 - P) * E x * (1 - P)) * (1 - P)
+          = ((1 - P) * (1 - P)) * E x * ((1 - P) * (1 - P)) := by simp only [mul_assoc]
+        _ = (1 - P) * E x * (1 - P) := by rw [hP.complement.1]
+    rw [ha, hb, zero_add]
   rw [h1, h2]
 
 end ProjPinchingRing

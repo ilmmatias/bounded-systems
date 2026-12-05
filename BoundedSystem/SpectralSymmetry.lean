@@ -175,21 +175,166 @@ theorem exists_pauli_two_point_spectrum :
     spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hYsq hflipY,
     spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hZsq hflipZ⟩
 
-/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint involution `T`
-with reflection-symmetric spectrum `spectrum ℂ (-T) = spectrum ℂ T` and vanishing odd moments
-`ω T = 0` and `ω (T * T * T) = 0`. -/
+/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint element `T`
+with non-scalar square `T * T ≠ ω (T * T) • 1`, `T * T * T ≠ T`, reflection-symmetric spectrum
+`spectrum ℂ (-T) = spectrum ℂ T`, and vanishing odd moments `ω T = 0` and `ω (T * T * T) = 0`. -/
 theorem exists_symmetric_spectrum_odd_moments :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (T : B.Alg),
-      ω 1 = 1 ∧ IsSelfAdjoint T ∧ T ≠ 0 ∧
-      spectrum ℂ (-T) = spectrum ℂ T ∧ ω T = 0 ∧ ω (T * T * T) = 0 := by
-  rcases B.exists_pauli_triple with
-    ⟨ω, flipAut, _, _, _, Z, hω1, hωflip, _, _, _, _, _, _, hZ, _, _, hZsq, _, _, _, _, _, _,
-      hflipZ, _⟩
-  have hZne : Z ≠ 0 := by
-    intro h0; rw [h0, zero_mul] at hZsq; exact zero_ne_one hZsq
-  refine ⟨ω, Z, hω1, hZ, hZne, spectrum_neg_eq_of_map_neg flipAut hflipZ,
-    posMap_eq_zero_of_aut_odd hωflip hflipZ, ?_⟩
-  rw [hZsq, one_mul]
-  exact posMap_eq_zero_of_aut_odd hωflip hflipZ
-
+      ω 1 = 1 ∧ IsSelfAdjoint T ∧ T ≠ 0 ∧ T * T ≠ ω (T * T) • (1 : B.Alg) ∧
+      T * T * T ≠ T ∧ spectrum ℂ (-T) = spectrum ℂ T ∧ ω T = 0 ∧ ω (T * T * T) = 0 := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω, s₁, s₂, flipAut, _, hω1, _, hflip_inv, _, _, _, _, hωflip, _, _, h1, h2, h12, h21, _,
+      hflip1, _⟩
+  have hflip2 : flipAut s₂ = s₁ := by rw [← hflip1, hflip_inv]
+  let X₁ : B.Alg := s₁ * star s₁ - s₂ * star s₂
+  let X₂ : B.Alg := s₁ * X₁ * star s₁ + s₂ * X₁ * star s₂
+  let X₃ : B.Alg := s₁ * X₂ * star s₁ + s₂ * X₂ * star s₂
+  let T : B.Alg := X₁ + X₂ + X₃
+  have hX1_sa : IsSelfAdjoint X₁ := by
+    change star (s₁ * star s₁ - s₂ * star s₂) = s₁ * star s₁ - s₂ * star s₂
+    simp only [star_sub, star_mul, star_star]
+  have hX2_sa : IsSelfAdjoint X₂ := by
+    change star (s₁ * X₁ * star s₁ + s₂ * X₁ * star s₂) = s₁ * X₁ * star s₁ + s₂ * X₁ * star s₂
+    simp only [star_add, star_mul, star_star, hX1_sa.star_eq, mul_assoc]
+  have hX3_sa : IsSelfAdjoint X₃ := by
+    change star (s₁ * X₂ * star s₁ + s₂ * X₂ * star s₂) = s₁ * X₂ * star s₁ + s₂ * X₂ * star s₂
+    simp only [star_add, star_mul, star_star, hX2_sa.star_eq, mul_assoc]
+  have hTsa : IsSelfAdjoint T := (hX1_sa.add hX2_sa).add hX3_sa
+  have hflipX1 : flipAut X₁ = -X₁ := by
+    dsimp only [X₁]
+    simp only [map_sub, map_mul, map_star, hflip1, hflip2, neg_sub]
+  have hflipX2 : flipAut X₂ = -X₂ := by
+    dsimp only [X₂]
+    simp only [map_add, map_mul, map_star, hflip1, hflip2, hflipX1, mul_neg, neg_mul]
+    abel
+  have hflipX3 : flipAut X₃ = -X₃ := by
+    dsimp only [X₃]
+    simp only [map_add, map_mul, map_star, hflip1, hflip2, hflipX2, mul_neg, neg_mul]
+    abel
+  have hflipT : flipAut T = -T := by
+    dsimp only [T]; rw [map_add, map_add, hflipX1, hflipX2, hflipX3]; abel
+  have hflipT3 : flipAut (T * T * T) = -(T * T * T) := by
+    simp only [map_mul, hflipT, neg_mul, mul_neg, neg_neg]
+  have hX1s1 : X₁ * s₁ = s₁ := by
+    dsimp only [X₁]
+    rw [sub_mul, mul_assoc, h1, mul_one, mul_assoc, h21, mul_zero, sub_zero]
+  have hX1s2 : X₁ * s₂ = -s₂ := by
+    dsimp only [X₁]
+    rw [sub_mul, mul_assoc, h12, mul_zero, mul_assoc, h2, mul_one, zero_sub]
+  have hX2s11 : X₂ * (s₁ * s₁) = s₁ * s₁ := by
+    dsimp only [X₂]
+    rw [add_mul]
+    have ha : (s₁ * X₁ * star s₁) * (s₁ * s₁) = s₁ * s₁ := by
+      calc (s₁ * X₁ * star s₁) * (s₁ * s₁) = s₁ * X₁ * (star s₁ * s₁) * s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * (X₁ * s₁) := by rw [h1, mul_one, mul_assoc]
+        _ = s₁ * s₁ := by rw [hX1s1]
+    have hb : (s₂ * X₁ * star s₂) * (s₁ * s₁) = 0 := by
+      calc (s₂ * X₁ * star s₂) * (s₁ * s₁) = s₂ * X₁ * (star s₂ * s₁) * s₁ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    rw [ha, hb, add_zero]
+  have hX2s12 : X₂ * (s₁ * s₂) = -(s₁ * s₂) := by
+    dsimp only [X₂]
+    rw [add_mul]
+    have ha : (s₁ * X₁ * star s₁) * (s₁ * s₂) = -(s₁ * s₂) := by
+      calc (s₁ * X₁ * star s₁) * (s₁ * s₂) = s₁ * X₁ * (star s₁ * s₁) * s₂ := by
+            simp only [mul_assoc]
+        _ = s₁ * (X₁ * s₂) := by rw [h1, mul_one, mul_assoc]
+        _ = -(s₁ * s₂) := by rw [hX1s2, mul_neg]
+    have hb : (s₂ * X₁ * star s₂) * (s₁ * s₂) = 0 := by
+      calc (s₂ * X₁ * star s₂) * (s₁ * s₂) = s₂ * X₁ * (star s₂ * s₁) * s₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    rw [ha, hb, add_zero]
+  let u : B.Alg := s₁ * (s₁ * s₁)
+  let v : B.Alg := s₁ * (s₁ * s₂)
+  have hu_isom : star u * u = 1 := by
+    dsimp only [u]; simp only [star_mul]
+    calc star s₁ * star s₁ * star s₁ * (s₁ * (s₁ * s₁))
+        = star s₁ * star s₁ * (star s₁ * s₁) * (s₁ * s₁) := by simp only [mul_assoc]
+      _ = star s₁ * ((star s₁ * s₁) * s₁) := by
+        rw [h1, mul_one, mul_assoc, ← mul_assoc (star s₁) s₁, h1]
+      _ = 1 := by rw [h1, one_mul, h1]
+  have hv_isom : star v * v = 1 := by
+    dsimp only [v]; simp only [star_mul]
+    calc star s₂ * star s₁ * star s₁ * (s₁ * (s₁ * s₂))
+        = star s₂ * star s₁ * (star s₁ * s₁) * (s₁ * s₂) := by simp only [mul_assoc]
+      _ = star s₂ * ((star s₁ * s₁) * s₂) := by
+        rw [h1, mul_one, mul_assoc, ← mul_assoc (star s₁) s₁, h1]
+      _ = 1 := by rw [h1, one_mul, h2]
+  have hX1u : X₁ * u = u := by dsimp only [u]; rw [← mul_assoc, hX1s1]
+  have hX1v : X₁ * v = v := by dsimp only [v]; rw [← mul_assoc, hX1s1]
+  have hX2u : X₂ * u = u := by
+    dsimp only [u]; rw [← mul_assoc s₁ s₁ s₁, ← mul_assoc, hX2s11, mul_assoc]
+  have hX2v : X₂ * v = v := by
+    dsimp only [v]; rw [← mul_assoc s₁ s₁ s₂, ← mul_assoc, hX2s11, mul_assoc]
+  have hX3u : X₃ * u = u := by
+    dsimp only [X₃, u]; rw [add_mul]
+    have ha : (s₁ * X₂ * star s₁) * (s₁ * (s₁ * s₁)) = s₁ * (s₁ * s₁) := by
+      calc (s₁ * X₂ * star s₁) * (s₁ * (s₁ * s₁))
+          = s₁ * X₂ * (star s₁ * s₁) * (s₁ * s₁) := by simp only [mul_assoc]
+        _ = s₁ * (X₂ * (s₁ * s₁)) := by rw [h1, mul_one, mul_assoc]
+        _ = s₁ * (s₁ * s₁) := by rw [hX2s11]
+    have hb : (s₂ * X₂ * star s₂) * (s₁ * (s₁ * s₁)) = 0 := by
+      calc (s₂ * X₂ * star s₂) * (s₁ * (s₁ * s₁))
+          = s₂ * X₂ * (star s₂ * s₁) * (s₁ * s₁) := by simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    rw [ha, hb, add_zero]
+  have hX3v : X₃ * v = -v := by
+    dsimp only [X₃, v]; rw [add_mul]
+    have ha : (s₁ * X₂ * star s₁) * (s₁ * (s₁ * s₂)) = -(s₁ * (s₁ * s₂)) := by
+      calc (s₁ * X₂ * star s₁) * (s₁ * (s₁ * s₂))
+          = s₁ * X₂ * (star s₁ * s₁) * (s₁ * s₂) := by simp only [mul_assoc]
+        _ = s₁ * (X₂ * (s₁ * s₂)) := by rw [h1, mul_one, mul_assoc]
+        _ = -(s₁ * (s₁ * s₂)) := by rw [hX2s12, mul_neg]
+    have hb : (s₂ * X₂ * star s₂) * (s₁ * (s₁ * s₂)) = 0 := by
+      calc (s₂ * X₂ * star s₂) * (s₁ * (s₁ * s₂))
+          = s₂ * X₂ * (star s₂ * s₁) * (s₁ * s₂) := by simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    rw [ha, hb, add_zero]
+  have hTu : T * u = (3 : ℂ) • u := by
+    dsimp only [T]; rw [add_mul, add_mul, hX1u, hX2u, hX3u]
+    rw [show (3 : ℂ) = 1 + 1 + 1 by norm_num, add_smul, add_smul, one_smul]
+  have hTv : T * v = v := by
+    dsimp only [T]; rw [add_mul, add_mul, hX1v, hX2v, hX3v]; abel
+  have hT2u : (T * T) * u = (9 : ℂ) • u := by
+    rw [mul_assoc, hTu, mul_smul_comm, hTu, smul_smul]; norm_num
+  have hT2v : (T * T) * v = v := by rw [mul_assoc, hTv, hTv]
+  have hT3u : (T * T * T) * u = (27 : ℂ) • u := by
+    rw [mul_assoc (T * T), hTu, mul_smul_comm, hT2u, smul_smul]; norm_num
+  have hTne : T ≠ 0 := by
+    intro h0
+    have hv0 : v = 0 := by rw [← hTv, h0, zero_mul]
+    rw [hv0, mul_zero] at hv_isom
+    exact zero_ne_one hv_isom
+  have hT2_not_scalar : T * T ≠ ω (T * T) • (1 : B.Alg) := by
+    intro hsc
+    have hu9 : (9 : ℂ) • (1 : B.Alg) = ω (T * T) • (1 : B.Alg) := by
+      have h := congrArg (fun a : B.Alg ↦ star u * (a * u)) hsc
+      simp only [hT2u, smul_mul_assoc, one_mul, mul_smul_comm, hu_isom] at h
+      exact h
+    have hv1 : (1 : B.Alg) = ω (T * T) • (1 : B.Alg) := by
+      have h := congrArg (fun a : B.Alg ↦ star v * (a * v)) hsc
+      simp only [hT2v, smul_mul_assoc, one_mul, mul_smul_comm, hv_isom] at h
+      exact h
+    have h8 : (8 : ℂ) • (1 : B.Alg) = 0 := by
+      have h := sub_eq_zero.mpr (hu9.trans hv1.symm)
+      rw [show (8 : ℂ) • (1 : B.Alg) = (9 : ℂ) • (1 : B.Alg) - (1 : B.Alg) by
+        rw [show (9 : ℂ) = 8 + 1 by norm_num, add_smul, one_smul]; abel]
+      exact h
+    exact one_ne_zero ((smul_eq_zero.mp h8).resolve_left (by norm_num))
+  have hT3ne : T * T * T ≠ T := by
+    intro heq
+    have h := congrArg (fun a : B.Alg ↦ star u * (a * u)) heq
+    simp only [hT3u, hTu, mul_smul_comm, hu_isom] at h
+    have h24 : (24 : ℂ) • (1 : B.Alg) = 0 := by
+      have h' := sub_eq_zero.mpr h
+      rw [← sub_smul] at h'
+      convert h' using 2; norm_num
+    exact one_ne_zero ((smul_eq_zero.mp h24).resolve_left (by norm_num))
+  exact ⟨ω, T, hω1, hTsa, hTne, hT2_not_scalar, hT3ne,
+    spectrum_neg_eq_of_map_neg flipAut hflipT,
+    posMap_eq_zero_of_aut_odd hωflip hflipT,
+    posMap_eq_zero_of_aut_odd hωflip hflipT3⟩
 end BoundedSystem

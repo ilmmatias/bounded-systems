@@ -73,14 +73,6 @@ theorem isSelfAdjoint_fluxGenOf (f : B.Alg) : IsSelfAdjoint (fluxGenOf f) := by
   rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
     neg_sub]
 
-theorem eq_half_symGenOf_sub_fluxGenOf (f : B.Alg) :
-    f = ((2 : ℂ)⁻¹) • (symGenOf f - Complex.I • fluxGenOf f) := by
-  rw [symGenOf, fluxGenOf, smul_smul, Complex.I_mul_I, neg_one_smul, sub_neg_eq_add]
-  have h : (f + star f) + (f - star f) = (2 : ℂ) • f := by
-    rw [two_smul]
-    abel
-  rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-
 end SelfAdjointGenerators
 
 section PrivatePairCoarse
@@ -105,107 +97,98 @@ private theorem pair_star_right_mul_left {s₁ s₂ : B.Alg}
   have h := congrArg star (pair_star_left_mul_right h1 h2 hsum)
   simpa [star_mul] using h
 
-private noncomputable def pairCoarseMap (s₁ s₂ : B.Alg) : B.Alg →L[ℂ] B.Alg :=
-  ((2 : ℂ)⁻¹) •
-    ((ContinuousLinearMap.mul ℂ B.Alg (star s₁)).comp ((ContinuousLinearMap.mul ℂ B.Alg).flip s₁) +
-     (ContinuousLinearMap.mul ℂ B.Alg (star s₂)).comp ((ContinuousLinearMap.mul ℂ B.Alg).flip s₂))
-
-private theorem pairCoarseMap_apply (s₁ s₂ x : B.Alg) :
-    pairCoarseMap s₁ s₂ x = ((2 : ℂ)⁻¹) • (star s₁ * x * s₁ + star s₂ * x * s₂) := by
-  simp [pairCoarseMap, mul_assoc]
-
-private theorem pairCoarseMap_one {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) :
-    pairCoarseMap s₁ s₂ 1 = 1 := by
-  rw [pairCoarseMap_apply, mul_one, mul_one, h1, h2]
-  have h : (1 : B.Alg) + 1 = (2 : ℂ) • (1 : B.Alg) := (two_smul ℂ (1 : B.Alg)).symm
-  rw [h, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-
-private theorem norm_pairCoarseMap_le {s₁ s₂ : B.Alg}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (x : B.Alg) :
-    ‖pairCoarseMap s₁ s₂ x‖ ≤ ‖x‖ := by
-  have hn1 : ‖s₁‖ ≤ 1 := by
-    have hsq : ‖s₁‖ * ‖s₁‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
-    nlinarith [norm_nonneg s₁]
-  have hn2 : ‖s₂‖ ≤ 1 := by
-    have hsq : ‖s₂‖ * ‖s₂‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h2, norm_one]
-    nlinarith [norm_nonneg s₂]
-  have hterm : ∀ s : B.Alg, ‖s‖ ≤ 1 → ‖star s * x * s‖ ≤ ‖x‖ := fun s hs ↦ by
-    calc
-      ‖star s * x * s‖ ≤ ‖star s * x‖ * ‖s‖ := norm_mul_le _ _
-      _ ≤ (‖star s‖ * ‖x‖) * ‖s‖ := mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-      _ ≤ (1 * ‖x‖) * 1 := by
-          rw [norm_star]
-          exact mul_le_mul (mul_le_mul_of_nonneg_right hs (norm_nonneg x)) hs
-            (norm_nonneg _) (by positivity)
-      _ = ‖x‖ := by ring
-  rw [pairCoarseMap_apply, norm_smul, norm_inv, Complex.norm_ofNat]
-  have hadd : ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ 2 * ‖x‖ := by
-    calc
-      ‖star s₁ * x * s₁ + star s₂ * x * s₂‖
-        ≤ ‖star s₁ * x * s₁‖ + ‖star s₂ * x * s₂‖ := norm_add_le _ _
-      _ ≤ ‖x‖ + ‖x‖ := add_le_add (hterm s₁ hn1) (hterm s₂ hn2)
-      _ = 2 * ‖x‖ := by ring
-  calc
-    (2 : ℝ)⁻¹ * ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ (2 : ℝ)⁻¹ * (2 * ‖x‖) :=
-      mul_le_mul_of_nonneg_left hadd (by norm_num)
-    _ = ‖x‖ := by ring
-
 private theorem exists_pairCoarseMap_invariant {s₁ s₂ : B.Alg}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (g : StrongDual ℂ B.Alg) :
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (g : StrongDual ℂ B.Alg) (hg1 : g 1 = 1) :
     ∃ φ : StrongDual ℂ B.Alg,
       ‖φ‖ ≤ ‖g‖ ∧
-      (∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x) ∧
-      (∀ x : B.Alg, pairCoarseMap s₁ s₂ x = x → φ x = g x) := by
-  have hpow_le : ∀ n : ℕ, ∀ x : B.Alg, ‖(pairCoarseMap s₁ s₂ ^ n) x‖ ≤ ‖x‖ := by
+      φ (s₁ * star s₁) = φ (s₂ * star s₂) ∧
+      (∀ x : B.Alg,
+        φ (s₁ * star s₁) * φ (star s₁ * x * s₁) + φ (s₂ * star s₂) * φ (star s₂ * x * s₂) =
+          φ x) ∧
+      (∀ x : B.Alg, star s₁ * x * s₁ = x → star s₂ * x * s₂ = x → φ x = g x) := by
+  let T : B.Alg →L[ℂ] B.Alg :=
+    ((2 : ℂ)⁻¹) •
+      ((ContinuousLinearMap.mul ℂ B.Alg (star s₁)).comp
+         ((ContinuousLinearMap.mul ℂ B.Alg).flip s₁) +
+       (ContinuousLinearMap.mul ℂ B.Alg (star s₂)).comp
+         ((ContinuousLinearMap.mul ℂ B.Alg).flip s₂))
+  have hT_apply : ∀ x : B.Alg, T x = ((2 : ℂ)⁻¹) • (star s₁ * x * s₁ + star s₂ * x * s₂) :=
+    fun x ↦ by simp [T, mul_assoc]
+  have hT_norm : ∀ x : B.Alg, ‖T x‖ ≤ ‖x‖ := fun x ↦ by
+    have hn1 : ‖s₁‖ ≤ 1 := by
+      have hsq : ‖s₁‖ * ‖s₁‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+      nlinarith [norm_nonneg s₁]
+    have hn2 : ‖s₂‖ ≤ 1 := by
+      have hsq : ‖s₂‖ * ‖s₂‖ ≤ 1 := by rw [← CStarRing.norm_star_mul_self, h2, norm_one]
+      nlinarith [norm_nonneg s₂]
+    have hterm : ∀ s : B.Alg, ‖s‖ ≤ 1 → ‖star s * x * s‖ ≤ ‖x‖ := fun s hs ↦ by
+      calc
+        ‖star s * x * s‖ ≤ ‖star s * x‖ * ‖s‖ := norm_mul_le _ _
+        _ ≤ (‖star s‖ * ‖x‖) * ‖s‖ := mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg s)
+        _ = (‖s‖ * ‖s‖) * ‖x‖ := by rw [norm_star]; ring
+        _ ≤ 1 * ‖x‖ :=
+          mul_le_mul_of_nonneg_right (by nlinarith [norm_nonneg s]) (norm_nonneg x)
+        _ = ‖x‖ := one_mul _
+    rw [hT_apply, norm_smul, norm_inv, Complex.norm_ofNat]
+    have hadd : ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ 2 * ‖x‖ := by
+      calc ‖star s₁ * x * s₁ + star s₂ * x * s₂‖
+          ≤ ‖star s₁ * x * s₁‖ + ‖star s₂ * x * s₂‖ := norm_add_le _ _
+        _ ≤ ‖x‖ + ‖x‖ := add_le_add (hterm s₁ hn1) (hterm s₂ hn2)
+        _ = 2 * ‖x‖ := by ring
+    calc (2 : ℝ)⁻¹ * ‖star s₁ * x * s₁ + star s₂ * x * s₂‖ ≤ (2 : ℝ)⁻¹ * (2 * ‖x‖) :=
+          mul_le_mul_of_nonneg_left hadd (by norm_num)
+      _ = ‖x‖ := by ring
+  have hpow_le : ∀ n : ℕ, ∀ x : B.Alg, ‖(T ^ n) x‖ ≤ ‖x‖ := by
     intro n; induction n with
     | zero => intro x; simp
-    | succ n ih => intro x; rw [pow_succ']; exact (norm_pairCoarseMap_le h1 h2 _).trans (ih x)
+    | succ n ih => intro x; rw [pow_succ']; exact (hT_norm _).trans (ih x)
   let cesaro : ℕ → StrongDual ℂ B.Alg := fun n ↦
-    (((n + 1 : ℕ) : ℂ)⁻¹) • ∑ j ∈ Finset.range (n + 1), g.comp (pairCoarseMap s₁ s₂ ^ j)
+    (((n + 1 : ℕ) : ℂ)⁻¹) • ∑ j ∈ Finset.range (n + 1), g.comp (T ^ j)
   have hcesaro_norm : ∀ n : ℕ, ‖cesaro n‖ ≤ ‖g‖ := by
     intro n
     refine ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg g) fun x ↦ ?_
     have hn_pos : (0 : ℝ) < (n + 1 : ℕ) := by positivity
     simp only [cesaro, FunLike.coe_smul, Pi.smul_apply, FunLike.coe_sum, Finset.sum_apply,
       ContinuousLinearMap.comp_apply, smul_eq_mul, norm_mul, norm_inv, Complex.norm_natCast]
-    have hsum : ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖ ≤
+    have hsum : ‖∑ j ∈ Finset.range (n + 1), g ((T ^ j) x)‖ ≤
         ((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖) := by
       calc
-        ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖
-          ≤ ∑ j ∈ Finset.range (n + 1), ‖g ((pairCoarseMap s₁ s₂ ^ j) x)‖ := norm_sum_le _ _
+        ‖∑ j ∈ Finset.range (n + 1), g ((T ^ j) x)‖
+          ≤ ∑ j ∈ Finset.range (n + 1), ‖g ((T ^ j) x)‖ := norm_sum_le _ _
         _ ≤ ∑ _j ∈ Finset.range (n + 1), ‖g‖ * ‖x‖ := by
             refine Finset.sum_le_sum fun j _ ↦ ?_
             exact (g.le_opNorm _).trans
               (mul_le_mul_of_nonneg_left (hpow_le j x) (norm_nonneg g))
         _ = ((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖) := by simp
     calc
-      ((n + 1 : ℕ) : ℝ)⁻¹ * ‖∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)‖
+      ((n + 1 : ℕ) : ℝ)⁻¹ * ‖∑ j ∈ Finset.range (n + 1), g ((T ^ j) x)‖
         ≤ ((n + 1 : ℕ) : ℝ)⁻¹ * (((n + 1 : ℕ) : ℝ) * (‖g‖ * ‖x‖)) :=
           mul_le_mul_of_nonneg_left hsum (inv_nonneg.mpr hn_pos.le)
       _ = ‖g‖ * ‖x‖ := by rw [← mul_assoc, inv_mul_cancel₀ hn_pos.ne', one_mul]
   have hcesaro_diff : ∀ (n : ℕ) (x : B.Alg),
-      ‖cesaro n (pairCoarseMap s₁ s₂ x) - cesaro n x‖ ≤
+      ‖cesaro n (T x) - cesaro n x‖ ≤
         (2 * ‖g‖ * ‖x‖) * ((n + 1 : ℕ) : ℝ)⁻¹ := by
     intro n x
     have htele :
-        (∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ (j + 1)) x)) -
-          (∑ j ∈ Finset.range (n + 1), g ((pairCoarseMap s₁ s₂ ^ j) x)) =
-        g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x := by
-      simpa using Finset.sum_range_sub (fun j ↦ g ((pairCoarseMap s₁ s₂ ^ j) x)) (n + 1)
-    have hcomp : ∀ j : ℕ, (pairCoarseMap s₁ s₂ ^ j) (pairCoarseMap s₁ s₂ x) =
-        (pairCoarseMap s₁ s₂ ^ (j + 1)) x := fun j ↦ by rw [pow_succ]; rfl
-    have heq : cesaro n (pairCoarseMap s₁ s₂ x) - cesaro n x =
-        (((n + 1 : ℕ) : ℂ)⁻¹) * (g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x) := by
+        (∑ j ∈ Finset.range (n + 1), g ((T ^ (j + 1)) x)) -
+          (∑ j ∈ Finset.range (n + 1), g ((T ^ j) x)) =
+        g ((T ^ (n + 1)) x) - g x := by
+      simpa using Finset.sum_range_sub (fun j ↦ g ((T ^ j) x)) (n + 1)
+    have hcomp : ∀ j : ℕ, (T ^ j) (T x) =
+        (T ^ (j + 1)) x := fun j ↦ by rw [pow_succ]; rfl
+    have heq : cesaro n (T x) - cesaro n x =
+        (((n + 1 : ℕ) : ℂ)⁻¹) * (g ((T ^ (n + 1)) x) - g x) := by
       simp only [cesaro, FunLike.coe_smul, Pi.smul_apply, FunLike.coe_sum, Finset.sum_apply,
         ContinuousLinearMap.comp_apply, smul_eq_mul, hcomp, ← mul_sub, htele]
     rw [heq, norm_mul, norm_inv, Complex.norm_natCast]
-    have h1' : ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x)‖ ≤ ‖g‖ * ‖x‖ :=
+    have h1' : ‖g ((T ^ (n + 1)) x)‖ ≤ ‖g‖ * ‖x‖ :=
       (g.le_opNorm _).trans
         (mul_le_mul_of_nonneg_left (hpow_le _ x) (norm_nonneg g))
-    have hsub : ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x‖ ≤ 2 * ‖g‖ * ‖x‖ := by
+    have hsub : ‖g ((T ^ (n + 1)) x) - g x‖ ≤ 2 * ‖g‖ * ‖x‖ := by
       calc
-        ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x) - g x‖
-          ≤ ‖g ((pairCoarseMap s₁ s₂ ^ (n + 1)) x)‖ + ‖g x‖ := norm_sub_le _ _
+        ‖g ((T ^ (n + 1)) x) - g x‖
+          ≤ ‖g ((T ^ (n + 1)) x)‖ + ‖g x‖ := norm_sub_le _ _
         _ ≤ ‖g‖ * ‖x‖ + ‖g‖ * ‖x‖ := add_le_add h1' (g.le_opNorm x)
         _ = 2 * ‖g‖ * ‖x‖ := by ring
     rw [mul_comm]
@@ -234,10 +217,10 @@ private theorem exists_pairCoarseMap_invariant {s₁ s₂ : B.Alg}
     have hcp_y : ClusterPt (φ y) (Filter.map (fun n ↦ cesaro n y) atTop) :=
       hcp.map hcont.continuousAt Filter.tendsto_map
     exact eq_of_nhds_neBot (hcp_y.neBot.mono (inf_le_inf_left _ htend))
-  have hφ_coarse : ∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x := by
+  have hφ_T : ∀ x : B.Alg, φ (T x) = φ x := by
     intro x
-    have h0 : φ (pairCoarseMap s₁ s₂ x - x) = 0 := by
-      refine hcluster_eval (pairCoarseMap s₁ s₂ x - x) 0 ?_
+    have h0 : φ (T x - x) = 0 := by
+      refine hcluster_eval (T x - x) 0 ?_
       rw [tendsto_zero_iff_norm_tendsto_zero]
       refine squeeze_zero (fun _ ↦ norm_nonneg _)
         (fun n ↦ by simpa [map_sub] using hcesaro_diff n x) ?_
@@ -246,16 +229,19 @@ private theorem exists_pairCoarseMap_invariant {s₁ s₂ : B.Alg}
       simpa using hinv.const_mul (2 * ‖g‖ * ‖x‖)
     rw [map_sub, sub_eq_zero] at h0
     exact h0
-  have hφ_fix : ∀ x : B.Alg, pairCoarseMap s₁ s₂ x = x → φ x = g x := by
-    intro x hx
-    have hpow : ∀ j : ℕ, (pairCoarseMap s₁ s₂ ^ j) x = x := by
+  have hφ_fix : ∀ x : B.Alg, star s₁ * x * s₁ = x → star s₂ * x * s₂ = x → φ x = g x := by
+    intro x hx1 hx2
+    have hTx : T x = x := by
+      rw [hT_apply, hx1, hx2, ← two_smul ℂ x, smul_smul,
+        inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+    have hpow : ∀ j : ℕ, (T ^ j) x = x := by
       intro j
       induction j with
       | zero => simp
       | succ j ih =>
         rw [pow_succ']
-        change pairCoarseMap s₁ s₂ ((pairCoarseMap s₁ s₂ ^ j) x) = x
-        rw [ih, hx]
+        change T ((T ^ j) x) = x
+        rw [ih, hTx]
     have hconst : ∀ n : ℕ, cesaro n x = g x := by
       intro n
       have hn : ((n + 1 : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero n)
@@ -263,15 +249,77 @@ private theorem exists_pairCoarseMap_invariant {s₁ s₂ : B.Alg}
         ContinuousLinearMap.comp_apply, hpow, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
         smul_eq_mul, ← mul_assoc, inv_mul_cancel₀ hn, one_mul]
     exact hcluster_eval x (g x) (by simp_rw [hconst]; exact tendsto_const_nhds)
-  exact ⟨φ, hφ_norm, hφ_coarse, hφ_fix⟩
+  have h12 := pair_star_left_mul_right h1 h2 hsum
+  have h21 := pair_star_right_mul_left h1 h2 hsum
+  have hφ1 : φ 1 = 1 := (hφ_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg1
+  have hφ_p1 : φ (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have h := hφ_T (s₁ * star s₁)
+    rw [hT_apply] at h
+    have ha : star s₁ * (s₁ * star s₁) * s₁ = 1 := by
+      calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, mul_one]
+    have hb : star s₂ * (s₁ * star s₁) * s₂ = 0 := by
+      calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul]
+    rw [ha, hb, add_zero, map_smul, hφ1, smul_eq_mul, mul_one] at h
+    exact h.symm
+  have hφ_p2 : φ (s₂ * star s₂) = (2 : ℂ)⁻¹ := by
+    have h := hφ_T (s₂ * star s₂)
+    rw [hT_apply] at h
+    have ha : star s₁ * (s₂ * star s₂) * s₁ = 0 := by
+      calc star s₁ * (s₂ * star s₂) * s₁ = (star s₁ * s₂) * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul]
+    have hb : star s₂ * (s₂ * star s₂) * s₂ = 1 := by
+      calc star s₂ * (s₂ * star s₂) * s₂ = (star s₂ * s₂) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h2, mul_one]
+    rw [ha, hb, zero_add, map_smul, hφ1, smul_eq_mul, mul_one] at h
+    exact h.symm
+  have hφ_coarse : ∀ x : B.Alg,
+      φ (s₁ * star s₁) * φ (star s₁ * x * s₁) + φ (s₂ * star s₂) * φ (star s₂ * x * s₂) = φ x := by
+    intro x
+    have h := hφ_T x
+    rw [hT_apply, map_smul, map_add, smul_eq_mul, mul_add] at h
+    rw [hφ_p1, hφ_p2]
+    exact h
+  exact ⟨φ, hφ_norm, hφ_p1.trans hφ_p2.symm, hφ_coarse, hφ_fix⟩
 
 private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
     {φ₁ φ₂ : StrongDual ℂ B.Alg}
-    (hφ₁ : ∀ x : B.Alg, φ₁ (pairCoarseMap s₁ s₂ x) = φ₁ x)
-    (hφ₂ : ∀ x : B.Alg, φ₂ (pairCoarseMap s₁ s₂ x) = φ₂ x) (h21 : φ₂ 1 = 1) :
+    (heq2 : φ₂ (s₁ * star s₁) = φ₂ (s₂ * star s₂))
+    (hφ₁' : ∀ x : B.Alg,
+      φ₂ (s₁ * star s₁) * φ₁ (star s₁ * x * s₁) + φ₂ (s₂ * star s₂) * φ₁ (star s₂ * x * s₂) =
+        φ₁ x)
+    (hφ₂' : ∀ x : B.Alg,
+      φ₂ (s₁ * star s₁) * φ₂ (star s₁ * x * s₁) + φ₂ (s₂ * star s₂) * φ₂ (star s₂ * x * s₂) =
+        φ₂ x)
+    (h21 : φ₂ 1 = 1) :
     ∀ x : B.Alg, φ₁ x = φ₁ 1 * φ₂ x := by
+  have hwsum : φ₂ (s₁ * star s₁) + φ₂ (s₂ * star s₂) = 1 := by rw [← map_add, hsum, h21]
+  have hw1 : φ₂ (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have h2w : (2 : ℂ) * φ₂ (s₁ * star s₁) = 1 := by
+      rw [two_mul]
+      rw [← heq2] at hwsum
+      exact hwsum
+    calc φ₂ (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * φ₂ (s₁ * star s₁)) := by ring
+      _ = (2 : ℂ)⁻¹ := by rw [h2w, mul_one]
+  have hw2 : φ₂ (s₂ * star s₂) = (2 : ℂ)⁻¹ := heq2.symm.trans hw1
+  have to_dbl : ∀ (φ : StrongDual ℂ B.Alg),
+      (∀ x, φ₂ (s₁ * star s₁) * φ (star s₁ * x * s₁) +
+        φ₂ (s₂ * star s₂) * φ (star s₂ * x * s₂) = φ x) →
+      ∀ x, φ (star s₁ * x * s₁ + star s₂ * x * s₂) = φ x + φ x := fun φ hφ x ↦ by
+    have h := hφ x
+    rw [hw1, hw2, ← mul_add, ← map_add] at h
+    have hm := congrArg ((2 : ℂ) * ·) h
+    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, two_mul] at hm
+    exact hm
+  have hφ₁ := to_dbl φ₁ hφ₁'
+  have hφ₂ := to_dbl φ₂ hφ₂'
   let pairWord (a b : B.Alg) (l : List Bool) : B.Alg :=
     List.foldr (fun (c : Bool) acc ↦ (if c then b else a) * acc) 1 l
   let pairStarWord (a b : B.Alg) (l : List Bool) : B.Alg :=
@@ -335,7 +383,7 @@ private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : B.Alg}
             simp only [pairWord, List.foldr_cons, ↓reduceIte, star_mul, mul_assoc]
           rw [hmul, h2, mul_one]; exact ih l₂
   have heval_word : ∀ {φ : StrongDual ℂ B.Alg},
-      (∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x) →
+      (∀ x : B.Alg, φ (star s₁ * x * s₁ + star s₂ * x * s₂) = φ x + φ x) →
       ∀ l₁ l₂ : List Bool,
         φ (pairWord s₁ s₂ l₁ * star (pairWord s₁ s₂ l₂)) =
           (if l₁ = l₂ then ((2 : ℂ)⁻¹) ^ l₁.length else 0) * φ 1 := by
@@ -355,7 +403,12 @@ private theorem pairCoarseMap_invariant_eq_smul {s₁ s₂ : B.Alg}
     have hconj : ∀ a b : Bool, ∀ y : B.Alg,
         φ (g a * y * star (g b)) = if a = b then (2 : ℂ)⁻¹ * φ y else 0 := by
       intro a b y
-      rw [← hφ, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have hhalf : ∀ z : B.Alg,
+          φ z = (2 : ℂ)⁻¹ * (φ (star s₁ * z * s₁) + φ (star s₂ * z * s₂)) := fun z ↦ by
+        have h := hφ z; rw [map_add, ← two_mul] at h
+        have hm := congrArg ((2 : ℂ)⁻¹ * ·) h
+        rw [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hm; exact hm.symm
+      rw [hhalf]
       cases a <;> cases b
       · have ha : star s₁ * (s₁ * y * star s₁) * s₁ = y := by
           calc
@@ -794,8 +847,20 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
   have h21 := pair_star_right_mul_left h1 h2 hsum
   obtain ⟨g0, hg0_norm, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
   have hg01 : g0 1 = 1 := by simpa using hg0_one
-  obtain ⟨φ, hφ_norm_le, hφ_coarse, hφ_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g0
-  have hφ1 : φ 1 = 1 := (hφ_fix 1 (pairCoarseMap_one h1 h2)).trans hg01
+  obtain ⟨φ, hφ_norm_le, hφ_eq, hφ_w, hφ_fix⟩ :=
+    exists_pairCoarseMap_invariant h1 h2 hsum g0 hg01
+  have hφ1 : φ 1 = 1 := (hφ_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg01
+  have hφ_p1 : φ (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have hadd : φ (s₁ * star s₁) + φ (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hφ1]
+    have h2p : (2 : ℂ) * φ (s₁ * star s₁) = 1 := by
+      rw [two_mul]; rw [← hφ_eq] at hadd; exact hadd
+    calc φ (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * φ (s₁ * star s₁)) := by ring
+      _ = (2 : ℂ)⁻¹ := by rw [h2p, mul_one]
+  have hφ_coarse : ∀ x : B.Alg, φ (star s₁ * x * s₁ + star s₂ * x * s₂) = φ x + φ x := fun x ↦ by
+    have h := hφ_w x; rw [← hφ_eq, hφ_p1, ← mul_add, ← map_add] at h
+    have hm := congrArg ((2 : ℂ) * ·) h
+    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, two_mul] at hm
+    exact hm
   have hφ_norm : ‖φ‖ = 1 := by
     refine le_antisymm (hφ_norm_le.trans_eq hg0_norm) ?_
     have h := φ.le_opNorm (1 : B.Alg)
@@ -803,13 +868,8 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
   have hφ_mono : Monotone φ :=
     ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hφ_norm, hφ1]; norm_num)
   let ω : B.Alg →ₚ[ℂ] ℂ := ⟨φ.toLinearMap, hφ_mono⟩
-  have hkms : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x := by
-    intro x
-    have h := hφ_coarse x
-    rw [pairCoarseMap_apply, map_smul, smul_eq_mul] at h
-    have hm := congrArg ((2 : ℂ) * ·) h
-    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hm
-    exact hm
+  have hkms : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x :=
+    fun x ↦ by change φ _ = 2 * φ x; rw [two_mul]; exact hφ_coarse x
   have hfaith := isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ω hφ1 hkms
   let K : Submodule ℂ B.Alg := LinearMap.ker φ.toLinearMap
   have hK_closed : IsClosed (K : Set B.Alg) :=
@@ -818,7 +878,11 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
     refine B.dirOf_le K hK_closed ?_ ?_ ?_
     · intro x hx
       change φ (s₁ * x * star s₁) = 0
-      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have h2f := hφ_coarse (s₁ * x * star s₁)
+      rw [map_add, ← two_mul] at h2f
+      suffices h0 : (2 : ℂ) * φ (s₁ * x * star s₁) = 0 from
+        (mul_eq_zero.mp h0).resolve_left (by norm_num)
+      rw [← h2f]
       have ha : star s₁ * (s₁ * x * star s₁) * s₁ = x := by
         calc star s₁ * (s₁ * x * star s₁) * s₁
             = (star s₁ * s₁) * x * (star s₁ * s₁) := by simp only [mul_assoc]
@@ -828,10 +892,14 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
             = (star s₂ * s₁) * x * (star s₁ * s₂) := by simp only [mul_assoc]
           _ = 0 := by rw [h21, zero_mul, zero_mul]
       have hx0 : φ x = 0 := hx
-      rw [ha, hb, hx0, map_zero, add_zero, mul_zero]
+      rw [ha, hb, hx0, map_zero, add_zero]
     · intro x hx
       change φ (s₂ * x * star s₂) = 0
-      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have h2f := hφ_coarse (s₂ * x * star s₂)
+      rw [map_add, ← two_mul] at h2f
+      suffices h0 : (2 : ℂ) * φ (s₂ * x * star s₂) = 0 from
+        (mul_eq_zero.mp h0).resolve_left (by norm_num)
+      rw [← h2f]
       have ha : star s₁ * (s₂ * x * star s₂) * s₁ = 0 := by
         calc star s₁ * (s₂ * x * star s₂) * s₁
             = (star s₁ * s₂) * x * (star s₂ * s₁) := by simp only [mul_assoc]
@@ -841,10 +909,14 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
             = (star s₂ * s₂) * x * (star s₂ * s₂) := by simp only [mul_assoc]
           _ = x := by rw [h2, one_mul, mul_one]
       have hx0 : φ x = 0 := hx
-      rw [ha, hb, hx0, map_zero, zero_add, mul_zero]
+      rw [ha, hb, hx0, map_zero, zero_add]
     · intro a
       change φ (s₁ * a * star s₂) = 0
-      rw [← hφ_coarse, pairCoarseMap_apply, map_smul, map_add, smul_eq_mul]
+      have h2f := hφ_coarse (s₁ * a * star s₂)
+      rw [map_add, ← two_mul] at h2f
+      suffices h0 : (2 : ℂ) * φ (s₁ * a * star s₂) = 0 from
+        (mul_eq_zero.mp h0).resolve_left (by norm_num)
+      rw [← h2f]
       have ha : star s₁ * (s₁ * a * star s₂) * s₁ = 0 := by
         calc star s₁ * (s₁ * a * star s₂) * s₁
             = (star s₁ * s₁) * a * (star s₂ * s₁) := by simp only [mul_assoc]
@@ -853,7 +925,7 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
         calc star s₂ * (s₁ * a * star s₂) * s₂
             = (star s₂ * s₁) * a * (star s₂ * s₂) := by simp only [mul_assoc]
           _ = 0 := by rw [h21, zero_mul, zero_mul]
-      rw [ha, hb, map_zero, add_zero, mul_zero]
+      rw [ha, hb, map_zero, add_zero]
   ext x
   simp only [Set.mem_inter_iff, SetLike.mem_coe, Set.mem_ofPred_eq, Set.mem_singleton_iff]
   constructor
@@ -928,8 +1000,8 @@ theorem trivial_center :
   rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, hgen⟩
   obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
   have hg01 : g0 1 = 1 := by simpa using hg0_one
-  obtain ⟨ω, _, hω_coarse, hω_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g0
-  have hω1 : ω 1 = 1 := (hω_fix 1 (pairCoarseMap_one h1 h2)).trans hg01
+  obtain ⟨ω, _, hω_eq, hω_coarse, hω_fix⟩ := exists_pairCoarseMap_invariant h1 h2 hsum g0 hg01
+  have hω1 : ω 1 = 1 := (hω_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg01
   intro z ψ hψ1 hz_eq
   have hz : ∀ x : B.Alg, Commute z x := hz_eq
   suffices h0 : z = ω z • (1 : B.Alg) by
@@ -940,25 +1012,24 @@ theorem trivial_center :
     (hz x).sub_left ((Commute.one_left x).smul_left _)
   have hy_vac : ω y = 0 := by simp [y, hω1]
   let φ : StrongDual ℂ B.Alg := ω.comp (ContinuousLinearMap.mul ℂ B.Alg y)
-  have hφ_coarse : ∀ x : B.Alg, φ (pairCoarseMap s₁ s₂ x) = φ x := by
+  have hφ_coarse : ∀ x : B.Alg,
+      ω (s₁ * star s₁) * φ (star s₁ * x * s₁) + ω (s₂ * star s₂) * φ (star s₂ * x * s₂) = φ x := by
     intro x
-    change ω (y * pairCoarseMap s₁ s₂ x) = ω (y * x)
-    have hcomm : y * pairCoarseMap s₁ s₂ x = pairCoarseMap s₁ s₂ (y * x) := by
-      rw [pairCoarseMap_apply, pairCoarseMap_apply, mul_smul_comm, mul_add]
-      congr 1
-      have hL : y * (star s₁ * x * s₁) = star s₁ * (y * x) * s₁ := by
-        calc y * (star s₁ * x * s₁) = (y * star s₁) * x * s₁ := by simp only [mul_assoc]
-          _ = (star s₁ * y) * x * s₁ := by rw [(hy_cent (star s₁)).eq]
-          _ = star s₁ * (y * x) * s₁ := by simp only [mul_assoc]
-      have hR : y * (star s₂ * x * s₂) = star s₂ * (y * x) * s₂ := by
-        calc y * (star s₂ * x * s₂) = (y * star s₂) * x * s₂ := by simp only [mul_assoc]
-          _ = (star s₂ * y) * x * s₂ := by rw [(hy_cent (star s₂)).eq]
-          _ = star s₂ * (y * x) * s₂ := by simp only [mul_assoc]
-      rw [hL, hR]
-    rw [hcomm, hω_coarse]
+    change ω (s₁ * star s₁) * ω (y * (star s₁ * x * s₁)) +
+      ω (s₂ * star s₂) * ω (y * (star s₂ * x * s₂)) = ω (y * x)
+    have hL : y * (star s₁ * x * s₁) = star s₁ * (y * x) * s₁ := by
+      calc y * (star s₁ * x * s₁) = (y * star s₁) * x * s₁ := by simp only [mul_assoc]
+        _ = (star s₁ * y) * x * s₁ := by rw [(hy_cent (star s₁)).eq]
+        _ = star s₁ * (y * x) * s₁ := by simp only [mul_assoc]
+    have hR : y * (star s₂ * x * s₂) = star s₂ * (y * x) * s₂ := by
+      calc y * (star s₂ * x * s₂) = (y * star s₂) * x * s₂ := by simp only [mul_assoc]
+        _ = (star s₂ * y) * x * s₂ := by rw [(hy_cent (star s₂)).eq]
+        _ = star s₂ * (y * x) * s₂ := by simp only [mul_assoc]
+    rw [hL, hR, hω_coarse]
   have hφ_zero : ∀ x : B.Alg, φ x = 0 := by
     intro x
-    have heq := pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hφ_coarse hω_coarse hω1 x
+    have heq :=
+      pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hω_eq hφ_coarse hω_coarse hω1 x
     have hφ1 : φ 1 = 0 := by change ω (y * 1) = 0; rw [mul_one, hy_vac]
     rw [hφ1, zero_mul] at heq
     exact heq
@@ -974,19 +1045,37 @@ theorem trivial_center :
       have h := congrArg star (hy_cent (star x)).eq
       simpa [star_mul] using h.symm
     exact hsy.mul_left (hy_cent x)
-  have ha_fix : pairCoarseMap s₁ s₂ a = a := by
-    rw [pairCoarseMap_apply]
-    have ht1 : star s₁ * a * s₁ = a := by
-      rw [mul_assoc, (ha_cent s₁).eq, ← mul_assoc, h1, one_mul]
-    have ht2 : star s₂ * a * s₂ = a := by
-      rw [mul_assoc, (ha_cent s₂).eq, ← mul_assoc, h2, one_mul]
-    rw [ht1, ht2, ← two_smul ℂ a, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have ht1 : star s₁ * a * s₁ = a := by
+    rw [mul_assoc, (ha_cent s₁).eq, ← mul_assoc, h1, one_mul]
+  have ht2 : star s₂ * a * s₂ = a := by
+    rw [mul_assoc, (ha_cent s₂).eq, ← mul_assoc, h2, one_mul]
   have ha0 : a = 0 := by
     by_contra hne
     obtain ⟨g, _, hg_a⟩ := exists_dual_vector ℂ a (norm_ne_zero_iff.mpr hne)
-    obtain ⟨ψ, _, hψ_coarse, hψ_fix⟩ := exists_pairCoarseMap_invariant h1 h2 g
-    have hψ_a : ψ a = (‖a‖ : ℂ) := (hψ_fix a ha_fix).trans hg_a
-    have hψ_smul := pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hψ_coarse hω_coarse hω1 a
+    let g' : StrongDual ℂ B.Alg := g + (1 - g 1) • ω
+    have hg'1 : g' 1 = 1 := by simp [g', hω1]
+    have hg'_a : g' a = (‖a‖ : ℂ) := by simp [g', hg_a, ha_vac]
+    obtain ⟨ψ, _, hψ_eq, hψ_coarse, hψ_fix⟩ :=
+      exists_pairCoarseMap_invariant h1 h2 hsum g' hg'1
+    have hψ1 : ψ 1 = 1 := (hψ_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg'1
+    have hψ_p1 : ψ (s₁ * star s₁) = ω (s₁ * star s₁) := by
+      have hp_eq : ∀ (f : StrongDual ℂ B.Alg), f 1 = 1 →
+          f (s₁ * star s₁) = f (s₂ * star s₂) → f (s₁ * star s₁) = (2 : ℂ)⁻¹ :=
+        fun f hf1 hfeq ↦ by
+          have hadd : f (s₁ * star s₁) + f (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hf1]
+          have h2f : (2 : ℂ) * f (s₁ * star s₁) = 1 := by
+            rw [two_mul]; rw [← hfeq] at hadd; exact hadd
+          calc f (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * f (s₁ * star s₁)) := by ring
+            _ = (2 : ℂ)⁻¹ := by rw [h2f, mul_one]
+      rw [hp_eq ψ hψ1 hψ_eq, hp_eq ω hω1 hω_eq]
+    have hψ_p2 : ψ (s₂ * star s₂) = ω (s₂ * star s₂) := by rw [← hψ_eq, ← hω_eq, hψ_p1]
+    have hψ_coarse' : ∀ x : B.Alg,
+        ω (s₁ * star s₁) * ψ (star s₁ * x * s₁) + ω (s₂ * star s₂) * ψ (star s₂ * x * s₂) =
+          ψ x := fun x ↦ by
+      rw [← hψ_p1, ← hψ_p2]; exact hψ_coarse x
+    have hψ_a : ψ a = (‖a‖ : ℂ) := (hψ_fix a ht1 ht2).trans hg'_a
+    have hψ_smul :=
+      pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hω_eq hψ_coarse' hω_coarse hω1 a
     rw [ha_vac, mul_zero] at hψ_smul
     rw [hψ_smul] at hψ_a
     exact hne (norm_eq_zero.mp (Complex.ofReal_eq_zero.mp hψ_a.symm))

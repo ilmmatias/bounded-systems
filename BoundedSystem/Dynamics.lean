@@ -188,19 +188,12 @@ theorem posMap_heisenbergEvol {ω : B.Alg →ₚ[ℂ] ℂ} {H : B.Alg}
     _ = ω ((x * unitaryEvol (-H)) * unitaryEvol H) := hU_cent (x * unitaryEvol (-H))
     _ = ω x := by rw [mul_assoc, unitaryEvol_neg_mul, mul_one]
 
-/-- Any isometry `s` carrying KMS modular weight `(2 : ℂ)⁻¹` (`ω (s * y) = (2 : ℂ)⁻¹ * ω (y * s)`)
-in a normalized state lies outside the equilibrium subalgebra `stateCentralizer ω`. -/
-theorem not_mem_stateCentralizer_of_kms_shift {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg}
-    (h1 : ω 1 = 1) (hs : star s * s = 1)
-    (hkms : ∀ y : B.Alg, ω (s * y) = ((1 + 1 : ℂ)⁻¹) * ω (y * s)) :
+/-- Any isometry `s` with `ω (s * star s) ≠ ω 1` lies outside `stateCentralizer ω`. -/
+theorem not_mem_stateCentralizer_of_range_ne {ω : B.Alg →ₚ[ℂ] ℂ} {s : B.Alg}
+    (hs : star s * s = 1) (hne : ω (s * star s) ≠ ω 1) :
     s ∉ stateCentralizer ω := by
   intro hcent
-  have hA : ω (s * star s) = 1 := by rw [hcent (star s), hs, h1]
-  have hB : ω (s * star s) = (1 + 1 : ℂ)⁻¹ := by
-    rw [hkms (star s), hs, h1, mul_one]
-  rw [hA] at hB
-  norm_num at hB
-
+  exact hne (by rw [hcent (star s), hs])
 end UnitaryEvolution
 
 namespace BoundedSystem
@@ -263,8 +256,8 @@ theorem exists_nonzero_innerDeriv :
   rw [hl, hr] at hleft
   exact one_ne_zero hleft
 
-/-- Every normalized state `ω` on a `BoundedSystem` has a proper centralizer
-(`∃ x : B.Alg, x ∉ stateCentralizer ω`), forcing nontrivial modular thermal time. -/
+/-- Every normalized state `ω` on a `BoundedSystem` has a proper centralizer, forcing nontrivial
+modular thermal time. -/
 theorem exists_not_mem_stateCentralizer (ω : B.Alg →ₚ[ℂ] ℂ) (h1 : ω 1 = 1) :
     ∃ x : B.Alg, x ∉ stateCentralizer ω := by
   by_contra h

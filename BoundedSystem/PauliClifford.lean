@@ -6,7 +6,7 @@ public import BoundedSystem.Dynamics
 This module develops Pauli/Clifford algebraic relations and internal Pauli triples for any
 `BoundedSystem`:
 
-- Anticommutation and commutator identities for self-adjoint triples satisfying `X * Y = (-i) • Z`.
+- Anticommutation and product identities for self-adjoint triples satisfying `X * Y = (-i) • Z`.
 - Existence of an internal centralizer Pauli triple `(X, Y, Z)` with vanishing expectations and
   Klein-4 parities (`exists_pauli_triple`).
 -/
@@ -32,18 +32,14 @@ theorem pauli_anticommute_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : Is
     exact h
   rw [hXY, hYX, neg_smul, neg_add_cancel]
 
-/-- Self-adjoint elements satisfying `X * Y = (-i) • Z` obey `X * Y - Y * X = (-2i) • Z`. -/
-theorem pauli_comm_of_mul {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
+/-- Self-adjoint elements satisfying `X * Y = (-i) • Z` obey `Y * X = i • Z`. -/
+theorem pauli_mul_rev {X Y Z : B.Alg} (hX : IsSelfAdjoint X) (hY : IsSelfAdjoint Y)
     (hZ : IsSelfAdjoint Z) (hXY : X * Y = (-Complex.I) • Z) :
-    X * Y - Y * X = ((-2 : ℂ) * Complex.I) • Z := by
-  have hYX : Y * X = Complex.I • Z := by
-    have h := congrArg star hXY
-    rw [star_mul, hX.star_eq, hY.star_eq, star_smul, hZ.star_eq, star_neg, Complex.star_def,
-      Complex.conj_I, neg_neg] at h
-    exact h
-  rw [hXY, hYX, ← sub_smul]
-  congr 1
-  ring
+    Y * X = Complex.I • Z := by
+  have h := congrArg star hXY
+  rw [star_mul, hX.star_eq, hY.star_eq, star_smul, hZ.star_eq, star_neg, Complex.star_def,
+    Complex.conj_I, neg_neg] at h
+  exact h
 
 /-- For any Pauli triple `(X, Y, Z)` (`Z * Z = 1`, `X * Y = (-Complex.I) • Z`), no nonzero element
 `W` anywhere in `B.Alg` can anticommute with all three. -/

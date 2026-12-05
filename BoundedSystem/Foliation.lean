@@ -13,9 +13,10 @@ slice-transfer contrast for any `BoundedSystem`:
 - Unital `*-hom` laws (`scaleShift_one`, `scaleShift_add`, `scaleShift_mul`, `scaleShift_star`),
   scale-intertwining (`scaleShift_intertwine_left`, `scaleShift_intertwine_right`), horizon
   commutativity (`scaleShift_commute_proj`), injectivity and isometry (`scaleShift_injective`,
-  `norm_scaleShift`), and irreversibility (`not_surjective_scaleShift`).
-- Existence of a scale-transfer isometry `V` mapping `1` onto a proper projection of weight
-  `(2 : ℂ)⁻¹ ≠ 1` (hence `V ∉ stateCentralizer ω`, `exists_scale_transfer_isometry`).
+  `norm_scaleShift`), irreversibility (`not_surjective_scaleShift`), and inductive refinement
+  (`refineScaleShift`, `refineScaleShiftHom`).
+- Existence of a scale-transfer isometry `V` mapping `1` onto a proper projection with
+  `ω (V * star V) ≠ ω 1` (`exists_scale_transfer_isometry`).
 -/
 
 @[expose] public section
@@ -204,55 +205,8 @@ theorem not_surjective_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1
       _ = 0 := by rw [h0, mul_zero, zero_mul]
   exact one_ne_zero h10
 
-/-- Ternary scale-refinement endomorphism
-`x ↦ t₁ * x * star t₁ + t₂ * x * star t₂ + t₃ * x * star t₃` for a 3-branch splitting. -/
-def ternaryScaleShift (t₁ t₂ t₃ x : B.Alg) : B.Alg :=
-  t₁ * x * star t₁ + t₂ * x * star t₂ + t₃ * x * star t₃
-
-theorem ternaryScaleShift_one {t₁ t₂ t₃ : B.Alg}
-    (hsum : t₁ * star t₁ + t₂ * star t₂ + t₃ * star t₃ = 1) :
-    ternaryScaleShift t₁ t₂ t₃ 1 = 1 := by
-  simpa [ternaryScaleShift] using hsum
-
-theorem ternaryScaleShift_zero (t₁ t₂ t₃ : B.Alg) : ternaryScaleShift t₁ t₂ t₃ 0 = 0 := by
-  simp [ternaryScaleShift]
-
-theorem ternaryScaleShift_add (t₁ t₂ t₃ x y : B.Alg) :
-    ternaryScaleShift t₁ t₂ t₃ (x + y) =
-      ternaryScaleShift t₁ t₂ t₃ x + ternaryScaleShift t₁ t₂ t₃ y := by
-  simp only [ternaryScaleShift, mul_add, add_mul]; abel
-
-theorem ternaryScaleShift_star (t₁ t₂ t₃ x : B.Alg) :
-    ternaryScaleShift t₁ t₂ t₃ (star x) = star (ternaryScaleShift t₁ t₂ t₃ x) := by
-  simp only [ternaryScaleShift, star_add, star_mul, star_star, mul_assoc]
-
-theorem ternaryScaleShift_mul {t₁ t₂ t₃ : B.Alg}
-    (h1 : star t₁ * t₁ = 1) (h2 : star t₂ * t₂ = 1) (h3 : star t₃ * t₃ = 1)
-    (h12 : star t₁ * t₂ = 0) (h13 : star t₁ * t₃ = 0) (h23 : star t₂ * t₃ = 0) (x y : B.Alg) :
-    ternaryScaleShift t₁ t₂ t₃ (x * y) =
-      ternaryScaleShift t₁ t₂ t₃ x * ternaryScaleShift t₁ t₂ t₃ y := by
-  have h21 : star t₂ * t₁ = 0 := by have h := congrArg star h12; simpa [star_mul] using h
-  have h31 : star t₃ * t₁ = 0 := by have h := congrArg star h13; simpa [star_mul] using h
-  have h32 : star t₃ * t₂ = 0 := by have h := congrArg star h23; simpa [star_mul] using h
-  have hdiag : ∀ t : B.Alg, star t * t = 1 →
-      (t * x * star t) * (t * y * star t) = t * (x * y) * star t := fun t ht ↦ by
-    calc (t * x * star t) * (t * y * star t)
-        = t * x * (star t * t) * y * star t := by simp only [mul_assoc]
-      _ = t * (x * y) * star t := by rw [ht, mul_one]; simp only [mul_assoc]
-  have hcross : ∀ a b : B.Alg, star a * b = 0 →
-      (a * x * star a) * (b * y * star b) = 0 := fun a b hab ↦ by
-    calc (a * x * star a) * (b * y * star b)
-        = a * x * (star a * b) * y * star b := by simp only [mul_assoc]
-      _ = 0 := by rw [hab, mul_zero, zero_mul, zero_mul]
-  dsimp only [ternaryScaleShift]
-  rw [add_mul, add_mul, mul_add, mul_add, mul_add, mul_add, mul_add, mul_add]
-  rw [hdiag t₁ h1, hdiag t₂ h2, hdiag t₃ h3,
-    hcross t₁ t₂ h12, hcross t₁ t₃ h13, hcross t₂ t₁ h21, hcross t₂ t₃ h23,
-    hcross t₃ t₁ h31, hcross t₃ t₂ h32]
-  abel
-
-/-- Refining branch `s₂` of any binary Cuntz splitting `(s₁, s₂)` produces a ternary Cuntz splitting
-`(s₁, s₂ * s₁, s₂ * s₂)` (`O₃ ↪ O₂`), showing branching arity is gaugeable. -/
+/-- Refining branch `s₂` of any binary Cuntz splitting `(s₁, s₂)` produces a ternary Cuntz
+splitting `(s₁, s₂ * s₁, s₂ * s₂)` (`O₃ ↪ O₂`), showing branching arity is gaugeable. -/
 theorem cuntz_branch_split {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
     star s₁ * s₁ = 1 ∧
@@ -320,6 +274,106 @@ theorem scaleShift_commute_matrixUnits {s₁ s₂ : B.Alg} (h1 : star s₁ * s�
       _ = (s₂ * x) * star s₂ := by rw [hR2, ← mul_assoc]
       _ = scaleShift s₁ s₂ x * (s₂ * star s₂) := by rw [hL2, mul_assoc]
 
+/-- Inductive scale-shift endomorphism `x ↦ t₁ * x * star t₁ + t₂ * Φ x * star t₂`, refining
+branch `t₂` by a unital `*-endomorphism` `Φ`. -/
+def refineScaleShift (t₁ t₂ : B.Alg) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
+  t₁ * x * star t₁ + t₂ * Φ x * star t₂
+
+theorem refineScaleShift_id (t₁ t₂ x : B.Alg) :
+    refineScaleShift t₁ t₂ (StarAlgHom.id ℂ B.Alg) x = scaleShift t₁ t₂ x :=
+  rfl
+
+theorem refineScaleShift_one {t₁ t₂ : B.Alg} (hsum : t₁ * star t₁ + t₂ * star t₂ = 1)
+    (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    refineScaleShift t₁ t₂ Φ 1 = 1 := by
+  simpa [refineScaleShift] using hsum
+
+theorem refineScaleShift_zero (t₁ t₂ : B.Alg) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    refineScaleShift t₁ t₂ Φ 0 = 0 := by
+  simp [refineScaleShift]
+
+theorem refineScaleShift_add (t₁ t₂ : B.Alg) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x y : B.Alg) :
+    refineScaleShift t₁ t₂ Φ (x + y) =
+      refineScaleShift t₁ t₂ Φ x + refineScaleShift t₁ t₂ Φ y := by
+  simp only [refineScaleShift, map_add, mul_add, add_mul]; abel
+
+theorem refineScaleShift_star (t₁ t₂ : B.Alg) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    refineScaleShift t₁ t₂ Φ (star x) = star (refineScaleShift t₁ t₂ Φ x) := by
+  simp only [refineScaleShift, map_star, star_add, star_mul, star_star, mul_assoc]
+
+theorem refineScaleShift_mul {t₁ t₂ : B.Alg} (h1 : star t₁ * t₁ = 1) (h2 : star t₂ * t₂ = 1)
+    (hsum : t₁ * star t₁ + t₂ * star t₂ = 1) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x y : B.Alg) :
+    refineScaleShift t₁ t₂ Φ (x * y) =
+      refineScaleShift t₁ t₂ Φ x * refineScaleShift t₁ t₂ Φ y := by
+  rcases scaleShift_orth h1 h2 hsum with ⟨h12, h21⟩
+  dsimp only [refineScaleShift]
+  rw [map_mul, add_mul, mul_add, mul_add]
+  have h11 : (t₁ * x * star t₁) * (t₁ * y * star t₁) = t₁ * (x * y) * star t₁ := by
+    calc (t₁ * x * star t₁) * (t₁ * y * star t₁)
+        = t₁ * x * (star t₁ * t₁) * y * star t₁ := by simp only [mul_assoc]
+      _ = t₁ * (x * y) * star t₁ := by rw [h1, mul_one]; simp only [mul_assoc]
+  have h22 : (t₂ * Φ x * star t₂) * (t₂ * Φ y * star t₂) = t₂ * (Φ x * Φ y) * star t₂ := by
+    calc (t₂ * Φ x * star t₂) * (t₂ * Φ y * star t₂)
+        = t₂ * Φ x * (star t₂ * t₂) * Φ y * star t₂ := by simp only [mul_assoc]
+      _ = t₂ * (Φ x * Φ y) * star t₂ := by rw [h2, mul_one]; simp only [mul_assoc]
+  have h12m : (t₁ * x * star t₁) * (t₂ * Φ y * star t₂) = 0 := by
+    calc (t₁ * x * star t₁) * (t₂ * Φ y * star t₂)
+        = t₁ * x * (star t₁ * t₂) * Φ y * star t₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+  have h21m : (t₂ * Φ x * star t₂) * (t₁ * y * star t₁) = 0 := by
+    calc (t₂ * Φ x * star t₂) * (t₁ * y * star t₁)
+        = t₂ * Φ x * (star t₂ * t₁) * y * star t₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+  rw [h11, h22, h12m, h21m, add_zero, zero_add]
+
+theorem refineScaleShift_injective {t₁ t₂ : B.Alg} (h1 : star t₁ * t₁ = 1) (h2 : star t₂ * t₂ = 1)
+    (hsum : t₁ * star t₁ + t₂ * star t₂ = 1) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    Function.Injective (refineScaleShift t₁ t₂ Φ) := by
+  rcases scaleShift_orth h1 h2 hsum with ⟨h12, _⟩
+  intro x y hxy
+  have h := congrArg (fun u : B.Alg ↦ star t₁ * u * t₁) hxy
+  have hproj : ∀ z : B.Alg, star t₁ * refineScaleShift t₁ t₂ Φ z * t₁ = z := fun z ↦ by
+    dsimp only [refineScaleShift]
+    rw [mul_add, add_mul]
+    have ha : star t₁ * (t₁ * z * star t₁) * t₁ = z := by
+      calc star t₁ * (t₁ * z * star t₁) * t₁ = (star t₁ * t₁) * z * (star t₁ * t₁) := by
+            simp only [mul_assoc]
+        _ = z := by rw [h1, one_mul, mul_one]
+    have hb : star t₁ * (t₂ * Φ z * star t₂) * t₁ = 0 := by
+      calc star t₁ * (t₂ * Φ z * star t₂) * t₁ = (star t₁ * t₂) * Φ z * star t₂ * t₁ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul, zero_mul, zero_mul]
+    rw [ha, hb, add_zero]
+  rwa [hproj x, hproj y] at h
+
+/-- Inductive scale-shift `x ↦ t₁ * x * star t₁ + t₂ * Φ x * star t₂` packaged as a unital
+`*-endomorphism`. -/
+def refineScaleShiftHom {t₁ t₂ : B.Alg} (h1 : star t₁ * t₁ = 1) (h2 : star t₂ * t₂ = 1)
+    (hsum : t₁ * star t₁ + t₂ * star t₂ = 1) (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    B.Alg →⋆ₐ[ℂ] B.Alg where
+  toFun := refineScaleShift t₁ t₂ Φ
+  map_one' := refineScaleShift_one hsum Φ
+  map_mul' := refineScaleShift_mul h1 h2 hsum Φ
+  map_zero' := refineScaleShift_zero t₁ t₂ Φ
+  map_add' := refineScaleShift_add t₁ t₂ Φ
+  commutes' c := by
+    change refineScaleShift t₁ t₂ Φ (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
+    unfold refineScaleShift
+    simp only [Algebra.algebraMap_eq_smul_one, map_smul, map_one, mul_smul_comm, smul_mul_assoc,
+      mul_one, ← smul_add, hsum]
+  map_star' := refineScaleShift_star t₁ t₂ Φ
+
+theorem refineScaleShiftHom_apply {t₁ t₂ : B.Alg} (h1 : star t₁ * t₁ = 1)
+    (h2 : star t₂ * t₂ = 1) (hsum : t₁ * star t₁ + t₂ * star t₂ = 1)
+    (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    refineScaleShiftHom h1 h2 hsum Φ x = refineScaleShift t₁ t₂ Φ x := rfl
+
+theorem refineScaleShiftHom_injective {t₁ t₂ : B.Alg} (h1 : star t₁ * t₁ = 1)
+    (h2 : star t₂ * t₂ = 1) (hsum : t₁ * star t₁ + t₂ * star t₂ = 1)
+    (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    Function.Injective (refineScaleShiftHom h1 h2 hsum Φ) :=
+  refineScaleShift_injective h1 h2 hsum Φ
+
 end GeneralFoliation
 
 namespace BoundedSystem
@@ -327,23 +381,27 @@ namespace BoundedSystem
 variable (B : BoundedSystem.{u})
 
 /-- `B` admits a normalized state `ω` and a scale-transfer isometry `V : B.Alg` mapping `1` onto a
-proper projection of weight `(2 : ℂ)⁻¹ ≠ 1` (hence `V ∉ stateCentralizer ω`). -/
+proper projection with `ω (V * star V) ≠ ω 1` (hence `V ∉ stateCentralizer ω`). -/
 theorem exists_scale_transfer_isometry :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (V : B.Alg),
       ω 1 = 1 ∧ star V * V = 1 ∧ IsProjection (V * star V) ∧
-      ω (V * star V) = (2 : ℂ)⁻¹ ∧ ω (V * star V) ≠ ω 1 ∧
+      ω (V * star V) ≠ ω 1 ∧
       V ∉ stateCentralizer ω := by
   rcases B.exists_symmetric_splitting_witness with
-    ⟨ω, s₁, _, _, _, hω1, _, _, _, _, _, _, _, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, hwt, _, _⟩
+    ⟨ω, s₁, s₂, _, _, hω1, _, _, _, _, _, _, _, _, _, h1, _, _, _, hsum, _, _, _, _, _, _, _,
+      hωeq, _, _⟩
   have hproj : IsProjection (s₁ * star s₁) :=
     ⟨by calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
               simp only [mul_assoc]
           _ = s₁ * star s₁ := by rw [h1, mul_one],
      by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
   have hne : ω (s₁ * star s₁) ≠ ω 1 := by
-    rw [hwt, hω1]; norm_num
+    intro heq1
+    have hs : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
+    rw [← hωeq, heq1, hω1] at hs
+    norm_num at hs
   have hnotcent : s₁ ∉ stateCentralizer ω := fun hV ↦
     hne (posMap_eq_of_centralizer_partial_isometry hV h1 rfl).symm
-  exact ⟨ω, s₁, hω1, h1, hproj, hwt, hne, hnotcent⟩
+  exact ⟨ω, s₁, hω1, h1, hproj, hne, hnotcent⟩
 
 end BoundedSystem

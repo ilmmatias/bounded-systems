@@ -8,8 +8,8 @@ This module develops dyadic fractional powers via continuous functional calculus
 
 - Operator square root `opSqrt a = cfc Real.sqrt a` and modulus `opAbs x = opSqrt (star x * x)`.
 - Degree-gauging identities `gnsNormSq ω (opSqrt a) = (ω a).re` and
-  `gnsNormSq ω (opSqrt (opAbs x)) = gnsL1Norm ω x`, allowing arbitrary iterated dyadic fractional
-  powers `a^(m / 2^n)` to be gauged into one another.
+  `gnsNormSq ω (opSqrt (opAbs x)) = gnsL1Norm ω x`, plus operator Hellinger distance
+  `hellingerDistSq` and fidelity `opFidelity`.
 - Covariance of `opSqrt`, `opAbs`, and `gnsL1Norm` under unital `*-endomorphisms`, including the
   binary scale shift `scaleShift s₁ s₂`.
 -/
@@ -259,26 +259,24 @@ theorem hellingerDistSq_self (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) :
     hellingerDistSq ω ρ ρ = 0 := by
   simp [hellingerDistSq, hsDistSq]
 
-/-- Expansion `hellingerDistSq ω ρ₁ ρ₂ = (ω ρ₁).re + (ω ρ₂).re - 2 * opFidelity ω ρ₁ ρ₂` for
+/-- Expansion of `hellingerDistSq ω ρ₁ ρ₂` in terms of `opSqrt ρ₁` and `opSqrt ρ₂` for
 nonnegative elements `ρ₁, ρ₂`. -/
-theorem hellingerDistSq_eq_sub_two_opFidelity (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₁ ρ₂ : B.Alg}
+theorem hellingerDistSq_eq_sub_opSqrt_mul (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₁ ρ₂ : B.Alg}
     (h1 : (0 : B.Alg) ≤ ρ₁) (h2 : (0 : B.Alg) ≤ ρ₂) :
-    hellingerDistSq ω ρ₁ ρ₂ = (ω ρ₁).re + (ω ρ₂).re - 2 * opFidelity ω ρ₁ ρ₂ := by
+    hellingerDistSq ω ρ₁ ρ₂ =
+      (ω ρ₁).re + (ω ρ₂).re - (ω (opSqrt ρ₁ * opSqrt ρ₂)).re -
+        (ω (opSqrt ρ₂ * opSqrt ρ₁)).re := by
   let a : B.Alg := opSqrt ρ₁
   let b : B.Alg := opSqrt ρ₂
   have ha : IsSelfAdjoint a := isSelfAdjoint_opSqrt ρ₁
   have hb : IsSelfAdjoint b := isSelfAdjoint_opSqrt ρ₂
-  have hcross : (ω (b * a)).re = (ω (a * b)).re := by
-    have hst : star (a * b) = b * a := by rw [star_mul, ha.star_eq, hb.star_eq]
-    rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
   have hsq : star (a - b) * (a - b) = ρ₁ - a * b - b * a + ρ₂ := by
     rw [star_sub, ha.star_eq, hb.star_eq]
     simp only [sub_mul, mul_sub]
     rw [opSqrt_mul_self h1, opSqrt_mul_self h2]
     abel
   change (ω (star (a - b) * (a - b))).re = _
-  rw [hsq, map_add, map_sub, map_sub, Complex.add_re, Complex.sub_re, Complex.sub_re, hcross]
-  change (ω ρ₁).re - opFidelity ω ρ₁ ρ₂ - opFidelity ω ρ₁ ρ₂ + (ω ρ₂).re = _
+  rw [hsq, map_add, map_sub, map_sub, Complex.add_re, Complex.sub_re, Complex.sub_re]
   ring
 
 /-- For normalized nonnegative densities (`ω ρ₁ = 1`, `ω ρ₂ = 1`), operator fidelity satisfies
@@ -286,9 +284,14 @@ theorem hellingerDistSq_eq_sub_two_opFidelity (ω : B.Alg →ₚ[ℂ] ℂ) {ρ�
 theorem opFidelity_le_one (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₁ ρ₂ : B.Alg}
     (h1 : (0 : B.Alg) ≤ ρ₁) (h2 : (0 : B.Alg) ≤ ρ₂) (hω1 : ω ρ₁ = 1) (hω2 : ω ρ₂ = 1) :
     opFidelity ω ρ₁ ρ₂ ≤ 1 := by
-  have hexp := hellingerDistSq_eq_sub_two_opFidelity ω h1 h2
+  have hexp := hellingerDistSq_eq_sub_opSqrt_mul ω h1 h2
   have hnn := hellingerDistSq_nonneg ω ρ₁ ρ₂
-  rw [hω1, hω2, Complex.one_re] at hexp
+  have hcross : (ω (opSqrt ρ₂ * opSqrt ρ₁)).re = (ω (opSqrt ρ₁ * opSqrt ρ₂)).re := by
+    have hst : star (opSqrt ρ₁ * opSqrt ρ₂) = opSqrt ρ₂ * opSqrt ρ₁ := by
+      rw [star_mul, (isSelfAdjoint_opSqrt ρ₁).star_eq, (isSelfAdjoint_opSqrt ρ₂).star_eq]
+    rw [← hst, posMap_star ω, Complex.star_def, Complex.conj_re]
+  rw [hω1, hω2, Complex.one_re, hcross] at hexp
+  change (ω (opSqrt ρ₁ * opSqrt ρ₂)).re ≤ 1
   linarith
 
 theorem hellingerDistSq_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}

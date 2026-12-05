@@ -12,9 +12,11 @@ inner-product structure (`GNS.lean`) and proves saturation for any `BoundedSyste
 - GNS inner-product identities and Cauchy–Schwarz for positive linear functionals `ω : A →ₚ[ℂ] ℂ`,
   `‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re`.
 - `stateVariance ω x = (ω (star (x - ω x • 1) * (x - ω x • 1))).re ≥ 0`.
-- Robertson–Heisenberg bound for self-adjoint `x, y`,
-  `‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y`, together with its
-  saturation identity for anticommuting scaled involutions.
+- Robertson–Heisenberg bound for self-adjoint `x, y`:
+  `‖ω (adOp x y)‖ ≤ ‖ω (dx * dy)‖ + ‖ω (dy * dx)‖` with
+  `‖ω (dx * dy)‖ * ‖ω (dy * dx)‖ ≤ stateVariance ω x * stateVariance ω y` and
+  `(ω (dx * dy)).im * (ω (dx * dy)).im ≤ stateVariance ω x * stateVariance ω y`, together with its
+  saturation identity for anticommuting centered involutions.
 - Existence of a normalized state and non-commuting self-adjoint elements saturating the uncertainty
   bound with nonzero commutator expectation on every `BoundedSystem`.
 -/
@@ -40,26 +42,28 @@ theorem gns_inner_star_mul (ω : B.Alg →ₚ[ℂ] ℂ) (a b : B.Alg) :
 
 /-- Norm squared of `π_ω(a) Ω_ω` in `ω.GNS` equals `(ω (star a * a)).re`. -/
 theorem gns_norm_sq (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
-    ‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ ^ 2 = (ω (star a * a)).re := by
+    ‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ * ‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ =
+      (ω (star a * a)).re := by
   have h := gns_inner_star_mul ω a a
   have hre := congrArg Complex.re h
   rw [inner_self_eq_norm_sq_to_K] at hre
   change ((‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ : ℂ) ^ 2).re = (ω (star a * a)).re at hre
-  rw [← Complex.ofReal_pow, Complex.ofReal_re] at hre
+  rw [← Complex.ofReal_pow, Complex.ofReal_re, sq] at hre
   exact hre
 
 /-- GNS Cauchy–Schwarz inequality for positive linear functionals on a unital C⋆-algebra. -/
 theorem gns_cauchy_schwarz (ω : B.Alg →ₚ[ℂ] ℂ) (a b : B.Alg) :
-    ‖ω (star a * b)‖ ^ 2 ≤ (ω (star a * a)).re * (ω (star b * b)).re := by
+    ‖ω (star a * b)‖ * ‖ω (star a * b)‖ ≤ (ω (star a * a)).re * (ω (star b * b)).re := by
   rw [← gns_inner_star_mul ω a b, ← gns_norm_sq ω a, ← gns_norm_sq ω b]
   have hcs : ‖⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ‖ ≤
       ‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ * ‖ω.gnsStarAlgHom b (gnsCyclicVector ω)‖ :=
     norm_inner_le_norm _ _
-  have hsq : ‖⟪ω.gnsStarAlgHom a (gnsCyclicVector ω),
-      ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ‖ ^ 2 ≤
-      (‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ * ‖ω.gnsStarAlgHom b (gnsCyclicVector ω)‖) ^ 2 :=
-    pow_le_pow_left₀ (norm_nonneg _) hcs 2
-  simpa [mul_pow] using hsq
+  have hsq : ‖⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ‖ *
+      ‖⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ‖ ≤
+      (‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ * ‖ω.gnsStarAlgHom b (gnsCyclicVector ω)‖) *
+      (‖ω.gnsStarAlgHom a (gnsCyclicVector ω)‖ * ‖ω.gnsStarAlgHom b (gnsCyclicVector ω)‖) :=
+    mul_le_mul hcs hcs (norm_nonneg _) (mul_nonneg (norm_nonneg _) (norm_nonneg _))
+  linarith
 
 /-- Variance of an element `x : A` in a positive linear functional `ω : A →ₚ[ℂ] ℂ`. -/
 noncomputable def stateVariance (ω : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) : ℝ :=
@@ -82,7 +86,12 @@ theorem stateVariance_eq_one_of_centered_involution {ω : B.Alg →ₚ[ℂ] ℂ}
 self-adjoint elements `x, y : A`. -/
 theorem robertson_heisenberg_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) {x y : B.Alg}
     (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
-    ‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * stateVariance ω x * stateVariance ω y := by
+    let dx : B.Alg := x - ω x • (1 : B.Alg)
+    let dy : B.Alg := y - ω y • (1 : B.Alg)
+    ω (adOp x y) = ω (dx * dy) - star (ω (dx * dy)) ∧
+    ‖ω (adOp x y)‖ ≤ ‖ω (dx * dy)‖ + ‖ω (dy * dx)‖ ∧
+    ‖ω (dx * dy)‖ * ‖ω (dy * dx)‖ ≤ stateVariance ω x * stateVariance ω y ∧
+    (ω (dx * dy)).im * (ω (dx * dy)).im ≤ stateVariance ω x * stateVariance ω y := by
   let dx : B.Alg := x - ω x • (1 : B.Alg)
   let dy : B.Alg := y - ω y • (1 : B.Alg)
   have hwx : star (ω x) = ω x := by rw [← posMap_star, hx.star_eq]
@@ -91,47 +100,57 @@ theorem robertson_heisenberg_uncertainty (ω : B.Alg →ₚ[ℂ] ℂ) {x y : B.A
     simp only [dx, star_sub, star_smul, star_one, hx.star_eq, hwx]
   have hdy : star dy = dy := by
     simp only [dy, star_sub, star_smul, star_one, hy.star_eq, hwy]
-  have hcomm : dx * dy - dy * dx = x * y - y * x := by
-    simp only [dx, dy, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, one_mul, mul_one,
-      smul_sub, smul_smul, mul_comm (ω x) (ω y)]
+  have hcomm_eq : adOp x y = dx * dy - dy * dx := by
+    rw [adOp_apply]
+    dsimp only [dx, dy]
+    simp only [sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_sub, smul_smul,
+      one_mul, mul_one, mul_comm (ω y) (ω x)]
     abel
-  have hconj : ω (dy * dx) = star (ω (dx * dy)) := by
-    rw [← posMap_star, star_mul, hdx, hdy]
-  have hdiff : ω (x * y - y * x) = ω (dx * dy) - star (ω (dx * dy)) := by
-    rw [← hcomm, map_sub, hconj]
-  have hnorm : ‖ω (x * y - y * x)‖ ≤ 2 * ‖ω (dx * dy)‖ := by
-    rw [hdiff]
-    calc
-      ‖ω (dx * dy) - star (ω (dx * dy))‖ ≤ ‖ω (dx * dy)‖ + ‖star (ω (dx * dy))‖ :=
-        norm_sub_le _ _
-      _ = 2 * ‖ω (dx * dy)‖ := by rw [norm_star]; ring
-  have hsq : ‖ω (x * y - y * x)‖ ^ 2 ≤ 4 * ‖ω (dx * dy)‖ ^ 2 := by
-    have h1 : ‖ω (x * y - y * x)‖ ^ 2 ≤ (2 * ‖ω (dx * dy)‖) ^ 2 :=
-      pow_le_pow_left₀ (norm_nonneg _) hnorm 2
-    linarith
-  have hcs : ‖ω (dx * dy)‖ ^ 2 ≤ stateVariance ω x * stateVariance ω y := by
+  have hstar_prod : star (dx * dy) = dy * dx := by rw [star_mul, hdx, hdy]
+  have hω_sub : ω (adOp x y) = ω (dx * dy) - ω (dy * dx) := by rw [hcomm_eq, map_sub]
+  have hω_comm : ω (adOp x y) = ω (dx * dy) - star (ω (dx * dy)) := by
+    rw [hω_sub, ← posMap_star, hstar_prod]
+  have hnorm_tri : ‖ω (adOp x y)‖ ≤ ‖ω (dx * dy)‖ + ‖ω (dy * dx)‖ := by
+    rw [hω_sub]; exact norm_sub_le _ _
+  have hnorm_sym : ‖ω (dy * dx)‖ = ‖ω (dx * dy)‖ := by
+    rw [← hstar_prod, posMap_star ω, norm_star]
+  have hcs : ‖ω (dx * dy)‖ * ‖ω (dx * dy)‖ ≤ stateVariance ω x * stateVariance ω y := by
     have h := gns_cauchy_schwarz ω dx dy
     rw [hdx] at h
-    simpa [stateVariance, dx, dy, hdx, hdy] using h
-  linarith
+    simpa [stateVariance, dx, dy, hdx] using h
+  have hprod : ‖ω (dx * dy)‖ * ‖ω (dy * dx)‖ ≤ stateVariance ω x * stateVariance ω y := by
+    rwa [hnorm_sym]
+  have him : |(ω (dx * dy)).im| ≤ ‖ω (dx * dy)‖ := Complex.abs_im_le_norm (ω (dx * dy))
+  have him_sq : (ω (dx * dy)).im * (ω (dx * dy)).im ≤ ‖ω (dx * dy)‖ * ‖ω (dx * dy)‖ := by
+    calc (ω (dx * dy)).im * (ω (dx * dy)).im
+        = |(ω (dx * dy)).im| * |(ω (dx * dy)).im| := (abs_mul_abs_self _).symm
+      _ ≤ ‖ω (dx * dy)‖ * ‖ω (dx * dy)‖ := mul_le_mul him him (abs_nonneg _) (norm_nonneg _)
+  exact ⟨hω_comm, hnorm_tri, hprod, him_sq.trans hcs⟩
 
 /-- Saturation of the Robertson–Heisenberg uncertainty relation for any centered anticommuting
-scaled involutions `x, y` in a normalized state `ω` with `‖ω (x * y)‖ = r ^ 2`. -/
+involutions `x, y` in a normalized state `ω` with `‖ω (x * y)‖ = 1`. -/
 theorem robertson_heisenberg_uncertainty_eq_of_anticommute (ω : B.Alg →ₚ[ℂ] ℂ)
     {x y : B.Alg} (h1 : ω 1 = 1) (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y)
     (hωx : ω x = 0) (hωy : ω y = 0)
     (hxsq : x * x = 1) (hysq : y * y = 1)
     (hanti : x * y + y * x = 0) (hxy : ‖ω (x * y)‖ = 1) :
-    ‖ω (x * y - y * x)‖ ^ 2 = 4 * stateVariance ω x * stateVariance ω y := by
+    (ω (x * y)).im * (ω (x * y)).im = stateVariance ω x * stateVariance ω y := by
   have hvarx : stateVariance ω x = 1 :=
     stateVariance_eq_one_of_centered_involution h1 hx hωx hxsq
   have hvary : stateVariance ω y = 1 :=
     stateVariance_eq_one_of_centered_involution h1 hy hωy hysq
   have hyx : y * x = -(x * y) := eq_neg_of_add_eq_zero_right hanti
-  have hcomm : x * y - y * x = (2 : ℂ) • (x * y) := by
-    rw [hyx, sub_neg_eq_add, ← two_smul ℂ]
-  rw [hcomm, map_smul, smul_eq_mul, norm_mul, show ‖(2 : ℂ)‖ = 2 by norm_num, hxy, hvarx, hvary]
-  ring
+  have hconj : star (ω (x * y)) = -ω (x * y) := by
+    rw [← posMap_star, star_mul, hx.star_eq, hy.star_eq, hyx, map_neg]
+  have hre0 : (ω (x * y)).re = 0 := by
+    have h := congrArg Complex.re hconj
+    rw [Complex.star_def, Complex.conj_re, Complex.neg_re] at h
+    linarith
+  have hnsq : (ω (x * y)).im * (ω (x * y)).im = 1 := by
+    have h := Complex.sq_norm (ω (x * y))
+    rw [Complex.normSq_apply, hre0, zero_mul, zero_add, hxy, one_pow] at h
+    exact h.symm
+  rw [hnsq, hvarx, hvary, mul_one]
 
 end GeneralUncertainty
 
@@ -144,11 +163,18 @@ saturating the Robertson–Heisenberg uncertainty bound with nonzero commutator 
 theorem exists_uncertainty_saturation :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (X Y : B.Alg),
       ω 1 = 1 ∧ IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
-      ‖ω (adOp X Y)‖ ^ 2 = 4 * stateVariance ω X * stateVariance ω Y ∧
+      ω X = 0 ∧ ω Y = 0 ∧
+      (ω (X * Y)).im * (ω (X * Y)).im = stateVariance ω X * stateVariance ω Y ∧
       ω (adOp X Y) ≠ 0 := by
   rcases B.exists_symmetric_splitting_witness with
-    ⟨ω₀, s₁, s₂, _, _, _, _, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, _, _, _, _,
-      hω11, _, _⟩
+    ⟨ω₀, s₁, s₂, _, _, hω01, _, _, _, _, _, _, _, _, _, h1, h2, h12, h21, hsum, _, _, _, _, _, _, _,
+      hωeq, _, _⟩
+  have hω11 : ω₀ (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have hs : ω₀ (s₁ * star s₁) + ω₀ (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω01]
+    rw [← hωeq] at hs
+    have h2w : (2 : ℂ) * ω₀ (s₁ * star s₁) = 1 := by rw [two_mul]; exact hs
+    have h := congrArg ((2 : ℂ)⁻¹ * ·) h2w
+    rwa [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at h
   let P₁ : B.Alg := s₁ * star s₁
   let e : B.Alg := s₁ * star s₂
   let X : B.Alg := symGenOf e
@@ -273,13 +299,15 @@ theorem exists_uncertainty_saturation :
     norm_num
   have hψXY : ‖ψ (X * Y)‖ = 1 := by
     rw [hXY, map_smul, hψZ, smul_eq_mul, mul_one, norm_neg, Complex.norm_I]
-  have hsat : ‖ψ (adOp X Y)‖ ^ 2 = 4 * stateVariance ψ X * stateVariance ψ Y := by
-    rw [adOp_apply]
-    exact robertson_heisenberg_uncertainty_eq_of_anticommute ψ hψ1 hX_sa hY_sa hψX hψY
+  have hsat : (ψ (X * Y)).im * (ψ (X * Y)).im = stateVariance ψ X * stateVariance ψ Y :=
+    robertson_heisenberg_uncertainty_eq_of_anticommute ψ hψ1 hX_sa hY_sa hψX hψY
       (by simpa [sq] using hXsq) (by simpa [sq] using hYsq)
       hanti hψXY
-  refine ⟨ψ, X, Y, hψ1, hX_sa, hY_sa, hsat, ?_⟩
-  rw [adOp_apply, pauli_comm_of_mul hX_sa hY_sa hZ_sa hXY, map_smul, hψZ, smul_eq_mul, mul_one]
+  refine ⟨ψ, X, Y, hψ1, hX_sa, hY_sa, hψX, hψY, hsat, ?_⟩
+  rw [adOp_apply, hXY, pauli_mul_rev hX_sa hY_sa hZ_sa hXY, map_sub, map_smul, map_smul, hψZ,
+    smul_eq_mul, smul_eq_mul, mul_one, mul_one]
+  have hne : -Complex.I - Complex.I = (-2 : ℂ) * Complex.I := by ring
+  rw [hne]
   exact mul_ne_zero (by norm_num) Complex.I_ne_zero
 
 end BoundedSystem

@@ -43,17 +43,17 @@ theorem gns_expectation (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
 
 /-- Squared norm of the GNS cyclic vector equals `(ω 1).re`. -/
 theorem gns_cyclicVector_norm_sq (ω : B.Alg →ₚ[ℂ] ℂ) :
-    ‖gnsCyclicVector ω‖ ^ 2 = (ω 1).re := by
+    ‖gnsCyclicVector ω‖ * ‖gnsCyclicVector ω‖ = (ω 1).re := by
   have h := congrArg Complex.re (PositiveLinearMap.preGNS_norm_sq ω (ω.toPreGNS (1 : B.Alg)))
   unfold gnsCyclicVector
   rw [Completion.norm_coe]
-  rw [← Complex.ofReal_pow, Complex.ofReal_re] at h
+  rw [← Complex.ofReal_pow, Complex.ofReal_re, sq] at h
   simpa using h
 
 /-- If `ω` is a state (`ω 1 = 1`), the GNS cyclic vector `Ω_ω` has unit norm `‖Ω_ω‖ = 1`. -/
 theorem gns_cyclicVector_norm_eq_one (ω : B.Alg →ₚ[ℂ] ℂ) (hstate : ω 1 = 1) :
     ‖gnsCyclicVector ω‖ = 1 := by
-  have hsq : ‖gnsCyclicVector ω‖ ^ 2 = 1 := by
+  have hsq : ‖gnsCyclicVector ω‖ * ‖gnsCyclicVector ω‖ = 1 := by
     rw [gns_cyclicVector_norm_sq, hstate, Complex.one_re]
   nlinarith [norm_nonneg (gnsCyclicVector ω)]
 

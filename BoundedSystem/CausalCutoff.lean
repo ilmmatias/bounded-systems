@@ -5,16 +5,15 @@ public import BoundedSystem.LocalNet
 public import BoundedSystem.CausalGrowth
 
 /-!
-This module derives commutator locality, Lieb–Robinson bounds, and square-zero causal cutoffs for
+This module derives commutator locality, 3-fold nilpotency, and square-zero causal cutoffs for
 any `BoundedSystem`:
 
-- Adjoint derivation `adOp H X = H * X - X * H` with norm bound `‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖`,
-  automorphism equivariance `aut_adOp`, and vanishing under commutativity or orthogonal localization
-  (`adOp_eq_zero_of_orthogonal_proj`).
+- Adjoint derivation `adOp H X = H * X - X * H`, automorphism equivariance `aut_adOp`, and
+  vanishing under commutativity or orthogonal localization (`adOp_eq_zero_of_orthogonal_proj`).
 - 3-fold nilpotency `adOp x (adOp x (adOp x y)) = 0` for every square-zero transition `x * x = 0`,
   and uncoupled propagator vanishing `P * dirPropagator c * Q = 0` whenever `P * Q = 0`,
   `c * c = 0`, and `P * c * Q = 0`.
-- One-way binary causal propagation (`exists_causal_cutoff_witness`).
+- One-way causal propagation (`exists_causal_cutoff_witness`).
 -/
 
 @[expose] public section
@@ -34,11 +33,6 @@ def adOp (H : B.Alg) : B.Alg →ₗ[ℂ] B.Alg where
     rw [mul_smul_comm, smul_mul_assoc, smul_sub]
 
 theorem adOp_apply (H X : B.Alg) : adOp H X = H * X - X * H := rfl
-
-theorem norm_adOp_le (H X : B.Alg) : ‖adOp H X‖ ≤ 2 * ‖H‖ * ‖X‖ := by
-  calc ‖H * X - X * H‖ ≤ ‖H * X‖ + ‖X * H‖ := norm_sub_le _ _
-    _ ≤ ‖H‖ * ‖X‖ + ‖X‖ * ‖H‖ := add_le_add (norm_mul_le _ _) (norm_mul_le _ _)
-    _ = 2 * ‖H‖ * ‖X‖ := by ring
 
 theorem adOp_eq_zero_of_commute {H X : B.Alg} (hcomm : Commute H X) : adOp H X = 0 := by
   rw [adOp_apply, hcomm.eq, sub_self]
@@ -74,26 +68,29 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- `B` admits orthogonal complementary projections `P` and `Q = 1 - P` and a nonzero square-zero
-directed transition `c ∈ B.dirOf s₁ s₂` with one-way causal propagation:
-`P * dirPropagator c * Q = c ≠ 0` while `Q * dirPropagator c * P = 0`. -/
+/-- `B` admits orthogonal complementary projections `P, Q` and a nonzero square-zero directed
+transition `c ∈ B.dirOf s₁ s₂` with `P * dirPropagator c * Q = c` and
+`Q * dirPropagator c * P = 0`. -/
 theorem exists_causal_cutoff_witness :
     ∃ (s₁ s₂ P Q c : B.Alg),
       IsProjection P ∧ IsProjection Q ∧ P * Q = 0 ∧ Q * P = 0 ∧ P + Q = 1 ∧
       c ∈ B.dirOf s₁ s₂ ∧ c ≠ 0 ∧ c * c = 0 ∧
       P * dirPropagator c * Q = c ∧ Q * dirPropagator c * P = 0 := by
   rcases B.exists_binary_causal_filtration with
-    ⟨_, s₁, s₂, P, c, _, _, _, hP, _, _, _, hc_dir, hc_ne, hc_sq, hPc, hcQ, _, _, _, _⟩
-  have hQcP : (1 - P) * c * P = 0 := by
-    calc (1 - P) * c * P = (1 - P) * (P * c) * P := by rw [hPc]
-      _ = ((1 - P) * P) * c * P := by simp only [mul_assoc]
-      _ = 0 := by rw [hP.complement_mul, zero_mul, zero_mul]
-  have hPcQ : P * dirPropagator c * (1 - P) = c := by
-    rw [dirPropagator_eq_one_add_of_sq_eq_zero hc_sq, mul_add, add_mul, mul_one, hP.mul_complement,
+    ⟨_, s₁, s₂, P, Q, c, _, _, _, hP, hQ, hsum, hPQ, _, _, _, _,
+      hc_dir, hc_ne, hc_sq, hPc, hcQ, _, _, _, _⟩
+  have hQP : Q * P = 0 := by
+    have h := congrArg star hPQ
+    simpa [star_mul, hP.2.star_eq, hQ.2.star_eq] using h
+  have hQcP : Q * c * P = 0 := by
+    calc Q * c * P = Q * (P * c) * P := by rw [hPc]
+      _ = (Q * P) * c * P := by simp only [mul_assoc]
+      _ = 0 := by rw [hQP, zero_mul, zero_mul]
+  have hPcQ : P * dirPropagator c * Q = c := by
+    rw [dirPropagator_eq_one_add_of_sq_eq_zero hc_sq, mul_add, add_mul, mul_one, hPQ,
       zero_add, hPc, hcQ]
-  exact ⟨s₁, s₂, P, 1 - P, c, hP, hP.complement, hP.mul_complement, hP.complement_mul,
-    add_sub_cancel _ _,
+  exact ⟨s₁, s₂, P, Q, c, hP, hQ, hPQ, hQP, hsum,
     hc_dir, hc_ne, hc_sq, hPcQ,
-    proj_mul_dirPropagator_eq_zero_of_uncoupled hP.complement_mul hc_sq hQcP⟩
+    proj_mul_dirPropagator_eq_zero_of_uncoupled hQP hc_sq hQcP⟩
 
 end BoundedSystem

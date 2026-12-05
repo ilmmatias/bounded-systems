@@ -9,8 +9,9 @@ This module derives the causal dispersion `causalDecay f = ‖f‖ * ‖f‖ - �
 
 - `0 ≤ causalDecay f` for every `f : B.Alg`.
 - `causalDecay f = 0` for every self-adjoint element and every isometry `star s * s = 1`.
-- `0 < causalDecay f` for every nonzero square-zero directed transition `f * f = 0`, realized in
-  `B.dirOf s₁ s₂` (`exists_dir_causalDecay_pos`).
+- `0 < causalDecay f` for every nonzero square-zero transition `f * f = 0`, invariant under every
+  unital `*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` (`causalDecay_starAlgHom`,
+  `dimlessCausalDecay_starAlgHom`, `exists_causalDecay_pos`).
 -/
 
 @[expose] public section
@@ -69,22 +70,20 @@ theorem dimlessCausalDecay_self_of_sq_eq_zero {f : B.Alg} (hf : f ≠ 0) (hsq : 
   rw [hsq, norm_zero, sub_zero]
   exact div_self (mul_ne_zero (norm_ne_zero_iff.mpr hf) (norm_ne_zero_iff.mpr hf))
 
-/-- Causal dispersion is invariant under isometric binary scale refinement `scaleShift s₁ s₂`. -/
-theorem causalDecay_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
-    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (f : B.Alg) :
-    causalDecay (scaleShift s₁ s₂ f) = causalDecay f := by
+/-- Every unital `*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` preserves `causalDecay`. -/
+theorem causalDecay_starAlgHom (α : B.Alg →⋆ₐ[ℂ] B.Alg) (f : B.Alg) :
+    causalDecay (α f) = causalDecay f := by
   unfold causalDecay
-  rw [← scaleShift_mul h1 h2 hsum, norm_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
+  rw [← map_mul, starAlgHom_isometric α, starAlgHom_isometric α]
 
-/-- Dimensionless causal dispersion is invariant under `scaleShift s₁ s₂`. -/
-theorem dimlessCausalDecay_scaleShift {s₁ s₂ : B.Alg} (h1 : star s₁ * s₁ = 1)
-    (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (u f : B.Alg) :
-    dimlessCausalDecay (scaleShift s₁ s₂ u) (scaleShift s₁ s₂ f) = dimlessCausalDecay u f := by
+/-- Every unital `*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` preserves `dimlessCausalDecay`. -/
+theorem dimlessCausalDecay_starAlgHom (α : B.Alg →⋆ₐ[ℂ] B.Alg) (u f : B.Alg) :
+    dimlessCausalDecay (α u) (α f) = dimlessCausalDecay u f := by
   unfold dimlessCausalDecay
-  rw [causalDecay_scaleShift h1 h2 hsum, norm_scaleShift h1 h2 hsum]
+  rw [causalDecay_starAlgHom α, starAlgHom_isometric α]
 
-/-- Dimensionless causal dispersion is invariant under positive rescaling by any nonzero element's
-norm `‖s‖`. -/
+/-- Dimensionless causal dispersion is invariant under positive rescaling by any nonzero
+element's norm `‖s‖`. -/
 theorem dimlessCausalDecay_rescale {s : B.Alg} (hs : s ≠ 0) (u f : B.Alg) :
     dimlessCausalDecay (((‖s‖ : ℝ) : ℂ) • u) (((‖s‖ : ℝ) : ℂ) • f) =
       dimlessCausalDecay u f := by
@@ -104,11 +103,21 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a nonzero directed transition `f ∈ B.dirOf s₁ s₂` with
-`f * f = 0` and positive causal dispersion `0 < causalDecay f`. -/
-theorem exists_dir_causalDecay_pos :
-    ∃ s₁ s₂ f : B.Alg, f ∈ B.dirOf s₁ s₂ ∧ f ≠ 0 ∧ f * f = 0 ∧ 0 < causalDecay f := by
-  rcases B.exists_square_zero_in_dir with ⟨s₁, s₂, f, hf_dir, hf_ne, hsq⟩
-  exact ⟨s₁, s₂, f, hf_dir, hf_ne, hsq, causalDecay_pos_of_sq_eq_zero hf_ne hsq⟩
+/-- Every `BoundedSystem` contains a nonzero square-zero element `f` with positive causal
+dispersion and unit dimensionless causal dispersion, together with a non-surjective
+`*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` preserving `dimlessCausalDecay`. -/
+theorem exists_causalDecay_pos :
+    ∃ (f : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      f ≠ 0 ∧ f * f = 0 ∧ 0 < causalDecay f ∧ dimlessCausalDecay f f = 1 ∧
+      ¬ Function.Surjective α ∧
+      dimlessCausalDecay (α f) (α f) = 1 := by
+  rcases B.exists_faithful_scale_covariant_matrix_factor with
+    ⟨ω, α, P, _, f, _, _, _, _, hnsurj, _, _, _, _, _, _, hf_star, _, hsq, _, _, _, _, hωP_pos, _⟩
+  have hf_ne : f ≠ 0 := fun h0 ↦ by
+    have hP0 : P = 0 := by rw [← hf_star, h0, zero_mul]
+    rw [hP0, map_zero, Complex.zero_re] at hωP_pos; exact lt_irrefl 0 hωP_pos
+  have hdec1 : dimlessCausalDecay f f = 1 := dimlessCausalDecay_self_of_sq_eq_zero hf_ne hsq
+  exact ⟨f, α, hf_ne, hsq, causalDecay_pos_of_sq_eq_zero hf_ne hsq, hdec1, hnsurj,
+    by rw [dimlessCausalDecay_starAlgHom α, hdec1]⟩
 
 end BoundedSystem

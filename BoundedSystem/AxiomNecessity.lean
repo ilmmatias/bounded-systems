@@ -8,7 +8,7 @@ This module gives concrete witnesses demonstrating the necessity of the structur
 
 - No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits a recursive splitting `(s₁, s₂)` with
   `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that
-  `dir_recursive` forces infinite dimensionality.
+  `cuntz_gen` forces infinite dimensionality.
 - The direct product `CuntzAlg × CuntzAlg` carries a diagonal non-generating splitting and commuting
   Klein-4 automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing why internal
   generation by the recursive splitting is necessary to rule out disconnected islands and hidden
@@ -16,7 +16,7 @@ This module gives concrete witnesses demonstrating the necessity of the structur
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
   contains the nonzero positive unit `1`, showing why the least-fixed-point minimality clause in
-  `dir_recursive` is necessary for acyclicity.
+  `dirOf` is necessary for acyclicity.
 - Concrete instantiations of the general theorems on `cuntzModel`.
 -/
 
@@ -64,9 +64,15 @@ noncomputable def prodSplitProj : CuntzAlg × CuntzAlg :=
 /-- The product algebra `CuntzAlg × CuntzAlg` carries a non-generating diagonal splitting yet
 violates `trivial_center` via `prodSplitProj`. -/
 theorem prodSplitProj_violates_trivial_center :
+    (∃ s₁ s₂ : CuntzAlg × CuntzAlg,
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1) ∧
     (∀ x : CuntzAlg × CuntzAlg, Commute prodSplitProj x) ∧
     (∀ c : ℂ, prodSplitProj ≠ c • (1 : CuntzAlg × CuntzAlg)) := by
-  refine ⟨fun x ↦ ?_, fun c hc ↦ ?_⟩
+  refine ⟨⟨(cuntzS1Alg, cuntzS1Alg), (cuntzS2Alg, cuntzS2Alg), ?_, ?_, ?_⟩,
+    fun x ↦ ?_, fun c hc ↦ ?_⟩
+  · exact Prod.ext cuntzS1Alg_star_mul cuntzS1Alg_star_mul
+  · exact Prod.ext cuntzS2Alg_star_mul cuntzS2Alg_star_mul
+  · exact Prod.ext cuntzAlg_range_add cuntzAlg_range_add
   · change prodSplitProj * x = x * prodSplitProj
     ext <;> simp [prodSplitProj]
   · have h1 : (1 : CuntzAlg) = c • (1 : CuntzAlg) := congrArg Prod.fst hc

@@ -6,16 +6,16 @@ public import BoundedSystem.States
 This module derives binary causal filtrations and properness of single-element C⋆-subalgebras
 for any `BoundedSystem`:
 
-- Binary causal time operator `binaryCausalTimeOp P = (1 - P) - P` for a projection `P : B.Alg`,
-  which is a self-adjoint involution (`binaryCausalTimeOp P * binaryCausalTimeOp P = 1`) odd under
-  any automorphism swapping `P` with `1 - P`, hence of mean zero in every invariant state.
+- Causal time operator `causalTimeOp P Q = Q - P` for complementary projections `P, Q : B.Alg`,
+  which is a self-adjoint involution (`causalTimeOp P Q * causalTimeOp P Q = 1`) odd under any
+  automorphism swapping `P` and `Q`, hence of mean zero in every invariant state.
 - Any element fixed by an automorphism that flips a nonzero element, or any self-adjoint element in
   a noncommutative C⋆-algebra, generates a proper C⋆-subalgebra (`elemental_ne_top_of_aut_fixed`,
   `elemental_ne_top_of_isSelfAdjoint`).
-- A symmetric binary splitting yields a normalized faithful state `ω`, a centralizer projection `P`,
-  a nonzero square-zero directed transition `e ∈ B.dirOf s₁ s₂` from `1 - P` to `P`, and a
-  self-adjoint causal time operator `binaryCausalTimeOp P` of zero mean generating a proper
-  C⋆-subalgebra (`exists_binary_causal_filtration`).
+- A symmetric binary splitting yields a normalized faithful state `ω`, complementary projections
+  `P, Q` with `P ∈ stateCentralizer ω`, a nonzero square-zero directed transition
+  `e ∈ B.dirOf s₁ s₂` from `Q` to `P`, and a self-adjoint causal time operator `causalTimeOp P Q`
+  of zero mean generating a proper C⋆-subalgebra (`exists_binary_causal_filtration`).
 -/
 
 @[expose] public section
@@ -28,34 +28,37 @@ section GeneralCausalFiltrationCStar
 
 variable {B : BoundedSystem.{u}}
 
-/-- Binary causal time operator `(1 - P) - P` associated with a projection `P : B.Alg`. -/
-def binaryCausalTimeOp (P : B.Alg) : B.Alg :=
-  (1 - P) - P
+/-- Causal time operator `Q - P` associated with complementary projections `P, Q : B.Alg`. -/
+def causalTimeOp (P Q : B.Alg) : B.Alg :=
+  Q - P
 
-theorem isSelfAdjoint_binaryCausalTimeOp {P : B.Alg} (hP : IsProjection P) :
-    IsSelfAdjoint (binaryCausalTimeOp P) := by
-  change star ((1 - P) - P) = (1 - P) - P
-  rw [star_sub, star_sub, star_one, hP.2.star_eq]
+theorem isSelfAdjoint_causalTimeOp {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q) :
+    IsSelfAdjoint (causalTimeOp P Q) := by
+  change star (Q - P) = Q - P
+  rw [star_sub, hQ.2.star_eq, hP.2.star_eq]
 
-theorem binaryCausalTimeOp_mul_self {P : B.Alg} (hP : IsProjection P) :
-    binaryCausalTimeOp P * binaryCausalTimeOp P = 1 := by
-  unfold binaryCausalTimeOp
-  calc ((1 - P) - P) * ((1 - P) - P)
-      = (1 - P) * (1 - P) - (1 - P) * P - P * (1 - P) + P * P := by noncomm_ring
-    _ = (1 - P) - 0 - 0 + P := by
-          rw [hP.complement.1, hP.complement_mul, hP.mul_complement, hP.1]
-    _ = 1 := by abel
+theorem causalTimeOp_mul_self {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
+    (hsum : P + Q = 1) (horth : P * Q = 0) :
+    causalTimeOp P Q * causalTimeOp P Q = 1 := by
+  have hQP : Q * P = 0 := by
+    have h := congrArg star horth
+    simpa [star_mul, hP.2.star_eq, hQ.2.star_eq] using h
+  unfold causalTimeOp
+  calc (Q - P) * (Q - P)
+      = Q * Q - Q * P - P * Q + P * P := by noncomm_ring
+    _ = Q - 0 - 0 + P := by rw [hQ.1, hQP, horth, hP.1]
+    _ = 1 := by rw [sub_zero, sub_zero, add_comm, hsum]
 
-theorem aut_binaryCausalTimeOp_of_swap {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {P : B.Alg}
-    (hswap : Φ P = 1 - P) :
-    Φ (binaryCausalTimeOp P) = -binaryCausalTimeOp P := by
-  unfold binaryCausalTimeOp
-  rw [map_sub, map_sub, map_one, hswap]; abel
+theorem aut_causalTimeOp_of_swap {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {P Q : B.Alg}
+    (hPQ : Φ P = Q) (hQP : Φ Q = P) :
+    Φ (causalTimeOp P Q) = -causalTimeOp P Q := by
+  unfold causalTimeOp
+  rw [map_sub, hQP, hPQ]; abel
 
-theorem posMap_binaryCausalTimeOp_eq_zero {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
-    {P : B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (hswap : Φ P = 1 - P) :
-    ω (binaryCausalTimeOp P) = 0 :=
-  posMap_eq_zero_of_aut_odd hinv (aut_binaryCausalTimeOp_of_swap hswap)
+theorem posMap_causalTimeOp_eq_zero {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    {P Q : B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (hPQ : Φ P = Q) (hQP : Φ Q = P) :
+    ω (causalTimeOp P Q) = 0 :=
+  posMap_eq_zero_of_aut_odd hinv (aut_causalTimeOp_of_swap hPQ hQP)
 
 /-- Any element fixed by an automorphism that flips a nonzero element generates a proper
 C⋆-subalgebra. -/
@@ -156,33 +159,39 @@ theorem elemental_ne_top_of_isSelfAdjoint {x : B.Alg} (hx : star x = x) :
   rcases B.exists_not_commute with ⟨a, b, hnc⟩
   exact _root_.elemental_ne_top_of_isSelfAdjoint hx hnc
 
-/-- `B` admits a faithful normalized state `ω`, a centralizer projection `P` with complement
-`1 - P`, a flip automorphism swapping `P` and `1 - P`, a nonzero square-zero directed transition
-`e ∈ B.dirOf s₁ s₂` with `P * e = e` and `e * (1 - P) = e`, and a self-adjoint causal time operator
-`T = binaryCausalTimeOp P` of zero mean generating a proper C⋆-subalgebra. -/
+/-- `B` admits a faithful normalized state `ω`, complementary projections `P, Q` with
+`P ∈ stateCentralizer ω`, a flip automorphism swapping `P` and `Q`, a nonzero square-zero directed
+transition `e ∈ B.dirOf s₁ s₂` with `P * e = e` and `e * Q = e`, and a self-adjoint causal time
+operator `causalTimeOp P Q` of zero mean generating a proper C⋆-subalgebra. -/
 theorem exists_binary_causal_filtration :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ P e : B.Alg) (flipAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
-      ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ P ∈ stateCentralizer ω ∧
-      flipAut P = 1 - P ∧ (∀ x : B.Alg, ω (flipAut x) = ω x) ∧
-      e ∈ B.dirOf s₁ s₂ ∧ e ≠ 0 ∧ e * e = 0 ∧ P * e = e ∧ e * (1 - P) = e ∧
-      IsSelfAdjoint (binaryCausalTimeOp P) ∧
-      binaryCausalTimeOp P * binaryCausalTimeOp P = 1 ∧
-      ω (binaryCausalTimeOp P) = 0 ∧
-      StarAlgebra.elemental ℂ (binaryCausalTimeOp P) ≠ ⊤ := by
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ P Q e : B.Alg) (flipAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
+      ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ IsProjection Q ∧
+      P + Q = 1 ∧ P * Q = 0 ∧ P ∈ stateCentralizer ω ∧
+      flipAut P = Q ∧ flipAut Q = P ∧ (∀ x : B.Alg, ω (flipAut x) = ω x) ∧
+      e ∈ B.dirOf s₁ s₂ ∧ e ≠ 0 ∧ e * e = 0 ∧ P * e = e ∧ e * Q = e ∧
+      IsSelfAdjoint (causalTimeOp P Q) ∧
+      causalTimeOp P Q * causalTimeOp P Q = 1 ∧
+      ω (causalTimeOp P Q) = 0 ∧
+      StarAlgebra.elemental ℂ (causalTimeOp P Q) ≠ ⊤ := by
   rcases B.exists_symmetric_splitting_witness with
     ⟨ω, s₁, s₂, flipAut, _, hω1, hfaith, _, _, _, _, _, hω_flip, _, _,
       h1, h2, _, h21, hsum, hflip, _, _, hdir, hP1_cent, _, _, _, _, _⟩
   let P : B.Alg := s₁ * star s₁
+  let Q : B.Alg := s₂ * star s₂
   let e : B.Alg := s₁ * star s₂
   have hP : IsProjection P :=
     ⟨by calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
               simp only [mul_assoc]
           _ = s₁ * star s₁ := by rw [h1, mul_one],
      by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
-  have hcompl : 1 - P = s₂ * star s₂ := by
+  have hcompl : 1 - P = Q := by
     change 1 - s₁ * star s₁ = s₂ * star s₂; rw [← hsum]; abel
-  have hswap : flipAut P = 1 - P := by
-    rw [hcompl]; change flipAut (s₁ * star s₁) = s₂ * star s₂; rw [map_mul, map_star, hflip]
+  have hQ : IsProjection Q := by rw [← hcompl]; exact hP.complement
+  have hPQ : P * Q = 0 := by rw [← hcompl]; exact hP.mul_complement
+  have hswapP : flipAut P = Q := by
+    change flipAut (s₁ * star s₁) = s₂ * star s₂; rw [map_mul, map_star, hflip]
+  have hswapQ : flipAut Q = P := by
+    rw [← hcompl, map_sub, map_one, hswapP, ← hcompl]; abel
   have he_ne : e ≠ 0 := by
     intro h0
     have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) h0
@@ -200,15 +209,14 @@ theorem exists_binary_causal_filtration :
     calc (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by
           simp only [mul_assoc]
       _ = s₁ * star s₂ := by rw [h1, mul_one]
-  have heQ : e * (1 - P) = e := by
-    rw [hcompl]
+  have heQ : e * Q = e := by
     calc (s₁ * star s₂) * (s₂ * star s₂) = s₁ * (star s₂ * s₂) * star s₂ := by
           simp only [mul_assoc]
       _ = s₁ * star s₂ := by rw [h2, mul_one]
-  have hTsa := isSelfAdjoint_binaryCausalTimeOp hP
-  exact ⟨ω, s₁, s₂, P, e, flipAut, hω1, hfaith, hP, hP1_cent, hswap, hω_flip, hdir, he_ne, he_sq,
-    hPe, heQ, hTsa, binaryCausalTimeOp_mul_self hP,
-    posMap_binaryCausalTimeOp_eq_zero hω_flip hswap,
+  have hTsa := isSelfAdjoint_causalTimeOp hP hQ
+  exact ⟨ω, s₁, s₂, P, Q, e, flipAut, hω1, hfaith, hP, hQ, hsum, hPQ, hP1_cent, hswapP, hswapQ,
+    hω_flip, hdir, he_ne, he_sq, hPe, heQ, hTsa, causalTimeOp_mul_self hP hQ hsum hPQ,
+    posMap_causalTimeOp_eq_zero hω_flip hswapP hswapQ,
     B.elemental_ne_top_of_isSelfAdjoint hTsa.star_eq⟩
 
 end BoundedSystem
