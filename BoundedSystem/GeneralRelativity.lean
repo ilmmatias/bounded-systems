@@ -15,7 +15,9 @@ holographic horizon capacity bounds, and quadratic GNS seminorm thermodynamics f
   invariant under centralizer unitaries and monotone under `ω`-preserving `*-endomorphisms` and
   `scaleShift s₁ s₂`.
 - Causal focusing (`exists_dir_causalFocusingDefect_pos`), horizon capacity bound
-  `1 ≤ (ω P).re * gnsNormSq ω ρ`, and quadratic GNS seminorm expansion `gnsNormSq_add_eq`.
+  `1 ≤ (ω P).re * gnsNormSq ω ρ`, quadratic GNS seminorm expansion `gnsNormSq_add_eq`, and
+  off-fixed-point RG horizon-capacity running (`exists_rg_horizon_capacity_flow_witness`) alongside
+  the finite anisotropic RG scale-metric (`exists_anisotropic_rg_scale_metric_witness`).
 -/
 
 @[expose] public section
@@ -959,5 +961,81 @@ theorem exists_linearized_gnsNormSq_thermodynamics :
     simpa [hω_ρ₀X, hω_Xρ₀] using gnsNormSq_add_eq ω hρ₀_ds.isSelfAdjoint hX_sa
   exact ⟨ω, X, ρ₀, Z, hω1, hX_cent, hX_sa, hρ₀_ds, hρ₀_ne1, hZ_sa, hωZ, hZ_ne0, hd_ρ₀,
     h1Z, hρZ, hρX, gnsNormSq_unitary_conj hX_cent hX_unit ρ₀⟩
+
+/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, an off-fixed-point state `ψ`, and
+a depth-2 horizon projection `P` such that the uniform horizon-saturating densities
+`ρ₀, ρ₁, ρ₂, ρ_ω` satisfy `(φ P).re * gnsNormSq φ ρ_φ = 1` at each step while `gnsNormSq` runs
+upward across two RG coarse-graining steps to the IR fixed-point value. -/
+theorem exists_rg_horizon_capacity_flow_witness :
+    ∃ (s₁ s₂ P ρ₀ ρ₁ ρ₂ ρ_ω : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ ≠ ψ ∧
+      let L := B.weightedCoarseMap s₁ s₂ ω
+      let ψ₁ := B.rgPullback L ψ
+      let ψ₂ := B.rgPullback L ψ₁
+      ψ ρ₀ = 1 ∧ ψ₁ ρ₁ = 1 ∧ ψ₂ ρ₂ = 1 ∧ ω ρ_ω = 1 ∧
+      P * ρ₀ = ρ₀ ∧ P * ρ₁ = ρ₁ ∧ P * ρ₂ = ρ₂ ∧ P * ρ_ω = ρ_ω ∧
+      (ψ P).re * gnsNormSq ψ ρ₀ = 1 ∧
+      (ψ₁ P).re * gnsNormSq ψ₁ ρ₁ = 1 ∧
+      (ψ₂ P).re * gnsNormSq ψ₂ ρ₂ = 1 ∧
+      (ω P).re * gnsNormSq ω ρ_ω = 1 ∧
+      gnsNormSq ψ ρ₀ < gnsNormSq ψ₁ ρ₁ ∧
+      gnsNormSq ψ₁ ρ₁ < gnsNormSq ψ₂ ρ₂ ∧
+      gnsNormSq ψ₂ ρ₂ = gnsNormSq ω ρ_ω := by
+  rcases B.exists_asymmetric_rg_flow_witness with
+    ⟨s₁, s₂, P, ω, ψ, h1, h2, hsum, _, hP, hω1, hψ1, _, _, _, hωfix, hψ_ne,
+      hωP_pos, hψ2P_eq, hωP_lt_ψ1, hψ1P_lt_ψ⟩
+  let L := B.weightedCoarseMap s₁ s₂ ω
+  let ψ₁ := B.rgPullback L ψ
+  let ψ₂ := B.rgPullback L ψ₁
+  have hP_nonneg : (0 : B.Alg) ≤ P := by
+    have hsq : star P * P = P := by rw [hP.2.star_eq, hP.1]
+    rw [← hsq]; exact star_mul_self_nonneg P
+  have hsat : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), 0 < (φ P).re →
+      let ρ : B.Alg := (φ P)⁻¹ • P
+      φ ρ = 1 ∧ P * ρ = ρ ∧ gnsNormSq φ ρ = (φ P).re⁻¹ ∧ (φ P).re * gnsNormSq φ ρ = 1 := by
+    intro φ hpos
+    have hφP_eq : φ P = ((φ P).re : ℂ) :=
+      Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg φ hP_nonneg)).2.symm])
+    have hφP_ne : φ P ≠ 0 := by rw [hφP_eq]; exact Complex.ofReal_ne_zero.mpr hpos.ne'
+    have hinv_eq : (φ P)⁻¹ = (((φ P).re⁻¹ : ℝ) : ℂ) := by
+      conv_lhs => rw [hφP_eq]
+      push_cast; rfl
+    have hinv_star : star (φ P)⁻¹ = (φ P)⁻¹ := by
+      rw [hinv_eq, Complex.star_def, Complex.conj_ofReal]
+    have hφρ : φ ((φ P)⁻¹ • P) = 1 := by
+      rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hφP_ne]
+    have hPρ : P * ((φ P)⁻¹ • P) = (φ P)⁻¹ • P := by
+      rw [mul_smul_comm, hP.1]
+    have hgns : gnsNormSq φ ((φ P)⁻¹ • P) = (φ P).re⁻¹ := by
+      unfold gnsNormSq
+      rw [star_smul, hinv_star, smul_mul_smul_comm, hP.2.star_eq, hP.1, map_smul, smul_eq_mul,
+        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul,
+        Complex.ofReal_re, Complex.ofReal_re]
+      field_simp [hpos.ne']
+    exact ⟨hφρ, hPρ, hgns, by rw [hgns, mul_inv_cancel₀ hpos.ne']⟩
+  have hψ2P_pos : 0 < (ψ₂ P).re := by dsimp only [ψ₂, ψ₁, L]; rwa [hψ2P_eq]
+  have hψ1P_pos : 0 < (ψ₁ P).re := lt_trans hωP_pos hωP_lt_ψ1
+  have hψP_pos : 0 < (ψ P).re := lt_trans hψ1P_pos hψ1P_lt_ψ
+  have hs0 := hsat ψ hψP_pos
+  have hs1 := hsat ψ₁ hψ1P_pos
+  have hs2 := hsat ψ₂ hψ2P_pos
+  have hsω := hsat ω hωP_pos
+  have hlt01 : gnsNormSq ψ ((ψ P)⁻¹ • P) < gnsNormSq ψ₁ ((ψ₁ P)⁻¹ • P) := by
+    rw [hs0.2.2.1, hs1.2.2.1]
+    exact inv_strictAnti₀ hψ1P_pos hψ1P_lt_ψ
+  have hlt12 : gnsNormSq ψ₁ ((ψ₁ P)⁻¹ • P) < gnsNormSq ψ₂ ((ψ₂ P)⁻¹ • P) := by
+    rw [hs1.2.2.1, hs2.2.2.1]
+    exact inv_strictAnti₀ hψ2P_pos (by dsimp only [ψ₂, ψ₁, L]; rwa [hψ2P_eq])
+  have heq2ω : gnsNormSq ψ₂ ((ψ₂ P)⁻¹ • P) = gnsNormSq ω ((ω P)⁻¹ • P) := by
+    rw [hs2.2.2.1, hsω.2.2.1]
+    dsimp only [ψ₂, ψ₁, L]; rw [hψ2P_eq]
+  exact ⟨s₁, s₂, P, (ψ P)⁻¹ • P, (ψ₁ P)⁻¹ • P, (ψ₂ P)⁻¹ • P, (ω P)⁻¹ • P, ω, ψ,
+    h1, h2, hsum, hP, hω1, hψ1, hωfix, hψ_ne,
+    hs0.1, hs1.1, hs2.1, hsω.1, hs0.2.1, hs1.2.1, hs2.2.1, hsω.2.1,
+    hs0.2.2.2, hs1.2.2.2, hs2.2.2.2, hsω.2.2.2, hlt01, hlt12, heq2ω⟩
 
 end BoundedSystem

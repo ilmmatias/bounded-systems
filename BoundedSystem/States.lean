@@ -371,7 +371,7 @@ theorem starAlgHom_isometric (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) : ‖
 
 /-- Invariant normalized state for a Cuntz pair `(s₁, s₂)` with branch weights matching a given
 normalized state `ω₀`. -/
-private theorem exists_weighted_pair_state {s₁ s₂ : B.Alg}
+theorem exists_weighted_pair_state {s₁ s₂ : B.Alg}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     {ω₀ : B.Alg →ₚ[ℂ] ℂ} (hω₀1 : ω₀ 1 = 1) :
     ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧
@@ -543,7 +543,7 @@ private theorem exists_pair_state {s₁ s₂ : B.Alg} {Φ : B.Alg ≃⋆ₐ[ℂ]
   rcases exists_weighted_pair_state h1 h2 hsum hω₀1 with ⟨ω, hω1, hωs1, hωs2, hωinv⟩
   exact ⟨ω, hω1, hωs1.trans (hω₀eq.trans hωs2.symm), hωinv⟩
 
-private theorem pair_kms {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+theorem pair_kms {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hω : ∀ x : B.Alg,
       ω (s₁ * star s₁) * ω (star s₁ * x * s₁) +
@@ -917,7 +917,7 @@ namespace BoundedSystem
 variable (B : BoundedSystem.{u})
 
 /-- Faithful Klein-4-invariant normalized state witness for a symmetric Cuntz pair `(s₁, s₂)`. -/
-private theorem exists_faithful_pair_base :
+theorem exists_faithful_pair_base :
     ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ : B.Alg) (flipAut signAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
       ω 1 = 1 ∧ IsFaithful ω ∧
       star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ star s₁ * s₂ = 0 ∧ star s₂ * s₁ = 0 ∧
@@ -1375,5 +1375,109 @@ theorem exists_faithful_independent_proj_pair :
 theorem exists_state : ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ IsFaithful ω := by
   rcases B.exists_faithful_pair_base with ⟨ω, _, _, _, _, hω1, hfaith, _⟩
   exact ⟨ω, hω1, hfaith⟩
+
+section WeightedCoarseGraining
+
+/-- Weighted coarse-graining map `L_ω(x) = ω(s₁ s₁*) • (s₁* x s₁) + ω(s₂ s₂*) • (s₂* x s₂)`
+associated to a Cuntz pair `(s₁, s₂)` and a positive functional `ω`. -/
+def weightedCoarseMap (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₚ[ℂ] B.Alg where
+  toLinearMap :=
+    { toFun := fun x ↦
+        ω (s₁ * star s₁) • (star s₁ * x * s₁) + ω (s₂ * star s₂) • (star s₂ * x * s₂)
+      map_add' := fun x y ↦ by
+        simp only [mul_add, add_mul, smul_add]; abel
+      map_smul' := fun c x ↦ by
+        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, smul_add, smul_smul,
+          mul_comm c] }
+  monotone' := by
+    intro x y hxy
+    have hnn_p : ∀ t : B.Alg, (0 : ℂ) ≤ ω (t * star t) := fun t ↦ by
+      have h0 : (0 : B.Alg) ≤ star (star t) * (star t) := star_mul_self_nonneg (star t)
+      rw [star_star] at h0
+      have hle : ω 0 ≤ ω (t * star t) := ω.monotone h0
+      rwa [map_zero] at hle
+    have hconj : ∀ (w : ℂ), (0 : ℂ) ≤ w → ∀ (t : B.Alg),
+        ∀ q ∈ AddSubmonoid.closure (Set.range fun a : B.Alg ↦ star a * a),
+        (0 : B.Alg) ≤ w • (star t * q * t) := by
+      intro w hw t q hq
+      have hw_re : 0 ≤ w.re := (Complex.le_def.mp hw).1
+      have hw_eq : w = (w.re : ℂ) :=
+        Complex.ext rfl (by simp [(Complex.le_def.mp hw).2.symm])
+      induction hq using AddSubmonoid.closure_induction with
+      | mem _ ha =>
+        rcases ha with ⟨a, rfl⟩
+        let c : ℂ := (Real.sqrt w.re : ℝ)
+        have hcc : star c * c = w := by
+          dsimp only [c]
+          rw [Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
+            Real.mul_self_sqrt hw_re, ← hw_eq]
+        have heq : w • (star t * (star a * a) * t) =
+            star (c • (a * t)) * (c • (a * t)) := by
+          rw [star_smul, smul_mul_smul_comm, hcc]
+          simp only [star_mul, mul_assoc]
+        rw [heq]; exact star_mul_self_nonneg _
+      | zero => simp
+      | add a b _ _ ha hb =>
+        rw [mul_add, add_mul, smul_add]; exact add_nonneg ha hb
+    rw [StarOrderedRing.le_iff] at hxy
+    rcases hxy with ⟨p, hp, rfl⟩
+    change ω (s₁ * star s₁) • (star s₁ * x * s₁) + ω (s₂ * star s₂) • (star s₂ * x * s₂) ≤
+      ω (s₁ * star s₁) • (star s₁ * (x + p) * s₁) + ω (s₂ * star s₂) • (star s₂ * (x + p) * s₂)
+    have hsplit :
+        ω (s₁ * star s₁) • (star s₁ * (x + p) * s₁) +
+          ω (s₂ * star s₂) • (star s₂ * (x + p) * s₂) =
+        (ω (s₁ * star s₁) • (star s₁ * x * s₁) + ω (s₂ * star s₂) • (star s₂ * x * s₂)) +
+          (ω (s₁ * star s₁) • (star s₁ * p * s₁) + ω (s₂ * star s₂) • (star s₂ * p * s₂)) := by
+      simp only [mul_add, add_mul, smul_add]; abel
+    rw [hsplit]
+    exact le_add_of_nonneg_right
+      (add_nonneg (hconj _ (hnn_p s₁) s₁ p hp) (hconj _ (hnn_p s₂) s₂ p hp))
+
+@[simp]
+theorem weightedCoarseMap_apply (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) :
+    B.weightedCoarseMap s₁ s₂ ω x =
+      ω (s₁ * star s₁) • (star s₁ * x * s₁) + ω (s₂ * star s₂) • (star s₂ * x * s₂) :=
+  rfl
+
+theorem weightedCoarseMap_one {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1) :
+    B.weightedCoarseMap s₁ s₂ ω 1 = 1 := by
+  rw [weightedCoarseMap_apply, mul_one, mul_one, h1, h2, ← add_smul, ← map_add, hsum, hω1,
+    one_smul]
+
+/-- `weightedCoarseMap` is a left inverse to the Cuntz fine-graining shift
+`x ↦ s₁ * x * star s₁ + s₂ * x * star s₂`. -/
+theorem weightedCoarseMap_left_inv_scaleShift {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1) (x : B.Alg) :
+    B.weightedCoarseMap s₁ s₂ ω (s₁ * x * star s₁ + s₂ * x * star s₂) = x := by
+  rcases pair_star_orth h1 h2 hsum with ⟨h12, h21⟩
+  rw [weightedCoarseMap_apply]
+  have ha : star s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * s₁ = x := by
+    rw [mul_add, add_mul]
+    have h11 : star s₁ * (s₁ * x * star s₁) * s₁ = x := by
+      calc star s₁ * (s₁ * x * star s₁) * s₁ = (star s₁ * s₁) * x * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+        _ = x := by rw [h1, one_mul, mul_one]
+    have h12' : star s₁ * (s₂ * x * star s₂) * s₁ = 0 := by
+      calc star s₁ * (s₂ * x * star s₂) * s₁ = (star s₁ * s₂) * x * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul, zero_mul]
+    rw [h11, h12', add_zero]
+  have hb : star s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * s₂ = x := by
+    rw [mul_add, add_mul]
+    have h21' : star s₂ * (s₁ * x * star s₁) * s₂ = 0 := by
+      calc star s₂ * (s₁ * x * star s₁) * s₂ = (star s₂ * s₁) * x * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul, zero_mul]
+    have h22 : star s₂ * (s₂ * x * star s₂) * s₂ = x := by
+      calc star s₂ * (s₂ * x * star s₂) * s₂ = (star s₂ * s₂) * x * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = x := by rw [h2, one_mul, mul_one]
+    rw [h21', h22, zero_add]
+  rw [ha, hb, ← add_smul, ← map_add, hsum, hω1, one_smul]
+
+end WeightedCoarseGraining
 
 end BoundedSystem

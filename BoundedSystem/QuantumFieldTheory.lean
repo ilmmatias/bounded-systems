@@ -18,7 +18,8 @@ equations, and Furry odd-correlator vanishing for any `BoundedSystem`:
   covariance, and Furry three-point vanishing (`posMap_three_point_eq_zero_of_aut_odd`).
 - Witnesses on every `BoundedSystem` (`exists_odd_aut_furry_witness`,
   `exists_dir_critical_susceptibility_bound`, `exists_local_net_dynamics`,
-  `exists_schwinger_dyson_witness`, `exists_pauli_jordan_lightcone`).
+  `exists_schwinger_dyson_witness`, `exists_pauli_jordan_lightcone`,
+  `exists_rg_running_twoPointFwd_witness`).
 -/
 
 @[expose] public section
@@ -705,4 +706,83 @@ theorem exists_pauli_jordan_lightcone :
     corner_mul_causalPropagator_eq_zero_of_mutually_uncoupled flipAut hP hQsp hPQsp hQspP
       hc_flip hc_sq hPcQsp hQspcP,
     htl_ne⟩
+
+/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, an off-fixed-point state `ψ`, a
+depth-2 projection `R`, and a square-zero transition `c` such that the free two-point correlator
+vanishes (`twoPointFwd φ 0 R (star c) = 0`) while the interacting forward correlator
+`twoPointFwd φ c R (star c)` runs downward across two RG coarse-graining steps to the IR fixed-point
+value. -/
+theorem exists_rg_running_twoPointFwd_witness :
+    ∃ (s₁ s₂ R c : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection R ∧ c * c = 0 ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ ≠ ψ ∧
+      let L := B.weightedCoarseMap s₁ s₂ ω
+      let ψ₁ := B.rgPullback L ψ
+      let ψ₂ := B.rgPullback L ψ₁
+      twoPointFwd ψ 0 R (star c) = 0 ∧
+      twoPointFwd ω 0 R (star c) = 0 ∧
+      0 < (twoPointFwd ω c R (star c)).re ∧
+      (twoPointFwd ψ₂ c R (star c)).re = (twoPointFwd ω c R (star c)).re ∧
+      (twoPointFwd ω c R (star c)).re < (twoPointFwd ψ₁ c R (star c)).re ∧
+      (twoPointFwd ψ₁ c R (star c)).re < (twoPointFwd ψ c R (star c)).re := by
+  rcases B.exists_asymmetric_rg_depth2_flow_witness with
+    ⟨s₁, s₂, R, ω, ψ, h1, h2, hsum, _, hR, hReq, hω1, hψ1, _, _, _, hωfix, hψ_ne,
+      hωR_pos, hψ2R_eq, hωR_lt_ψ1, hψ1R_lt_ψ⟩
+  have h12 : star s₁ * s₂ = 0 := by
+    have hP1 : s₁ * star s₁ * (s₁ * star s₁) = s₁ * star s₁ := by
+      calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one]
+    have hprod : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
+      have h := congrArg (fun u ↦ (s₁ * star s₁) * u) hsum
+      rw [mul_add, mul_one, hP1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * ((s₁ * star s₁) * (s₂ * star s₂)) * s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  let c : B.Alg := s₁ * (s₁ * star s₂) * star s₁
+  have hc_sq : c * c = 0 := by
+    dsimp only [c]
+    calc (s₁ * (s₁ * star s₂) * star s₁) * (s₁ * (s₁ * star s₂) * star s₁)
+        = s₁ * s₁ * (star s₂ * (star s₁ * s₁) * s₁) * star s₂ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * s₁ * (star s₂ * s₁) * star s₂ * star s₁ := by rw [h1, mul_one]
+      _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+  have hR_sc : R * star c = 0 := by
+    rw [hReq]; dsimp only [c]; rw [star_mul, star_mul, star_mul, star_star, star_star]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₂ * star s₁ * star s₁))
+        = s₁ * s₁ * (star s₁ * (star s₁ * s₁) * s₂) * star s₁ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * s₁ * (star s₁ * s₂) * star s₁ * star s₁ := by rw [h1, mul_one]
+      _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+  have hR_c_sc : R * c * star c = R := by
+    rw [hReq]; dsimp only [c]; rw [star_mul, star_mul, star_mul, star_star, star_star]
+    have hmid1 : star s₁ * ((star s₁ * s₁) * s₁) = 1 := by rw [h1, one_mul, h1]
+    have hmid2 : star s₂ * ((star s₁ * s₁) * s₂) = 1 := by rw [h1, one_mul, h2]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₁ * star s₂) * star s₁) *
+          (s₁ * (s₂ * star s₁ * star s₁))
+        = s₁ * s₁ * (star s₁ * ((star s₁ * s₁) * s₁)) *
+            (star s₂ * ((star s₁ * s₁) * s₂)) * star s₁ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * (s₁ * star s₁) * star s₁ := by
+        rw [hmid1, hmid2, mul_one, mul_one]; simp only [mul_assoc]
+  have h2pt : ∀ φ : B.Alg →ₚ[ℂ] ℂ, twoPointFwd φ c R (star c) = φ R := fun φ ↦ by
+    unfold twoPointFwd
+    rw [dirPropagator_eq_one_add_of_sq_eq_zero hc_sq, mul_add, add_mul, mul_one, hR_sc, zero_add,
+      hR_c_sc]
+  have hfree : ∀ φ : B.Alg →ₚ[ℂ] ℂ, twoPointFwd φ 0 R (star c) = 0 := fun φ ↦ by
+    rw [twoPointFwd_zero, hR_sc, map_zero]
+  refine ⟨s₁, s₂, R, c, ω, ψ, h1, h2, hsum, hR, hc_sq, hω1, hψ1, hωfix, hψ_ne,
+    hfree ψ, hfree ω, ?_, ?_, ?_, ?_⟩
+  · rw [h2pt ω]; exact hωR_pos
+  · rw [h2pt, h2pt]; exact hψ2R_eq
+  · rw [h2pt, h2pt]; exact hωR_lt_ψ1
+  · rw [h2pt, h2pt]; exact hψ1R_lt_ψ
+
 end BoundedSystem

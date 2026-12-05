@@ -14,8 +14,9 @@ and `Dissipation` into coupled cross-domain equations on any `BoundedSystem`:
   action `ymHiggsAction ω X Y Φ`, and their reference-scale forms `relSpectralAction`,
   `relSpectralMatterAction`, and `relYmHiggsAction` relative to an internal scale `D₀ : B.Alg`.
 - Spacelike gauge decoupling, Klein-4 symmetry, multi-scale holographic nets, `spin(3)` bivector and
-  chiral grading witnesses, covariant current conservation, scale covariance, and unit-covariant
-  open-system GKSL/Lindblad unification (`exists_unit_covariant_open_unified_witness`).
+  chiral grading witnesses, covariant current conservation, scale covariance, unit-covariant
+  open-system GKSL/Lindblad unification (`exists_unit_covariant_open_unified_witness`), and a
+  single-state off-fixed-point unified RG witness (`exists_rg_unified_field_witness`).
 -/
 
 @[expose] public section
@@ -2875,5 +2876,323 @@ theorem exists_depth_gauged_sm_and_dirac_witness :
     by rw [add_comm]; exact hpush_anti (hanti_Wi_Cj hW23 (hWα W₃).2.1),
     by rw [add_comm]; exact hpush_anti (hanti_Ci_Cj hW13),
     by rw [add_comm]; exact hpush_anti (hanti_Ci_Cj hW23)⟩
+
+/-- Every `BoundedSystem` admits a single Cuntz pair `(s₁, s₂)`, asymmetric RG-fixed state `ω`,
+and off-fixed-point state `ψ` simultaneously witnessing Powers-type modular KMS skew-commutation
+with `s₁ * star s₂ ∉ stateCentralizer ω`, a positive finite RG scale-metric distance
+`1 ≤ rgScaleDist ρ₁ ρ₂ < ⊤`, an interacting forward QFT two-point correlator
+`twoPointFwd φ c R (star c)` whose free part vanishes and whose interacting value runs downward
+across two RG steps, and coupled non-commuting localized gauge–Dirac generators `X, Y`
+(`¬ Commute X Y`, `fieldStrength X Y ≠ 0`) whose `ymAction` runs downward across two RG steps. -/
+theorem exists_rg_unified_field_witness :
+    ∃ (s₁ s₂ R c X Y ρ₁ ρ₂ : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection R ∧ c * c = 0 ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ ¬ Commute X Y ∧ fieldStrength X Y ≠ 0 ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧ ω ρ₁ = 1 ∧ ω ρ₂ = 1 ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ ≠ ψ ∧
+      (∀ y : B.Alg,
+        ω (s₂ * star s₂) * ω ((s₁ * star s₂) * y) =
+          ω (s₁ * star s₁) * ω (y * (s₁ * star s₂))) ∧
+      s₁ * star s₂ ∉ stateCentralizer ω ∧
+      1 ≤ B.rgScaleDist s₁ s₂ ω ρ₁ ρ₂ ∧
+      B.rgScaleDist s₁ s₂ ω ρ₁ ρ₂ < ⊤ ∧
+      let L := B.weightedCoarseMap s₁ s₂ ω
+      let ψ₁ := B.rgPullback L ψ
+      let ψ₂ := B.rgPullback L ψ₁
+      twoPointFwd ψ 0 R (star c) = 0 ∧
+      twoPointFwd ω 0 R (star c) = 0 ∧
+      0 < (twoPointFwd ω c R (star c)).re ∧
+      (twoPointFwd ψ₂ c R (star c)).re = (twoPointFwd ω c R (star c)).re ∧
+      (twoPointFwd ω c R (star c)).re < (twoPointFwd ψ₁ c R (star c)).re ∧
+      (twoPointFwd ψ₁ c R (star c)).re < (twoPointFwd ψ c R (star c)).re ∧
+      0 < ymAction ω X Y ∧
+      ymAction ψ₂ X Y = ymAction ω X Y ∧
+      ymAction ω X Y < ymAction ψ₁ X Y ∧
+      ymAction ψ₁ X Y < ymAction ψ X Y := by
+  rcases B.exists_asymmetric_rg_depth2_flow_witness with
+    ⟨s₁, s₂, R, ω, ψ, h1, h2, hsum, _, hR, hReq, hω1, hψ1, hw1_pos, hw1_lt_w2, hw2_lt1, hωfix,
+      hψ_ne, hωR_pos, hψ2R_eq, hωR_lt_ψ1, hψ1R_lt_ψ⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  let P₂ : B.Alg := s₂ * star s₂
+  have h12 : star s₁ * s₂ = 0 := by
+    have hP1 : P₁ * P₁ = P₁ := by
+      dsimp only [P₁]
+      calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one]
+    have hprod : P₁ * P₂ = 0 := by
+      have h := congrArg (fun u ↦ P₁ * u) hsum
+      rw [mul_add, mul_one, hP1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * (P₁ * P₂) * s₂ := by dsimp only [P₁, P₂]; simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  have hP₁_proj : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hP₂P₁ : P₂ * P₁ = 0 := by
+    dsimp only [P₁, P₂]
+    calc s₂ * star s₂ * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  let w₁ : ℂ := ω P₁
+  let w₂ : ℂ := ω P₂
+  have hw2_pos : 0 < w₂.re := lt_trans hw1_pos hw1_lt_w2
+  have hnn_p : ∀ t : B.Alg, (0 : ℂ) ≤ ω (t * star t) := fun t ↦ by
+    have h0 : (0 : B.Alg) ≤ star (star t) * (star t) := star_mul_self_nonneg (star t)
+    rw [star_star] at h0
+    have hle : ω 0 ≤ ω (t * star t) := ω.monotone h0
+    rwa [map_zero] at hle
+  have hw₁_eq : w₁ = (w₁.re : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (hnn_p s₁)).2.symm, w₁, P₁])
+  have hw₁_ne : w₁ ≠ 0 := by rw [hw₁_eq]; exact Complex.ofReal_ne_zero.mpr hw1_pos.ne'
+  have hw₂_eq : w₂ = (w₂.re : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (hnn_p s₂)).2.symm, w₂, P₂])
+  have hw₂_ne : w₂ ≠ 0 := by rw [hw₂_eq]; exact Complex.ofReal_ne_zero.mpr hw2_pos.ne'
+  have hnot_cent : s₁ * star s₂ ∉ stateCentralizer ω := by
+    intro hmem
+    have heq := hmem (s₂ * star s₁)
+    have hl : (s₁ * star s₂) * (s₂ * star s₁) = P₁ := by
+      dsimp only [P₁]
+      calc (s₁ * star s₂) * (s₂ * star s₁) = s₁ * (star s₂ * s₂) * star s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h2, mul_one]
+    have hr : (s₂ * star s₁) * (s₁ * star s₂) = P₂ := by
+      dsimp only [P₂]
+      calc (s₂ * star s₁) * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by
+            simp only [mul_assoc]
+        _ = s₂ * star s₂ := by rw [h1, mul_one]
+    rw [hl, hr] at heq
+    exact hw1_lt_w2.ne (congrArg Complex.re heq)
+  -- Finite RG scale-metric separation on `ρ₁ = w₁⁻¹ • P₁`, `ρ₂ = w₂⁻¹ • P₂`.
+  let ρ₁ : B.Alg := w₁⁻¹ • P₁
+  let ρ₂ : B.Alg := w₂⁻¹ • P₂
+  have hωρ₁ : ω ρ₁ = 1 := by
+    dsimp only [ρ₁]; rw [map_smul, smul_eq_mul]; exact inv_mul_cancel₀ hw₁_ne
+  have hωρ₂ : ω ρ₂ = 1 := by
+    dsimp only [ρ₂]; rw [map_smul, smul_eq_mul]; exact inv_mul_cancel₀ hw₂_ne
+  have hproj_norm_le : ∀ P : B.Alg, IsProjection P → ‖P‖ ≤ 1 := fun P hP ↦ by
+    have hsq : ‖P‖ * ‖P‖ = ‖P‖ := by
+      rw [← CStarRing.norm_star_mul_self, hP.2.star_eq, hP.1]
+    nlinarith [norm_nonneg P]
+  have hlip_P₁ : B.rgLipNorm s₁ s₂ ω P₁ ≤ 1 := by
+    let L := B.weightedCoarseMap s₁ s₂ ω
+    have hL1 : L 1 = 1 := B.weightedCoarseMap_one h1 h2 hsum hω1
+    have hLP₁ : L P₁ = w₁ • (1 : B.Alg) := by
+      dsimp only [L, w₁]; rw [weightedCoarseMap_apply]
+      have ha : star s₁ * P₁ * s₁ = 1 := by
+        dsimp only [P₁]
+        calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+              simp only [mul_assoc]
+          _ = 1 := by rw [h1, mul_one]
+      have hb : star s₂ * P₁ * s₂ = 0 := by
+        dsimp only [P₁]
+        calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+      rw [ha, hb, smul_zero, add_zero]
+    refine iSup₂_le fun z hz ↦ ?_
+    have hmem : z ∈ ({P₁ - w₁ • (1 : B.Alg), 0} : Set B.Alg) := by
+      refine hz _ (by simp [w₁]) ?_
+      intro u hu
+      rcases hu with rfl | rfl
+      · right
+        change w₁⁻¹ • L (P₁ - w₁ • (1 : B.Alg)) = 0
+        rw [map_sub, map_smul, hLP₁, hL1, sub_self, smul_zero]
+      · right
+        change w₁⁻¹ • L 0 = 0
+        rw [map_zero, smul_zero]
+    rcases hmem with rfl | rfl
+    · rw [← ENNReal.ofReal_one]
+      refine ENNReal.ofReal_le_ofReal ?_
+      rw [hw₁_eq]
+      have hsplit : P₁ - (w₁.re : ℂ) • (1 : B.Alg) =
+          ((1 - w₁.re : ℝ) : ℂ) • P₁ + ((-w₁.re : ℝ) : ℂ) • (1 - P₁) := by
+        push_cast; rw [sub_smul, one_smul, neg_smul, smul_sub]; abel
+      rw [hsplit]
+      have hw1_le1 : w₁.re ≤ 1 := by linarith
+      calc ‖((1 - w₁.re : ℝ) : ℂ) • P₁ + ((-w₁.re : ℝ) : ℂ) • (1 - P₁)‖
+          ≤ ‖((1 - w₁.re : ℝ) : ℂ) • P₁‖ + ‖((-w₁.re : ℝ) : ℂ) • (1 - P₁)‖ := norm_add_le _ _
+        _ = |1 - w₁.re| * ‖P₁‖ + |-w₁.re| * ‖1 - P₁‖ := by
+            rw [norm_smul, norm_smul, Complex.norm_real, Complex.norm_real,
+              Real.norm_eq_abs, Real.norm_eq_abs]
+        _ = (1 - w₁.re) * ‖P₁‖ + w₁.re * ‖1 - P₁‖ := by
+            rw [abs_of_nonneg (by linarith), abs_neg, abs_of_nonneg hw1_pos.le]
+        _ ≤ (1 - w₁.re) * 1 + w₁.re * 1 :=
+            add_le_add (mul_le_mul_of_nonneg_left (hproj_norm_le P₁ hP₁_proj) (by linarith))
+              (mul_le_mul_of_nonneg_left (hproj_norm_le (1 - P₁) hP₁_proj.complement) hw1_pos.le)
+        _ = 1 := by ring
+    · simp
+  have hdist_ge : 1 ≤ B.rgScaleDist s₁ s₂ ω ρ₁ ρ₂ := by
+    have heval : ω ((ρ₁ - ρ₂) * P₁) = 1 := by
+      dsimp only [ρ₁, ρ₂]
+      rw [sub_mul, smul_mul_assoc, smul_mul_assoc, hP₁_proj.1, hP₂P₁, smul_zero, sub_zero,
+        map_smul, smul_eq_mul]
+      exact inv_mul_cancel₀ hw₁_ne
+    calc (1 : ENNReal) = ENNReal.ofReal ‖ω ((ρ₁ - ρ₂) * P₁)‖ := by
+          rw [heval, norm_one, ENNReal.ofReal_one]
+      _ ≤ B.rgScaleDist s₁ s₂ ω ρ₁ ρ₂ := le_iSup₂_of_le P₁ hlip_P₁ le_rfl
+  have hdist_lt : B.rgScaleDist s₁ s₂ ω ρ₁ ρ₂ < ⊤ :=
+    (B.rgScaleDist_le_norm_sub hω1 (hωρ₁.trans hωρ₂.symm)).trans_lt ENNReal.ofReal_lt_top
+  -- Running QFT two-point correlator on `c = s₁ * (s₁ * star s₂) * star s₁`.
+  let c : B.Alg := s₁ * (s₁ * star s₂) * star s₁
+  have hc_sq : c * c = 0 := by
+    dsimp only [c]
+    calc (s₁ * (s₁ * star s₂) * star s₁) * (s₁ * (s₁ * star s₂) * star s₁)
+        = s₁ * s₁ * (star s₂ * (star s₁ * s₁) * s₁) * star s₂ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * s₁ * (star s₂ * s₁) * star s₂ * star s₁ := by rw [h1, mul_one]
+      _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+  have hR_sc : R * star c = 0 := by
+    rw [hReq]; dsimp only [c]; rw [star_mul, star_mul, star_mul, star_star, star_star]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₂ * star s₁ * star s₁))
+        = s₁ * s₁ * (star s₁ * (star s₁ * s₁) * s₂) * star s₁ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * s₁ * (star s₁ * s₂) * star s₁ * star s₁ := by rw [h1, mul_one]
+      _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+  have hR_c_sc : R * c * star c = R := by
+    rw [hReq]; dsimp only [c]; rw [star_mul, star_mul, star_mul, star_star, star_star]
+    have hmid1 : star s₁ * ((star s₁ * s₁) * s₁) = 1 := by rw [h1, one_mul, h1]
+    have hmid2 : star s₂ * ((star s₁ * s₁) * s₂) = 1 := by rw [h1, one_mul, h2]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₁ * star s₂) * star s₁) *
+          (s₁ * (s₂ * star s₁ * star s₁))
+        = s₁ * s₁ * (star s₁ * ((star s₁ * s₁) * s₁)) *
+            (star s₂ * ((star s₁ * s₁) * s₂)) * star s₁ * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * (s₁ * star s₁) * star s₁ := by
+        rw [hmid1, hmid2, mul_one, mul_one]; simp only [mul_assoc]
+  have h2pt : ∀ φ : B.Alg →ₚ[ℂ] ℂ, twoPointFwd φ c R (star c) = φ R := fun φ ↦ by
+    unfold twoPointFwd
+    rw [dirPropagator_eq_one_add_of_sq_eq_zero hc_sq, mul_add, add_mul, mul_one, hR_sc, zero_add,
+      hR_c_sc]
+  have hfree : ∀ φ : B.Alg →ₚ[ℂ] ℂ, twoPointFwd φ 0 R (star c) = 0 := fun φ ↦ by
+    rw [twoPointFwd_zero, hR_sc, map_zero]
+  -- Coupled non-commuting localized gauge–Dirac pair `(X, Y)` inside `R`.
+  let u : B.Alg := s₁ * s₁
+  have hu_iso : star u * u = 1 := by
+    dsimp only [u]; rw [star_mul]
+    calc star s₁ * star s₁ * (s₁ * s₁) = star s₁ * (star s₁ * s₁) * s₁ := by simp only [mul_assoc]
+      _ = 1 := by rw [h1, mul_one, h1]
+  have hR_u : R = u * star u := by
+    rw [hReq]; dsimp only [u]; rw [star_mul]; simp only [mul_assoc]
+  let u₁ : B.Alg := u * s₁
+  let u₂ : B.Alg := u * s₂
+  have hu1 : star u₁ * u₁ = 1 := by
+    dsimp only [u₁]; rw [star_mul]
+    calc star s₁ * star u * (u * s₁) = star s₁ * (star u * u) * s₁ := by simp only [mul_assoc]
+      _ = 1 := by rw [hu_iso, mul_one, h1]
+  have hu2 : star u₂ * u₂ = 1 := by
+    dsimp only [u₂]; rw [star_mul]
+    calc star s₂ * star u * (u * s₂) = star s₂ * (star u * u) * s₂ := by simp only [mul_assoc]
+      _ = 1 := by rw [hu_iso, mul_one, h2]
+  have hu12 : star u₁ * u₂ = 0 := by
+    dsimp only [u₁, u₂]; rw [star_mul]
+    calc star s₁ * star u * (u * s₂) = star s₁ * (star u * u) * s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hu_iso, mul_one, h12]
+  have hu21 : star u₂ * u₁ = 0 := by
+    have h := congrArg star hu12; simpa [star_mul, star_star] using h
+  let Q₁ : B.Alg := u₁ * star u₁
+  let Q₂ : B.Alg := u₂ * star u₂
+  let eR : B.Alg := u₁ * star u₂
+  have hQsum : Q₁ + Q₂ = R := by
+    rw [hR_u]; dsimp only [Q₁, Q₂, u₁, u₂]; rw [star_mul u s₁, star_mul u s₂]
+    calc u * s₁ * (star s₁ * star u) + u * s₂ * (star s₂ * star u)
+        = u * (s₁ * star s₁ + s₂ * star s₂) * star u := by noncomm_ring
+      _ = u * star u := by rw [hsum, mul_one]
+  have heR_sq : eR * eR = 0 := by
+    dsimp only [eR]
+    calc u₁ * star u₂ * (u₁ * star u₂) = u₁ * (star u₂ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hu21, mul_zero, zero_mul]
+  have hseR_sq : star eR * star eR = 0 := by
+    have h := congrArg star heR_sq; simpa [star_mul] using h
+  have heR_seR : eR * star eR = Q₁ := by
+    dsimp only [eR, Q₁]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₁ * star u₂ * (u₂ * star u₁) = u₁ * (star u₂ * u₂) * star u₁ := by simp only [mul_assoc]
+      _ = u₁ * star u₁ := by rw [hu2, mul_one]
+  have hseR_eR : star eR * eR = Q₂ := by
+    dsimp only [eR, Q₂]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₂ * star u₁ * (u₁ * star u₂) = u₂ * (star u₁ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = u₂ * star u₂ := by rw [hu1, mul_one]
+  let X : B.Alg := eR + star eR
+  let Y : B.Alg := Complex.I • (eR - star eR)
+  let Z : B.Alg := Q₁ - Q₂
+  have hX_sa : IsSelfAdjoint X := by
+    change star (eR + star eR) = eR + star eR; rw [star_add, star_star, add_comm]
+  have hY_sa : IsSelfAdjoint Y := by
+    change star (Complex.I • (eR - star eR)) = Complex.I • (eR - star eR)
+    rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
+      neg_sub]
+  have hZ_sa : IsSelfAdjoint Z := by
+    change star (Q₁ - Q₂) = Q₁ - Q₂
+    dsimp only [Q₁, Q₂]
+    rw [star_sub, star_mul u₁ (star u₁), star_mul u₂ (star u₂), star_star, star_star]
+  have hXY : X * Y = (-Complex.I) • Z := by
+    dsimp only [X, Y, Z]
+    rw [mul_smul_comm, add_mul, mul_sub, mul_sub, heR_sq, heR_seR, hseR_eR, hseR_sq, zero_sub,
+      sub_zero, neg_smul, ← smul_neg, neg_sub]
+    congr 1; abel
+  have hYX : Y * X = Complex.I • Z := by
+    have h := congrArg star hXY
+    rw [star_mul, hY_sa.star_eq, hX_sa.star_eq, star_smul, hZ_sa.star_eq, star_neg,
+      Complex.star_def, Complex.conj_I, neg_neg] at h
+    exact h
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := by
+    rw [fieldStrength, adOp_apply, hXY, hYX, ← sub_smul, smul_smul]
+    congr 1
+    calc Complex.I * (-Complex.I - Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
+      _ = 2 := by rw [Complex.I_mul_I]; ring
+  have hZsq : Z * Z = R := by
+    have hQ1sq : Q₁ * Q₁ = Q₁ := by
+      dsimp only [Q₁]
+      calc u₁ * star u₁ * (u₁ * star u₁) = u₁ * (star u₁ * u₁) * star u₁ := by
+            simp only [mul_assoc]
+        _ = u₁ * star u₁ := by rw [hu1, mul_one]
+    have hQ2sq : Q₂ * Q₂ = Q₂ := by
+      dsimp only [Q₂]
+      calc u₂ * star u₂ * (u₂ * star u₂) = u₂ * (star u₂ * u₂) * star u₂ := by
+            simp only [mul_assoc]
+        _ = u₂ * star u₂ := by rw [hu2, mul_one]
+    have hQ12 : Q₁ * Q₂ = 0 := by
+      dsimp only [Q₁, Q₂]
+      calc u₁ * star u₁ * (u₂ * star u₂) = u₁ * (star u₁ * u₂) * star u₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [hu12, mul_zero, zero_mul]
+    have hQ21 : Q₂ * Q₁ = 0 := by
+      dsimp only [Q₁, Q₂]
+      calc u₂ * star u₂ * (u₁ * star u₁) = u₂ * (star u₂ * u₁) * star u₁ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [hu21, mul_zero, zero_mul]
+    dsimp only [Z]
+    rw [sub_mul, mul_sub, mul_sub, hQ1sq, hQ12, hQ21, hQ2sq, sub_zero, zero_sub, sub_neg_eq_add,
+      hQsum]
+  have hym : ∀ φ : B.Alg →ₚ[ℂ] ℂ, ymAction φ X Y = 4 * (φ R).re := fun φ ↦ by
+    rw [ymAction, hF, gnsNormSq, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZsq, map_smul,
+      smul_eq_mul]
+    have h4 : star (2 : ℂ) * (2 : ℂ) = ((4 : ℝ) : ℂ) := by simp; norm_num
+    rw [h4, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+  have hF_ne : fieldStrength X Y ≠ 0 := by
+    intro h0
+    have hact0 : ymAction ω X Y = 0 := by rw [ymAction, h0, gnsNormSq]; simp
+    rw [hym ω] at hact0
+    linarith
+  have hnc : ¬ Commute X Y := fun hc ↦ hF_ne ((fieldStrength_eq_zero_iff X Y).mpr hc)
+  refine ⟨s₁, s₂, R, c, X, Y, ρ₁, ρ₂, ω, ψ, h1, h2, hsum, hR, hc_sq, hX_sa, hY_sa, hnc, hF_ne,
+    hω1, hψ1, hωρ₁, hωρ₂, hωfix, hψ_ne, B.weighted_kms_offdiag_skew h1 h2 hsum hωfix, hnot_cent,
+    hdist_ge, hdist_lt, hfree ψ, hfree ω, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [h2pt ω]; exact hωR_pos
+  · rw [h2pt, h2pt]; exact hψ2R_eq
+  · rw [h2pt, h2pt]; exact hωR_lt_ψ1
+  · rw [h2pt, h2pt]; exact hψ1R_lt_ψ
+  · rw [hym ω]; linarith
+  · rw [hym, hym, hψ2R_eq]
+  · rw [hym, hym]; linarith
+  · rw [hym, hym]; linarith
 
 end BoundedSystem

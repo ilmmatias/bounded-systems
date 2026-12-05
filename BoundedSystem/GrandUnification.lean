@@ -1,6 +1,7 @@
 module
 
 public import BoundedSystem.UnifiedFieldTheory
+public import BoundedSystem.RGFlow
 
 /-!
 This module derives mixing-angle and normalization-ratio laws from `gnsNormSq ω` for any
@@ -13,8 +14,10 @@ This module derives mixing-angle and normalization-ratio laws from `gnsNormSq ω
   self-adjoint involution `T` supported on `P_B`: `normRatio ω T Y = 1 + p_B / p_A`,
   `mixingAngle ω T Y = 1 / (1 + normRatio ω T Y)`, `1 < normRatio ω T Y`, and
   `0 < mixingAngle ω T Y < 1 - mixingAngle ω T Y`.
-- Invariance under `ω`-preserving `*-endomorphisms` (`block_mixing_starAlgHom_of_invariant`) and
-  existence witness `exists_block_mixing_witness`.
+- Monotone running of `normRatio` and `mixingAngle` under weight-ratio shifts
+  (`block_mixing_running_of_ratio_lt`), invariance under `ω`-preserving `*-endomorphisms`
+  (`block_mixing_starAlgHom_of_invariant`), and both fixed-point (`exists_block_mixing_witness`)
+  and off-fixed-point RG-running (`exists_rg_running_block_mixing_witness`) witnesses.
 -/
 
 @[expose] public section
@@ -152,6 +155,37 @@ theorem block_mixing_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : 
   · unfold mixingAngle
     rw [hY, ← map_add, gnsNormSq_starAlgHom_of_invariant hinv,
       gnsNormSq_starAlgHom_of_invariant hinv]
+
+/-- Increasing the projection weight ratio `(ω P_B).re / (ω P_A).re` increases `normRatio` and
+decreases `mixingAngle`. -/
+theorem block_mixing_running_of_ratio_lt {ω₁ ω₂ : B.Alg →ₚ[ℂ] ℂ} {P_A P_B T : B.Alg}
+    (hPA : IsProjection P_A) (hPB : IsProjection P_B) (hAB : P_A * P_B = 0)
+    (hA1 : 0 < (ω₁ P_A).re) (hB1 : 0 < (ω₁ P_B).re)
+    (hA2 : 0 < (ω₂ P_A).re) (hB2 : 0 < (ω₂ P_B).re)
+    (hTsa : IsSelfAdjoint T) (hTsq : T * T = P_B) (hTsupp : T * P_B = T)
+    (hT1 : ω₁ T = 0) (hT2 : ω₂ T = 0)
+    (hrat : (ω₁ P_B).re * (ω₂ P_A).re < (ω₂ P_B).re * (ω₁ P_A).re) :
+    normRatio ω₁ T (blockHypercharge ω₁ P_A P_B) <
+      normRatio ω₂ T (blockHypercharge ω₂ P_A P_B) ∧
+    mixingAngle ω₂ T (blockHypercharge ω₂ P_A P_B) <
+      mixingAngle ω₁ T (blockHypercharge ω₁ P_A P_B) := by
+  have hm1 := block_mixing_laws hPA hPB hAB hA1 hB1 hTsa hTsq hTsupp hT1
+  have hm2 := block_mixing_laws hPA hPB hAB hA2 hB2 hTsa hTsq hTsupp hT2
+  have hdiv : (ω₁ P_B).re / (ω₁ P_A).re < (ω₂ P_B).re / (ω₂ P_A).re :=
+    (div_lt_div_iff₀ hA1 hA2).mpr hrat
+  have hnr : normRatio ω₁ T (blockHypercharge ω₁ P_A P_B) <
+      normRatio ω₂ T (blockHypercharge ω₂ P_A P_B) := by
+    rw [hm1.2.2.2.1, hm2.2.2.2.1]; linarith
+  have hma : mixingAngle ω₂ T (blockHypercharge ω₂ P_A P_B) <
+      mixingAngle ω₁ T (blockHypercharge ω₁ P_A P_B) := by
+    rw [hm1.2.2.2.2.1, hm2.2.2.2.2.1]
+    have hpos1 : 0 < 1 + normRatio ω₁ T (blockHypercharge ω₁ P_A P_B) := by
+      linarith [hm1.2.2.2.2.2.1]
+    have hpos2 : 0 < 1 + normRatio ω₂ T (blockHypercharge ω₂ P_A P_B) := by
+      linarith [hm2.2.2.2.2.2.1]
+    rw [one_div, one_div]
+    exact inv_strictAnti₀ hpos1 (by linarith)
+  exact ⟨hnr, hma⟩
 
 end GeneralMixing
 
@@ -346,4 +380,427 @@ theorem exists_block_mixing_witness :
     hPA, hPB, hAB, hsum,
     hTcent, hTsq, hTsupp, hTtr, hHcent, hHevol_ne, hmix.1, hmix.2.2.2.2.2.1,
     hmix.2.2.2.2.2.2.1, hmix.2.2.2.2.2.2.2, hα.2.2, hH.2.2⟩
+
+/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, a non-fixed state `ψ`,
+orthogonal projections `P_A, P_B`, and a traceless self-adjoint involution `T` supported on `P_B`
+such that two steps of `rgPullback (weightedCoarseMap s₁ s₂ ω)` increase `normRatio` and decrease
+`mixingAngle` to the IR fixed-point value. -/
+theorem exists_rg_running_block_mixing_witness :
+    ∃ (s₁ s₂ P_A P_B T : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P_A ∧ IsProjection P_B ∧ P_A * P_B = 0 ∧
+      IsSelfAdjoint T ∧ T * T = P_B ∧ T * P_B = T ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ ≠ ψ ∧
+      let L := B.weightedCoarseMap s₁ s₂ ω
+      let ψ₁ := B.rgPullback L ψ
+      let ψ₂ := B.rgPullback L ψ₁
+      normRatio ψ T (blockHypercharge ψ P_A P_B) <
+        normRatio ψ₁ T (blockHypercharge ψ₁ P_A P_B) ∧
+      normRatio ψ₁ T (blockHypercharge ψ₁ P_A P_B) <
+        normRatio ψ₂ T (blockHypercharge ψ₂ P_A P_B) ∧
+      normRatio ψ₂ T (blockHypercharge ψ₂ P_A P_B) =
+        normRatio ω T (blockHypercharge ω P_A P_B) ∧
+      0 < mixingAngle ω T (blockHypercharge ω P_A P_B) ∧
+      mixingAngle ω T (blockHypercharge ω P_A P_B) =
+        mixingAngle ψ₂ T (blockHypercharge ψ₂ P_A P_B) ∧
+      mixingAngle ψ₂ T (blockHypercharge ψ₂ P_A P_B) <
+        mixingAngle ψ₁ T (blockHypercharge ψ₁ P_A P_B) ∧
+      mixingAngle ψ₁ T (blockHypercharge ψ₁ P_A P_B) <
+        mixingAngle ψ T (blockHypercharge ψ P_A P_B) := by
+  rcases B.exists_asymmetric_rg_flow_witness with
+    ⟨s₁, s₂, _, ω, _, h1, h2, hsum, _, _, hω1, _, hw1_pos, hw1_lt_w2, hw2_lt1, hωfix, _⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  let P₂ : B.Alg := s₂ * star s₂
+  let P_A : B.Alg := s₁ * P₁ * star s₁
+  let P_B : B.Alg := P₂
+  have h12 : star s₁ * s₂ = 0 := by
+    have hP1 : P₁ * P₁ = P₁ := by
+      dsimp only [P₁]
+      calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one]
+    have hprod : P₁ * P₂ = 0 := by
+      have h := congrArg (fun u ↦ P₁ * u) hsum
+      rw [mul_add, mul_one, hP1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * (P₁ * P₂) * s₂ := by dsimp only [P₁, P₂]; simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  have hP₁_proj : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hPB : IsProjection P_B :=
+    ⟨by dsimp only [P_B, P₂]
+        calc s₂ * star s₂ * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by
+              simp only [mul_assoc]
+          _ = s₂ * star s₂ := by rw [h2, mul_one],
+     by change star (s₂ * star s₂) = s₂ * star s₂; rw [star_mul, star_star]⟩
+  have hPA : IsProjection P_A :=
+    ⟨by dsimp only [P_A, P₁]
+        have hmid : star s₁ * ((star s₁ * s₁) * s₁) = 1 := by rw [h1, one_mul, h1]
+        calc (s₁ * (s₁ * star s₁) * star s₁) * (s₁ * (s₁ * star s₁) * star s₁)
+            = s₁ * s₁ * (star s₁ * ((star s₁ * s₁) * s₁)) * star s₁ * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * (s₁ * star s₁) * star s₁ := by rw [hmid, mul_one]; simp only [mul_assoc],
+     by change star (s₁ * P₁ * star s₁) = s₁ * P₁ * star s₁
+        rw [star_mul, star_mul, star_star, hP₁_proj.2.star_eq]
+        dsimp only [P₁]; simp only [mul_assoc]⟩
+  have hAB : P_A * P_B = 0 := by
+    dsimp only [P_A, P_B, P₁, P₂]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₂ * star s₂)
+        = s₁ * (s₁ * star s₁) * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  let e : B.Alg := s₁ * star s₂
+  let H : B.Alg := e + star e
+  let T : B.Alg := s₂ * H * star s₂
+  have hHsa : IsSelfAdjoint H := by
+    change star (e + star e) = e + star e
+    rw [star_add, star_star, add_comm]
+  have hHsq : H * H = 1 := by
+    dsimp only [H, e]
+    have he1 : (s₁ * star s₂) * (s₁ * star s₂) = 0 := by
+      calc (s₁ * star s₂) * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    have he2 : star (s₁ * star s₂) * star (s₁ * star s₂) = 0 := by
+      have h := congrArg star he1; simpa [star_mul] using h
+    have he3 : (s₁ * star s₂) * star (s₁ * star s₂) = s₁ * star s₁ := by
+      rw [star_mul, star_star]
+      calc (s₁ * star s₂) * (s₂ * star s₁) = s₁ * (star s₂ * s₂) * star s₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h2, mul_one]
+    have he4 : star (s₁ * star s₂) * (s₁ * star s₂) = s₂ * star s₂ := by
+      rw [star_mul, star_star]
+      calc (s₂ * star s₁) * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by
+            simp only [mul_assoc]
+        _ = s₂ * star s₂ := by rw [h1, mul_one]
+    rw [add_mul, mul_add, mul_add, he1, he2, he3, he4, zero_add, add_zero, hsum]
+  have hTsa : IsSelfAdjoint T := by
+    change star (s₂ * H * star s₂) = s₂ * H * star s₂
+    rw [star_mul, star_mul, star_star, hHsa.star_eq, mul_assoc]
+  have hTsq : T * T = P_B := by
+    dsimp only [T, P_B, P₂]
+    calc (s₂ * H * star s₂) * (s₂ * H * star s₂)
+        = s₂ * H * (star s₂ * s₂) * H * star s₂ := by simp only [mul_assoc]
+      _ = s₂ * (H * H) * star s₂ := by rw [h2, mul_one]; simp only [mul_assoc]
+      _ = s₂ * star s₂ := by rw [hHsq, mul_one]
+  have hTsupp : T * P_B = T := by
+    dsimp only [T, P_B, P₂]
+    calc (s₂ * H * star s₂) * (s₂ * star s₂)
+        = s₂ * H * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = s₂ * H * star s₂ := by rw [h2, mul_one]
+  rcases B.weighted_pair_kms h1 h2 hsum hωfix with ⟨hωc11, hωc22, hωc12, hωc21, _, _, _, _⟩
+  let w₁ : ℂ := ω P₁
+  let w₂ : ℂ := ω P₂
+  have hw2_pos : 0 < w₂.re := lt_trans hw1_pos hw1_lt_w2
+  have hw₁_eq : w₁ = (w₁.re : ℂ) := posMap_proj_eq_ofReal ω hP₁_proj
+  have hw₂_eq : w₂ = (w₂.re : ℂ) := posMap_proj_eq_ofReal ω hPB
+  have hw₁_ne : w₁ ≠ 0 := by rw [hw₁_eq]; exact Complex.ofReal_ne_zero.mpr hw1_pos.ne'
+  have hw₂_ne : w₂ ≠ 0 := by rw [hw₂_eq]; exact Complex.ofReal_ne_zero.mpr hw2_pos.ne'
+  have hw_sum : w₁ + w₂ = 1 := by dsimp only [w₁, w₂, P₁, P₂]; rw [← map_add, hsum, hω1]
+  let c₁ : ℂ := ((w₂.re / w₁.re : ℝ) : ℂ)
+  let c₂ : ℂ := ((w₁.re / w₂.re : ℝ) : ℂ)
+  have hc₁_eq : c₁ = w₂ / w₁ := by
+    dsimp only [c₁]; conv_rhs => rw [hw₁_eq, hw₂_eq]
+    push_cast; rfl
+  have hc₂_eq : c₂ = w₁ / w₂ := by
+    dsimp only [c₂]; conv_rhs => rw [hw₁_eq, hw₂_eq]
+    push_cast; rfl
+  let ψ : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap :=
+        { toFun := fun x ↦ c₁ * ω (P₁ * x * P₁) + c₂ * ω (P₂ * x * P₂)
+          map_add' := fun x y ↦ by
+            simp only [mul_add, add_mul, map_add]; ring
+          map_smul' := fun k x ↦ by
+            simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul]
+            ring }
+      monotone' := by
+        intro x y hxy
+        rw [StarOrderedRing.le_iff] at hxy
+        rcases hxy with ⟨p, hp, rfl⟩
+        change c₁ * ω (P₁ * x * P₁) + c₂ * ω (P₂ * x * P₂) ≤
+          c₁ * ω (P₁ * (x + p) * P₁) + c₂ * ω (P₂ * (x + p) * P₂)
+        have hsplit :
+            c₁ * ω (P₁ * (x + p) * P₁) + c₂ * ω (P₂ * (x + p) * P₂) =
+            (c₁ * ω (P₁ * x * P₁) + c₂ * ω (P₂ * x * P₂)) +
+              (c₁ * ω (P₁ * p * P₁) + c₂ * ω (P₂ * p * P₂)) := by
+          simp only [mul_add, add_mul, map_add]; ring
+        rw [hsplit]
+        clear hsplit
+        refine le_add_of_nonneg_right (add_nonneg ?_ ?_)
+        · have hPpP : (0 : B.Alg) ≤ P₁ * p * P₁ := by
+            induction hp using AddSubmonoid.closure_induction with
+            | mem _ ha =>
+              rcases ha with ⟨a, rfl⟩
+              have heq : P₁ * (star a * a) * P₁ = star (a * P₁) * (a * P₁) := by
+                rw [star_mul, hP₁_proj.2.star_eq]; simp only [mul_assoc]
+              rw [heq]; exact star_mul_self_nonneg _
+            | zero => simp
+            | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+          have hz := posMap_nonneg ω hPpP
+          rw [Complex.le_def] at hz ⊢
+          refine ⟨?_, ?_⟩
+          · dsimp only [c₁]
+            rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+            exact mul_nonneg (div_nonneg hw2_pos.le hw1_pos.le) hz.1
+          · dsimp only [c₁]
+            rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero, ← hz.2,
+              Complex.zero_im, mul_zero]
+        · have hPpP : (0 : B.Alg) ≤ P₂ * p * P₂ := by
+            induction hp using AddSubmonoid.closure_induction with
+            | mem _ ha =>
+              rcases ha with ⟨a, rfl⟩
+              have hP₂_star : star P₂ = P₂ := hPB.2.star_eq
+              have heq : P₂ * (star a * a) * P₂ = star (a * P₂) * (a * P₂) := by
+                rw [star_mul, hP₂_star]; simp only [mul_assoc]
+              rw [heq]; exact star_mul_self_nonneg _
+            | zero => simp
+            | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+          have hz := posMap_nonneg ω hPpP
+          rw [Complex.le_def] at hz ⊢
+          refine ⟨?_, ?_⟩
+          · dsimp only [c₂]
+            rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+            exact mul_nonneg (div_nonneg hw1_pos.le hw2_pos.le) hz.1
+          · dsimp only [c₂]
+            rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero, ← hz.2,
+              Complex.zero_im, mul_zero] }
+  have hP₁P₂ : P₁ * P₂ = 0 := by
+    dsimp only [P₁, P₂]
+    calc s₁ * star s₁ * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have hP₂P₁ : P₂ * P₁ = 0 := by
+    dsimp only [P₁, P₂]
+    calc s₂ * star s₂ * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hψ1 : ψ 1 = 1 := by
+    change c₁ * ω (P₁ * 1 * P₁) + c₂ * ω (P₂ * 1 * P₂) = 1
+    rw [mul_one, mul_one, hP₁_proj.1, hPB.1, hc₁_eq, hc₂_eq]
+    change (w₂ / w₁) * w₁ + (w₁ / w₂) * w₂ = 1
+    rw [div_mul_cancel₀ _ hw₁_ne, div_mul_cancel₀ _ hw₂_ne, add_comm, hw_sum]
+  have hψP₁ : ψ P₁ = w₂ := by
+    change c₁ * ω (P₁ * P₁ * P₁) + c₂ * ω (P₂ * P₁ * P₂) = w₂
+    rw [hP₁_proj.1, hP₁_proj.1, hP₂P₁, zero_mul, map_zero, mul_zero, add_zero, hc₁_eq]
+    exact div_mul_cancel₀ _ hw₁_ne
+  have hψPB : ψ P_B = w₁ := by
+    change c₁ * ω (P₁ * P₂ * P₁) + c₂ * ω (P₂ * P₂ * P₂) = w₁
+    rw [hP₁P₂, zero_mul, map_zero, mul_zero, zero_add, hPB.1, hPB.1, hc₂_eq]
+    exact div_mul_cancel₀ _ hw₂_ne
+  have hP₁PA : P₁ * P_A * P₁ = P_A := by
+    dsimp only [P_A, P₁]
+    calc (s₁ * star s₁) * (s₁ * (s₁ * star s₁) * star s₁) * (s₁ * star s₁)
+        = s₁ * (star s₁ * s₁) * (s₁ * star s₁) * (star s₁ * s₁) * star s₁ := by
+          simp only [mul_assoc]
+      _ = s₁ * (s₁ * star s₁) * star s₁ := by rw [h1, mul_one, mul_one]
+  have hP₂PA : P₂ * P_A * P₂ = 0 := by
+    dsimp only [P_A, P₁, P₂]
+    calc (s₂ * star s₂) * (s₁ * (s₁ * star s₁) * star s₁) * (s₂ * star s₂)
+        = s₂ * (star s₂ * s₁) * (s₁ * star s₁) * star s₁ * (s₂ * star s₂) := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul, zero_mul]
+  have hωPA : ω P_A = w₁ * w₁ := by dsimp only [P_A, w₁]; exact hωc11 P₁
+  have hψPA : ψ P_A = w₁ * w₂ := by
+    change c₁ * ω (P₁ * P_A * P₁) + c₂ * ω (P₂ * P_A * P₂) = w₁ * w₂
+    rw [hP₁PA, hP₂PA, map_zero, mul_zero, add_zero, hωPA, hc₁_eq]
+    field_simp [hw₁_ne]
+  let L := B.weightedCoarseMap s₁ s₂ ω
+  let ψ₁ := B.rgPullback L ψ
+  let ψ₂ := B.rgPullback L ψ₁
+  have hL1 : L 1 = 1 := B.weightedCoarseMap_one h1 h2 hsum hω1
+  have hLP₁ : L P₁ = w₁ • (1 : B.Alg) := by
+    dsimp only [L, w₁]; rw [weightedCoarseMap_apply]
+    have ha : star s₁ * P₁ * s₁ = 1 := by
+      dsimp only [P₁]
+      calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, mul_one]
+    have hb : star s₂ * P₁ * s₂ = 0 := by
+      dsimp only [P₁]
+      calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul]
+    rw [ha, hb, smul_zero, add_zero]
+  have hLPB : L P_B = w₂ • (1 : B.Alg) := by
+    dsimp only [L, w₂, P_B]; rw [weightedCoarseMap_apply]
+    have ha : star s₁ * P₂ * s₁ = 0 := by
+      dsimp only [P₂]
+      calc star s₁ * (s₂ * star s₂) * s₁ = (star s₁ * s₂) * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul]
+    have hb : star s₂ * P₂ * s₂ = 1 := by
+      dsimp only [P₂]
+      calc star s₂ * (s₂ * star s₂) * s₂ = (star s₂ * s₂) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h2, mul_one]
+    rw [ha, hb, smul_zero, zero_add]
+  have hLPA : L P_A = w₁ • P₁ := by
+    dsimp only [L, w₁]; rw [weightedCoarseMap_apply]
+    have ha : star s₁ * P_A * s₁ = P₁ := by
+      dsimp only [P_A, P₁]
+      calc star s₁ * (s₁ * (s₁ * star s₁) * star s₁) * s₁
+          = (star s₁ * s₁) * (s₁ * star s₁) * (star s₁ * s₁) := by simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, one_mul, mul_one]
+    have hb : star s₂ * P_A * s₂ = 0 := by
+      dsimp only [P_A, P₁]
+      calc star s₂ * (s₁ * (s₁ * star s₁) * star s₁) * s₂
+          = (star s₂ * s₁) * (s₁ * star s₁) * (star s₁ * s₂) := by simp only [mul_assoc]
+        _ = 0 := by rw [h21, zero_mul, zero_mul]
+    rw [ha, hb, smul_zero, add_zero]
+  have hLT : L T = w₂ • H := by
+    dsimp only [L, w₂, T]; rw [weightedCoarseMap_apply]
+    have ha : star s₁ * (s₂ * H * star s₂) * s₁ = 0 := by
+      calc star s₁ * (s₂ * H * star s₂) * s₁ = (star s₁ * s₂) * H * (star s₂ * s₁) := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, zero_mul, zero_mul]
+    have hb : star s₂ * (s₂ * H * star s₂) * s₂ = H := by
+      calc star s₂ * (s₂ * H * star s₂) * s₂ = (star s₂ * s₂) * H * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = H := by rw [h2, one_mul, mul_one]
+    rw [ha, hb, smul_zero, zero_add]
+  have hLH : L H = 0 := by
+    dsimp only [L, H, e]; rw [weightedCoarseMap_apply]
+    have hse : star (s₁ * star s₂) = s₂ * star s₁ := by rw [star_mul, star_star]
+    rw [hse]
+    have ha : star s₁ * (s₁ * star s₂ + s₂ * star s₁) * s₁ = 0 := by
+      rw [mul_add, add_mul]
+      have h1' : star s₁ * (s₁ * star s₂) * s₁ = 0 := by
+        calc star s₁ * (s₁ * star s₂) * s₁ = (star s₁ * s₁) * (star s₂ * s₁) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero]
+      have h2' : star s₁ * (s₂ * star s₁) * s₁ = 0 := by
+        calc star s₁ * (s₂ * star s₁) * s₁ = (star s₁ * s₂) * (star s₁ * s₁) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h12, zero_mul]
+      rw [h1', h2', add_zero]
+    have hb : star s₂ * (s₁ * star s₂ + s₂ * star s₁) * s₂ = 0 := by
+      rw [mul_add, add_mul]
+      have h1' : star s₂ * (s₁ * star s₂) * s₂ = 0 := by
+        calc star s₂ * (s₁ * star s₂) * s₂ = (star s₂ * s₁) * (star s₂ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+      have h2' : star s₂ * (s₂ * star s₁) * s₂ = 0 := by
+        calc star s₂ * (s₂ * star s₁) * s₂ = (star s₂ * s₂) * (star s₁ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h12, mul_zero]
+      rw [h1', h2', add_zero]
+    rw [ha, hb, smul_zero, smul_zero, add_zero]
+  have hωT : ω T = 0 := by
+    have h := (B.rgPullback_fixed_iff.mp hωfix) T
+    have h2' := (B.rgPullback_fixed_iff.mp hωfix) (L T)
+    rw [← h, ← h2', hLT, map_smul, hLH, smul_zero, map_zero]
+  have hψT : ψ T = 0 := by
+    have hP₁T : P₁ * T * P₁ = 0 := by
+      dsimp only [P₁, T]
+      calc (s₁ * star s₁) * (s₂ * H * star s₂) * (s₁ * star s₁)
+          = s₁ * (star s₁ * s₂) * H * star s₂ * (s₁ * star s₁) := by simp only [mul_assoc]
+        _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul, zero_mul]
+    have hP₂T : P₂ * T * P₂ = T := by
+      dsimp only [P₂, T]
+      calc (s₂ * star s₂) * (s₂ * H * star s₂) * (s₂ * star s₂)
+          = s₂ * (star s₂ * s₂) * H * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+        _ = s₂ * H * star s₂ := by rw [h2, mul_one, mul_one]
+    change c₁ * ω (P₁ * T * P₁) + c₂ * ω (P₂ * T * P₂) = 0
+    rw [hP₁T, hP₂T, map_zero, hωT, mul_zero, mul_zero, add_zero]
+  have hψH : ψ H = 0 := by
+    have hse : star e = s₂ * star s₁ := by dsimp only [e]; rw [star_mul, star_star]
+    have hP₁H : P₁ * H * P₁ = 0 := by
+      dsimp only [P₁, H]; rw [hse]; dsimp only [e]
+      rw [mul_add, add_mul]
+      have ha : (s₁ * star s₁) * (s₁ * star s₂) * (s₁ * star s₁) = 0 := by
+        calc (s₁ * star s₁) * (s₁ * star s₂) * (s₁ * star s₁)
+            = s₁ * (star s₁ * s₁) * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero, zero_mul]
+      have hb : (s₁ * star s₁) * (s₂ * star s₁) * (s₁ * star s₁) = 0 := by
+        calc (s₁ * star s₁) * (s₂ * star s₁) * (s₁ * star s₁)
+            = s₁ * (star s₁ * s₂) * star s₁ * (s₁ * star s₁) := by simp only [mul_assoc]
+          _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+      rw [ha, hb, add_zero]
+    have hP₂H : P₂ * H * P₂ = 0 := by
+      dsimp only [P₂, H]; rw [hse]; dsimp only [e]
+      rw [mul_add, add_mul]
+      have ha : (s₂ * star s₂) * (s₁ * star s₂) * (s₂ * star s₂) = 0 := by
+        calc (s₂ * star s₂) * (s₁ * star s₂) * (s₂ * star s₂)
+            = s₂ * (star s₂ * s₁) * star s₂ * (s₂ * star s₂) := by simp only [mul_assoc]
+          _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+      have hb : (s₂ * star s₂) * (s₂ * star s₁) * (s₂ * star s₂) = 0 := by
+        calc (s₂ * star s₂) * (s₂ * star s₁) * (s₂ * star s₂)
+            = s₂ * (star s₂ * s₂) * (star s₁ * s₂) * star s₂ := by simp only [mul_assoc]
+          _ = 0 := by rw [h12, mul_zero, zero_mul]
+      rw [ha, hb, add_zero]
+    change c₁ * ω (P₁ * H * P₁) + c₂ * ω (P₂ * H * P₂) = 0
+    rw [hP₁H, hP₂H, map_zero, mul_zero, mul_zero, add_zero]
+  have hψ₁T : ψ₁ T = 0 := by
+    dsimp only [ψ₁]; rw [rgPullback_apply, hLT, map_smul, hψH, smul_zero]
+  have hψ₂T : ψ₂ T = 0 := by
+    dsimp only [ψ₂, ψ₁]
+    rw [rgPullback_apply, rgPullback_apply, hLT, map_smul, hLH, smul_zero, map_zero]
+  have hψ₁PA : ψ₁ P_A = w₁ * w₂ := by
+    dsimp only [ψ₁]; rw [rgPullback_apply, hLPA, map_smul, smul_eq_mul, hψP₁]
+  have hψ₁PB : ψ₁ P_B = w₂ := by
+    dsimp only [ψ₁]; rw [rgPullback_apply, hLPB, map_smul, smul_eq_mul, hψ1, mul_one]
+  have hψ₂PA : ψ₂ P_A = w₁ * w₁ := by
+    dsimp only [ψ₂, ψ₁]
+    rw [rgPullback_apply, rgPullback_apply, hLPA, map_smul, map_smul, hLP₁, map_smul,
+      smul_eq_mul, smul_eq_mul, hψ1, mul_one]
+  have hψ₂PB : ψ₂ P_B = w₂ := by
+    dsimp only [ψ₂, ψ₁]
+    rw [rgPullback_apply, rgPullback_apply, hLPB, map_smul, map_smul, hL1, hψ1, smul_eq_mul,
+      mul_one]
+  have hψ_ne : ψ₁ ≠ ψ := by
+    intro heq
+    have hPB_eq := congrArg (fun f : B.Alg →ₚ[ℂ] ℂ ↦ f P_B) heq
+    rw [hψ₁PB, hψPB] at hPB_eq
+    have hre := congrArg Complex.re hPB_eq
+    exact hw1_lt_w2.ne' hre
+  have hre_mul : ∀ a b : ℝ, (((a : ℂ) * (b : ℂ))).re = a * b := fun a b ↦ by
+    rw [← Complex.ofReal_mul, Complex.ofReal_re]
+  have hψPA_re : (ψ P_A).re = w₁.re * w₂.re := by
+    rw [hψPA, hw₁_eq, hw₂_eq]; exact hre_mul _ _
+  have hψPB_re : (ψ P_B).re = w₁.re := by rw [hψPB]
+  have hψ₁PA_re : (ψ₁ P_A).re = w₁.re * w₂.re := by
+    rw [hψ₁PA, hw₁_eq, hw₂_eq]; exact hre_mul _ _
+  have hψ₁PB_re : (ψ₁ P_B).re = w₂.re := by rw [hψ₁PB]
+  have hψ₂PA_re : (ψ₂ P_A).re = w₁.re * w₁.re := by
+    rw [hψ₂PA, hw₁_eq]; exact hre_mul _ _
+  have hψ₂PB_re : (ψ₂ P_B).re = w₂.re := by rw [hψ₂PB]
+  have hωPA_re : (ω P_A).re = w₁.re * w₁.re := by
+    rw [hωPA, hw₁_eq]; exact hre_mul _ _
+  have hωPB_re : (ω P_B).re = w₂.re := rfl
+  have hA0_pos : 0 < (ψ P_A).re := by rw [hψPA_re]; exact mul_pos hw1_pos hw2_pos
+  have hB0_pos : 0 < (ψ P_B).re := by rw [hψPB_re]; exact hw1_pos
+  have hA1_pos : 0 < (ψ₁ P_A).re := by rw [hψ₁PA_re]; exact mul_pos hw1_pos hw2_pos
+  have hB1_pos : 0 < (ψ₁ P_B).re := by rw [hψ₁PB_re]; exact hw2_pos
+  have hA2_pos : 0 < (ψ₂ P_A).re := by rw [hψ₂PA_re]; exact mul_pos hw1_pos hw1_pos
+  have hB2_pos : 0 < (ψ₂ P_B).re := by rw [hψ₂PB_re]; exact hw2_pos
+  have hrat01 : (ψ P_B).re * (ψ₁ P_A).re < (ψ₁ P_B).re * (ψ P_A).re := by
+    rw [hψPB_re, hψPA_re, hψ₁PB_re, hψ₁PA_re]
+    exact mul_lt_mul_of_pos_right hw1_lt_w2 (mul_pos hw1_pos hw2_pos)
+  have hrat12 : (ψ₁ P_B).re * (ψ₂ P_A).re < (ψ₂ P_B).re * (ψ₁ P_A).re := by
+    rw [hψ₁PB_re, hψ₁PA_re, hψ₂PB_re, hψ₂PA_re]
+    nlinarith [mul_pos hw1_pos hw2_pos, hw1_lt_w2]
+  have hrun01 := block_mixing_running_of_ratio_lt hPA hPB hAB hA0_pos hB0_pos hA1_pos hB1_pos
+    hTsa hTsq hTsupp hψT hψ₁T hrat01
+  have hrun12 := block_mixing_running_of_ratio_lt hPA hPB hAB hA1_pos hB1_pos hA2_pos hB2_pos
+    hTsa hTsq hTsupp hψ₁T hψ₂T hrat12
+  have hm2 := block_mixing_laws hPA hPB hAB hA2_pos hB2_pos hTsa hTsq hTsupp hψ₂T
+  have hmω := block_mixing_laws hPA hPB hAB (by rw [hωPA_re]; exact mul_pos hw1_pos hw1_pos)
+    (by rw [hωPB_re]; exact hw2_pos) hTsa hTsq hTsupp hωT
+  have hnr_eq : normRatio ψ₂ T (blockHypercharge ψ₂ P_A P_B) =
+      normRatio ω T (blockHypercharge ω P_A P_B) := by
+    rw [hm2.2.2.2.1, hmω.2.2.2.1, hψ₂PA_re, hψ₂PB_re, hωPA_re, hωPB_re]
+  have hma_eq : mixingAngle ω T (blockHypercharge ω P_A P_B) =
+      mixingAngle ψ₂ T (blockHypercharge ψ₂ P_A P_B) := by
+    rw [hmω.2.2.2.2.1, hm2.2.2.2.2.1, hnr_eq]
+  exact ⟨s₁, s₂, P_A, P_B, T, ω, ψ, h1, h2, hsum, hPA, hPB, hAB, hTsa, hTsq, hTsupp,
+    hω1, hψ1, hωfix, hψ_ne, hrun01.1, hrun12.1, hnr_eq, hmω.2.2.2.2.2.2.1, hma_eq,
+    hrun12.2, hrun01.2⟩
+
 end BoundedSystem
