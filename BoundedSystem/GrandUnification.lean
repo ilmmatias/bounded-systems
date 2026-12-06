@@ -1,7 +1,7 @@
 module
 
-public import BoundedSystem.UnifiedFieldTheory
-public import BoundedSystem.RGFlow
+public import BoundedSystem.Entropy
+public import BoundedSystem.InnerFluctuations
 
 /-!
 This module derives mixing-angle and normalization-ratio laws from `gnsNormSq ω` for any
@@ -16,11 +16,10 @@ This module derives mixing-angle and normalization-ratio laws from `gnsNormSq ω
   `0 < mixingAngle ω T Y < 1 - mixingAngle ω T Y`.
 - Monotone running of `normRatio` and `mixingAngle` under weight-ratio shifts
   (`block_mixing_running_of_ratio_lt`), invariance under `ω`-preserving `*-endomorphisms`
-  (`block_mixing_starAlgHom_of_invariant`), fixed-point (`exists_block_mixing_witness`) and
-  off-fixed-point RG-running (`exists_rg_running_block_mixing_witness`) witnesses, full-GNS
-  Connes inner-fluctuation back-reaction mixing shifts
-  (`exists_full_gns_backreaction_mixing_shift_witness`), and 3-step `scaleShift` mixing-angle +
-  spectral-dimension flow (`exists_scaleShift_mixing_and_dim_flow_witness`).
+  (`block_mixing_starAlgHom_of_invariant`), off-fixed-point RG-running
+  (`exists_rg_running_block_mixing_witness`), full-GNS Connes inner-fluctuation back-reaction mixing
+  shifts (`exists_full_gns_backreaction_mixing_shift_witness`), and 3-step `scaleShift` mixing-angle
+  alongside spectral-dimension flow (`exists_scaleShift_mixing_and_dim_flow_witness`).
 -/
 
 @[expose] public section
@@ -195,195 +194,6 @@ end GeneralMixing
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
-
-/-- Every `BoundedSystem` admits a faithful state `ω` invariant under a proper injective
-`*-endomorphism` `α`, complementary projections `P_A, P_B`, a traceless centralizer involution `T`
-supported on `P_B`, and a centralizer Hamiltonian `H` acting nontrivially on `P_A` while both `α`
-and `heisenbergEvol H hH` preserve `mixingAngle`. -/
-theorem exists_block_mixing_witness :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (α : B.Alg →⋆ₐ[ℂ] B.Alg) (P_A P_B T H : B.Alg)
-      (hH : IsSelfAdjoint H),
-      ω 1 = 1 ∧ IsFaithful ω ∧
-      (∀ x : B.Alg, ω (α x) = ω x) ∧ Function.Injective α ∧ ¬ Function.Surjective α ∧
-      IsProjection P_A ∧ IsProjection P_B ∧ P_A * P_B = 0 ∧ P_A + P_B = 1 ∧
-      T ∈ stateCentralizer ω ∧ T * T = P_B ∧ T * P_B = T ∧ ω T = 0 ∧
-      H ∈ stateCentralizer ω ∧
-      heisenbergEvol H hH P_A ≠ P_A ∧
-      ω (blockHypercharge ω P_A P_B) = 0 ∧
-      1 < normRatio ω T (blockHypercharge ω P_A P_B) ∧
-      0 < mixingAngle ω T (blockHypercharge ω P_A P_B) ∧
-      mixingAngle ω T (blockHypercharge ω P_A P_B) <
-        1 - mixingAngle ω T (blockHypercharge ω P_A P_B) ∧
-      mixingAngle ω (α T) (blockHypercharge ω (α P_A) (α P_B)) =
-        mixingAngle ω T (blockHypercharge ω P_A P_B) ∧
-      mixingAngle ω (heisenbergEvol H hH T)
-          (blockHypercharge ω (heisenbergEvol H hH P_A) (heisenbergEvol H hH P_B)) =
-        mixingAngle ω T (blockHypercharge ω P_A P_B) := by
-  rcases B.exists_faithful_scale_covariant_matrix_factor with
-    ⟨ω, α, P_A, P_B, e, _, hω1, hfaith, hinv, hnsurj, hα_cent, _,
-      hPA, hPB, hAB, hsum, he_star, hstar_e, he_sq, hPA_cent, hPB_cent, he_cent,
-      _, hApos, _, hBpos, hωe, _, hPBα, _, _, hωPBα, _⟩
-  have hωA_ne : ω P_A ≠ 0 := fun h0 ↦ by
-    rw [h0, Complex.zero_re] at hApos; exact lt_irrefl 0 hApos
-  have hse_sq : star e * star e = 0 := by
-    have h := congrArg star he_sq; simpa [star_mul] using h
-  -- Non-commuting centralizer Hamiltonian H = e + star e
-  let H : B.Alg := e + star e
-  have hHsa : IsSelfAdjoint H := by
-    change star (e + star e) = e + star e
-    rw [star_add, star_star, add_comm]
-  have hHcent : H ∈ stateCentralizer ω := add_mem he_cent (star_mem he_cent)
-  have hHsq : H * H = 1 := by
-    dsimp only [H]
-    rw [add_mul, mul_add, mul_add, he_sq, he_star, hstar_e, hse_sq, zero_add, add_zero, hsum]
-  have hωse : ω (star e) = 0 := by rw [posMap_star ω, hωe, star_zero]
-  have hωH : ω H = 0 := by dsimp only [H]; rw [map_add, hωe, hωse, add_zero]
-  -- Traceless self-adjoint involution T = P_B * α H supported on P_B
-  let T : B.Alg := P_B * α H
-  have hTsa : IsSelfAdjoint T := by
-    change star (P_B * α H) = P_B * α H
-    rw [star_mul, ← map_star, hHsa.star_eq, hPB.2.star_eq, ← hPBα]
-  have hTsq : T * T = P_B := by
-    dsimp only [T]
-    calc (P_B * α H) * (P_B * α H) = P_B * (α H * P_B) * α H := by simp only [mul_assoc]
-      _ = (P_B * P_B) * (α H * α H) := by rw [← hPBα]; simp only [mul_assoc]
-      _ = P_B * α (H * H) := by rw [hPB.1, ← map_mul]
-      _ = P_B := by rw [hHsq, map_one, mul_one]
-  have hTsupp : T * P_B = T := by
-    dsimp only [T]
-    calc (P_B * α H) * P_B = P_B * (α H * P_B) := by rw [mul_assoc]
-      _ = (P_B * P_B) * α H := by rw [← hPBα, ← mul_assoc]
-      _ = P_B * α H := by rw [hPB.1]
-  have hTcent : T ∈ stateCentralizer ω := mul_mem hPB_cent (hα_cent H hHcent)
-  have hTtr : ω T = 0 := by dsimp only [T]; rw [hωPBα, hωH, mul_zero]
-  -- Prove heisenbergEvol H hHsa P_A ≠ P_A via spectral projections of H
-  have hHevol_ne : heisenbergEvol H hHsa P_A ≠ P_A := by
-    intro hfix
-    have hcomm : unitaryEvol H * P_A = P_A * unitaryEvol H := by
-      have h := congrArg (· * unitaryEvol H) hfix
-      simp only [heisenbergEvol_apply, mul_assoc, unitaryEvol_neg_mul, mul_one] at h
-      exact h
-    let Qp : B.Alg := ((2 : ℂ)⁻¹) • (1 + H)
-    let Qm : B.Alg := ((2 : ℂ)⁻¹) • (1 - H)
-    have hHQp : H * Qp = Qp := by
-      dsimp only [Qp]; rw [mul_smul_comm, mul_add, mul_one, hHsq, add_comm]
-    have hHQm : H * Qm = -Qm := by
-      dsimp only [Qm]; rw [mul_smul_comm, mul_sub, mul_one, hHsq, ← smul_neg, neg_sub]
-    have hQpH : Qp * H = Qp := by
-      dsimp only [Qp]; rw [smul_mul_assoc, add_mul, one_mul, hHsq, add_comm]
-    have hpow_p : ∀ n : ℕ, Qp * (Complex.I • H) ^ n = (Complex.I ^ n) • Qp := by
-      intro n; induction n with
-      | zero => simp
-      | succ n ih =>
-        rw [pow_succ, ← mul_assoc, ih, smul_mul_assoc, mul_smul_comm, hQpH, smul_smul, pow_succ]
-    have hpow_m : ∀ n : ℕ, (Complex.I • H) ^ n * Qm = ((-Complex.I) ^ n) • Qm := by
-      intro n; induction n with
-      | zero => simp
-      | succ n ih =>
-        rw [pow_succ', mul_assoc, ih, mul_smul_comm, smul_mul_assoc, hHQm, smul_neg, ← neg_smul,
-          smul_smul, pow_succ', mul_comm (-Complex.I)]
-    let _ : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
-    let _ : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
-    let _ : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
-    have hhasH : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • (Complex.I • H) ^ n)
-        (unitaryEvol H) := by
-      unfold unitaryEvol; rw [NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
-      exact (NormedSpace.expSeries_summable' (𝕂 := ℂ) (Complex.I • H)).hasSum
-    have hhasI : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • (Complex.I : ℂ) ^ n)
-        (Complex.exp Complex.I) := by
-      rw [Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
-      exact (NormedSpace.expSeries_summable' (𝕂 := ℂ) (Complex.I : ℂ)).hasSum
-    have hhasNI : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • (-Complex.I : ℂ) ^ n)
-        (Complex.exp (-Complex.I)) := by
-      rw [Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
-      exact (NormedSpace.expSeries_summable' (𝕂 := ℂ) (-Complex.I : ℂ)).hasSum
-    have hexp_p : Qp * unitaryEvol H = Complex.exp Complex.I • Qp := by
-      have hs1 := hhasH.mul_left Qp
-      have hs2 := hhasI.smul_const Qp
-      have heq_f : (fun n : ℕ ↦ Qp * ((n.factorial : ℂ)⁻¹ • (Complex.I • H) ^ n)) =
-          (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹ • (Complex.I : ℂ) ^ n) • Qp) := by
-        funext n; rw [mul_smul_comm, hpow_p n, smul_smul, smul_eq_mul]
-      rw [heq_f] at hs1; exact hs1.unique hs2
-    have hexp_m : unitaryEvol H * Qm = Complex.exp (-Complex.I) • Qm := by
-      have hs1 := hhasH.mul_right Qm
-      have hs2 := hhasNI.smul_const Qm
-      have heq_f : (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹ • (Complex.I • H) ^ n) * Qm) =
-          (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹ • (-Complex.I : ℂ) ^ n) • Qm) := by
-        funext n; rw [smul_mul_assoc, hpow_m n, smul_smul, smul_eq_mul]
-      rw [heq_f] at hs1; exact hs1.unique hs2
-    have hscal : Complex.exp Complex.I • (Qp * P_A * Qm) =
-        Complex.exp (-Complex.I) • (Qp * P_A * Qm) := by
-      calc Complex.exp Complex.I • (Qp * P_A * Qm)
-          = (Complex.exp Complex.I • Qp) * P_A * Qm := by
-              rw [smul_mul_assoc (Complex.exp Complex.I), smul_mul_assoc (Complex.exp Complex.I)]
-        _ = (Qp * unitaryEvol H) * P_A * Qm := by rw [hexp_p]
-        _ = Qp * (unitaryEvol H * P_A) * Qm := by simp only [mul_assoc]
-        _ = Qp * (P_A * unitaryEvol H) * Qm := by rw [hcomm]
-        _ = Qp * P_A * (unitaryEvol H * Qm) := by simp only [mul_assoc]
-        _ = Complex.exp (-Complex.I) • (Qp * P_A * Qm) := by
-              rw [hexp_m, mul_smul_comm]
-    have hePA : e * P_A = 0 := by rw [← he_star, ← mul_assoc, he_sq, zero_mul]
-    have hPAse : P_A * star e = 0 := by
-      have h := congrArg star hePA; simpa [star_mul, hPA.2.star_eq] using h
-    have hPA_H_PA : P_A * H * P_A = 0 := by
-      dsimp only [H]
-      rw [mul_add, add_mul, mul_assoc P_A e P_A, hePA, mul_zero, hPAse, zero_mul, add_zero]
-    have hcorn : P_A * (Qp * P_A * Qm) * P_A = ((4 : ℂ)⁻¹) • P_A := by
-      dsimp only [Qp, Qm]
-      simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
-      have h14 : (2 : ℂ)⁻¹ * (2 : ℂ)⁻¹ = (4 : ℂ)⁻¹ := by norm_num
-      rw [h14]
-      congr 1
-      have hL : P_A * (1 + H) * P_A = P_A := by
-        rw [mul_add, mul_one, add_mul, hPA.1, hPA_H_PA, add_zero]
-      have hR : P_A * (1 - H) * P_A = P_A := by
-        rw [mul_sub, mul_one, sub_mul, hPA.1, hPA_H_PA, sub_zero]
-      calc P_A * ((1 + H) * P_A * (1 - H)) * P_A
-          = (P_A * (1 + H) * P_A) * (P_A * (1 - H) * P_A) := by
-              have hP2 : P_A * P_A = P_A := hPA.1
-              simp only [mul_assoc]
-              rw [← mul_assoc P_A P_A, hP2]
-        _ = P_A := by rw [hL, hR, hPA.1]
-    have hexp_eq : Complex.exp Complex.I = Complex.exp (-Complex.I) := by
-      have h := congrArg (fun a : B.Alg ↦ ω (P_A * a * P_A)) hscal
-      simp only [mul_smul_comm, smul_mul_assoc, map_smul, hcorn, smul_eq_mul] at h
-      have hnz : (4 : ℂ)⁻¹ * ω P_A ≠ 0 := mul_ne_zero (by norm_num) hωA_ne
-      exact mul_right_cancel₀ hnz (by linear_combination h)
-    rcases Complex.exp_eq_exp_iff_exists_int.mp hexp_eq with ⟨k, hk⟩
-    have hre : (2 : ℝ) = (k : ℝ) * (2 * Real.pi) := by
-      have him := congrArg Complex.im hk
-      simp only [Complex.I_im, Complex.neg_im, Complex.add_im, Complex.mul_im, Complex.mul_re,
-        Complex.intCast_re, Complex.intCast_im, Complex.ofReal_re, Complex.ofReal_im,
-        Complex.I_re, Complex.re_ofNat, Complex.im_ofNat] at him
-      linarith
-    have hpi : (1 : ℝ) = (k : ℝ) * Real.pi := by linarith
-    have hpi2 : (2 : ℝ) ≤ Real.pi := Real.two_le_pi
-    rcases lt_trichotomy k 0 with hk_neg | rfl | hk_pos
-    · have hk1 : (k : ℝ) ≤ -1 := by exact_mod_cast Int.le_sub_one_of_lt hk_neg
-      nlinarith
-    · simp at hpi
-    · have hk1 : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk_pos
-      nlinarith
-  have hmix := block_mixing_laws hPA hPB hAB hApos hBpos hTsa hTsq hTsupp hTtr
-  have hinj : Function.Injective α := fun a b hab ↦
-    sub_eq_zero.mp (norm_eq_zero.mp (by
-      rw [← starAlgHom_isometric α, map_sub, hab, sub_self, norm_zero]))
-  have hTnorm_ne : gnsNormSq ω T ≠ 0 := by
-    have hTn : gnsNormSq ω T = (ω P_B).re := by unfold gnsNormSq; rw [hTsa.star_eq, hTsq]
-    rw [hTn]; exact ne_of_gt hBpos
-  have hTYnorm_ne : gnsNormSq ω (T + blockHypercharge ω P_A P_B) ≠ 0 := by
-    rw [hmix.2.2.1]
-    have hTn : gnsNormSq ω T = (ω P_B).re := by unfold gnsNormSq; rw [hTsa.star_eq, hTsq]
-    have hYnn : 0 ≤ gnsNormSq ω (blockHypercharge ω P_A P_B) := gnsNormSq_nonneg ω _
-    linarith
-  have hα := block_mixing_starAlgHom_of_invariant (Φ := α) hinv hωA_ne hTnorm_ne hTYnorm_ne
-  have hH := block_mixing_starAlgHom_of_invariant (Φ := (heisenbergEvol H hHsa).toStarAlgHom)
-    (posMap_heisenbergEvol hHcent hHsa) hωA_ne hTnorm_ne hTYnorm_ne
-  exact ⟨ω, α, P_A, P_B, T, H, hHsa, hω1, hfaith, hinv, hinj, hnsurj,
-    hPA, hPB, hAB, hsum,
-    hTcent, hTsq, hTsupp, hTtr, hHcent, hHevol_ne, hmix.1, hmix.2.2.2.2.2.1,
-    hmix.2.2.2.2.2.2.1, hmix.2.2.2.2.2.2.2, hα.2.2, hH.2.2⟩
-
 /-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, a non-fixed state `ψ`,
 orthogonal projections `P_A, P_B`, and a traceless self-adjoint involution `T` supported on `P_B`
 such that two steps of `rgPullback (weightedCoarseMap s₁ s₂ ω)` increase `normRatio` and decrease
@@ -788,7 +598,7 @@ theorem exists_rg_running_block_mixing_witness :
     exact mul_lt_mul_of_pos_right hw1_lt_w2 (mul_pos hw1_pos hw2_pos)
   have hrat12 : (ψ₁ P_B).re * (ψ₂ P_A).re < (ψ₂ P_B).re * (ψ₁ P_A).re := by
     rw [hψ₁PB_re, hψ₁PA_re, hψ₂PB_re, hψ₂PA_re]
-    nlinarith [mul_pos hw1_pos hw2_pos, hw1_lt_w2]
+    exact mul_lt_mul_of_pos_left (mul_lt_mul_of_pos_left hw1_lt_w2 hw1_pos) hw2_pos
   have hrun01 := block_mixing_running_of_ratio_lt hPA hPB hAB hA0_pos hB0_pos hA1_pos hB1_pos
     hTsa hTsq hTsupp hψT hψ₁T hrat01
   have hrun12 := block_mixing_running_of_ratio_lt hPA hPB hAB hA1_pos hB1_pos hA2_pos hB2_pos
@@ -837,17 +647,18 @@ theorem exists_full_gns_backreaction_mixing_shift_witness :
       0 < B.modularBeta s₁ s₂ ω_A ∧
       B.modularBeta s₁ s₂ ω_A < B.modularBeta s₁ s₂ ω := by
   rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
-    ⟨s₁, s₂, _, _, _, ω, ψ_A, ω_A, _, _, _, _, _, R_D, R_A, _,
-      _, _, _, _, _, _, _, A, M,
-      h1, h2, hsum, _, hω1, hωsc, _, hw1_pos, hw1_lt_w2, _,
-      hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm,
-      _, _, _, _, _, _, _, _, _, _, _,
-      _, _, _, _, _, _, _, _, _,
-      _, _, _, _, _, _,
-      hA_sa, hML, hMR, hRA_eq, _, _, _, _, _, hRD_lt_RA, _, _,
-      hψA_eq, hψA1, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt,
-      hdim_ω_pos, _, hβ_ψA_pos, _, _,
-      hωA1, hωA_sc, _, hωA_ne, hωA_p1, hωA_p2, _, hωA_β, hdim_ωA_gt, hβ_ωA_lt⟩
+    ⟨s₁, s₂, _, _, _, ω, ψ_A, ω_A, h⟩
+  rcases h with ⟨_, _, _, _, _, R_D, R_A, _, h⟩
+  rcases h with ⟨_, _, _, _, _, _, _, A, M, h⟩
+  rcases h with ⟨h1, h2, hsum, _, hω1, hωsc, _, hw1_pos, hw1_lt_w2, _, h⟩
+  rcases h with ⟨hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm, h⟩
+  rcases h with ⟨_, _, _, _, _, _, _, _, _, _, _, h⟩
+  rcases h with ⟨_, _, _, _, _, _, _, _, _, h⟩
+  rcases h with ⟨_, _, _, _, _, _, h⟩
+  rcases h with ⟨hA_sa, hML, hMR, hRA_eq, _, _, _, _, _, hRD_lt_RA, _, _, h⟩
+  rcases h with ⟨hψA_eq, hψA1, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt, h⟩
+  rcases h with ⟨hdim_ω_pos, _, hβ_ψA_pos, _, _, h⟩
+  rcases h with ⟨hωA1, hωA_sc, _, hωA_ne, hωA_p1, hωA_p2, _, hωA_β, hdim_ωA_gt, hβ_ωA_lt⟩
   let P_A : B.Alg := s₁ * star s₁
   let P_B : B.Alg := s₂ * star s₂
   have hPA : IsProjection P_A :=
@@ -1271,31 +1082,35 @@ theorem exists_scaleShift_mixing_and_dim_flow_witness :
     have h : φ P_A + φ P_B = 1 := by dsimp only [P_A, P_B]; rw [← map_add, hsum, hφ1]
     have hre := congrArg Complex.re h
     simp only [Complex.add_re, Complex.one_re] at hre
-    linarith
-  have hψPB : (ψ P_B).re = w₂ - c0 * w₁ * w₂ := by rw [hPB_re ψ hψ1, hψPA]; linarith
-  have hψ₁PB : (ψ₁ P_B).re = w₂ - c1 * w₁ * w₂ := by rw [hPB_re ψ₁ hψ₁1, hψ₁PA]; linarith
-  have hψ₂PB : (ψ₂ P_B).re = w₂ - c2 * w₁ * w₂ := by rw [hPB_re ψ₂ hψ₂1, hψ₂PA]; linarith
+    linarith only [hre]
+  have hψPB : (ψ P_B).re = w₂ - c0 * w₁ * w₂ := by
+    rw [hPB_re ψ hψ1, hψPA]; linarith only [hw2_sub]
+  have hψ₁PB : (ψ₁ P_B).re = w₂ - c1 * w₁ * w₂ := by
+    rw [hPB_re ψ₁ hψ₁1, hψ₁PA]; linarith only [hw2_sub]
+  have hψ₂PB : (ψ₂ P_B).re = w₂ - c2 * w₁ * w₂ := by
+    rw [hPB_re ψ₂ hψ₂1, hψ₂PA]; linarith only [hw2_sub]
   have hprod_pos : 0 < w₁ * w₂ := mul_pos hw1_pos hw2_pos
   have hc2_pos : 0 < c2 * w₁ * w₂ := by
-    rw [mul_assoc]; exact mul_pos (by dsimp only [c2, d0]; linarith) hprod_pos
+    rw [mul_assoc]; exact mul_pos (by dsimp only [c2, d0]; linarith only [hw1_lt_w2]) hprod_pos
   have hc21 : c2 * w₁ * w₂ < c1 * w₁ * w₂ := by
     rw [mul_assoc c2, mul_assoc c1]
-    exact mul_lt_mul_of_pos_right (by dsimp only [c1, c2, d0]; linarith) hprod_pos
+    exact mul_lt_mul_of_pos_right (by dsimp only [c1, c2, d0]; linarith only [hw1_lt_w2]) hprod_pos
   have hc10 : c1 * w₁ * w₂ < c0 * w₁ * w₂ := by
     rw [mul_assoc c1, mul_assoc c0]
-    exact mul_lt_mul_of_pos_right (by dsimp only [c0, c1, d0]; linarith) hprod_pos
+    exact mul_lt_mul_of_pos_right (by dsimp only [c0, c1, d0]; linarith only [hw1_lt_w2]) hprod_pos
   have hgap : 2 * (c0 * w₁ * w₂) < w₂ - w₁ := by
     have hmul : 2 * c0 * (w₁ * w₂) < 2 * c0 * 1 :=
-      mul_lt_mul_of_pos_left (by nlinarith) (by dsimp only [c0, d0]; linarith)
+      mul_lt_mul_of_pos_left (by nlinarith only [hw1_pos, hw2_pos, hw2_sub])
+        (by dsimp only [c0, d0]; linarith only [hw1_lt_w2])
     have hc0_eq : 2 * c0 = (w₂ - w₁) / 2 := by dsimp only [c0, d0]; ring
-    linarith
-  have h02 : (ω P_A).re < (ψ₂ P_A).re := by change w₁ < _; rw [hψ₂PA]; linarith
-  have h21' : (ψ₂ P_A).re < (ψ₁ P_A).re := by rw [hψ₂PA, hψ₁PA]; linarith
-  have h10' : (ψ₁ P_A).re < (ψ P_A).re := by rw [hψ₁PA, hψPA]; linarith
-  have h0m : (ψ P_A).re < (ψ P_B).re := by rw [hψPA, hψPB]; linarith
-  have h01_B : (ψ P_B).re < (ψ₁ P_B).re := by rw [hψPB, hψ₁PB]; linarith
-  have h12_B : (ψ₁ P_B).re < (ψ₂ P_B).re := by rw [hψ₁PB, hψ₂PB]; linarith
-  have h2ω_B : (ψ₂ P_B).re < (ω P_B).re := by change _ < w₂; rw [hψ₂PB]; linarith
+    linarith only [hmul, hc0_eq, hw1_lt_w2]
+  have h02 : (ω P_A).re < (ψ₂ P_A).re := by change w₁ < _; rw [hψ₂PA]; linarith only [hc2_pos]
+  have h21' : (ψ₂ P_A).re < (ψ₁ P_A).re := by rw [hψ₂PA, hψ₁PA]; linarith only [hc21]
+  have h10' : (ψ₁ P_A).re < (ψ P_A).re := by rw [hψ₁PA, hψPA]; linarith only [hc10]
+  have h0m : (ψ P_A).re < (ψ P_B).re := by rw [hψPA, hψPB]; linarith only [hgap]
+  have h01_B : (ψ P_B).re < (ψ₁ P_B).re := by rw [hψPB, hψ₁PB]; linarith only [hc10]
+  have h12_B : (ψ₁ P_B).re < (ψ₂ P_B).re := by rw [hψ₁PB, hψ₂PB]; linarith only [hc21]
+  have h2ω_B : (ψ₂ P_B).re < (ω P_B).re := by change _ < w₂; rw [hψ₂PB]; linarith only [hc2_pos]
   have hw2_A : 0 < (ψ₂ P_A).re := lt_trans hw1_pos h02
   have hw1_A : 0 < (ψ₁ P_A).re := lt_trans hw2_A h21'
   have hw0_A : 0 < (ψ P_A).re := lt_trans hw1_A h10'

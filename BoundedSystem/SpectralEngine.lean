@@ -5871,3 +5871,3952 @@ theorem exists_full_gns_inner_fluctuation_perturbation [Nontrivial A] {s₁ s₂
     hv_one, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt⟩
 
 end FullGNSInnerFluctuationEngine
+
+section FullGNSHiggsAndHeatActionEngine
+
+variable {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+
+private def thetaGradeSign (k : ℤ) : ℝ :=
+  if Even k then 1 else -1
+
+private theorem thetaGradeSign_sq (k : ℤ) :
+    thetaGradeSign k * thetaGradeSign k = 1 := by
+  dsimp only [thetaGradeSign]; split_ifs <;> norm_num
+
+private theorem thetaGradeSign_abs (k : ℤ) : |thetaGradeSign k| = 1 := by
+  dsimp only [thetaGradeSign]; split_ifs <;> norm_num
+
+private theorem thetaGradeSign_add_one (k : ℤ) :
+    thetaGradeSign (k + 1) = -thetaGradeSign k := by
+  dsimp only [thetaGradeSign]
+  by_cases hk : Even k
+  · have hodd : ¬ Even (k + 1) := by
+      rcases hk with ⟨m, hm⟩; rintro ⟨r, hr⟩; omega
+    rw [ite_eq_left hk, ite_eq_right hodd]
+  · have hev : Even (k + 1) := by
+      have hmod : k % 2 = 1 := by
+        by_contra h
+        have h0 : k % 2 = 0 := by omega
+        exact hk ⟨k / 2, by omega⟩
+      exact ⟨k / 2 + 1, by omega⟩
+    rw [ite_eq_right hk, ite_eq_left hev]; norm_num
+
+private noncomputable def thetaGradePart (s₁ s₂ : A) (ω : A →ₚ[ℂ] ℂ)
+    (M : ℕ) (ξ : ω.GNS) : ω.GNS :=
+  ∑ n ∈ Finset.range (M + 1), ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+    ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ
+
+private theorem thetaGradePart_sum_norm_sq {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) (s : Finset ℕ) (ξ : ω.GNS) :
+    ‖∑ n ∈ s, ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+        ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ‖ ^ 2 =
+      ∑ n ∈ s, ∑ k ∈ Finset.Icc (-(n : ℤ)) n, ‖thetaQ s₁ s₂ ω n k ξ‖ ^ 2 := by
+  have hinner :
+      ⟪∑ n ∈ s, ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+          ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ,
+        ∑ n ∈ s, ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+          ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ⟫_ℂ =
+      ∑ n ∈ s, ∑ k ∈ Finset.Icc (-(n : ℤ)) n, ((‖thetaQ s₁ s₂ ω n k ξ‖ ^ 2 : ℝ) : ℂ) := by
+    simp only [sum_inner, inner_sum]
+    refine Finset.sum_congr rfl fun n hn ↦ Finset.sum_congr rfl fun k hk ↦ ?_
+    rw [Finset.sum_eq_single n]
+    · rw [Finset.sum_eq_single k]
+      · rw [inner_smul_left, inner_smul_right, Complex.conj_ofReal, ← mul_assoc,
+          ← Complex.ofReal_mul, thetaGradeSign_sq, Complex.ofReal_one, one_mul,
+          inner_self_eq_norm_sq_to_K]
+        simp [sq]
+      · intro k' _ hne
+        rw [inner_smul_left, inner_smul_right, ← ContinuousLinearMap.adjoint_inner_right,
+          ← ContinuousLinearMap.star_eq_adjoint, (thetaQ_sa s₁ s₂ ω n k').star_eq]
+        have hz := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ ⟪ξ, S ξ⟫_ℂ)
+          (thetaQ_orth hK (n := n) (k := k') (n' := n) (k' := k) fun h ↦ hne (Prod.mk.inj h).2)
+        simp only [ContinuousLinearMap.comp_apply, zero_apply, inner_zero_right] at hz
+        rw [hz, mul_zero, mul_zero]
+      · intro h; exact absurd hk h
+    · intro n' _ hne
+      refine Finset.sum_eq_zero fun k' _ ↦ ?_
+      rw [inner_smul_left, inner_smul_right, ← ContinuousLinearMap.adjoint_inner_right,
+        ← ContinuousLinearMap.star_eq_adjoint, (thetaQ_sa s₁ s₂ ω n' k').star_eq]
+      have hz := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ ⟪ξ, S ξ⟫_ℂ)
+        (thetaQ_orth hK (n := n') (k := k') (n' := n) (k' := k) fun h ↦ hne (Prod.mk.inj h).1)
+      simp only [ContinuousLinearMap.comp_apply, zero_apply, inner_zero_right] at hz
+      rw [hz, mul_zero, mul_zero]
+    · intro h; exact absurd hn h
+  have hre := congrArg Complex.re hinner
+  rw [inner_self_eq_norm_sq_to_K] at hre
+  simp only [Complex.re_sum, Complex.ofReal_re] at hre
+  simpa [sq] using hre
+
+private theorem thetaGrading_exists {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤) :
+    ∃ Γ : ω.GNS →L[ℂ] ω.GNS,
+      IsSelfAdjoint Γ ∧
+      Γ.comp Γ = 1 ∧
+      Γ.comp (thetaResolvent hK) = (thetaResolvent hK).comp Γ ∧
+      Γ (cycVec ω) = cycVec ω ∧
+      (∀ (n : ℕ) (k : ℤ), k.natAbs ≤ n →
+        Γ.comp (thetaQ s₁ s₂ ω n k) = ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k) ∧
+      (∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) =
+        -((ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ)) ∧
+      (∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (star (sgen s₁ s₂ b))) =
+        -((ω.gnsStarAlgHom (star (sgen s₁ s₂ b))).comp Γ)) := by
+  have hcauchy : ∀ ξ : ω.GNS, CauchySeq (fun M ↦ thetaGradePart s₁ s₂ ω M ξ) := fun ξ ↦ by
+    rw [Metric.cauchySeq_iff]
+    intro ε hε
+    have hc := (thetaBessel_summable hK ξ).hasSum.tendsto_sum_nat.cauchySeq
+    rcases Metric.cauchySeq_iff.mp hc (ε ^ 2) (by positivity) with ⟨N₀, hN₀⟩
+    refine ⟨N₀, fun M₁ hM₁ M₂ hM₂ ↦ ?_⟩
+    wlog hle : M₁ ≤ M₂ generalizing M₁ M₂
+    · rw [dist_comm]; exact this M₂ hM₂ M₁ hM₁ (Nat.le_of_not_le hle)
+    rw [dist_eq_norm, ← norm_neg, neg_sub]
+    have hsum_split : Finset.range (M₂ + 1) =
+        Finset.range (M₁ + 1) ∪ Finset.Ico (M₁ + 1) (M₂ + 1) := by
+      ext n; simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]; omega
+    have hdisj : Disjoint (Finset.range (M₁ + 1)) (Finset.Ico (M₁ + 1) (M₂ + 1)) := by
+      rw [Finset.disjoint_left]; intro n h1' h2'
+      simp only [Finset.mem_range, Finset.mem_Ico] at h1' h2'; omega
+    have hdiff : thetaGradePart s₁ s₂ ω M₂ ξ - thetaGradePart s₁ s₂ ω M₁ ξ =
+        ∑ n ∈ Finset.Ico (M₁ + 1) (M₂ + 1), ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+          ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ := by
+      dsimp only [thetaGradePart]; rw [hsum_split, Finset.sum_union hdisj, add_sub_cancel_left]
+    have hsq : ‖thetaGradePart s₁ s₂ ω M₂ ξ - thetaGradePart s₁ s₂ ω M₁ ξ‖ ^ 2 =
+        ∑ n ∈ Finset.Ico (M₁ + 1) (M₂ + 1), ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+          ‖thetaQ s₁ s₂ ω n k ξ‖ ^ 2 := by
+      rw [hdiff, thetaGradePart_sum_norm_sq hK]
+    have hbd := hN₀ (M₂ + 1) (by omega) (M₁ + 1) (by omega)
+    rw [Real.dist_eq, hsum_split, Finset.sum_union hdisj, add_sub_cancel_left,
+      abs_of_nonneg (Finset.sum_nonneg fun _ _ ↦ Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)] at hbd
+    have hsq_lt : ‖thetaGradePart s₁ s₂ ω M₂ ξ - thetaGradePart s₁ s₂ ω M₁ ξ‖ ^ 2 < ε ^ 2 := by
+      linarith only [hsq, hbd]
+    nlinarith only [hsq_lt, hε,
+      norm_nonneg (thetaGradePart s₁ s₂ ω M₂ ξ - thetaGradePart s₁ s₂ ω M₁ ξ)]
+  let ffun : ω.GNS → ω.GNS := fun ξ ↦
+    Classical.choose (cauchySeq_tendsto_of_complete (hcauchy ξ))
+  have hftend : ∀ ξ : ω.GNS,
+      Filter.Tendsto (fun M ↦ thetaGradePart s₁ s₂ ω M ξ) Filter.atTop (𝓝 (ffun ξ)) :=
+    fun ξ ↦ Classical.choose_spec (cauchySeq_tendsto_of_complete (hcauchy ξ))
+  have hadd : ∀ ξ η, ffun (ξ + η) = ffun ξ + ffun η := fun ξ η ↦ by
+    have h1 := hftend (ξ + η)
+    have h2 := (hftend ξ).add (hftend η)
+    have hpt : ∀ M, thetaGradePart s₁ s₂ ω M (ξ + η) =
+        thetaGradePart s₁ s₂ ω M ξ + thetaGradePart s₁ s₂ ω M η := fun M ↦ by
+      dsimp only [thetaGradePart]; rw [← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun n _ ↦ ?_
+      rw [← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun k _ ↦ by rw [map_add, smul_add]
+    simp_rw [hpt] at h1; exact tendsto_nhds_unique h1 h2
+  have hsmul : ∀ (c : ℂ) ξ, ffun (c • ξ) = c • ffun ξ := fun c ξ ↦ by
+    have h1 := hftend (c • ξ)
+    have h2 := (hftend ξ).const_smul c
+    have hpt : ∀ M, thetaGradePart s₁ s₂ ω M (c • ξ) = c • thetaGradePart s₁ s₂ ω M ξ := fun M ↦ by
+      dsimp only [thetaGradePart]; rw [Finset.smul_sum]
+      refine Finset.sum_congr rfl fun n _ ↦ ?_
+      rw [Finset.smul_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ by rw [map_smul, smul_comm]
+    simp_rw [hpt] at h1; exact tendsto_nhds_unique h1 h2
+  have hbound : ∀ ξ, ‖ffun ξ‖ ≤ 1 * ‖ξ‖ := fun ξ ↦ by
+    rw [one_mul]
+    refine le_of_tendsto ((continuous_norm.tendsto _).comp (hftend ξ))
+      (Filter.Eventually.of_forall fun M ↦ ?_)
+    have hsq := thetaGradePart_sum_norm_sq hK (Finset.range (M + 1)) ξ
+    have hb := thetaBessel hK M ξ
+    have hsq_le : ‖thetaGradePart s₁ s₂ ω M ξ‖ ^ 2 ≤ ‖ξ‖ ^ 2 := by
+      dsimp only [thetaGradePart]; linarith only [hsq, hb]
+    dsimp only [Function.comp_apply]
+    nlinarith only [hsq_le, norm_nonneg (thetaGradePart s₁ s₂ ω M ξ), norm_nonneg ξ]
+  let Γ : ω.GNS →L[ℂ] ω.GNS :=
+    LinearMap.mkContinuous { toFun := ffun, map_add' := hadd, map_smul' := hsmul } 1 hbound
+  have hΓ_tend : ∀ ξ, Filter.Tendsto (fun M ↦ thetaGradePart s₁ s₂ ω M ξ) Filter.atTop (𝓝 (Γ ξ)) :=
+    hftend
+  have hΓ_Q : ∀ (n : ℕ) (k : ℤ), k.natAbs ≤ n →
+      Γ.comp (thetaQ s₁ s₂ ω n k) = ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k := by
+    intro n k hk
+    ext ξ
+    rw [ContinuousLinearMap.comp_apply, smul_apply]
+    have h1 := hΓ_tend (thetaQ s₁ s₂ ω n k ξ)
+    have hconst : ∀ M ≥ n, thetaGradePart s₁ s₂ ω M (thetaQ s₁ s₂ ω n k ξ) =
+        ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ := fun M hM ↦ by
+      dsimp only [thetaGradePart]
+      rw [Finset.sum_eq_single n]
+      · rw [Finset.sum_eq_single k]
+        · have hi := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) (thetaQ_idem hK n k)
+          rw [ContinuousLinearMap.comp_apply] at hi; rw [hi]
+        · intro k' _ hne
+          have ho := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ)
+            (thetaQ_orth hK (n := n) (k := k') (n' := n) (k' := k) fun h ↦ hne (Prod.mk.inj h).2)
+          rw [ContinuousLinearMap.comp_apply, zero_apply] at ho; rw [ho, smul_zero]
+        · intro hmem; exact absurd (Finset.mem_Icc.mpr (by omega)) hmem
+      · intro n' _ hne
+        refine Finset.sum_eq_zero fun k' _ ↦ ?_
+        have ho := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ)
+          (thetaQ_orth hK (n := n') (k := k') (n' := n) (k' := k) fun h ↦ hne (Prod.mk.inj h).1)
+        rw [ContinuousLinearMap.comp_apply, zero_apply] at ho; rw [ho, smul_zero]
+      · intro hmem; exact absurd (Finset.mem_range.mpr (by omega)) hmem
+    have h2 : Filter.Tendsto (fun M ↦ thetaGradePart s₁ s₂ ω M (thetaQ s₁ s₂ ω n k ξ))
+        Filter.atTop (𝓝 (((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ)) :=
+      tendsto_const_nhds.congr' (Filter.eventually_atTop.mpr ⟨n, fun M hM ↦ (hconst M hM).symm⟩)
+    exact tendsto_nhds_unique h1 h2
+  have hΓ_sa : IsSelfAdjoint Γ := by
+    rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric]
+    intro ξ η
+    have hL : Filter.Tendsto (fun M ↦ ⟪thetaGradePart s₁ s₂ ω M ξ, η⟫_ℂ)
+        Filter.atTop (𝓝 ⟪Γ ξ, η⟫_ℂ) :=
+      ((innerSL ℂ (E := ω.GNS)).flip η).continuous.tendsto _ |>.comp (hΓ_tend ξ)
+    have hR : Filter.Tendsto (fun M ↦ ⟪ξ, thetaGradePart s₁ s₂ ω M η⟫_ℂ)
+        Filter.atTop (𝓝 ⟪ξ, Γ η⟫_ℂ) :=
+      (innerSL ℂ ξ).continuous.tendsto _ |>.comp (hΓ_tend η)
+    have hpt : ∀ M, ⟪thetaGradePart s₁ s₂ ω M ξ, η⟫_ℂ = ⟪ξ, thetaGradePart s₁ s₂ ω M η⟫_ℂ := by
+      intro M; dsimp only [thetaGradePart]; simp only [sum_inner, inner_sum]
+      refine Finset.sum_congr rfl fun n _ ↦ Finset.sum_congr rfl fun k _ ↦ ?_
+      rw [inner_smul_left, inner_smul_right, Complex.conj_ofReal,
+        ← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+        (thetaQ_sa s₁ s₂ ω n k).star_eq]
+    simp_rw [hpt] at hL
+    exact tendsto_nhds_unique hL hR
+  have hQ_Γ : ∀ (n : ℕ) (k : ℤ), k.natAbs ≤ n →
+      (thetaQ s₁ s₂ ω n k).comp Γ = ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k := by
+    intro n k hk
+    have h := congrArg star (hΓ_Q n k hk)
+    change star (Γ * thetaQ s₁ s₂ ω n k) =
+      star (((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k) at h
+    rwa [star_mul, star_smul, hΓ_sa.star_eq, (thetaQ_sa s₁ s₂ ω n k).star_eq,
+      Complex.star_def, Complex.conj_ofReal] at h
+  have hΓ_sq : Γ.comp Γ = 1 := by
+    ext ξ
+    refine sub_eq_zero.mp (thetaKer_zero hK hgen (Γ (Γ ξ) - ξ) fun n k ↦ ?_)
+    by_cases hk : k.natAbs ≤ n
+    · rw [map_sub]
+      have h1 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (Γ ξ)) (hQ_Γ n k hk)
+      have h2 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) (hQ_Γ n k hk)
+      rw [ContinuousLinearMap.comp_apply, smul_apply] at h1 h2
+      rw [h1, h2, smul_smul, ← Complex.ofReal_mul, thetaGradeSign_sq, Complex.ofReal_one, one_smul,
+        sub_self]
+    · rw [thetaQ_apply]
+      have hlen0 : (thetaSliceBasis s₁ s₂ ω n k).length = 0 := by
+        dsimp only [thetaSliceBasis]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
+      refine Finset.sum_eq_zero fun i _ ↦ (by have := i.2; omega : False).elim
+  have hΓ_RD : Γ.comp (thetaResolvent hK) = (thetaResolvent hK).comp Γ := by
+    ext ξ
+    refine sub_eq_zero.mp (thetaKer_zero hK hgen
+      (Γ (thetaResolvent hK ξ) - thetaResolvent hK (Γ ξ)) fun n k ↦ ?_)
+    by_cases hk : k.natAbs ≤ n
+    · have hQ_RD : (thetaQ s₁ s₂ ω n k).comp (thetaResolvent hK) =
+          ((thetaMu n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k := by
+        have h := congrArg star (thetaResolvent_comp_Q hK hk)
+        change star (thetaResolvent hK * thetaQ s₁ s₂ ω n k) =
+          star (((thetaMu n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k) at h
+        rwa [star_mul, star_smul, (thetaResolvent_sa hK).star_eq, (thetaQ_sa s₁ s₂ ω n k).star_eq,
+          Complex.star_def, Complex.conj_ofReal] at h
+      rw [map_sub]
+      have h1 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (thetaResolvent hK ξ)) (hQ_Γ n k hk)
+      have h2 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) hQ_RD
+      have h3 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (Γ ξ)) hQ_RD
+      have h4 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) (hQ_Γ n k hk)
+      simp only [ContinuousLinearMap.comp_apply, smul_apply] at h1 h2 h3 h4
+      rw [h1, h2, h3, h4, smul_comm, sub_self]
+    · rw [thetaQ_apply]
+      have hlen0 : (thetaSliceBasis s₁ s₂ ω n k).length = 0 := by
+        dsimp only [thetaSliceBasis]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
+      refine Finset.sum_eq_zero fun i _ ↦ (by have := i.2; omega : False).elim
+  have hΓ_Ω : Γ (cycVec ω) = cycVec ω := by
+    have h0 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (cycVec ω)) (hΓ_Q 0 0 (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply, thetaQ00_eq, cycVec_inner_self ω hK.2.2.2.1,
+      one_smul] at h0
+    have hs0 : thetaGradeSign 0 = 1 := by simp [thetaGradeSign]
+    rw [hs0, Complex.ofReal_one, one_smul] at h0; exact h0
+  have hΓ_sgen : ∀ b : Bool,
+      Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) = -((ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ) := by
+    intro b
+    ext ξ
+    refine ext_inner_left ℂ fun η ↦ ?_
+    have hkey : ∀ (n' : ℕ) (k' : ℤ), k'.natAbs ≤ n' → ∀ (n : ℕ) (k : ℤ), k.natAbs ≤ n →
+        (thetaQ s₁ s₂ ω n' k').comp
+          ((Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) +
+            (ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ).comp (thetaQ s₁ s₂ ω n k)) = 0 := by
+      intro n' k' hk' n k hk
+      change (thetaQ s₁ s₂ ω n' k') * (Γ * ω.gnsStarAlgHom (sgen s₁ s₂ b) +
+        ω.gnsStarAlgHom (sgen s₁ s₂ b) * Γ) * thetaQ s₁ s₂ ω n k = 0
+      have hQΓ' : thetaQ s₁ s₂ ω n' k' * Γ = ((thetaGradeSign k' : ℝ) : ℂ) • thetaQ s₁ s₂ ω n' k' :=
+        hQ_Γ n' k' hk'
+      have hΓQ' : Γ * thetaQ s₁ s₂ ω n k = ((thetaGradeSign k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k :=
+        hΓ_Q n k hk
+      rw [mul_add, add_mul, ← mul_assoc (thetaQ s₁ s₂ ω n' k') Γ, hQΓ',
+        mul_assoc (thetaQ s₁ s₂ ω n' k'), mul_assoc _ Γ (thetaQ s₁ s₂ ω n k), hΓQ']
+      simp only [smul_mul_assoc, mul_smul_comm]
+      by_cases hcond : k' = k + 1 ∧ ((n' : ℤ) - (n : ℤ)).natAbs ≤ 1
+      · rw [hcond.1, thetaGradeSign_add_one, Complex.ofReal_neg, neg_smul, mul_assoc,
+          neg_add_cancel]
+      · have hz := thetaSgen_band hK b n n' k k' hcond
+        change thetaQ s₁ s₂ ω n' k' * (ω.gnsStarAlgHom (sgen s₁ s₂ b) * thetaQ s₁ s₂ ω n k) = 0
+          at hz
+        rw [mul_assoc (thetaQ s₁ s₂ ω n' k'), hz, smul_zero, smul_zero, add_zero]
+    have hzero : (Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) +
+        (ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ) ξ = 0 := by
+      refine thetaKer_zero hK hgen _ fun n' k' ↦ ?_
+      by_cases hk' : k'.natAbs ≤ n'
+      · refine ext_inner_left ℂ fun ζ ↦ ?_
+        rw [inner_zero_right]
+        let T := (thetaQ s₁ s₂ ω n' k').comp
+          (Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) + (ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ)
+        change ⟪ζ, T ξ⟫_ℂ = 0
+        rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint]
+        have hTstar : (star T) ζ = 0 := by
+          refine thetaKer_zero hK hgen _ fun n k ↦ ?_
+          by_cases hk : k.natAbs ≤ n
+          · have hst := congrArg star (hkey n' k' hk' n k hk)
+            rw [star_zero] at hst
+            change star (T * thetaQ s₁ s₂ ω n k) = 0 at hst
+            rw [star_mul, (thetaQ_sa s₁ s₂ ω n k).star_eq] at hst
+            have := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ζ) hst
+            simpa only [ContinuousLinearMap.mul_def, ContinuousLinearMap.comp_apply,
+              zero_apply] using this
+          · rw [thetaQ_apply]
+            have hlen0 : (thetaSliceBasis s₁ s₂ ω n k).length = 0 := by
+              dsimp only [thetaSliceBasis]
+              rw [ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
+            refine Finset.sum_eq_zero fun i _ ↦ (by have := i.2; omega : False).elim
+        rw [hTstar, inner_zero_left]
+      · rw [thetaQ_apply]
+        have hlen0 : (thetaSliceBasis s₁ s₂ ω n' k').length = 0 := by
+          dsimp only [thetaSliceBasis]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
+        refine Finset.sum_eq_zero fun i _ ↦ (by have := i.2; omega : False).elim
+    rw [add_apply] at hzero
+    have heq : Γ (ω.gnsStarAlgHom (sgen s₁ s₂ b) ξ) = -(ω.gnsStarAlgHom (sgen s₁ s₂ b) (Γ ξ)) :=
+      eq_neg_of_add_eq_zero_left hzero
+    simpa only [ContinuousLinearMap.comp_apply, neg_apply] using congrArg (fun v ↦ ⟪η, v⟫_ℂ) heq
+  have hΓ_star_sgen : ∀ b : Bool,
+      Γ.comp (ω.gnsStarAlgHom (star (sgen s₁ s₂ b))) =
+        -((ω.gnsStarAlgHom (star (sgen s₁ s₂ b))).comp Γ) := fun b ↦ by
+    have h := congrArg star (hΓ_sgen b)
+    change star (Γ * ω.gnsStarAlgHom (sgen s₁ s₂ b)) =
+      star (-(ω.gnsStarAlgHom (sgen s₁ s₂ b) * Γ)) at h
+    rw [star_mul, star_neg, star_mul, hΓ_sa.star_eq, ← map_star] at h
+    exact neg_eq_iff_eq_neg.mp h.symm
+  exact ⟨Γ, hΓ_sa, hΓ_sq, hΓ_RD, hΓ_Ω, hΓ_Q, hΓ_sgen, hΓ_star_sgen⟩
+
+private theorem thetaGrading_rcomm {ω : A →ₚ[ℂ] ℂ} {a : A}
+    {R_D C_a Γ : ω.GNS →L[ℂ] ω.GNS}
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_inj : Function.Injective R_D)
+    (hΓ_RD : Γ.comp R_D = R_D.comp Γ)
+    (hCa : (R_D.comp C_a).comp R_D = -(R_D.comp (ω.gnsStarAlgHom a) - (ω.gnsStarAlgHom a).comp R_D))
+    {σ : ℂ} (hΓ_a : Γ.comp (ω.gnsStarAlgHom a) = σ • (ω.gnsStarAlgHom a).comp Γ) :
+    Γ.comp C_a = σ • C_a.comp Γ := by
+  refine clm_cancel_sandwich hRD_sa hRD_inj ?_
+  have hL : (R_D.comp (Γ.comp C_a)).comp R_D = Γ.comp ((R_D.comp C_a).comp R_D) := by
+    ext ξ; simp only [ContinuousLinearMap.comp_apply]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (C_a (R_D ξ))) hΓ_RD
+    simp only [ContinuousLinearMap.comp_apply] at h; exact h.symm
+  have hR : (R_D.comp (σ • C_a.comp Γ)).comp R_D = σ • ((R_D.comp C_a).comp R_D).comp Γ := by
+    ext ξ; simp only [ContinuousLinearMap.comp_apply, smul_apply, map_smul]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) hΓ_RD
+    simp only [ContinuousLinearMap.comp_apply] at h; rw [h]
+  rw [hL, hR, hCa]
+  ext ξ; simp only [ContinuousLinearMap.comp_apply, neg_apply, sub_apply, smul_apply, map_neg,
+    map_sub]
+  have h1 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (ω.gnsStarAlgHom a ξ)) hΓ_RD
+  have h2 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) hΓ_a
+  have h3 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (R_D ξ)) hΓ_a
+  have h4 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) hΓ_RD
+  simp only [ContinuousLinearMap.comp_apply, smul_apply] at h1 h2 h3 h4
+  rw [h1, h2, h3, h4, map_smul, ← smul_sub, ← smul_neg]
+
+private theorem thetaGrading_even_odd_props {ω : A →ₚ[ℂ] ℂ}
+    {Γ R_D A' M : ω.GNS →L[ℂ] ω.GNS}
+    (hΓ_sa : IsSelfAdjoint Γ) (hΓ_sq : Γ.comp Γ = 1)
+    (hΓ_RD : Γ.comp R_D = R_D.comp Γ) (hΓ_A : Γ.comp A' = A'.comp Γ)
+    (hM_L : M.comp (1 + A'.comp R_D) = 1) (hM_R : (1 + A'.comp R_D).comp M = 1)
+    (hΓ_Ω : Γ (cycVec ω) = cycVec ω) :
+    let R_A := R_D.comp (Ring.inverse (1 + A'.comp R_D))
+    Γ.comp R_A = R_A.comp Γ ∧
+    Γ (R_A (cycVec ω)) = R_A (cycVec ω) ∧
+    (∀ Q : ω.GNS →L[ℂ] ω.GNS, IsSelfAdjoint Q → Γ.comp Q = -Q → Q (R_A (cycVec ω)) = 0) ∧
+    (∀ a : A, Γ.comp (ω.gnsStarAlgHom a) = -(ω.gnsStarAlgHom a).comp Γ →
+      ⟪R_A (cycVec ω), ω.gnsStarAlgHom a (R_A (cycVec ω))⟫_ℂ = 0) := by
+  have hRA_eq : R_D.comp (Ring.inverse (1 + A'.comp R_D)) = R_D.comp M :=
+    clm_fluct_eq_comp hM_L hM_R
+  have hΓRD : Γ * R_D = R_D * Γ := hΓ_RD
+  have hΓA : Γ * A' = A' * Γ := hΓ_A
+  have hML : M * (1 + A' * R_D) = 1 := hM_L
+  have hMR : (1 + A' * R_D) * M = 1 := hM_R
+  have hΓ_AR : Γ * (1 + A' * R_D) = (1 + A' * R_D) * Γ := by
+    rw [mul_add, add_mul, mul_one, one_mul, ← mul_assoc, hΓA, mul_assoc, hΓRD, ← mul_assoc]
+  have hΓ_M : Γ * M = M * Γ := by
+    calc Γ * M = (M * (1 + A' * R_D)) * (Γ * M) := by rw [hML, one_mul]
+      _ = M * (((1 + A' * R_D) * Γ) * M) := by simp only [mul_assoc]
+      _ = M * ((Γ * (1 + A' * R_D)) * M) := by rw [hΓ_AR]
+      _ = M * (Γ * ((1 + A' * R_D) * M)) := by simp only [mul_assoc]
+      _ = M * Γ := by rw [hMR, mul_one]
+  have hΓ_RA : Γ.comp (R_D.comp (Ring.inverse (1 + A'.comp R_D))) =
+      (R_D.comp (Ring.inverse (1 + A'.comp R_D))).comp Γ := by
+    rw [hRA_eq]
+    change Γ * (R_D * M) = (R_D * M) * Γ
+    rw [← mul_assoc, hΓRD, mul_assoc, hΓ_M, ← mul_assoc]
+  generalize R_D.comp (Ring.inverse (1 + A'.comp R_D)) = R_A at hΓ_RA ⊢
+  have hΓ_RAΩ : Γ (R_A (cycVec ω)) = R_A (cycVec ω) := by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (cycVec ω)) hΓ_RA
+    simp only [ContinuousLinearMap.comp_apply] at h
+    rw [h, hΓ_Ω]
+  refine ⟨hΓ_RA, hΓ_RAΩ, ?_, ?_⟩
+  · intro Q hQ_sa hQ
+    have hQ' : Q.comp Γ = -Q := by
+      have h := congrArg star hQ
+      change star (Γ * Q) = star (-Q) at h
+      rwa [star_mul, star_neg, hΓ_sa.star_eq, hQ_sa.star_eq] at h
+    have h1 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (R_A (cycVec ω))) hQ'
+    simp only [ContinuousLinearMap.comp_apply, neg_apply] at h1
+    rw [hΓ_RAΩ] at h1
+    have h2 : Q (R_A (cycVec ω)) + Q (R_A (cycVec ω)) = 0 :=
+      add_eq_zero_iff_eq_neg.mpr h1
+    have h3 : (2 : ℂ) • Q (R_A (cycVec ω)) = 0 := by rw [two_smul]; exact h2
+    exact (smul_eq_zero.mp h3).resolve_left (by norm_num)
+  · intro a ha
+    let v := R_A (cycVec ω)
+    have hneg : ⟪v, ω.gnsStarAlgHom a v⟫_ℂ = -⟪v, ω.gnsStarAlgHom a v⟫_ℂ := by
+      calc ⟪v, ω.gnsStarAlgHom a v⟫_ℂ = ⟪Γ v, ω.gnsStarAlgHom a (Γ v)⟫_ℂ := by rw [hΓ_RAΩ]
+        _ = ⟪v, Γ (ω.gnsStarAlgHom a (Γ v))⟫_ℂ := (sa_inner_right hΓ_sa v _).symm
+        _ = ⟪v, -(ω.gnsStarAlgHom a (Γ (Γ v)))⟫_ℂ := by
+              have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (Γ v)) ha
+              simp only [ContinuousLinearMap.comp_apply, neg_apply] at h; rw [h]
+        _ = -⟪v, ω.gnsStarAlgHom a v⟫_ℂ := by
+              have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v) hΓ_sq
+              simp only [ContinuousLinearMap.comp_apply, one_apply_eq_self] at h
+              rw [h, inner_neg_right]
+    have h2 : (2 : ℂ) * ⟪v, ω.gnsStarAlgHom a v⟫_ℂ = 0 := by
+      rw [two_mul]; exact add_eq_zero_iff_eq_neg.mpr hneg
+    exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
+
+private theorem gns_inner_expect (ω : A →ₚ[ℂ] ℂ) (a b : A) :
+    ⟪ω.gnsStarAlgHom a (cycVec ω), ω.gnsStarAlgHom b (cycVec ω)⟫_ℂ = ω (star a * b) := by
+  rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+    ← map_star, gns_mul_apply, cycVec_expect]
+
+private theorem thetaQ11_sgen {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) (b : Bool) :
+    thetaQ s₁ s₂ ω 1 1 (ω.gnsStarAlgHom (sgen s₁ s₂ b) (cycVec ω)) =
+      ω.gnsStarAlgHom (sgen s₁ s₂ b) (cycVec ω) := by
+  have hmem : thetaEHat s₁ s₂ ω [b] [] ∈ thetaSliceBasis s₁ s₂ ω 1 1 := by
+    dsimp only [thetaSliceBasis]
+    rw [ite_eq_right (by decide), ite_eq_left (by decide)]
+    refine List.mem_map.mpr ⟨([b], []), ?_, rfl⟩
+    rw [pairList_mem]
+    refine ⟨?_, ?_⟩
+    · dsimp only [pLen]; rw [ite_eq_left (by decide)]; rfl
+    · dsimp only [qLen]; rw [ite_eq_left (by decide)]; rfl
+  rcases List.getElem_of_mem hmem with ⟨idx, hidx, heq⟩
+  have hfix := thetaQ_fixes_basis hK 1 1 ⟨idx, hidx⟩
+  rw [heq] at hfix
+  have h1' : thetaEHat s₁ s₂ ω [b] [] = ω.gnsStarAlgHom (sgen s₁ s₂ b) (cycVec ω) := by
+    dsimp only [thetaEHat, mUnit, sWord, wordWt]
+    simp only [List.foldr_cons, List.foldr_nil, mul_one, star_one, Real.sqrt_one, inv_one,
+      Complex.ofReal_one, one_smul]
+  rwa [h1'] at hfix
+
+private theorem thetaQ1m1_star_sgen {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) (b : Bool) :
+    thetaQ s₁ s₂ ω 1 (-1) (ω.gnsStarAlgHom (star (sgen s₁ s₂ b)) (cycVec ω)) =
+      ω.gnsStarAlgHom (star (sgen s₁ s₂ b)) (cycVec ω) := by
+  have hmem : thetaEHat s₁ s₂ ω [] [b] ∈ thetaSliceBasis s₁ s₂ ω 1 (-1) := by
+    dsimp only [thetaSliceBasis]
+    rw [ite_eq_right (by decide), ite_eq_left (by decide)]
+    refine List.mem_map.mpr ⟨([], [b]), ?_, rfl⟩
+    rw [pairList_mem]
+    refine ⟨?_, ?_⟩
+    · dsimp only [pLen]; rw [ite_eq_right (by decide)]; rfl
+    · dsimp only [qLen]; rw [ite_eq_right (by decide)]; rfl
+  rcases List.getElem_of_mem hmem with ⟨idx, hidx, heq⟩
+  have hfix := thetaQ_fixes_basis hK 1 (-1) ⟨idx, hidx⟩
+  rw [heq] at hfix
+  have hw_pos : 0 < wordWt (ω (s₁ * star s₁)).re (ω (s₂ * star s₂)).re [b] :=
+    wordWt_pos hK.2.2.2.2.1 (lt_trans hK.2.2.2.2.1 hK.2.2.2.2.2.1) [b]
+  have h1' : ((Real.sqrt (wordWt (ω (s₁ * star s₁)).re (ω (s₂ * star s₂)).re [b]) : ℝ) : ℂ) •
+      thetaEHat s₁ s₂ ω [] [b] = ω.gnsStarAlgHom (star (sgen s₁ s₂ b)) (cycVec ω) := by
+    dsimp only [thetaEHat, mUnit, sWord]
+    simp only [List.foldr_cons, List.foldr_nil, one_mul, mul_one]
+    rw [smul_smul, ← Complex.ofReal_mul, mul_inv_cancel₀ (Real.sqrt_pos.mpr hw_pos).ne',
+      Complex.ofReal_one, one_smul]
+  rw [← h1', map_smul, hfix]
+
+private theorem thetaHiggsForm_vev {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) :
+    let Ω := cycVec ω
+    let v_p := (-(((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ)) •
+      (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω)
+    let v_m := (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) •
+      (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω)
+    (⟪ω.gnsStarAlgHom (s₁ + star s₁) Ω, -(((thetaMu 1 1 : ℝ) : ℂ) • (v_p + v_m))⟫_ℂ).re =
+      (1 - thetaMu 1 1) * (ω (s₂ * star s₂)).re := by
+  have h1 := hK.1
+  have h2 := hK.2.1
+  have hsum := hK.2.2.1
+  have hω1 := hK.2.2.2.1
+  have h12 : star s₁ * s₂ = 0 := cuntz_orth_12 h1 h2 hsum
+  have hmu11_pos : 0 < thetaMu 1 1 := thetaMu_pos 1 1
+  let Ω := cycVec ω
+  have hQ11_1 : thetaQ s₁ s₂ ω 1 1 (ω.gnsStarAlgHom s₁ Ω) = ω.gnsStarAlgHom s₁ Ω :=
+    thetaQ11_sgen hK false
+  have hQ11_2 : thetaQ s₁ s₂ ω 1 1 (ω.gnsStarAlgHom s₂ Ω) = ω.gnsStarAlgHom s₂ Ω :=
+    thetaQ11_sgen hK true
+  have hQ1m1_1 : thetaQ s₁ s₂ ω 1 (-1) (ω.gnsStarAlgHom (star s₁) Ω) =
+      ω.gnsStarAlgHom (star s₁) Ω :=
+    thetaQ1m1_star_sgen hK false
+  have hQ1m1_2 : thetaQ s₁ s₂ ω 1 (-1) (ω.gnsStarAlgHom (star s₂) Ω) =
+      ω.gnsStarAlgHom (star s₂) Ω :=
+    thetaQ1m1_star_sgen hK true
+  have hcoef_prod : thetaMu 1 1 * ((thetaMu 1 1)⁻¹ - 1) = 1 - thetaMu 1 1 := by
+    rw [mul_sub, mul_inv_cancel₀ hmu11_pos.ne', mul_one]
+  have h_op : -(((thetaMu 1 1 : ℝ) : ℂ) •
+      ((-(((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ)) • (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω) +
+        (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) •
+          (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω))) =
+      ((1 - thetaMu 1 1 : ℝ) : ℂ) • (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω) +
+      (-((1 - thetaMu 1 1 : ℝ) : ℂ)) •
+        (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω) := by
+    rw [smul_add, neg_add, smul_smul, smul_smul, mul_neg, neg_smul, neg_neg, ← neg_smul,
+      ← Complex.ofReal_mul, hcoef_prod]
+  have horth_pm : ∀ (x y : ω.GNS), thetaQ s₁ s₂ ω 1 1 x = x →
+      thetaQ s₁ s₂ ω 1 (-1) y = y → ⟪x, y⟫_ℂ = 0 := fun x y hx hy ↦ by
+    rw [← hx, ← hy, ← ContinuousLinearMap.adjoint_inner_right,
+      ← ContinuousLinearMap.star_eq_adjoint, (thetaQ_sa s₁ s₂ ω 1 1).star_eq]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ ⟪x, S y⟫_ℂ)
+      (thetaQ_orth hK (n := 1) (k := 1) (n' := 1) (k' := -1) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply, inner_zero_right] using h
+  have horth_mp : ∀ (x y : ω.GNS), thetaQ s₁ s₂ ω 1 (-1) x = x →
+      thetaQ s₁ s₂ ω 1 1 y = y → ⟪x, y⟫_ℂ = 0 := fun x y hx hy ↦ by
+    rw [← inner_conj_symm, horth_pm y x hy hx, map_zero]
+  have h11 : ⟪ω.gnsStarAlgHom s₁ Ω, ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω⟫_ℂ = 1 := by
+    rw [inner_add_right, gns_inner_expect, gns_inner_expect, h1, hω1, h12, map_zero, add_zero]
+  have h22 : ⟪ω.gnsStarAlgHom (star s₁) Ω,
+      ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω⟫_ℂ = ω (s₁ * star s₁) := by
+    rw [inner_add_right, gns_inner_expect, gns_inner_expect, star_star,
+      show s₁ * star s₂ = s₁ * 1 * star s₂ by rw [mul_one], hK.2.2.2.2.2.2.2.2.2.1 1, add_zero]
+  have h12' : ⟪ω.gnsStarAlgHom s₁ Ω,
+      ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω⟫_ℂ = 0 :=
+    horth_pm _ _ hQ11_1 (by rw [map_add, hQ1m1_1, hQ1m1_2])
+  have h21' : ⟪ω.gnsStarAlgHom (star s₁) Ω,
+      ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω⟫_ℂ = 0 :=
+    horth_mp _ _ hQ1m1_1 (by rw [map_add, hQ11_1, hQ11_2])
+  have hlhs : ω.gnsStarAlgHom (s₁ + star s₁) Ω =
+      ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom (star s₁) Ω := by
+    rw [map_add, add_apply]
+  have hsub1 : (1 : ℂ) - ω (s₁ * star s₁) = ω (s₂ * star s₂) := by
+    have hs : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
+    exact (eq_sub_of_add_eq' hs).symm
+  have heval : ⟪ω.gnsStarAlgHom (s₁ + star s₁) Ω,
+      -(((thetaMu 1 1 : ℝ) : ℂ) •
+        ((-(((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ)) • (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω) +
+          (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) •
+            (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω)))⟫_ℂ =
+      ((1 - thetaMu 1 1 : ℝ) : ℂ) * ω (s₂ * star s₂) := by
+    rw [hlhs, h_op, inner_add_right, inner_smul_right, inner_smul_right, inner_add_left,
+      inner_add_left, h11, h21', h12', h22, add_zero, zero_add, ← hsub1]
+    ring
+  have hw2_eq := posMap_mul_star_self_real ω s₂
+  dsimp only
+  rw [heval]
+  conv_lhs => rw [hw2_eq]
+  rw [← Complex.ofReal_mul, Complex.ofReal_re]
+
+private theorem thetaHiggsForm_props {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω)
+    {C_s₁ C_s₂ Γ : ω.GNS →L[ℂ] ω.GNS}
+    (hRD_inj : Function.Injective (thetaResolvent hK))
+    (hΓ_RD : Γ.comp (thetaResolvent hK) = (thetaResolvent hK).comp Γ)
+    (hΓ_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) =
+      -((ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ))
+    (hΓ_star_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (star (sgen s₁ s₂ b))) =
+      -((ω.gnsStarAlgHom (star (sgen s₁ s₂ b))).comp Γ))
+    (hCs₁_id : ((thetaResolvent hK).comp C_s₁).comp (thetaResolvent hK) =
+      -((thetaResolvent hK).comp (ω.gnsStarAlgHom s₁) -
+        (ω.gnsStarAlgHom s₁).comp (thetaResolvent hK)))
+    (hCs₂_id : ((thetaResolvent hK).comp C_s₂).comp (thetaResolvent hK) =
+      -((thetaResolvent hK).comp (ω.gnsStarAlgHom s₂) -
+        (ω.gnsStarAlgHom s₂).comp (thetaResolvent hK))) :
+    let R_D := thetaResolvent hK
+    let C_s₁Star := -star C_s₁
+    let C_s₂Star := -star C_s₂
+    let Φ₀ : ω.GNS →L[ℂ] ω.GNS := (C_s₁Star - C_s₁) + (C_s₂Star - C_s₂)
+    let Ω := cycVec ω
+    IsSelfAdjoint Φ₀ ∧
+    Γ.comp Φ₀ = -(Φ₀.comp Γ) ∧
+    thetaQ s₁ s₂ ω 0 0 (Φ₀ Ω) = 0 ∧
+    thetaQ s₁ s₂ ω 1 1 (Φ₀ Ω) =
+      (-(((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ)) •
+        (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω) ∧
+    thetaQ s₁ s₂ ω 1 (-1) (Φ₀ Ω) =
+      (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) •
+        (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω) ∧
+    Φ₀ Ω = thetaQ s₁ s₂ ω 1 1 (Φ₀ Ω) + thetaQ s₁ s₂ ω 1 (-1) (Φ₀ Ω) ∧
+    R_D (Φ₀ Ω) = ((thetaMu 1 1 : ℝ) : ℂ) • Φ₀ Ω ∧
+    thetaQ s₁ s₂ ω 1 1 (Φ₀ Ω) ≠ 0 ∧
+    thetaQ s₁ s₂ ω 1 (-1) (Φ₀ Ω) ≠ 0 ∧
+    (⟪ω.gnsStarAlgHom (s₁ + star s₁) Ω, -(R_D (Φ₀ Ω))⟫_ℂ).re =
+      (1 - thetaMu 1 1) * (ω (s₂ * star s₂)).re := by
+  intro R_D C_s₁Star C_s₂Star Φ₀ Ω
+  have h1 := hK.1
+  have h2 := hK.2.1
+  have hsum := hK.2.2.1
+  have hω1 := hK.2.2.2.1
+  have hw1_pos := hK.2.2.2.2.1
+  have h12 : star s₁ * s₂ = 0 := cuntz_orth_12 h1 h2 hsum
+  have hRD_sa := thetaResolvent_sa hK
+  have hRD_Ω := thetaResolvent_cycVec hK
+  have hCs₁Star_id := gns_rcomm_star ω hRD_sa hCs₁_id
+  have hCs₂Star_id := gns_rcomm_star ω hRD_sa hCs₂_id
+  have hΦ₀_sa : IsSelfAdjoint Φ₀ := by
+    change star ((-star C_s₁ - C_s₁) + (-star C_s₂ - C_s₂)) =
+      (-star C_s₁ - C_s₁) + (-star C_s₂ - C_s₂)
+    rw [star_add, star_sub, star_sub, star_neg, star_neg, star_star, star_star]
+    abel
+  have hΓ_C1 : Γ.comp C_s₁ = -(C_s₁.comp Γ) := by
+    have h := thetaGrading_rcomm hRD_sa hRD_inj hΓ_RD hCs₁_id (σ := -1)
+      (by rw [neg_one_smul]; exact hΓ_sgen false)
+    rwa [neg_one_smul] at h
+  have hΓ_C2 : Γ.comp C_s₂ = -(C_s₂.comp Γ) := by
+    have h := thetaGrading_rcomm hRD_sa hRD_inj hΓ_RD hCs₂_id (σ := -1)
+      (by rw [neg_one_smul]; exact hΓ_sgen true)
+    rwa [neg_one_smul] at h
+  have hΓ_C1s : Γ.comp C_s₁Star = -(C_s₁Star.comp Γ) := by
+    have h := thetaGrading_rcomm hRD_sa hRD_inj hΓ_RD hCs₁Star_id (σ := -1)
+      (by rw [neg_one_smul]; exact hΓ_star_sgen false)
+    rwa [neg_one_smul] at h
+  have hΓ_C2s : Γ.comp C_s₂Star = -(C_s₂Star.comp Γ) := by
+    have h := thetaGrading_rcomm hRD_sa hRD_inj hΓ_RD hCs₂Star_id (σ := -1)
+      (by rw [neg_one_smul]; exact hΓ_star_sgen true)
+    rwa [neg_one_smul] at h
+  have hΓ_Φ₀ : Γ.comp Φ₀ = -(Φ₀.comp Γ) := by
+    dsimp only [Φ₀]
+    change Γ * ((C_s₁Star - C_s₁) + (C_s₂Star - C_s₂)) =
+      -(((C_s₁Star - C_s₁) + (C_s₂Star - C_s₂)) * Γ)
+    rw [mul_add, mul_sub, mul_sub, add_mul, sub_mul, sub_mul]
+    have h1' : Γ * C_s₁ = -(C_s₁ * Γ) := hΓ_C1
+    have h2' : Γ * C_s₂ = -(C_s₂ * Γ) := hΓ_C2
+    have h1s' : Γ * C_s₁Star = -(C_s₁Star * Γ) := hΓ_C1s
+    have h2s' : Γ * C_s₂Star = -(C_s₂Star * Γ) := hΓ_C2s
+    rw [h1', h2', h1s', h2s']; abel
+  have hmu11_eq : thetaMu 1 (-1) = thetaMu 1 1 := by dsimp only [thetaMu, thetaLam]; norm_num
+  have hmu11_pos : 0 < thetaMu 1 1 := thetaMu_pos 1 1
+  have hmu11_lt1 : thetaMu 1 1 < 1 := by
+    have hsq : thetaMu 1 1 * thetaMu 1 1 = (3 : ℝ)⁻¹ := by
+      dsimp only [thetaMu, thetaLam]; rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]; norm_num
+    nlinarith only [hsq, hmu11_pos]
+  have hRD_Q11 : ∀ v, thetaQ s₁ s₂ ω 1 1 v = v → R_D v = ((thetaMu 1 1 : ℝ) : ℂ) • v := by
+    intro v hv
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v)
+      (thetaResolvent_comp_Q hK (n := 1) (k := 1) (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply, hv] at h; exact h
+  have hRD_Q1m1 : ∀ v, thetaQ s₁ s₂ ω 1 (-1) v = v → R_D v = ((thetaMu 1 1 : ℝ) : ℂ) • v := by
+    intro v hv
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v)
+      (thetaResolvent_comp_Q hK (n := 1) (k := -1) (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply, hv, hmu11_eq] at h; exact h
+  have hCa_Ω : ∀ {a : A} {C_a : ω.GNS →L[ℂ] ω.GNS},
+      (R_D.comp C_a).comp R_D = -(R_D.comp (ω.gnsStarAlgHom a) - (ω.gnsStarAlgHom a).comp R_D) →
+      R_D (ω.gnsStarAlgHom a Ω) = ((thetaMu 1 1 : ℝ) : ℂ) • ω.gnsStarAlgHom a Ω →
+      C_a Ω = (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom a Ω := by
+    intro a C_a hCid hRa
+    refine hRD_inj ?_
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S Ω) hCid
+    simp only [ContinuousLinearMap.comp_apply, neg_apply, sub_apply] at h
+    rw [hRD_Ω, hRa] at h
+    rw [h, map_smul, hRa, smul_smul, ← Complex.ofReal_mul]
+    have hcoef : ((thetaMu 1 1)⁻¹ - 1) * thetaMu 1 1 = 1 - thetaMu 1 1 := by
+      rw [sub_mul, inv_mul_cancel₀ hmu11_pos.ne', one_mul]
+    rw [hcoef, Complex.ofReal_sub, Complex.ofReal_one, sub_smul, one_smul]; abel
+  have hQ11_1 : thetaQ s₁ s₂ ω 1 1 (ω.gnsStarAlgHom s₁ Ω) = ω.gnsStarAlgHom s₁ Ω :=
+    thetaQ11_sgen hK false
+  have hQ11_2 : thetaQ s₁ s₂ ω 1 1 (ω.gnsStarAlgHom s₂ Ω) = ω.gnsStarAlgHom s₂ Ω :=
+    thetaQ11_sgen hK true
+  have hQ1m1_1 : thetaQ s₁ s₂ ω 1 (-1) (ω.gnsStarAlgHom (star s₁) Ω) =
+      ω.gnsStarAlgHom (star s₁) Ω :=
+    thetaQ1m1_star_sgen hK false
+  have hQ1m1_2 : thetaQ s₁ s₂ ω 1 (-1) (ω.gnsStarAlgHom (star s₂) Ω) =
+      ω.gnsStarAlgHom (star s₂) Ω :=
+    thetaQ1m1_star_sgen hK true
+  have hC1_Ω : C_s₁ Ω = (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom s₁ Ω :=
+    hCa_Ω hCs₁_id (hRD_Q11 _ hQ11_1)
+  have hC2_Ω : C_s₂ Ω = (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom s₂ Ω :=
+    hCa_Ω hCs₂_id (hRD_Q11 _ hQ11_2)
+  have hC1s_Ω : C_s₁Star Ω = (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom (star s₁) Ω :=
+    hCa_Ω hCs₁Star_id (hRD_Q1m1 _ hQ1m1_1)
+  have hC2s_Ω : C_s₂Star Ω = (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom (star s₂) Ω :=
+    hCa_Ω hCs₂Star_id (hRD_Q1m1 _ hQ1m1_2)
+  let c : ℂ := (((thetaMu 1 1)⁻¹ - 1 : ℝ) : ℂ)
+  let v_p : ω.GNS := (-c) • (ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω)
+  let v_m : ω.GNS := c • (ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω)
+  have hQ11_vp : thetaQ s₁ s₂ ω 1 1 v_p = v_p := by
+    dsimp only [v_p]; rw [map_smul, map_add, hQ11_1, hQ11_2]
+  have hQ1m1_vm : thetaQ s₁ s₂ ω 1 (-1) v_m = v_m := by
+    dsimp only [v_m]; rw [map_smul, map_add, hQ1m1_1, hQ1m1_2]
+  have hΦ₀_Ω : Φ₀ Ω = v_p + v_m := by
+    change (C_s₁Star Ω - C_s₁ Ω) + (C_s₂Star Ω - C_s₂ Ω) = v_p + v_m
+    rw [hC1_Ω, hC2_Ω, hC1s_Ω, hC2s_Ω]
+    dsimp only [v_p, v_m, c]
+    rw [neg_smul, smul_add, smul_add, neg_add]; abel
+  have hQ00_vp : thetaQ s₁ s₂ ω 0 0 v_p = 0 := by
+    rw [← hQ11_vp]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v_p)
+      (thetaQ_orth hK (n := 0) (k := 0) (n' := 1) (k' := 1) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply] using h
+  have hQ00_vm : thetaQ s₁ s₂ ω 0 0 v_m = 0 := by
+    rw [← hQ1m1_vm]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v_m)
+      (thetaQ_orth hK (n := 0) (k := 0) (n' := 1) (k' := -1) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply] using h
+  have hQ11_vm : thetaQ s₁ s₂ ω 1 1 v_m = 0 := by
+    rw [← hQ1m1_vm]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v_m)
+      (thetaQ_orth hK (n := 1) (k := 1) (n' := 1) (k' := -1) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply] using h
+  have hQ1m1_vp : thetaQ s₁ s₂ ω 1 (-1) v_p = 0 := by
+    rw [← hQ11_vp]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S v_p)
+      (thetaQ_orth hK (n := 1) (k := -1) (n' := 1) (k' := 1) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply] using h
+  have hQ00_Φ : thetaQ s₁ s₂ ω 0 0 (Φ₀ Ω) = 0 := by
+    rw [hΦ₀_Ω, map_add, hQ00_vp, hQ00_vm, add_zero]
+  have hQ11_Φ : thetaQ s₁ s₂ ω 1 1 (Φ₀ Ω) = v_p := by
+    rw [hΦ₀_Ω, map_add, hQ11_vp, hQ11_vm, add_zero]
+  have hQ1m1_Φ : thetaQ s₁ s₂ ω 1 (-1) (Φ₀ Ω) = v_m := by
+    rw [hΦ₀_Ω, map_add, hQ1m1_vp, hQ1m1_vm, zero_add]
+  have hRD_Φ : R_D (Φ₀ Ω) = ((thetaMu 1 1 : ℝ) : ℂ) • Φ₀ Ω := by
+    rw [hΦ₀_Ω, map_add, hRD_Q11 v_p hQ11_vp, hRD_Q1m1 v_m hQ1m1_vm, ← smul_add]
+  have hcoef_ne : c ≠ 0 := by
+    dsimp only [c]
+    refine Complex.ofReal_ne_zero.mpr ?_
+    have hgt : 1 < (thetaMu 1 1)⁻¹ := (one_lt_inv₀ hmu11_pos).mpr hmu11_lt1
+    linarith only [hgt]
+  have hvp_ne : v_p ≠ 0 := fun h0 ↦ by
+    have hsum0 : ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω = 0 :=
+      (smul_eq_zero.mp h0).resolve_left (neg_ne_zero.mpr hcoef_ne)
+    have hin : ⟪ω.gnsStarAlgHom s₁ Ω, ω.gnsStarAlgHom s₁ Ω + ω.gnsStarAlgHom s₂ Ω⟫_ℂ = 0 := by
+      rw [hsum0, inner_zero_right]
+    rw [inner_add_right, gns_inner_expect, gns_inner_expect, h1, hω1, h12, map_zero, add_zero]
+      at hin
+    exact one_ne_zero hin
+  have hvm_ne : v_m ≠ 0 := fun h0 ↦ by
+    have hsum0 : ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω = 0 :=
+      (smul_eq_zero.mp h0).resolve_left hcoef_ne
+    have hin : ⟪ω.gnsStarAlgHom (star s₁) Ω,
+        ω.gnsStarAlgHom (star s₁) Ω + ω.gnsStarAlgHom (star s₂) Ω⟫_ℂ = 0 := by
+      rw [hsum0, inner_zero_right]
+    rw [inner_add_right, gns_inner_expect, gns_inner_expect, star_star,
+      show s₁ * star s₂ = s₁ * 1 * star s₂ by rw [mul_one], hK.2.2.2.2.2.2.2.2.2.1 1, add_zero]
+      at hin
+    have hre := congrArg Complex.re hin
+    rw [Complex.zero_re] at hre; linarith only [hre, hw1_pos]
+  have hvev_inner : (⟪ω.gnsStarAlgHom (s₁ + star s₁) Ω, -(R_D (Φ₀ Ω))⟫_ℂ).re =
+      (1 - thetaMu 1 1) * (ω (s₂ * star s₂)).re := by
+    rw [hRD_Φ, hΦ₀_Ω]; exact thetaHiggsForm_vev hK
+  exact ⟨hΦ₀_sa, hΓ_Φ₀, hQ00_Φ, hQ11_Φ, hQ1m1_Φ, by rw [hQ11_Φ, hQ1m1_Φ]; exact hΦ₀_Ω,
+    hRD_Φ, by rw [hQ11_Φ]; exact hvp_ne, by rw [hQ1m1_Φ]; exact hvm_ne, hvev_inner⟩
+
+private theorem thetaQ20_D2 {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) :
+    let P₁ := s₁ * star s₁
+    let D₂ := s₁ * P₁ * star s₁ - ω P₁ • P₁
+    thetaQ s₁ s₂ ω 2 0 (ω.gnsStarAlgHom D₂ (cycVec ω)) = ω.gnsStarAlgHom D₂ (cycVec ω) ∧
+    ‖ω.gnsStarAlgHom D₂ (cycVec ω)‖ ≤ 1 := by
+  have hsum := hK.2.2.1
+  have hω1 := hK.2.2.2.1
+  have hw1_pos := hK.2.2.2.2.1
+  have hw2_pos : 0 < (ω (s₂ * star s₂)).re := lt_trans hw1_pos hK.2.2.2.2.2.1
+  have hw2_lt1 := hK.2.2.2.2.2.2.1
+  have hw1_lt1 : (ω (s₁ * star s₁)).re < 1 := lt_trans hK.2.2.2.2.2.1 hw2_lt1
+  have hw1_eq := posMap_mul_star_self_real ω s₁
+  have hw2_eq := posMap_mul_star_self_real ω s₂
+  have hw_sum : (ω (s₁ * star s₁)).re + (ω (s₂ * star s₂)).re = 1 := by
+    have hs : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re hs
+  let P₁ := s₁ * star s₁
+  let P₂ := s₂ * star s₂
+  let D₂ := s₁ * P₁ * star s₁ - ω P₁ • P₁
+  have hmem : thetaPsiDiag s₁ s₂ ω [false] [false] ∈ thetaSliceBasis s₁ s₂ ω 2 0 := by
+    dsimp only [thetaSliceBasis]
+    rw [ite_eq_left (by decide)]
+    refine List.mem_flatMap.mpr ⟨([false], [false]), ?_, by simp [thetaBlock]⟩
+    rw [pairList_mem]
+    refine ⟨?_, ?_⟩
+    · dsimp only [pLen]; rw [ite_eq_left (by decide)]; rfl
+    · dsimp only [qLen]; rw [ite_eq_left (by decide)]; rfl
+  rcases List.getElem_of_mem hmem with ⟨idx, hidx, heq⟩
+  have hfix := thetaQ_fixes_basis hK 2 0 ⟨idx, hidx⟩
+  rw [heq] at hfix
+  have hwt1 : wordWt (ω (s₁ * star s₁)).re (ω (s₂ * star s₂)).re [false, false] =
+      (ω P₁).re * (ω P₁).re := by
+    simp [wordWt, P₁]
+  have hwt2 : wordWt (ω (s₁ * star s₁)).re (ω (s₂ * star s₂)).re [false, true] =
+      (ω P₁).re * (ω P₂).re := by
+    simp [wordWt, P₁, P₂]
+  have hm1 : mUnit s₁ s₂ [false, false] [false, false] = s₁ * P₁ * star s₁ := by
+    simp [mUnit, sWord, sgen, P₁, star_mul, mul_assoc]
+  have hm2 : mUnit s₁ s₂ [false, true] [false, true] = s₁ * P₂ * star s₁ := by
+    simp [mUnit, sWord, sgen, P₂, star_mul, mul_assoc]
+  have hD2_eq : D₂ = ω P₂ • (s₁ * P₁ * star s₁) - ω P₁ • (s₁ * P₂ * star s₁) := by
+    have hP1_split : P₁ = s₁ * P₁ * star s₁ + s₁ * P₂ * star s₁ := by
+      dsimp only [P₁, P₂]; rw [← add_mul, ← mul_add, hsum, mul_one]
+    have h1w : (1 : ℂ) - ω P₁ = ω P₂ := by
+      have hs : ω P₁ + ω P₂ = 1 := by rw [← map_add, hsum, hω1]
+      exact (eq_sub_of_add_eq' hs).symm
+    calc D₂ = s₁ * P₁ * star s₁ - ω P₁ • (s₁ * P₁ * star s₁ + s₁ * P₂ * star s₁) := by
+          dsimp only [D₂]; rw [← hP1_split]
+      _ = ((1 : ℂ) - ω P₁) • (s₁ * P₁ * star s₁) - ω P₁ • (s₁ * P₂ * star s₁) := by
+          rw [smul_add, sub_add_eq_sub_sub, sub_smul, one_smul]
+      _ = ω P₂ • (s₁ * P₁ * star s₁) - ω P₁ • (s₁ * P₂ * star s₁) := by rw [h1w]
+  have hscale : (((ω P₁).re * Real.sqrt (ω P₂).re : ℝ) : ℂ) •
+      thetaPsiDiag s₁ s₂ ω [false] [false] = ω.gnsStarAlgHom D₂ (cycVec ω) := by
+    dsimp only [thetaPsiDiag, thetaEHat]
+    simp only [List.cons_append, List.nil_append, hwt1, hwt2, hm1, hm2]
+    rw [smul_sub, smul_smul, smul_smul, smul_smul, smul_smul, ← Complex.ofReal_mul,
+      ← Complex.ofReal_mul, ← Complex.ofReal_mul, ← Complex.ofReal_mul,
+      Real.sqrt_mul_self hw1_pos.le, Real.sqrt_mul hw1_pos.le]
+    have hc1 : (ω P₁).re * Real.sqrt (ω P₂).re * Real.sqrt (ω (s₂ * star s₂)).re *
+        ((ω (s₁ * star s₁)).re)⁻¹ = (ω P₂).re := by
+      dsimp only [P₁, P₂]
+      calc (ω (s₁ * star s₁)).re * Real.sqrt (ω (s₂ * star s₂)).re *
+            Real.sqrt (ω (s₂ * star s₂)).re * ((ω (s₁ * star s₁)).re)⁻¹
+          = ((ω (s₁ * star s₁)).re * ((ω (s₁ * star s₁)).re)⁻¹) *
+              (Real.sqrt (ω (s₂ * star s₂)).re * Real.sqrt (ω (s₂ * star s₂)).re) := by ring
+        _ = (ω (s₂ * star s₂)).re := by
+            rw [mul_inv_cancel₀ hw1_pos.ne', Real.mul_self_sqrt hw2_pos.le, one_mul]
+    have hc2 : (ω P₁).re * Real.sqrt (ω P₂).re * Real.sqrt (ω (s₁ * star s₁)).re *
+        (Real.sqrt (ω (s₁ * star s₁)).re * Real.sqrt (ω P₂).re)⁻¹ = (ω P₁).re := by
+      dsimp only [P₁, P₂]; rw [mul_inv]
+      calc (ω (s₁ * star s₁)).re * Real.sqrt (ω (s₂ * star s₂)).re *
+            Real.sqrt (ω (s₁ * star s₁)).re *
+            ((Real.sqrt (ω (s₁ * star s₁)).re)⁻¹ * (Real.sqrt (ω (s₂ * star s₂)).re)⁻¹)
+          = (ω (s₁ * star s₁)).re *
+              (Real.sqrt (ω (s₁ * star s₁)).re * (Real.sqrt (ω (s₁ * star s₁)).re)⁻¹) *
+              (Real.sqrt (ω (s₂ * star s₂)).re * (Real.sqrt (ω (s₂ * star s₂)).re)⁻¹) := by ring
+        _ = (ω (s₁ * star s₁)).re := by
+            rw [mul_inv_cancel₀ (Real.sqrt_pos.mpr hw1_pos).ne',
+              mul_inv_cancel₀ (Real.sqrt_pos.mpr hw2_pos).ne', mul_one, mul_one]
+    rw [hc1, hc2, ← hw2_eq, ← hw1_eq, hD2_eq, map_sub, map_smul, map_smul, sub_apply, smul_apply,
+      smul_apply]
+  have hQ20_D2 : thetaQ s₁ s₂ ω 2 0 (ω.gnsStarAlgHom D₂ (cycVec ω)) =
+      ω.gnsStarAlgHom D₂ (cycVec ω) := by
+    rw [← hscale, map_smul, hfix]
+  have hnorm_le : ‖ω.gnsStarAlgHom D₂ (cycVec ω)‖ ≤ 1 := by
+    have hu1 : ‖thetaPsiDiag s₁ s₂ ω [false] [false]‖ = 1 := by
+      have h := congrArg Complex.re
+        (thetaPsiDiag_inner_psiDiag hK (u₁ := [false]) (v₁ := [false]) rfl rfl)
+      rw [inner_self_eq_norm_sq_to_K] at h
+      have hsq : ‖thetaPsiDiag s₁ s₂ ω [false] [false]‖ ^ 2 = 1 := by simpa [sq] using h
+      nlinarith only [hsq, norm_nonneg (thetaPsiDiag s₁ s₂ ω [false] [false])]
+    rw [← hscale, norm_smul, hu1, mul_one, Complex.norm_real,
+      Real.norm_of_nonneg (mul_nonneg hw1_pos.le (Real.sqrt_nonneg _))]
+    have hsq : Real.sqrt (ω P₂).re ≤ 1 := by
+      rw [← Real.sqrt_one]; exact Real.sqrt_le_sqrt hw2_lt1.le
+    nlinarith only [hw1_pos, hw1_lt1, hsq, Real.sqrt_nonneg (ω P₂).re]
+  exact ⟨hQ20_D2, hnorm_le⟩
+
+private theorem fluctDepth2Defect_inner {s₁ s₂ X Y : A} {ω : A →ₚ[ℂ] ℂ}
+    {Q₂₀ R_D C_Y : ω.GNS →L[ℂ] ω.GNS}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hωc11 : ∀ y : A, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y)
+    (hRD_sa : IsSelfAdjoint R_D)
+    (hQ20_D2 : Q₂₀ (ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+      ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)) =
+      ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω))
+    (hQ20_X : Q₂₀ (ω.gnsStarAlgHom X (cycVec ω)) = ω.gnsStarAlgHom X (cycVec ω))
+    (hRD_Q20 : ∀ ξ : ω.GNS, R_D (Q₂₀ ξ) = ((‖R_D.comp Q₂₀‖ : ℝ) : ℂ) • Q₂₀ ξ)
+    (hμ2_pos : 0 < ‖R_D.comp Q₂₀‖) (hμ2_lt1 : ‖R_D.comp Q₂₀‖ < 1)
+    (hC_Y : (R_D.comp C_Y).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom Y) - (ω.gnsStarAlgHom Y).comp R_D))
+    (hCY_Ω : C_Y (cycVec ω) = ((‖R_D.comp Q₂₀‖⁻¹ - 1 : ℝ) : ℂ) • ω.gnsStarAlgHom Y (cycVec ω))
+    (hXY : X * Y = Complex.I • (s₁ * (s₂ * star s₂) * star s₁ - s₁ * (s₁ * star s₁) * star s₁)) :
+    let P₁ := s₁ * star s₁
+    let D₂ := s₁ * P₁ * star s₁ - ω P₁ • P₁
+    let A₀ : ω.GNS →L[ℂ] ω.GNS :=
+      Complex.I • ((ω.gnsStarAlgHom X).comp C_Y + C_Y.comp (ω.gnsStarAlgHom X))
+    0 < (⟪ω.gnsStarAlgHom D₂ (cycVec ω), A₀ (cycVec ω)⟫_ℂ).re ∧
+    ⟪cycVec ω, ω.gnsStarAlgHom D₂ (cycVec ω)⟫_ℂ = 0 := by
+  let P₁ := s₁ * star s₁
+  let P₂ := s₂ * star s₂
+  let P₁₁ := s₁ * P₁ * star s₁
+  let P₁₂ := s₁ * P₂ * star s₁
+  let D₂ := P₁₁ - ω P₁ • P₁
+  let Ω := cycVec ω
+  let μ₂ := ‖R_D.comp Q₂₀‖
+  let A₀ : ω.GNS →L[ℂ] ω.GNS :=
+    Complex.I • ((ω.gnsStarAlgHom X).comp C_Y + C_Y.comp (ω.gnsStarAlgHom X))
+  have hw2_pos : 0 < (ω P₂).re := lt_trans hw1_pos hw1_lt_w2
+  have hw1_eq := posMap_mul_star_self_real ω s₁
+  have hw2_eq := posMap_mul_star_self_real ω s₂
+  have h12 : star s₁ * s₂ = 0 := cuntz_orth_12 h1 h2 hsum
+  have h21 : star s₂ * s₁ = 0 := by have h := congrArg star h12; simpa [star_mul] using h
+  have hP11_sq : P₁₁ * P₁₁ = P₁₁ := by
+    dsimp only [P₁₁, P₁]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₁ * star s₁) * star s₁)
+        = s₁ * s₁ * (star s₁ * ((star s₁ * s₁) * s₁)) * star s₁ * star s₁ := by
+            simp only [mul_assoc]
+      _ = s₁ * (s₁ * star s₁) * star s₁ := by
+            rw [h1, one_mul, h1, mul_one]; simp only [mul_assoc]
+  have hP12_sq : P₁₂ * P₁₂ = P₁₂ := by
+    dsimp only [P₁₂, P₂]
+    calc s₁ * (s₂ * star s₂) * star s₁ * (s₁ * (s₂ * star s₂) * star s₁)
+        = s₁ * s₂ * (star s₂ * ((star s₁ * s₁) * s₂)) * star s₂ * star s₁ := by
+            simp only [mul_assoc]
+      _ = s₁ * (s₂ * star s₂) * star s₁ := by
+            rw [h1, one_mul, h2, mul_one]; simp only [mul_assoc]
+  have hP11_12 : P₁₁ * P₁₂ = 0 := by
+    dsimp only [P₁₁, P₁₂, P₁, P₂]
+    calc s₁ * (s₁ * star s₁) * star s₁ * (s₁ * (s₂ * star s₂) * star s₁)
+        = s₁ * s₁ * (star s₁ * ((star s₁ * s₁) * s₂)) * star s₂ * star s₁ := by
+            simp only [mul_assoc]
+      _ = 0 := by rw [h1, one_mul, h12, mul_zero, zero_mul, zero_mul]
+  have hP12_11 : P₁₂ * P₁₁ = 0 := by
+    have h := congrArg star hP11_12
+    have hs1 : star P₁₁ = P₁₁ := by dsimp only [P₁₁, P₁]; simp only [star_mul, star_star, mul_assoc]
+    have hs2 : star P₁₂ = P₁₂ := by dsimp only [P₁₂, P₂]; simp only [star_mul, star_star, mul_assoc]
+    rwa [star_mul, star_zero, hs1, hs2] at h
+  have hD2_sa : star D₂ = D₂ := by
+    dsimp only [D₂, P₁₁, P₁]
+    rw [star_sub, star_smul, hw1_eq, Complex.star_def, Complex.conj_ofReal]
+    simp only [star_mul, star_star, mul_assoc]
+  have hD2_split : D₂ = ω P₂ • P₁₁ - ω P₁ • P₁₂ := by
+    have hP1_split : P₁ = P₁₁ + P₁₂ := by
+      dsimp only [P₁, P₁₁, P₁₂, P₂]; rw [← add_mul, ← mul_add, hsum, mul_one]
+    have h1w : (1 : ℂ) - ω P₁ = ω P₂ := by
+      have hs : ω P₁ + ω P₂ = 1 := by rw [← map_add, hsum, hω1]
+      exact (eq_sub_of_add_eq' hs).symm
+    calc D₂ = P₁₁ - ω P₁ • (P₁₁ + P₁₂) := by dsimp only [D₂]; rw [← hP1_split]
+      _ = ((1 : ℂ) - ω P₁) • P₁₁ - ω P₁ • P₁₂ := by
+          rw [smul_add, sub_add_eq_sub_sub, sub_smul, one_smul]
+      _ = ω P₂ • P₁₁ - ω P₁ • P₁₂ := by rw [h1w]
+  have hRD_D2 : R_D (ω.gnsStarAlgHom D₂ Ω) = ((μ₂ : ℝ) : ℂ) • ω.gnsStarAlgHom D₂ Ω := by
+    have h := hRD_Q20 (ω.gnsStarAlgHom D₂ Ω); rwa [hQ20_D2] at h
+  have hRD_X : R_D (ω.gnsStarAlgHom X Ω) = ((μ₂ : ℝ) : ℂ) • ω.gnsStarAlgHom X Ω := by
+    have h := hRD_Q20 (ω.gnsStarAlgHom X Ω); rwa [hQ20_X] at h
+  have ht2 : ⟪ω.gnsStarAlgHom D₂ Ω, C_Y (ω.gnsStarAlgHom X Ω)⟫_ℂ = 0 := by
+    have hμ2_ne : (((μ₂ : ℝ) : ℂ) * ((μ₂ : ℝ) : ℂ)) ≠ 0 :=
+      mul_ne_zero (Complex.ofReal_ne_zero.mpr hμ2_pos.ne') (Complex.ofReal_ne_zero.mpr hμ2_pos.ne')
+    have h0 : (((μ₂ : ℝ) : ℂ) * ((μ₂ : ℝ) : ℂ)) *
+        ⟪ω.gnsStarAlgHom D₂ Ω, C_Y (ω.gnsStarAlgHom X Ω)⟫_ℂ = 0 := by
+      calc (((μ₂ : ℝ) : ℂ) * ((μ₂ : ℝ) : ℂ)) *
+            ⟪ω.gnsStarAlgHom D₂ Ω, C_Y (ω.gnsStarAlgHom X Ω)⟫_ℂ
+          = ⟪R_D (ω.gnsStarAlgHom D₂ Ω), C_Y (R_D (ω.gnsStarAlgHom X Ω))⟫_ℂ := by
+              rw [hRD_D2, hRD_X, map_smul, inner_smul_left, inner_smul_right, Complex.conj_ofReal]
+              ring
+        _ = ⟪ω.gnsStarAlgHom D₂ Ω, ((R_D.comp C_Y).comp R_D) (ω.gnsStarAlgHom X Ω)⟫_ℂ := by
+              rw [ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply]
+              exact (sa_inner_right hRD_sa _ _).symm
+        _ = ⟪ω.gnsStarAlgHom D₂ Ω,
+              -(R_D (ω.gnsStarAlgHom Y (ω.gnsStarAlgHom X Ω)) -
+                ω.gnsStarAlgHom Y (R_D (ω.gnsStarAlgHom X Ω)))⟫_ℂ := by
+              rw [hC_Y]; rfl
+        _ = -(⟪R_D (ω.gnsStarAlgHom D₂ Ω), ω.gnsStarAlgHom Y (ω.gnsStarAlgHom X Ω)⟫_ℂ -
+              ⟪ω.gnsStarAlgHom D₂ Ω, ω.gnsStarAlgHom Y (R_D (ω.gnsStarAlgHom X Ω))⟫_ℂ) := by
+              rw [inner_neg_right, inner_sub_right, sa_inner_right hRD_sa]
+        _ = 0 := by
+              rw [hRD_D2, hRD_X, map_smul, inner_smul_left, inner_smul_right, Complex.conj_ofReal,
+                sub_self, neg_zero]
+    exact (mul_eq_zero.mp h0).resolve_left hμ2_ne
+  have ht1 : ⟪ω.gnsStarAlgHom D₂ Ω, ω.gnsStarAlgHom X (C_Y Ω)⟫_ℂ =
+      ((μ₂⁻¹ - 1 : ℝ) : ℂ) *
+        (Complex.I * -(((2 : ℝ) * (ω P₁).re * (ω P₁).re * (ω P₂).re : ℝ) : ℂ)) := by
+    rw [hCY_Ω, map_smul, inner_smul_right, gns_mul_apply, gns_inner_expect, hD2_sa, hXY,
+      mul_smul_comm, map_smul, smul_eq_mul]
+    congr 2
+    have hmul : D₂ * (P₁₂ - P₁₁) = -(ω P₂ • P₁₁ + ω P₁ • P₁₂) := by
+      rw [hD2_split, sub_mul, mul_sub, mul_sub, smul_mul_assoc, smul_mul_assoc, smul_mul_assoc,
+        smul_mul_assoc, hP11_12, hP11_sq, hP12_sq, hP12_11, smul_zero, smul_zero, zero_sub,
+        sub_zero]; abel
+    rw [hmul, map_neg, map_add, map_smul, map_smul, smul_eq_mul, smul_eq_mul,
+      hωc11 P₁, hωc11 P₂]
+    conv_lhs => rw [hw1_eq, hw2_eq]
+    push_cast; ring
+  have hval : ⟪ω.gnsStarAlgHom D₂ Ω, A₀ Ω⟫_ℂ =
+      (((2 : ℝ) * (μ₂⁻¹ - 1) * (ω P₁).re * (ω P₁).re * (ω P₂).re : ℝ) : ℂ) := by
+    dsimp only [A₀]
+    rw [smul_apply, add_apply, ContinuousLinearMap.comp_apply, ContinuousLinearMap.comp_apply,
+      inner_smul_right, inner_add_right, ht1, ht2, add_zero]
+    set a : ℂ := ((μ₂⁻¹ - 1 : ℝ) : ℂ)
+    set b : ℂ := (((2 : ℝ) * (ω P₁).re * (ω P₁).re * (ω P₂).re : ℝ) : ℂ)
+    calc Complex.I * (a * (Complex.I * -b)) = -((Complex.I * Complex.I) * (a * b)) := by ring
+      _ = a * b := by rw [Complex.I_mul_I]; ring
+      _ = _ := by dsimp only [a, b]; push_cast; ring
+  have hpos : 0 < (⟪ω.gnsStarAlgHom D₂ Ω, A₀ Ω⟫_ℂ).re := by
+    rw [hval, Complex.ofReal_re]
+    have hinv : 1 < μ₂⁻¹ := (one_lt_inv₀ hμ2_pos).mpr hμ2_lt1
+    have h1' : 0 < μ₂⁻¹ - 1 := by linarith only [hinv]
+    positivity
+  have horth : ⟪Ω, ω.gnsStarAlgHom D₂ Ω⟫_ℂ = 0 := by
+    rw [cycVec_expect]
+    dsimp only [D₂, P₁₁]
+    rw [map_sub, map_smul, smul_eq_mul, hωc11 P₁, sub_self]
+  exact ⟨hpos, horth⟩
+
+private theorem fluct_eval_linear_shift {ω : A →ₚ[ℂ] ℂ} {T : A}
+    {R_D A₀ A' : ω.GNS →L[ℂ] ω.GNS} {v δ err₂ : ω.GNS} {ε K μ : ℝ}
+    (hT_sa : IsSelfAdjoint T) (hT_norm : ‖T‖ ≤ 2)
+    (hRD_sa : IsSelfAdjoint R_D)
+    (hRD_vT : R_D (ω.gnsStarAlgHom T (cycVec ω)) = ((μ : ℝ) : ℂ) • ω.gnsStarAlgHom T (cycVec ω))
+    (hvT_orth : ⟪cycVec ω, ω.gnsStarAlgHom T (cycVec ω)⟫_ℂ = 0)
+    (hvT_norm : ‖ω.gnsStarAlgHom T (cycVec ω)‖ ≤ 1)
+    (hv_eq : v = cycVec ω + δ) (hδ_eq : δ = -(R_D (A' (cycVec ω))) + err₂)
+    (hA'_eq : A' = ((ε : ℝ) : ℂ) • A₀)
+    (hδ_norm : ‖δ‖ ≤ 2 * ε * K) (herr_norm : ‖err₂‖ ≤ 2 * ε ^ 2 * K ^ 2) :
+    |(⟪v, ω.gnsStarAlgHom T v⟫_ℂ).re -
+      (-(2 * ε * μ * (⟪ω.gnsStarAlgHom T (cycVec ω), A₀ (cycVec ω)⟫_ℂ).re))| ≤
+      12 * ε ^ 2 * K ^ 2 := by
+  let Ω := cycVec ω
+  let v_T := ω.gnsStarAlgHom T Ω
+  have hdecomp : (⟪v, ω.gnsStarAlgHom T v⟫_ℂ).re =
+      2 * (⟪v_T, δ⟫_ℂ).re + (⟪δ, ω.gnsStarAlgHom T δ⟫_ℂ).re := by
+    rw [hv_eq, map_add, inner_add_left, inner_add_right, inner_add_right]
+    have h0δ : ⟪Ω, ω.gnsStarAlgHom T δ⟫_ℂ = ⟪v_T, δ⟫_ℂ := by
+      rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+        ← map_star, hT_sa.star_eq]
+    have hδ0 : ⟪δ, ω.gnsStarAlgHom T Ω⟫_ℂ = starRingEnd ℂ ⟪v_T, δ⟫_ℂ :=
+      (inner_conj_symm δ v_T).symm
+    rw [hvT_orth, h0δ, hδ0, zero_add, Complex.add_re, Complex.add_re, Complex.conj_re]; ring
+  have hvδ : (⟪v_T, δ⟫_ℂ).re =
+      -(ε * μ * (⟪v_T, A₀ Ω⟫_ℂ).re) + (⟪v_T, err₂⟫_ℂ).re := by
+    have hRD_adj : ⟪v_T, R_D (A' Ω)⟫_ℂ = ((μ : ℝ) : ℂ) * ⟪v_T, A' Ω⟫_ℂ := by
+      rw [sa_inner_right hRD_sa, hRD_vT, inner_smul_left, Complex.conj_ofReal]
+    have hA_in : ⟪v_T, A' Ω⟫_ℂ = ((ε : ℝ) : ℂ) * ⟪v_T, A₀ Ω⟫_ℂ := by
+      rw [hA'_eq, smul_apply, inner_smul_right]
+    have hmain : ((((μ : ℝ) : ℂ) * ⟪v_T, A' Ω⟫_ℂ)).re =
+        ε * μ * (⟪v_T, A₀ Ω⟫_ℂ).re := by
+      rw [hA_in, ← mul_assoc, ← Complex.ofReal_mul, Complex.mul_re,
+        Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]; ring
+    rw [hδ_eq, inner_add_right, inner_neg_right, hRD_adj, Complex.add_re, Complex.neg_re, hmain]
+  have h1 : |(⟪v_T, err₂⟫_ℂ).re| ≤ 2 * ε ^ 2 * K ^ 2 :=
+    calc |(⟪v_T, err₂⟫_ℂ).re| ≤ ‖⟪v_T, err₂⟫_ℂ‖ := Complex.abs_re_le_norm _
+      _ ≤ ‖v_T‖ * ‖err₂‖ := norm_inner_le_norm _ _
+      _ ≤ 1 * (2 * ε ^ 2 * K ^ 2) := mul_le_mul hvT_norm herr_norm (norm_nonneg _) zero_le_one
+      _ = 2 * ε ^ 2 * K ^ 2 := one_mul _
+  have h2 : |(⟪δ, ω.gnsStarAlgHom T δ⟫_ℂ).re| ≤ 8 * ε ^ 2 * K ^ 2 := by
+    have hpi : ‖ω.gnsStarAlgHom T‖ ≤ 2 :=
+      (NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom T).trans hT_norm
+    calc |(⟪δ, ω.gnsStarAlgHom T δ⟫_ℂ).re|
+        ≤ ‖⟪δ, ω.gnsStarAlgHom T δ⟫_ℂ‖ := Complex.abs_re_le_norm _
+      _ ≤ ‖δ‖ * ‖ω.gnsStarAlgHom T δ‖ := norm_inner_le_norm _ _
+      _ ≤ ‖δ‖ * (2 * ‖δ‖) := mul_le_mul_of_nonneg_left
+          (((ω.gnsStarAlgHom T).le_opNorm δ).trans
+            (mul_le_mul_of_nonneg_right hpi (norm_nonneg δ))) (norm_nonneg δ)
+      _ = 2 * ‖δ‖ ^ 2 := by ring
+      _ ≤ 2 * (2 * ε * K) ^ 2 :=
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg δ) hδ_norm 2) (by norm_num)
+      _ = 8 * ε ^ 2 * K ^ 2 := by ring
+  have hdiff : (⟪v, ω.gnsStarAlgHom T v⟫_ℂ).re -
+      (-(2 * ε * μ * (⟪v_T, A₀ Ω⟫_ℂ).re)) =
+      2 * (⟪v_T, err₂⟫_ℂ).re + (⟪δ, ω.gnsStarAlgHom T δ⟫_ℂ).re := by
+    rw [hdecomp, hvδ]; ring
+  rw [hdiff]
+  exact (abs_add_le _ _).trans (by
+    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+    linarith only [h1, h2])
+
+private theorem fluctGaugePerturb_core [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {R_D A₀ : ω.GNS →L[ℂ] ω.GNS} {μ₁ μ₂ η : ℝ}
+    (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_inj : Function.Injective R_D)
+    (hRD_Ω : R_D (cycVec ω) = cycVec ω) (hRD_norm : ‖R_D‖ = 1)
+    (hA₀_sa : IsSelfAdjoint A₀)
+    (hc₀_pos : 0 < -(⟪cycVec ω, A₀ (cycVec ω)⟫_ℂ).re)
+    (hc₁_pos :
+      0 < -(⟪ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω),
+        A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ1_pos : 0 < μ₁)
+    (hc₂_pos :
+      0 < (⟪ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω), A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ2_pos : 0 < μ₂) (hη_pos : 0 < η) :
+    let K : ℝ := ‖A₀‖ + 1
+    let Ω := cycVec ω
+    ∃ (ε : ℝ) (A' M R_A : ω.GNS →L[ℂ] ω.GNS),
+      0 < ε ∧ ε * K ≤ 1 / 4 ∧ 2 * ε * K ≤ η ∧
+      6 * ε * K ^ 2 < μ₁ * -(⟪ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) Ω,
+        A₀ Ω⟫_ℂ).re ∧
+      8 * ε * K ≤ ((ω (s₂ * star s₂)).re - (ω (s₁ * star s₁)).re) / 2 ∧
+      6 * ε * K ^ 2 < μ₂ * (⟪ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) Ω, A₀ Ω⟫_ℂ).re ∧
+      8 * ε * K < (ω (s₁ * star s₁)).re * (ω (s₁ * star s₁)).re ∧
+      A' = ((ε : ℝ) : ℂ) • A₀ ∧ IsSelfAdjoint A' ∧
+      M.comp (1 + A'.comp R_D) = 1 ∧ (1 + A'.comp R_D).comp M = 1 ∧
+      R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)) ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A').comp R_A) ∧ R_A - R_D = -((R_A.comp A').comp R_D) ∧
+      (⟪Ω, A' Ω⟫_ℂ).re < 0 ∧ 1 < ‖R_A Ω‖ ∧ ‖R_D‖ < ‖R_A‖ ∧
+      ‖R_A‖ ≤ 2 ∧ ‖R_A - R_D‖ ≤ 2 * ε * K ∧
+      R_A Ω - Ω = -(R_D (A' Ω)) + R_D (A' (R_A (A' Ω))) ∧
+      ‖R_A Ω - Ω‖ ≤ 2 * ε * K ∧ ‖R_D (A' (R_A (A' Ω)))‖ ≤ 2 * ε ^ 2 * K ^ 2 := by
+  intro K Ω
+  let P₁ : A := s₁ * star s₁
+  let P₂ : A := s₂ * star s₂
+  let P₁₁ : A := s₁ * P₁ * star s₁
+  let w₁ : ℂ := ω P₁
+  let w₂ : ℂ := ω P₂
+  let D₂ : A := P₁₁ - w₁ • P₁
+  let v_diag : ω.GNS := ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) Ω
+  have hΩ_norm := cycVec_norm_one ω hω1
+  let c₀ : ℝ := -(⟪Ω, A₀ Ω⟫_ℂ).re
+  let c₁ : ℝ := -(⟪v_diag, A₀ Ω⟫_ℂ).re
+  let c₂ : ℝ := (⟪ω.gnsStarAlgHom D₂ Ω, A₀ Ω⟫_ℂ).re
+  have hK_ge1 : 1 ≤ K := by dsimp only [K]; linarith [norm_nonneg A₀]
+  have hK_pos : 0 < K := lt_of_lt_of_le zero_lt_one hK_ge1
+  have hε_ex : ∃ ε : ℝ, 0 < ε ∧ ε * K ≤ 1 / 4 ∧ 2 * ε * K ≤ η ∧ 2 * ε * K ^ 2 < c₀ ∧
+      6 * ε * K ^ 2 < μ₁ * c₁ ∧ 8 * ε * K ≤ (w₂.re - w₁.re) / 2 ∧
+      6 * ε * K ^ 2 < μ₂ * c₂ ∧ 8 * ε * K < w₁.re * w₁.re := by
+    let ε₁ : ℝ := min (min (1 / (4 * K)) (η / (4 * K)))
+      (min (c₀ / (4 * K ^ 2)) (μ₁ * c₁ / (12 * K ^ 2)))
+    let ε₂ : ℝ := min ((w₂.re - w₁.re) / (16 * K))
+      (min (μ₂ * c₂ / (12 * K ^ 2)) (w₁.re * w₁.re / (16 * K)))
+    refine ⟨min ε₁ ε₂, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · dsimp only [ε₁, ε₂]
+      refine lt_min
+        (lt_min (lt_min (by positivity) (by positivity)) (lt_min (by positivity) (by positivity)))
+        (lt_min (div_pos (by linarith only [hw1_lt_w2]) (by positivity))
+          (lt_min (by positivity) (by positivity)))
+    · have hle : min ε₁ ε₂ ≤ 1 / (4 * K) :=
+        ((min_le_left _ _).trans (min_le_left _ _)).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle hK_pos.le
+      have heq : 1 / (4 * K) * K = 1 / 4 := by field_simp [hK_pos.ne']
+      linarith only [h, heq]
+    · have hle : min ε₁ ε₂ ≤ η / (4 * K) :=
+        ((min_le_left _ _).trans (min_le_left _ _)).trans (min_le_right _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 2 * K by positivity)
+      have heq : η / (4 * K) * (2 * K) = η / 2 := by field_simp [hK_pos.ne']; ring
+      linarith only [h, heq, hη_pos]
+    · have hle : min ε₁ ε₂ ≤ c₀ / (4 * K ^ 2) :=
+        ((min_le_left _ _).trans (min_le_right _ _)).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 2 * K ^ 2 by positivity)
+      have heq : c₀ / (4 * K ^ 2) * (2 * K ^ 2) = c₀ / 2 := by field_simp [hK_pos.ne']; ring
+      linarith only [h, heq, hc₀_pos]
+    · have hle : min ε₁ ε₂ ≤ μ₁ * c₁ / (12 * K ^ 2) :=
+        ((min_le_left _ _).trans (min_le_right _ _)).trans (min_le_right _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 6 * K ^ 2 by positivity)
+      have heq : μ₁ * c₁ / (12 * K ^ 2) * (6 * K ^ 2) = μ₁ * c₁ / 2 := by
+        field_simp [hK_pos.ne']; ring
+      have hpos : 0 < μ₁ * c₁ := mul_pos hμ1_pos hc₁_pos
+      linarith only [h, heq, hpos]
+    · have hle : min ε₁ ε₂ ≤ (w₂.re - w₁.re) / (16 * K) :=
+        (min_le_right _ _).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 8 * K by positivity)
+      have heq : (w₂.re - w₁.re) / (16 * K) * (8 * K) = (w₂.re - w₁.re) / 2 := by
+        field_simp [hK_pos.ne']; ring
+      linarith only [h, heq]
+    · have hle : min ε₁ ε₂ ≤ μ₂ * c₂ / (12 * K ^ 2) :=
+        ((min_le_right _ _).trans (min_le_right _ _)).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 6 * K ^ 2 by positivity)
+      have heq : μ₂ * c₂ / (12 * K ^ 2) * (6 * K ^ 2) = μ₂ * c₂ / 2 := by
+        field_simp [hK_pos.ne']; ring
+      have hpos : 0 < μ₂ * c₂ := mul_pos hμ2_pos hc₂_pos
+      linarith only [h, heq, hpos]
+    · have hle : min ε₁ ε₂ ≤ w₁.re * w₁.re / (16 * K) :=
+        ((min_le_right _ _).trans (min_le_right _ _)).trans (min_le_right _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 8 * K by positivity)
+      have heq : w₁.re * w₁.re / (16 * K) * (8 * K) = w₁.re * w₁.re / 2 := by
+        field_simp [hK_pos.ne']; ring
+      have hpos : 0 < w₁.re * w₁.re := mul_pos hw1_pos hw1_pos
+      linarith only [h, heq, hpos]
+  rcases hε_ex with ⟨ε, hε_pos, hε_K, hε_η, hε_c0, hε_c1, hε_gap, hε_c2, hε_w1sq⟩
+  obtain ⟨A', hA'_eq⟩ : ∃ A' : ω.GNS →L[ℂ] ω.GNS, A' = ((ε : ℝ) : ℂ) • A₀ := ⟨_, rfl⟩
+  have hA_sa : IsSelfAdjoint A' := by
+    rw [hA'_eq]
+    change star (((ε : ℝ) : ℂ) • A₀) = ((ε : ℝ) : ℂ) • A₀
+    rw [star_smul, hA₀_sa.star_eq, Complex.star_def, Complex.conj_ofReal]
+  have hA_norm : ‖A'‖ ≤ ε * K := by
+    rw [hA'_eq, norm_smul, Complex.norm_real, Real.norm_of_nonneg hε_pos.le]
+    exact mul_le_mul_of_nonneg_left (by dsimp only [K]; linarith) hε_pos.le
+  have hXA_norm : ‖A'.comp R_D‖ ≤ 1 / 2 :=
+    (ContinuousLinearMap.opNorm_comp_le A' R_D).trans
+      (by rw [hRD_norm, mul_one]; linarith only [hA_norm, hε_K])
+  rcases clm_neumann_inv_of_norm_le_half hXA_norm with ⟨M, hM_norm, hM_L, hM_R⟩
+  obtain ⟨R_A, hRA_eq⟩ : ∃ R_A : ω.GNS →L[ℂ] ω.GNS,
+      R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)) := ⟨_, rfl⟩
+  have hRA_comp : R_A = R_D.comp M := by rw [hRA_eq]; exact clm_fluct_eq_comp hM_L hM_R
+  have hRA_sa : IsSelfAdjoint R_A := by rw [hRA_eq]; exact clm_fluct_sa hRD_sa hA_sa hM_L hM_R
+  have hRA_inj : Function.Injective R_A := by rw [hRA_eq]; exact clm_fluct_inj hRD_inj hM_L hM_R
+  rcases clm_fluct_second_resolvent hRD_sa hA_sa hM_L hM_R with ⟨hres_r, hres_l⟩
+  rw [← hRA_eq] at hres_r hres_l
+  have hRA_expand :
+      R_A = R_D - (R_D.comp A').comp R_D + ((R_D.comp A').comp R_A).comp (A'.comp R_D) :=
+    clm_fluct_expand hres_r hres_l
+  have hRA_norm_le : ‖R_A‖ ≤ 2 := by
+    rw [hRA_comp]
+    exact (ContinuousLinearMap.opNorm_comp_le R_D M).trans
+      (by rw [hRD_norm, one_mul]; exact hM_norm)
+  have hRA_diff_norm : ‖R_A - R_D‖ ≤ 2 * ε * K := by
+    rw [hres_l, norm_neg]
+    calc ‖(R_A.comp A').comp R_D‖ ≤ ‖R_A.comp A'‖ * ‖R_D‖ := ContinuousLinearMap.opNorm_comp_le _ _
+      _ ≤ (‖R_A‖ * ‖A'‖) * 1 := by
+          rw [hRD_norm]
+          exact mul_le_mul_of_nonneg_right
+            (ContinuousLinearMap.opNorm_comp_le _ _) zero_le_one
+      _ ≤ (2 * (ε * K)) * 1 := mul_le_mul_of_nonneg_right
+          (mul_le_mul hRA_norm_le hA_norm (norm_nonneg _) (by norm_num)) zero_le_one
+      _ = 2 * ε * K := by ring
+  let err₂ : ω.GNS := R_D (A' (R_A (A' Ω)))
+  have herr₂_norm : ‖err₂‖ ≤ 2 * ε ^ 2 * K ^ 2 := by
+    dsimp only [err₂]
+    calc ‖R_D (A' (R_A (A' Ω)))‖ ≤ ‖R_D‖ * ‖A' (R_A (A' Ω))‖ := R_D.le_opNorm _
+      _ ≤ 1 * (‖A'‖ * (‖R_A‖ * (‖A'‖ * ‖Ω‖))) := by
+          rw [hRD_norm]
+          refine mul_le_mul_of_nonneg_left ?_ zero_le_one
+          exact (A'.le_opNorm _).trans (mul_le_mul_of_nonneg_left
+            ((R_A.le_opNorm _).trans (mul_le_mul_of_nonneg_left (A'.le_opNorm _) (norm_nonneg _)))
+            (norm_nonneg _))
+      _ ≤ 1 * (ε * K * (2 * (ε * K * 1))) := by
+          rw [hΩ_norm]
+          have h1' : ‖A'‖ * 1 ≤ ε * K * 1 := mul_le_mul_of_nonneg_right hA_norm zero_le_one
+          have h2' : ‖R_A‖ * (‖A'‖ * 1) ≤ 2 * (ε * K * 1) :=
+            mul_le_mul hRA_norm_le h1' (by positivity) (by norm_num)
+          exact mul_le_mul_of_nonneg_left (mul_le_mul hA_norm h2' (by positivity) (by positivity))
+            zero_le_one
+      _ = 2 * ε ^ 2 * K ^ 2 := by ring
+  let δ : ω.GNS := R_A Ω - Ω
+  have hδ_eq : δ = -(R_D (A' Ω)) + err₂ := by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S Ω) hRA_expand
+    simp only [add_apply, sub_apply, ContinuousLinearMap.comp_apply] at h
+    rw [hRD_Ω] at h; dsimp only [δ, err₂]; rw [h]; abel
+  have hδ_norm : ‖δ‖ ≤ 2 * ε * K := by
+    have h : δ = (R_A - R_D) Ω := by change R_A Ω - Ω = R_A Ω - R_D Ω; rw [hRD_Ω]
+    rw [h]
+    exact ((R_A - R_D).le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hRA_diff_norm)
+  have hA_vac_neg : (⟪Ω, A' Ω⟫_ℂ).re < 0 := by
+    rw [hA'_eq, smul_apply, inner_smul_right, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero]
+    have hneg : (⟪Ω, A₀ Ω⟫_ℂ).re = -c₀ := by dsimp only [c₀]; ring
+    rw [hneg]; nlinarith only [hε_pos, hc₀_pos]
+  have hRAΩ_norm_gt1 : 1 < ‖R_A Ω‖ := by
+    have hΩ_RAΩ_gt1 : 1 < (⟪Ω, R_A Ω⟫_ℂ).re := by
+      have hv_eq : R_A Ω = Ω + δ := by dsimp only [δ]; abel
+      have hRD_adj : ⟪Ω, R_D (A' Ω)⟫_ℂ = ⟪Ω, A' Ω⟫_ℂ := by rw [sa_inner_right hRD_sa, hRD_Ω]
+      rw [hv_eq, inner_add_right, cycVec_inner_self ω hω1, hδ_eq, inner_add_right, inner_neg_right,
+        hRD_adj, Complex.add_re, Complex.one_re, Complex.add_re, Complex.neg_re]
+      have hmain : (⟪Ω, A' Ω⟫_ℂ).re = -(ε * c₀) := by
+        rw [hA'_eq, smul_apply, inner_smul_right, Complex.mul_re, Complex.ofReal_re,
+          Complex.ofReal_im, zero_mul, sub_zero]
+        dsimp only [c₀]; ring
+      have herr_le : |(⟪Ω, err₂⟫_ℂ).re| ≤ 2 * ε ^ 2 * K ^ 2 :=
+        (Complex.abs_re_le_norm _).trans ((norm_inner_le_norm Ω err₂).trans
+          (by rw [hΩ_norm, one_mul]; exact herr₂_norm))
+      have hmul0 : 2 * ε ^ 2 * K ^ 2 < ε * c₀ := by
+        calc 2 * ε ^ 2 * K ^ 2 = ε * (2 * ε * K ^ 2) := by ring
+          _ < ε * c₀ := mul_lt_mul_of_pos_left hε_c0 hε_pos
+      rw [hmain]; linarith only [hmul0, (abs_le.mp herr_le).1]
+    have hle : (⟪Ω, R_A Ω⟫_ℂ).re ≤ ‖R_A Ω‖ :=
+      (Complex.re_le_norm _).trans
+        ((norm_inner_le_norm Ω (R_A Ω)).trans_eq (by rw [hΩ_norm, one_mul]))
+    linarith only [hΩ_RAΩ_gt1, hle]
+  have hRD_lt_RA : ‖R_D‖ < ‖R_A‖ := by
+    rw [hRD_norm]
+    have hle : ‖R_A Ω‖ ≤ ‖R_A‖ := by have h := R_A.le_opNorm Ω; rwa [hΩ_norm, mul_one] at h
+    linarith only [hRAΩ_norm_gt1, hle]
+  exact ⟨ε, A', M, R_A, hε_pos, hε_K, hε_η, hε_c1, hε_gap, hε_c2, hε_w1sq, hA'_eq, hA_sa,
+    hM_L, hM_R, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hA_vac_neg, hRAΩ_norm_gt1, hRD_lt_RA,
+    hRA_norm_le, hRA_diff_norm, hδ_eq, hδ_norm, herr₂_norm⟩
+
+private theorem fluctGaugePerturbWithDefect [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {R_D A₀ : ω.GNS →L[ℂ] ω.GNS} {μ₁ μ₂ η : ℝ}
+    (h1 : star s₁ * s₁ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hw2_lt1 : (ω (s₂ * star s₂)).re < 1)
+    (hωc11 : ∀ y : A, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y)
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_inj : Function.Injective R_D)
+    (hRD_Ω : R_D (cycVec ω) = cycVec ω) (hRD_norm : ‖R_D‖ = 1)
+    (hA₀_sa : IsSelfAdjoint A₀)
+    (hc₀_pos : 0 < -(⟪cycVec ω, A₀ (cycVec ω)⟫_ℂ).re)
+    (hc₁_pos :
+      0 < -(⟪ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω),
+        A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ1_pos : 0 < μ₁)
+    (hRD_vdiag :
+      R_D (ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)) =
+        ((μ₁ : ℝ) : ℂ) • ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω))
+    (hv_diag_orth :
+      ⟪cycVec ω, ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)⟫_ℂ = 0)
+    (hvdiag_norm_le :
+      ‖ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)‖ ≤ 1)
+    (hc₂_pos :
+      0 < (⟪ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω), A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ2_pos : 0 < μ₂)
+    (hRD_D2 :
+      R_D (ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)) =
+        ((μ₂ : ℝ) : ℂ) • ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+          ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω))
+    (hD2_orth :
+      ⟪cycVec ω, ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)⟫_ℂ = 0)
+    (hD2_norm_le :
+      ‖ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁ -
+        ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)‖ ≤ 1)
+    (hη_pos : 0 < η) :
+    ∃ (ε : ℝ) (A' M R_A : ω.GNS →L[ℂ] ω.GNS),
+      0 < ε ∧ A' = ((ε : ℝ) : ℂ) • A₀ ∧
+      IsSelfAdjoint A' ∧
+      M.comp (1 + A'.comp R_D) = 1 ∧ (1 + A'.comp R_D).comp M = 1 ∧
+      R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)) ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A').comp R_A) ∧ R_A - R_D = -((R_A.comp A').comp R_D) ∧
+      (⟪cycVec ω, A' (cycVec ω)⟫_ℂ).re < 0 ∧
+      1 < ‖R_A (cycVec ω)‖ ∧ ‖R_D‖ < ‖R_A‖ ∧
+      ‖R_A‖ ≤ 2 ∧ ‖R_A - R_D‖ ≤ η ∧ ‖R_A (cycVec ω) - cycVec ω‖ ≤ η ∧
+      (⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom 1 (R_A (cycVec ω))⟫_ℂ = 1 ∧
+      (ω (s₁ * star s₁)).re <
+        ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re ∧
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re <
+        ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_A (cycVec ω))⟫_ℂ).re ∧
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_A (cycVec ω))⟫_ℂ).re <
+        (ω (s₂ * star s₂)).re ∧
+      0 < ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁) (R_A (cycVec ω))⟫_ℂ).re ∧
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * (s₁ * star s₁) * star s₁) (R_A (cycVec ω))⟫_ℂ).re <
+        (ω (s₁ * star s₁)).re *
+          ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+            ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re := by
+  rcases fluctGaugePerturb_core hω1 hw1_pos hw1_lt_w2 hRD_sa hRD_inj hRD_Ω hRD_norm hA₀_sa
+      hc₀_pos hc₁_pos hμ1_pos hc₂_pos hμ2_pos hη_pos with
+    ⟨ε, A', M, R_A, hε_pos, hε_K, hε_η, hε_c1, hε_gap, hε_c2, hε_w1sq, hA'_eq, hA_sa, hM_L, hM_R,
+      hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hA_vac_neg, hRAΩ_norm_gt1, hRD_lt_RA, hRA_norm_le,
+      hRA_diff_norm, hδ_eq, hδ_norm, herr₂_norm⟩
+  let Ω := cycVec ω
+  let P₁ : A := s₁ * star s₁
+  let P₂ : A := s₂ * star s₂
+  let P₁₁ : A := s₁ * P₁ * star s₁
+  let w₁ : ℂ := ω P₁
+  let w₂ : ℂ := ω P₂
+  let D₂ : A := P₁₁ - w₁ • P₁
+  let v_diag : ω.GNS := ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) Ω
+  let K : ℝ := ‖A₀‖ + 1
+  have hK_pos : 0 < K := by dsimp only [K]; linarith [norm_nonneg A₀]
+  let c₁ : ℝ := -(⟪v_diag, A₀ Ω⟫_ℂ).re
+  let c₂ : ℝ := (⟪ω.gnsStarAlgHom D₂ Ω, A₀ Ω⟫_ℂ).re
+  have hΩ_norm := cycVec_norm_one ω hω1
+  have hw₁_eq : w₁ = (w₁.re : ℂ) := posMap_mul_star_self_real ω s₁
+  have hw_sum_re : w₁.re + w₂.re = 1 := by
+    have hs : w₁ + w₂ = 1 := by dsimp only [w₁, w₂, P₁, P₂]; rw [← map_add, hsum, hω1]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re hs
+  let δ : ω.GNS := R_A Ω - Ω
+  let err₂ : ω.GNS := R_D (A' (R_A (A' Ω)))
+  let v : ω.GNS := R_A Ω
+  have hv_ne0 : v ≠ 0 := fun h0 ↦ by
+    dsimp only [v] at h0; rw [h0, norm_zero] at hRAΩ_norm_gt1; linarith only [hRAΩ_norm_gt1]
+  have hv_one : (⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom 1 v⟫_ℂ = 1 := by
+    rw [map_one, one_apply_eq_self]; exact inv_mul_cancel₀ (inner_self_ne_zero.mpr hv_ne0)
+  have hv_norm_sq_gt1 : 1 < ‖v‖ ^ 2 := by nlinarith only [hRAΩ_norm_gt1]
+  have hv_norm_sq_pos : 0 < ‖v‖ ^ 2 := lt_trans zero_lt_one hv_norm_sq_gt1
+  have hs1_norm : ‖s₁‖ = 1 := by
+    have hsq : ‖s₁‖ * ‖s₁‖ = 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+    nlinarith only [hsq, norm_nonneg s₁]
+  have hP1_norm : ‖P₁‖ ≤ 1 :=
+    (norm_mul_le s₁ (star s₁)).trans_eq (by rw [norm_star, hs1_norm, mul_one])
+  have hP11_norm : ‖P₁₁‖ ≤ 1 := by
+    dsimp only [P₁₁]
+    calc ‖s₁ * P₁ * star s₁‖ ≤ ‖s₁ * P₁‖ * ‖star s₁‖ := norm_mul_le _ _
+      _ ≤ (‖s₁‖ * ‖P₁‖) * ‖star s₁‖ := mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
+      _ ≤ (1 * 1) * 1 := by
+          rw [norm_star, hs1_norm]
+          exact mul_le_mul_of_nonneg_right
+            (mul_le_mul_of_nonneg_left hP1_norm zero_le_one) zero_le_one
+      _ = 1 := by ring
+  have hw1_norm_le : ‖w₁‖ ≤ 1 := by
+    rw [hw₁_eq, Complex.norm_real, Real.norm_of_nonneg hw1_pos.le]
+    linarith only [hw1_lt_w2, hw2_lt1]
+  have hP1w_sa : IsSelfAdjoint (P₁ - w₁ • (1 : A)) := by
+    change star (P₁ - w₁ • (1 : A)) = P₁ - w₁ • (1 : A)
+    rw [star_sub, star_smul, star_one, hw₁_eq, Complex.star_def, Complex.conj_ofReal]
+    simp [P₁, star_mul]
+  have hP1w_norm : ‖P₁ - w₁ • (1 : A)‖ ≤ 2 :=
+    (norm_sub_le _ _).trans
+      (by rw [norm_smul, norm_one, mul_one]; linarith only [hP1_norm, hw1_norm_le])
+  have hD2_sa : IsSelfAdjoint D₂ := by
+    change star (P₁₁ - w₁ • P₁) = P₁₁ - w₁ • P₁
+    rw [star_sub, star_smul, hw₁_eq, Complex.star_def, Complex.conj_ofReal]
+    simp [P₁₁, P₁, star_mul, mul_assoc]
+  have hD2_norm : ‖D₂‖ ≤ 2 :=
+    (norm_sub_le _ _).trans (by
+      rw [norm_smul]; nlinarith only [hP11_norm, hP1_norm, hw1_norm_le, norm_nonneg P₁])
+  have hv_eq : v = Ω + δ := by dsimp only [v, δ]; abel
+  have hsh1 := fluct_eval_linear_shift hP1w_sa hP1w_norm hRD_sa hRD_vdiag hv_diag_orth
+    hvdiag_norm_le hv_eq hδ_eq hA'_eq hδ_norm herr₂_norm
+  have hsh2 := fluct_eval_linear_shift hD2_sa hD2_norm hRD_sa hRD_D2 hD2_orth hD2_norm_le
+    hv_eq hδ_eq hA'_eq hδ_norm herr₂_norm
+  have hden_v : ∀ x : A, ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom x v⟫_ℂ).re =
+      (⟪v, ω.gnsStarAlgHom x v⟫_ℂ).re / ‖v‖ ^ 2 := fun x ↦ by
+    have hden : ⟪v, v⟫_ℂ = ((‖v‖ ^ 2 : ℝ) : ℂ) := by rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+    rw [hden, ← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero, div_eq_inv_mul]
+  have hN1_pos : 0 < (⟪v, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) v⟫_ℂ).re := by
+    have h1' := (abs_le.mp hsh1).1
+    have hc1_eq : -(2 * ε * μ₁ * (⟪v_diag, A₀ Ω⟫_ℂ).re) = 2 * ε * μ₁ * c₁ := by
+      dsimp only [c₁]; ring
+    rw [hc1_eq] at h1'
+    have hmul : 12 * ε ^ 2 * K ^ 2 < 2 * ε * μ₁ * c₁ := by
+      calc 12 * ε ^ 2 * K ^ 2 = 2 * ε * (6 * ε * K ^ 2) := by ring
+        _ < 2 * ε * (μ₁ * c₁) := mul_lt_mul_of_pos_left hε_c1 (by positivity)
+        _ = 2 * ε * μ₁ * c₁ := by ring
+    linarith only [h1', hmul]
+  have hN1_le_gap : (⟪v, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) v⟫_ℂ).re ≤ (w₂.re - w₁.re) / 2 := by
+    have hdecomp : (⟪v, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) v⟫_ℂ).re =
+        2 * (⟪v_diag, δ⟫_ℂ).re + (⟪δ, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) δ⟫_ℂ).re := by
+      rw [hv_eq, map_add, inner_add_left, inner_add_right, inner_add_right]
+      have h0δ : ⟪Ω, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) δ⟫_ℂ = ⟪v_diag, δ⟫_ℂ := by
+        rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+          ← map_star, hP1w_sa.star_eq]
+      have hδ0 : ⟪δ, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) Ω⟫_ℂ = starRingEnd ℂ ⟪v_diag, δ⟫_ℂ :=
+        (inner_conj_symm δ v_diag).symm
+      rw [hv_diag_orth, h0δ, hδ0, zero_add, Complex.add_re, Complex.add_re, Complex.conj_re]; ring
+    have ht1 : (⟪v_diag, δ⟫_ℂ).re ≤ 2 * ε * K :=
+      (Complex.re_le_norm _).trans ((norm_inner_le_norm _ _).trans
+        ((mul_le_mul hvdiag_norm_le hδ_norm (norm_nonneg _) zero_le_one).trans_eq (one_mul _)))
+    have ht2 : (⟪δ, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) δ⟫_ℂ).re ≤ 8 * ε ^ 2 * K ^ 2 := by
+      have hpi :=
+        (NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom (P₁ - w₁ • (1 : A))).trans hP1w_norm
+      calc (⟪δ, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) δ⟫_ℂ).re
+          ≤ ‖⟪δ, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) δ⟫_ℂ‖ := Complex.re_le_norm _
+        _ ≤ ‖δ‖ * (2 * ‖δ‖) := (norm_inner_le_norm _ _).trans
+            (mul_le_mul_of_nonneg_left (((ω.gnsStarAlgHom _).le_opNorm δ).trans
+              (mul_le_mul_of_nonneg_right hpi (norm_nonneg δ))) (norm_nonneg δ))
+        _ = 2 * ‖δ‖ ^ 2 := by ring
+        _ ≤ 2 * (2 * ε * K) ^ 2 := mul_le_mul_of_nonneg_left
+            (pow_le_pow_left₀ (norm_nonneg δ) hδ_norm 2) (by norm_num)
+        _ = 8 * ε ^ 2 * K ^ 2 := by ring
+    have hsq_le : 8 * ε ^ 2 * K ^ 2 ≤ 2 * ε * K := by
+      have h := mul_le_mul_of_nonneg_left hε_K (mul_nonneg hε_pos.le hK_pos.le)
+      linarith only [h]
+    rw [hdecomp]; linarith only [ht1, ht2, hsq_le, hε_gap, mul_nonneg hε_pos.le hK_pos.le]
+  have hψA_diff : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re - w₁.re =
+      (⟪v, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) v⟫_ℂ).re / ‖v‖ ^ 2 := by
+    have hvv : ⟪v, v⟫_ℂ = ((‖v‖ ^ 2 : ℝ) : ℂ) := by rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+    rw [hden_v P₁]
+    conv_rhs =>
+      rw [map_sub, map_smul, map_one, sub_apply, smul_apply, one_apply_eq_self,
+        inner_sub_right, inner_smul_right, hw₁_eq, hvv, ← Complex.ofReal_mul, Complex.sub_re,
+        Complex.ofReal_re, sub_div, mul_div_cancel_right₀ _ hv_norm_sq_pos.ne']
+  have hψA_p1_gt : (ω P₁).re < ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re := by
+    have hpos : 0 < ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re - w₁.re := by
+      rw [hψA_diff]; exact div_pos hN1_pos hv_norm_sq_pos
+    dsimp only [w₁] at hpos; linarith only [hpos]
+  have hψA_sum_re : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re +
+      ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₂ v⟫_ℂ).re = 1 := by
+    have hs : (⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ +
+        (⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₂ v⟫_ℂ = 1 := by
+      rw [← mul_add, ← inner_add_right, ← add_apply, ← map_add, hsum, hv_one]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re hs
+  have hψA_p1_lt_p2 : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re <
+      ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₂ v⟫_ℂ).re := by
+    have hlt_strict : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re - w₁.re <
+        (⟪v, ω.gnsStarAlgHom (P₁ - w₁ • (1 : A)) v⟫_ℂ).re := by
+      rw [hψA_diff]
+      have hmul := mul_lt_mul_of_pos_right hv_norm_sq_gt1 hN1_pos
+      exact (div_lt_iff₀ hv_norm_sq_pos).mpr (by linarith only [hmul])
+    linarith only [hlt_strict, hN1_le_gap, hw_sum_re, hψA_sum_re]
+  have hψA_p2_lt : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₂ v⟫_ℂ).re < (ω P₂).re := by
+    change _ < w₂.re; linarith only [hψA_sum_re, hw_sum_re, hψA_p1_gt]
+  have hψA_P11_lt : ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁₁ v⟫_ℂ).re <
+      (ω P₁).re * ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re := by
+    have h2' := (abs_le.mp hsh2).2
+    have hmul : 12 * ε ^ 2 * K ^ 2 < 2 * ε * μ₂ * c₂ := by
+      calc 12 * ε ^ 2 * K ^ 2 = 2 * ε * (6 * ε * K ^ 2) := by ring
+        _ < 2 * ε * (μ₂ * c₂) := mul_lt_mul_of_pos_left hε_c2 (by positivity)
+        _ = 2 * ε * μ₂ * c₂ := by ring
+    have hD2_neg : (⟪v, ω.gnsStarAlgHom D₂ v⟫_ℂ).re < 0 := by
+      change (⟪v, ω.gnsStarAlgHom D₂ v⟫_ℂ).re - (-(2 * ε * μ₂ * c₂)) ≤ 12 * ε ^ 2 * K ^ 2 at h2'
+      linarith only [h2', hmul]
+    rw [hden_v P₁₁, hden_v P₁, ← mul_div_assoc]
+    have hsub : (⟪v, ω.gnsStarAlgHom P₁₁ v⟫_ℂ).re - w₁.re * (⟪v, ω.gnsStarAlgHom P₁ v⟫_ℂ).re =
+        (⟪v, ω.gnsStarAlgHom D₂ v⟫_ℂ).re := by
+      dsimp only [D₂]
+      rw [map_sub, map_smul, sub_apply, smul_apply, inner_sub_right, inner_smul_right, hw₁_eq,
+        Complex.sub_re, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    exact div_lt_div_of_pos_right (by linarith only [hD2_neg, hsub]) hv_norm_sq_pos
+  have hψA_P11_pos : 0 < ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom P₁₁ v⟫_ℂ).re := by
+    rw [hden_v P₁₁]
+    refine div_pos ?_ hv_norm_sq_pos
+    have hP11_sa : IsSelfAdjoint P₁₁ := by
+      change star (s₁ * (s₁ * star s₁) * star s₁) = s₁ * (s₁ * star s₁) * star s₁
+      simp [star_mul, mul_assoc]
+    have h00 : (⟪Ω, ω.gnsStarAlgHom P₁₁ Ω⟫_ℂ).re = w₁.re * w₁.re := by
+      rw [cycVec_expect]; dsimp only [P₁₁]; rw [hωc11 P₁]
+      change (w₁ * w₁).re = w₁.re * w₁.re
+      conv_lhs => rw [hw₁_eq]
+      rw [← Complex.ofReal_mul, Complex.ofReal_re]
+    have hdecomp : (⟪v, ω.gnsStarAlgHom P₁₁ v⟫_ℂ).re =
+        w₁.re * w₁.re + 2 * (⟪ω.gnsStarAlgHom P₁₁ Ω, δ⟫_ℂ).re +
+          (⟪δ, ω.gnsStarAlgHom P₁₁ δ⟫_ℂ).re := by
+      rw [hv_eq, map_add, inner_add_left, inner_add_right, inner_add_right]
+      have h0δ : ⟪Ω, ω.gnsStarAlgHom P₁₁ δ⟫_ℂ = ⟪ω.gnsStarAlgHom P₁₁ Ω, δ⟫_ℂ := by
+        rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+          ← map_star, hP11_sa.star_eq]
+      have hδ0 : ⟪δ, ω.gnsStarAlgHom P₁₁ Ω⟫_ℂ = starRingEnd ℂ ⟪ω.gnsStarAlgHom P₁₁ Ω, δ⟫_ℂ :=
+        (inner_conj_symm δ _).symm
+      rw [h0δ, hδ0, Complex.add_re, Complex.add_re, Complex.add_re, Complex.conj_re, h00]; ring
+    have hpi : ‖ω.gnsStarAlgHom P₁₁‖ ≤ 1 :=
+      (NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom P₁₁).trans hP11_norm
+    have hP11Ω_norm : ‖ω.gnsStarAlgHom P₁₁ Ω‖ ≤ 1 :=
+      ((ω.gnsStarAlgHom P₁₁).le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hpi)
+    have ht1 : |(⟪ω.gnsStarAlgHom P₁₁ Ω, δ⟫_ℂ).re| ≤ 2 * ε * K :=
+      (Complex.abs_re_le_norm _).trans ((norm_inner_le_norm _ _).trans
+        ((mul_le_mul hP11Ω_norm hδ_norm (norm_nonneg _) zero_le_one).trans_eq (one_mul _)))
+    have ht2 : |(⟪δ, ω.gnsStarAlgHom P₁₁ δ⟫_ℂ).re| ≤ 4 * ε ^ 2 * K ^ 2 := by
+      calc |(⟪δ, ω.gnsStarAlgHom P₁₁ δ⟫_ℂ).re|
+          ≤ ‖⟪δ, ω.gnsStarAlgHom P₁₁ δ⟫_ℂ‖ := Complex.abs_re_le_norm _
+        _ ≤ ‖δ‖ * (1 * ‖δ‖) := (norm_inner_le_norm _ _).trans
+            (mul_le_mul_of_nonneg_left (((ω.gnsStarAlgHom P₁₁).le_opNorm δ).trans
+              (mul_le_mul_of_nonneg_right hpi (norm_nonneg δ))) (norm_nonneg δ))
+        _ = ‖δ‖ ^ 2 := by ring
+        _ ≤ (2 * ε * K) ^ 2 := pow_le_pow_left₀ (norm_nonneg δ) hδ_norm 2
+        _ = 4 * ε ^ 2 * K ^ 2 := by ring
+    have hsq_le : 4 * ε ^ 2 * K ^ 2 ≤ ε * K := by
+      have h := mul_le_mul_of_nonneg_left hε_K (mul_nonneg hε_pos.le hK_pos.le)
+      linarith only [h]
+    rw [hdecomp]
+    linarith only [(abs_le.mp ht1).1, (abs_le.mp ht2).1, hsq_le, hε_w1sq,
+      mul_nonneg hε_pos.le hK_pos.le]
+  exact ⟨ε, A', M, R_A, hε_pos, hA'_eq, hA_sa, hM_L, hM_R, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l,
+    hA_vac_neg, hRAΩ_norm_gt1, hRD_lt_RA, hRA_norm_le, hRA_diff_norm.trans hε_η,
+    hδ_norm.trans hε_η, hv_one, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt, hψA_P11_pos, hψA_P11_lt⟩
+
+private theorem fluct_branch_weight_close {ω : A →ₚ[ℂ] ℂ} {P₁ : A} {v_A v_tot : ω.GNS}
+    (hP1_norm : ‖P₁‖ ≤ 1) (hvA_gt1 : 1 < ‖v_A‖) (hvA_le2 : ‖v_A‖ ≤ 2)
+    (hvtot_gt1 : 1 < ‖v_tot‖) (hvtot_le4 : ‖v_tot‖ ≤ 4) :
+    |((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re -
+      ((⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re| ≤
+      48 * ‖v_tot - v_A‖ := by
+  let w : ω.GNS := v_tot - v_A
+  have hden : ∀ u : ω.GNS, ((⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom P₁ u⟫_ℂ).re =
+      (⟪u, ω.gnsStarAlgHom P₁ u⟫_ℂ).re / ‖u‖ ^ 2 := fun u ↦ by
+    have h1' : ⟪u, u⟫_ℂ = ((‖u‖ ^ 2 : ℝ) : ℂ) := by rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+    rw [h1', ← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero, div_eq_inv_mul]
+  rw [hden v_tot, hden v_A]
+  have hna2 : 0 < ‖v_A‖ ^ 2 := by nlinarith only [hvA_gt1]
+  have hnt2 : 0 < ‖v_tot‖ ^ 2 := by nlinarith only [hvtot_gt1]
+  have hprod_ge1 : 1 ≤ ‖v_tot‖ ^ 2 * ‖v_A‖ ^ 2 := by
+    have ha : 1 < ‖v_A‖ ^ 2 := by nlinarith only [hvA_gt1]
+    have ht : 1 < ‖v_tot‖ ^ 2 := by nlinarith only [hvtot_gt1]
+    nlinarith only [ha, ht]
+  have hpiP1 : ‖ω.gnsStarAlgHom P₁‖ ≤ 1 :=
+    (NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom P₁).trans hP1_norm
+  have hnum_diff : |(⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re -
+      (⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re| ≤ 6 * ‖w‖ := by
+    have hsub : ⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ - ⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ =
+        ⟪w, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ + ⟪v_A, ω.gnsStarAlgHom P₁ w⟫_ℂ := by
+      have hv : v_tot = v_A + w := by dsimp only [w]; abel
+      conv_lhs => rw [hv, map_add, inner_add_left, inner_add_right, inner_add_right]
+      rw [hv, map_add, inner_add_right]; ring
+    rw [← Complex.sub_re, hsub]
+    refine (Complex.abs_re_le_norm _).trans ((norm_add_le _ _).trans ?_)
+    have ht1 : ‖⟪w, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ‖ ≤ 4 * ‖w‖ :=
+      (norm_inner_le_norm _ _).trans (by
+        have h1' : ‖ω.gnsStarAlgHom P₁ v_tot‖ ≤ 4 :=
+          ((ω.gnsStarAlgHom P₁).le_opNorm v_tot).trans
+            ((mul_le_mul hpiP1 hvtot_le4 (norm_nonneg _) zero_le_one).trans (by norm_num))
+        nlinarith only [mul_le_mul_of_nonneg_left h1' (norm_nonneg w)])
+    have ht2 : ‖⟪v_A, ω.gnsStarAlgHom P₁ w⟫_ℂ‖ ≤ 2 * ‖w‖ :=
+      (norm_inner_le_norm _ _).trans (by
+        have h1' : ‖ω.gnsStarAlgHom P₁ w‖ ≤ ‖w‖ :=
+          ((ω.gnsStarAlgHom P₁).le_opNorm w).trans
+            ((mul_le_mul_of_nonneg_right hpiP1 (norm_nonneg w)).trans_eq (one_mul _))
+        exact (mul_le_mul hvA_le2 h1' (norm_nonneg _) (by norm_num)).trans_eq (by ring))
+    linarith only [ht1, ht2]
+  have hden_diff : |‖v_A‖ ^ 2 - ‖v_tot‖ ^ 2| ≤ 6 * ‖w‖ := by
+    have hfac : ‖v_A‖ ^ 2 - ‖v_tot‖ ^ 2 = (‖v_A‖ - ‖v_tot‖) * (‖v_A‖ + ‖v_tot‖) := by ring
+    rw [hfac, abs_mul, abs_of_nonneg (add_nonneg (norm_nonneg _) (norm_nonneg _))]
+    have hd : |‖v_A‖ - ‖v_tot‖| ≤ ‖w‖ := by
+      rw [show w = v_tot - v_A from rfl, ← abs_neg, neg_sub]
+      exact abs_norm_sub_norm_le v_tot v_A
+    exact (mul_le_mul hd (show ‖v_A‖ + ‖v_tot‖ ≤ 6 by linarith only [hvA_le2, hvtot_le4])
+      (add_nonneg (norm_nonneg _) (norm_nonneg _)) (norm_nonneg w)).trans_eq (by ring)
+  have hA_bd : |(⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re| ≤ 4 :=
+    (Complex.abs_re_le_norm _).trans ((norm_inner_le_norm _ _).trans (by
+      have h1' : ‖ω.gnsStarAlgHom P₁ v_A‖ ≤ 2 :=
+        ((ω.gnsStarAlgHom P₁).le_opNorm v_A).trans
+          ((mul_le_mul hpiP1 hvA_le2 (norm_nonneg _) zero_le_one).trans (by norm_num))
+      exact (mul_le_mul hvA_le2 h1' (norm_nonneg _) (by norm_num)).trans (by norm_num)))
+  have hna2_bd : ‖v_A‖ ^ 2 ≤ 4 := by nlinarith only [hvA_le2, norm_nonneg v_A]
+  have hdiv_eq : (⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re / ‖v_tot‖ ^ 2 -
+      (⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re / ‖v_A‖ ^ 2 =
+      (((⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re - (⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re) *
+        ‖v_A‖ ^ 2 + (⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re * (‖v_A‖ ^ 2 - ‖v_tot‖ ^ 2)) /
+        (‖v_tot‖ ^ 2 * ‖v_A‖ ^ 2) := by
+    field_simp [hnt2.ne', hna2.ne']; ring
+  rw [hdiv_eq, abs_div, abs_of_pos (mul_pos hnt2 hna2)]
+  refine (div_le_self (abs_nonneg _) hprod_ge1).trans ((abs_add_le _ _).trans ?_)
+  rw [abs_mul, abs_mul, abs_of_pos hna2]
+  have ht1 : |(⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re -
+      (⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re| * ‖v_A‖ ^ 2 ≤ 6 * ‖w‖ * 4 :=
+    mul_le_mul hnum_diff hna2_bd hna2.le (by positivity)
+  have ht2 : |(⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re| * |‖v_A‖ ^ 2 - ‖v_tot‖ ^ 2| ≤ 4 * (6 * ‖w‖) :=
+    mul_le_mul hA_bd hden_diff (abs_nonneg _) (by norm_num)
+  linarith only [ht1, ht2]
+
+private theorem fluct_higgs_vev_pos {ω : A →ₚ[ℂ] ℂ} {O : A}
+    {R_D R_A Φ₀ : ω.GNS →L[ℂ] ω.GNS} {v_A v_tot err_Φ : ω.GNS} {δ K_Φ : ℝ}
+    (hω1 : ω 1 = 1) (hO_sa : IsSelfAdjoint O) (hO_norm : ‖O‖ ≤ 2)
+    (hRA_norm_le : ‖R_A‖ ≤ 2) (hvA_le2 : ‖v_A‖ ≤ 2) (hvtot_gt1 : 1 < ‖v_tot‖)
+    (hodd_vA : ⟪v_A, ω.gnsStarAlgHom O v_A⟫_ℂ = 0)
+    (hδ_pos : 0 < δ) (hKΦ_pos : 0 < K_Φ) (hΦ0_le : ‖Φ₀‖ ≤ K_Φ)
+    (hw_eq : v_tot - v_A = -(((δ : ℝ) : ℂ) • R_A (Φ₀ v_A)) + err_Φ)
+    (hw_norm : ‖v_tot - v_A‖ ≤ 8 * δ * K_Φ)
+    (herr_norm : ‖err_Φ‖ ≤ 16 * δ ^ 2 * K_Φ ^ 2)
+    (hlin_diff : ‖R_A (Φ₀ v_A) - R_D (Φ₀ (cycVec ω))‖ ≤
+      3 * K_Φ * max ‖R_A - R_D‖ ‖v_A - cycVec ω‖)
+    (hmax_vev : max ‖R_A - R_D‖ ‖v_A - cycVec ω‖ ≤
+      (⟪ω.gnsStarAlgHom O (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re / (28 * K_Φ))
+    (hδ_vev : 256 * δ * K_Φ ^ 2 <
+      (⟪ω.gnsStarAlgHom O (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re) :
+    0 < ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom O v_tot⟫_ℂ).re := by
+  let Ω := cycVec ω
+  let w : ω.GNS := v_tot - v_A
+  let c_vev : ℝ := (⟪ω.gnsStarAlgHom O Ω, -(R_D (Φ₀ Ω))⟫_ℂ).re
+  have hΩ_norm := cycVec_norm_one ω hω1
+  have hden : ⟪v_tot, v_tot⟫_ℂ = ((‖v_tot‖ ^ 2 : ℝ) : ℂ) := by
+    rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+  rw [hden, ← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+    zero_mul, sub_zero]
+  refine mul_pos (inv_pos.mpr (by nlinarith only [hvtot_gt1])) ?_
+  have hpiO : ‖ω.gnsStarAlgHom O‖ ≤ 2 :=
+    (NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom O).trans hO_norm
+  have hdecomp : (⟪v_tot, ω.gnsStarAlgHom O v_tot⟫_ℂ).re =
+      2 * (⟪ω.gnsStarAlgHom O v_A, w⟫_ℂ).re + (⟪w, ω.gnsStarAlgHom O w⟫_ℂ).re := by
+    have hv : v_tot = v_A + w := by dsimp only [w]; abel
+    rw [hv, map_add, inner_add_left, inner_add_right, inner_add_right, hodd_vA, zero_add]
+    have h0w : ⟪v_A, ω.gnsStarAlgHom O w⟫_ℂ = ⟪ω.gnsStarAlgHom O v_A, w⟫_ℂ := by
+      rw [← ContinuousLinearMap.adjoint_inner_left, ← ContinuousLinearMap.star_eq_adjoint,
+        ← map_star, hO_sa.star_eq]
+    have hw0 : ⟪w, ω.gnsStarAlgHom O v_A⟫_ℂ = starRingEnd ℂ ⟪ω.gnsStarAlgHom O v_A, w⟫_ℂ :=
+      (inner_conj_symm w _).symm
+    rw [h0w, hw0, Complex.add_re, Complex.add_re, Complex.conj_re]; ring
+  have hlin_close : |(⟪ω.gnsStarAlgHom O v_A, -(R_A (Φ₀ v_A))⟫_ℂ).re - c_vev| ≤ c_vev / 2 := by
+    have hsub : ⟪ω.gnsStarAlgHom O v_A, -(R_A (Φ₀ v_A))⟫_ℂ -
+        ⟪ω.gnsStarAlgHom O Ω, -(R_D (Φ₀ Ω))⟫_ℂ =
+        ⟪ω.gnsStarAlgHom O (v_A - Ω), -(R_A (Φ₀ v_A))⟫_ℂ +
+          ⟪ω.gnsStarAlgHom O Ω, -(R_A (Φ₀ v_A) - R_D (Φ₀ Ω))⟫_ℂ := by
+      rw [map_sub, inner_sub_left, inner_neg_right, inner_neg_right, inner_neg_right,
+        inner_neg_right, inner_sub_right]; ring
+    rw [show c_vev = (⟪ω.gnsStarAlgHom O Ω, -(R_D (Φ₀ Ω))⟫_ℂ).re from rfl, ← Complex.sub_re, hsub]
+    refine (Complex.abs_re_le_norm _).trans ((norm_add_le _ _).trans ?_)
+    have hRAΦ : ‖R_A (Φ₀ v_A)‖ ≤ 4 * K_Φ :=
+      (R_A.le_opNorm _).trans ((mul_le_mul hRA_norm_le
+        ((Φ₀.le_opNorm v_A).trans (mul_le_mul hΦ0_le hvA_le2 (norm_nonneg _) hKΦ_pos.le))
+        (norm_nonneg _) (by norm_num)).trans_eq (by ring))
+    have ht1 : ‖⟪ω.gnsStarAlgHom O (v_A - Ω), -(R_A (Φ₀ v_A))⟫_ℂ‖ ≤
+        8 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ :=
+      (norm_inner_le_norm _ _).trans (by
+        rw [norm_neg]
+        have h1' : ‖ω.gnsStarAlgHom O (v_A - Ω)‖ ≤ 2 * max ‖R_A - R_D‖ ‖v_A - Ω‖ :=
+          ((ω.gnsStarAlgHom O).le_opNorm _).trans
+            (mul_le_mul hpiO (le_max_right _ _) (norm_nonneg _) (by norm_num))
+        exact (mul_le_mul h1' hRAΦ (norm_nonneg _) (mul_nonneg (by norm_num)
+          (le_trans (norm_nonneg _) (le_max_right _ _)))).trans_eq (by ring))
+    have ht2 : ‖⟪ω.gnsStarAlgHom O Ω, -(R_A (Φ₀ v_A) - R_D (Φ₀ Ω))⟫_ℂ‖ ≤
+        6 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ :=
+      (norm_inner_le_norm _ _).trans (by
+        rw [norm_neg]
+        have h1' : ‖ω.gnsStarAlgHom O Ω‖ ≤ 2 :=
+          ((ω.gnsStarAlgHom O).le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hpiO)
+        exact (mul_le_mul h1' hlin_diff (norm_nonneg _) (by norm_num)).trans_eq (by ring))
+    have hmul := mul_le_mul_of_nonneg_left hmax_vev (show 0 ≤ 14 * K_Φ by positivity)
+    have heq : 14 * K_Φ * (c_vev / (28 * K_Φ)) = c_vev / 2 := by field_simp [hKΦ_pos.ne']; ring
+    linarith only [ht1, ht2, hmul, heq]
+  have hmain_lb : c_vev / 2 ≤ (⟪ω.gnsStarAlgHom O v_A, -(R_A (Φ₀ v_A))⟫_ℂ).re := by
+    have h := (abs_le.mp hlin_close).1; linarith only [h]
+  have hOvA_norm : ‖ω.gnsStarAlgHom O v_A‖ ≤ 4 :=
+    ((ω.gnsStarAlgHom O).le_opNorm v_A).trans
+      ((mul_le_mul hpiO hvA_le2 (norm_nonneg _) (by norm_num)).trans (by norm_num))
+  have herr_bd : |(⟪ω.gnsStarAlgHom O v_A, err_Φ⟫_ℂ).re| ≤ 64 * δ ^ 2 * K_Φ ^ 2 :=
+    (Complex.abs_re_le_norm _).trans ((norm_inner_le_norm _ _).trans
+      ((mul_le_mul hOvA_norm herr_norm (norm_nonneg _) (by norm_num)).trans_eq (by ring)))
+  have hquad_bd : |(⟪w, ω.gnsStarAlgHom O w⟫_ℂ).re| ≤ 128 * δ ^ 2 * K_Φ ^ 2 :=
+    (Complex.abs_re_le_norm _).trans ((norm_inner_le_norm _ _).trans (by
+      have h1' : ‖ω.gnsStarAlgHom O w‖ ≤ 2 * ‖w‖ :=
+        ((ω.gnsStarAlgHom O).le_opNorm w).trans (mul_le_mul_of_nonneg_right hpiO (norm_nonneg w))
+      calc ‖w‖ * ‖ω.gnsStarAlgHom O w‖ ≤ ‖w‖ * (2 * ‖w‖) :=
+            mul_le_mul_of_nonneg_left h1' (norm_nonneg w)
+        _ = 2 * ‖w‖ ^ 2 := by ring
+        _ ≤ 2 * (8 * δ * K_Φ) ^ 2 :=
+            mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg w) hw_norm 2) (by norm_num)
+        _ = 128 * δ ^ 2 * K_Φ ^ 2 := by ring))
+  have hlin_term : (⟪ω.gnsStarAlgHom O v_A, w⟫_ℂ).re =
+      δ * (⟪ω.gnsStarAlgHom O v_A, -(R_A (Φ₀ v_A))⟫_ℂ).re +
+        (⟪ω.gnsStarAlgHom O v_A, err_Φ⟫_ℂ).re := by
+    change (⟪ω.gnsStarAlgHom O v_A, v_tot - v_A⟫_ℂ).re = _
+    rw [hw_eq, inner_add_right, Complex.add_re]
+    congr 1
+    rw [← smul_neg, inner_smul_right, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero]
+  have hmul_c : 256 * δ ^ 2 * K_Φ ^ 2 < δ * c_vev := by
+    calc 256 * δ ^ 2 * K_Φ ^ 2 = δ * (256 * δ * K_Φ ^ 2) := by ring
+      _ < δ * c_vev := mul_lt_mul_of_pos_left hδ_vev hδ_pos
+  have hmul_lb : δ * (c_vev / 2) ≤ δ * (⟪ω.gnsStarAlgHom O v_A, -(R_A (Φ₀ v_A))⟫_ℂ).re :=
+    mul_le_mul_of_nonneg_left hmain_lb hδ_pos.le
+  rw [hdecomp, hlin_term]
+  linarith only [hmul_lb, (abs_le.mp herr_bd).1, (abs_le.mp hquad_bd).1, hmul_c]
+
+private theorem fluctAddHiggs_core [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {R_D A' M R_A Φ₀ Γ Q₁₁ Q₁m₁ : ω.GNS →L[ℂ] ω.GNS} {μ₁₁ : ℝ}
+    (hω1 : ω 1 = 1) (hRD_sa : IsSelfAdjoint R_D) (hA_sa : IsSelfAdjoint A')
+    (hML : M.comp (1 + A'.comp R_D) = 1) (hMR : (1 + A'.comp R_D).comp M = 1)
+    (hRA_eq : R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)))
+    (hRA_sa : IsSelfAdjoint R_A) (hRA_inj : Function.Injective R_A)
+    (hRA_norm_le : ‖R_A‖ ≤ 2) (hRAΩ_gt1 : 1 < ‖R_A (cycVec ω)‖)
+    (hψA_p1_gt : (ω (s₁ * star s₁)).re <
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re)
+    (hψA_p1_lt_p2 :
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re <
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_A (cycVec ω))⟫_ℂ).re)
+    (hΦ₀_sa : IsSelfAdjoint Φ₀) (hΓ_Φ₀ : Γ.comp Φ₀ = -(Φ₀.comp Γ))
+    (hQ11_Φ_ne : Q₁₁ (Φ₀ (cycVec ω)) ≠ 0) (hQ1m1_Φ_ne : Q₁m₁ (Φ₀ (cycVec ω)) ≠ 0)
+    (hμ11_pos : 0 < μ₁₁)
+    (hvev_pos : 0 < (⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re) :
+    let Ω := cycVec ω
+    let v_A := R_A Ω
+    let K_Φ := ‖Φ₀‖ + 1
+    let m_Q := min ‖Q₁₁ (Φ₀ Ω)‖ ‖Q₁m₁ (Φ₀ Ω)‖
+    let c_vev := (⟪ω.gnsStarAlgHom (s₁ + star s₁) Ω, -(R_D (Φ₀ Ω))⟫_ℂ).re
+    let p_A := ((⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom (s₁ * star s₁) v_A⟫_ℂ).re
+    let p2_A := ((⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom (s₂ * star s₂) v_A⟫_ℂ).re
+    let gap := min (p_A - (ω (s₁ * star s₁)).re) ((p2_A - p_A) / 2)
+    ∃ (δ : ℝ) (Φ M_tot R_tot : ω.GNS →L[ℂ] ω.GNS),
+      0 < δ ∧ 8 * δ * K_Φ < ‖v_A‖ - 1 ∧
+      16 * δ * K_Φ ^ 2 < μ₁₁ * m_Q / 2 ∧
+      256 * δ * K_Φ ^ 2 < c_vev ∧ 384 * δ * K_Φ < gap ∧
+      Φ = ((δ : ℝ) : ℂ) • Φ₀ ∧ IsSelfAdjoint Φ ∧ Γ.comp Φ = -(Φ.comp Γ) ∧
+      M_tot.comp (1 + (A' + Φ).comp R_D) = 1 ∧ (1 + (A' + Φ).comp R_D).comp M_tot = 1 ∧
+      R_tot = R_D.comp (Ring.inverse (1 + (A' + Φ).comp R_D)) ∧
+      IsSelfAdjoint R_tot ∧ Function.Injective R_tot ∧
+      R_tot - R_D = -((R_D.comp (A' + Φ)).comp R_tot) ∧
+      R_tot - R_D = -((R_tot.comp (A' + Φ)).comp R_D) ∧
+      R_tot - R_A = -((R_A.comp Φ).comp R_tot) ∧
+      R_tot - R_A = -((R_tot.comp Φ).comp R_A) ∧
+      ‖R_tot‖ ≤ 4 ∧
+      R_tot Ω - v_A = -(R_A (Φ v_A)) + R_A (Φ (R_tot (Φ v_A))) ∧
+      ‖R_tot Ω - v_A‖ ≤ 8 * δ * K_Φ ∧
+      ‖R_A (Φ (R_tot (Φ v_A)))‖ ≤ 16 * δ ^ 2 * K_Φ ^ 2 := by
+  intro Ω v_A K_Φ m_Q c_vev p_A p2_A gap
+  have hΩ_norm := cycVec_norm_one ω hω1
+  have hvA_norm_le : ‖v_A‖ ≤ 2 :=
+    (R_A.le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hRA_norm_le)
+  have hKΦ_ge1 : 1 ≤ K_Φ := by dsimp only [K_Φ]; linarith [norm_nonneg Φ₀]
+  have hKΦ_pos : 0 < K_Φ := lt_of_lt_of_le zero_lt_one hKΦ_ge1
+  have hmQ_pos : 0 < m_Q := lt_min (norm_pos_iff.mpr hQ11_Φ_ne) (norm_pos_iff.mpr hQ1m1_Φ_ne)
+  have hgap_pos : 0 < gap :=
+    lt_min (by linarith only [hψA_p1_gt]) (by linarith only [hψA_p1_lt_p2])
+  have hδ_ex : ∃ δ : ℝ, 0 < δ ∧ δ * K_Φ ≤ 1 / 4 ∧ 8 * δ * K_Φ < ‖v_A‖ - 1 ∧
+      16 * δ * K_Φ ^ 2 < μ₁₁ * m_Q / 2 ∧ 256 * δ * K_Φ ^ 2 < c_vev ∧ 384 * δ * K_Φ < gap := by
+    let δ₁ : ℝ := min (min (1 / (4 * K_Φ)) ((‖v_A‖ - 1) / (16 * K_Φ)))
+      (min (μ₁₁ * m_Q / (64 * K_Φ ^ 2)) (c_vev / (512 * K_Φ ^ 2)))
+    refine ⟨min δ₁ (gap / (768 * K_Φ)), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · dsimp only [δ₁]
+      refine lt_min
+        (lt_min (lt_min (by positivity) (div_pos (by linarith only [hRAΩ_gt1]) (by positivity)))
+          (lt_min (by positivity) (by positivity))) (by positivity)
+    · have hle : min δ₁ (gap / (768 * K_Φ)) ≤ 1 / (4 * K_Φ) :=
+        ((min_le_left _ _).trans (min_le_left _ _)).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle hKΦ_pos.le
+      have heq : 1 / (4 * K_Φ) * K_Φ = 1 / 4 := by field_simp [hKΦ_pos.ne']
+      linarith only [h, heq]
+    · have hle : min δ₁ (gap / (768 * K_Φ)) ≤ (‖v_A‖ - 1) / (16 * K_Φ) :=
+        ((min_le_left _ _).trans (min_le_left _ _)).trans (min_le_right _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 8 * K_Φ by positivity)
+      have heq : (‖v_A‖ - 1) / (16 * K_Φ) * (8 * K_Φ) = (‖v_A‖ - 1) / 2 := by
+        field_simp [hKΦ_pos.ne']; ring
+      linarith only [h, heq, hRAΩ_gt1]
+    · have hle : min δ₁ (gap / (768 * K_Φ)) ≤ μ₁₁ * m_Q / (64 * K_Φ ^ 2) :=
+        ((min_le_left _ _).trans (min_le_right _ _)).trans (min_le_left _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 16 * K_Φ ^ 2 by positivity)
+      have heq : μ₁₁ * m_Q / (64 * K_Φ ^ 2) * (16 * K_Φ ^ 2) = μ₁₁ * m_Q / 4 := by
+        field_simp [hKΦ_pos.ne']; ring
+      have hpos : 0 < μ₁₁ * m_Q := mul_pos hμ11_pos hmQ_pos
+      linarith only [h, heq, hpos]
+    · have hle : min δ₁ (gap / (768 * K_Φ)) ≤ c_vev / (512 * K_Φ ^ 2) :=
+        ((min_le_left _ _).trans (min_le_right _ _)).trans (min_le_right _ _)
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 256 * K_Φ ^ 2 by positivity)
+      have heq : c_vev / (512 * K_Φ ^ 2) * (256 * K_Φ ^ 2) = c_vev / 2 := by
+        field_simp [hKΦ_pos.ne']; ring
+      linarith only [h, heq, hvev_pos]
+    · have hle : min δ₁ (gap / (768 * K_Φ)) ≤ gap / (768 * K_Φ) := min_le_right _ _
+      have h := mul_le_mul_of_nonneg_right hle (show 0 ≤ 384 * K_Φ by positivity)
+      have heq : gap / (768 * K_Φ) * (384 * K_Φ) = gap / 2 := by field_simp [hKΦ_pos.ne']; ring
+      linarith only [h, heq, hgap_pos]
+  rcases hδ_ex with ⟨δ, hδ_pos, hδ_K, hδ_norm1, hδ_Q, hδ_vev, hδ_gap⟩
+  obtain ⟨Φ, hΦ_eq⟩ : ∃ Φ : ω.GNS →L[ℂ] ω.GNS, Φ = ((δ : ℝ) : ℂ) • Φ₀ := ⟨_, rfl⟩
+  have hΦ_sa : IsSelfAdjoint Φ := by
+    rw [hΦ_eq]
+    change star (((δ : ℝ) : ℂ) • Φ₀) = ((δ : ℝ) : ℂ) • Φ₀
+    rw [star_smul, hΦ₀_sa.star_eq, Complex.star_def, Complex.conj_ofReal]
+  have hΓ_Φ : Γ.comp Φ = -(Φ.comp Γ) := by
+    rw [hΦ_eq, ContinuousLinearMap.comp_smul, ContinuousLinearMap.smul_comp, hΓ_Φ₀, smul_neg]
+  have hΦ_norm : ‖Φ‖ ≤ δ * K_Φ := by
+    rw [hΦ_eq, norm_smul, Complex.norm_real, Real.norm_of_nonneg hδ_pos.le]
+    exact mul_le_mul_of_nonneg_left (by dsimp only [K_Φ]; linarith) hδ_pos.le
+  have hΦRA_norm : ‖Φ.comp R_A‖ ≤ 1 / 2 :=
+    (ContinuousLinearMap.opNorm_comp_le Φ R_A).trans
+      ((mul_le_mul hΦ_norm hRA_norm_le (norm_nonneg _) (by positivity)).trans
+        (by linarith only [hδ_K]))
+  rcases clm_neumann_inv_of_norm_le_half hΦRA_norm with ⟨M_Φ, hMΦ_norm, hMΦ_L, hMΦ_R⟩
+  have hRA_comp : R_A = R_D.comp M := by rw [hRA_eq]; exact clm_fluct_eq_comp hML hMR
+  have hML' : M * (1 + A' * R_D) = 1 := hML
+  have hMR' : (1 + A' * R_D) * M = 1 := hMR
+  have hMΦ_L' : M_Φ * (1 + Φ * R_A) = 1 := hMΦ_L
+  have hMΦ_R' : (1 + Φ * R_A) * M_Φ = 1 := hMΦ_R
+  have hfactor : (1 + Φ.comp R_A).comp (1 + A'.comp R_D) = 1 + (A' + Φ).comp R_D := by
+    change (1 + Φ * R_A) * (1 + A' * R_D) = 1 + (A' + Φ) * R_D
+    have hR : R_A * (1 + A' * R_D) = R_D := by
+      rw [hRA_comp]; change R_D * M * (1 + A' * R_D) = R_D
+      rw [mul_assoc, hML', mul_one]
+    calc (1 + Φ * R_A) * (1 + A' * R_D)
+        = (1 + A' * R_D) + Φ * (R_A * (1 + A' * R_D)) := by noncomm_ring
+      _ = 1 + A' * R_D + Φ * R_D := by rw [hR]
+      _ = 1 + (A' + Φ) * R_D := by noncomm_ring
+  obtain ⟨M_tot, hMtot_eq⟩ : ∃ M_tot : ω.GNS →L[ℂ] ω.GNS, M_tot = M.comp M_Φ := ⟨_, rfl⟩
+  have hMtot_L : M_tot.comp (1 + (A' + Φ).comp R_D) = 1 := by
+    rw [hMtot_eq, ← hfactor]
+    change (M * M_Φ) * ((1 + Φ * R_A) * (1 + A' * R_D)) = 1
+    calc (M * M_Φ) * ((1 + Φ * R_A) * (1 + A' * R_D))
+        = M * ((M_Φ * (1 + Φ * R_A)) * (1 + A' * R_D)) := by simp only [mul_assoc]
+      _ = M * (1 + A' * R_D) := by rw [hMΦ_L', one_mul]
+      _ = 1 := hML'
+  have hMtot_R : (1 + (A' + Φ).comp R_D).comp M_tot = 1 := by
+    rw [hMtot_eq, ← hfactor]
+    change ((1 + Φ * R_A) * (1 + A' * R_D)) * (M * M_Φ) = 1
+    calc ((1 + Φ * R_A) * (1 + A' * R_D)) * (M * M_Φ)
+        = (1 + Φ * R_A) * (((1 + A' * R_D) * M) * M_Φ) := by simp only [mul_assoc]
+      _ = (1 + Φ * R_A) * M_Φ := by rw [hMR', one_mul]
+      _ = 1 := hMΦ_R'
+  obtain ⟨R_tot, hRtot_eq⟩ : ∃ R_tot : ω.GNS →L[ℂ] ω.GNS,
+      R_tot = R_D.comp (Ring.inverse (1 + (A' + Φ).comp R_D)) := ⟨_, rfl⟩
+  have hRtot_as_RA : R_tot = R_A.comp (Ring.inverse (1 + Φ.comp R_A)) := by
+    rw [hRtot_eq, clm_fluct_eq_comp hMtot_L hMtot_R, clm_fluct_eq_comp hMΦ_L hMΦ_R, hRA_comp,
+      hMtot_eq]
+    rfl
+  have hAF_sa : IsSelfAdjoint (A' + Φ) := hA_sa.add hΦ_sa
+  have hRtot_sa : IsSelfAdjoint R_tot := by
+    rw [hRtot_eq]; exact clm_fluct_sa hRD_sa hAF_sa hMtot_L hMtot_R
+  have hRtot_inj : Function.Injective R_tot := by
+    rw [hRtot_as_RA]; exact clm_fluct_inj hRA_inj hMΦ_L hMΦ_R
+  rcases clm_fluct_second_resolvent hRD_sa hAF_sa hMtot_L hMtot_R with ⟨hresD_r, hresD_l⟩
+  rw [← hRtot_eq] at hresD_r hresD_l
+  rcases clm_fluct_second_resolvent hRA_sa hΦ_sa hMΦ_L hMΦ_R with ⟨hresA_r, hresA_l⟩
+  rw [← hRtot_as_RA] at hresA_r hresA_l
+  have hRtot_expand :
+      R_tot = R_A - (R_A.comp Φ).comp R_A + ((R_A.comp Φ).comp R_tot).comp (Φ.comp R_A) :=
+    clm_fluct_expand hresA_r hresA_l
+  have hRtot_norm_le : ‖R_tot‖ ≤ 4 := by
+    rw [hRtot_as_RA, clm_fluct_eq_comp hMΦ_L hMΦ_R]
+    exact (ContinuousLinearMap.opNorm_comp_le R_A M_Φ).trans
+      ((mul_le_mul hRA_norm_le hMΦ_norm (norm_nonneg _) (by norm_num)).trans (by norm_num))
+  have hw_eq : R_tot Ω - v_A = -(R_A (Φ v_A)) + R_A (Φ (R_tot (Φ v_A))) := by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S Ω) hRtot_expand
+    simp only [add_apply, sub_apply, ContinuousLinearMap.comp_apply] at h
+    dsimp only [v_A]; rw [h]; abel
+  have hw_norm : ‖R_tot Ω - v_A‖ ≤ 8 * δ * K_Φ := by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S Ω) hresA_l
+    change R_tot Ω - v_A = -(R_tot (Φ v_A)) at h
+    rw [h, norm_neg]
+    calc ‖R_tot (Φ v_A)‖ ≤ ‖R_tot‖ * (‖Φ‖ * ‖v_A‖) :=
+          (R_tot.le_opNorm _).trans (mul_le_mul_of_nonneg_left (Φ.le_opNorm v_A) (norm_nonneg _))
+      _ ≤ 4 * (δ * K_Φ * 2) := mul_le_mul hRtot_norm_le
+          (mul_le_mul hΦ_norm hvA_norm_le (norm_nonneg _) (by positivity))
+          (by positivity) (by norm_num)
+      _ = 8 * δ * K_Φ := by ring
+  have herr_norm : ‖R_A (Φ (R_tot (Φ v_A)))‖ ≤ 16 * δ ^ 2 * K_Φ ^ 2 := by
+    have h1' : ‖Φ v_A‖ ≤ δ * K_Φ * 2 :=
+      (Φ.le_opNorm v_A).trans (mul_le_mul hΦ_norm hvA_norm_le (norm_nonneg _) (by positivity))
+    have h2' : ‖R_tot (Φ v_A)‖ ≤ 4 * (δ * K_Φ * 2) :=
+      (R_tot.le_opNorm _).trans (mul_le_mul hRtot_norm_le h1' (norm_nonneg _) (by norm_num))
+    have h3' : ‖Φ (R_tot (Φ v_A))‖ ≤ (δ * K_Φ) * (4 * (δ * K_Φ * 2)) :=
+      (Φ.le_opNorm _).trans (mul_le_mul hΦ_norm h2' (norm_nonneg _) (by positivity))
+    exact ((R_A.le_opNorm _).trans
+      (mul_le_mul hRA_norm_le h3' (norm_nonneg _) (by norm_num))).trans_eq (by ring)
+  exact ⟨δ, Φ, M_tot, R_tot, hδ_pos, hδ_norm1, hδ_Q, hδ_vev, hδ_gap, hΦ_eq, hΦ_sa, hΓ_Φ,
+    hMtot_L, hMtot_R, hRtot_eq, hRtot_sa, hRtot_inj, hresD_r, hresD_l, hresA_r, hresA_l,
+    hRtot_norm_le, hw_eq, hw_norm, herr_norm⟩
+
+private theorem fluctAddHiggs [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {R_D A' M R_A Φ₀ Γ Q₁₁ Q₁m₁ : ω.GNS →L[ℂ] ω.GNS} {μ₁₁ : ℝ}
+    (h1 : star s₁ * s₁ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (hω1 : ω 1 = 1)
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_Ω : R_D (cycVec ω) = cycVec ω) (hRD_norm : ‖R_D‖ = 1)
+    (hA_sa : IsSelfAdjoint A')
+    (hML : M.comp (1 + A'.comp R_D) = 1) (hMR : (1 + A'.comp R_D).comp M = 1)
+    (hRA_eq : R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)))
+    (hRA_sa : IsSelfAdjoint R_A) (hRA_inj : Function.Injective R_A)
+    (hRA_norm_le : ‖R_A‖ ≤ 2) (hRAΩ_gt1 : 1 < ‖R_A (cycVec ω)‖)
+    (hψA_p1_gt : (ω (s₁ * star s₁)).re <
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re)
+    (hψA_p1_lt_p2 :
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_A (cycVec ω))⟫_ℂ).re <
+      ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_A (cycVec ω))⟫_ℂ).re)
+    (hQ11_norm : ‖Q₁₁‖ ≤ 1) (hQ1m1_norm : ‖Q₁m₁‖ ≤ 1)
+    (hQ11_Ω : Q₁₁ (cycVec ω) = 0)
+    (hQ11_vA : Q₁₁ (R_A (cycVec ω)) = 0) (hQ1m1_vA : Q₁m₁ (R_A (cycVec ω)) = 0)
+    (hodd_vA : ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ + star s₁) (R_A (cycVec ω))⟫_ℂ = 0)
+    (hΦ₀_sa : IsSelfAdjoint Φ₀) (hΓ_Φ₀ : Γ.comp Φ₀ = -(Φ₀.comp Γ))
+    (hQ11_Φ_ne : Q₁₁ (Φ₀ (cycVec ω)) ≠ 0) (hQ1m1_Φ_ne : Q₁m₁ (Φ₀ (cycVec ω)) ≠ 0)
+    (hRD_Φ : R_D (Φ₀ (cycVec ω)) = ((μ₁₁ : ℝ) : ℂ) • Φ₀ (cycVec ω)) (hμ11_pos : 0 < μ₁₁)
+    (hvev_pos : 0 < (⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re)
+    (hRA_close : ‖R_A - R_D‖ ≤
+      min (μ₁₁ * min ‖Q₁₁ (Φ₀ (cycVec ω))‖ ‖Q₁m₁ (Φ₀ (cycVec ω))‖ / (6 * (‖Φ₀‖ + 1)))
+        ((⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re /
+          (28 * (‖Φ₀‖ + 1))))
+    (hvA_close : ‖R_A (cycVec ω) - cycVec ω‖ ≤
+      min (μ₁₁ * min ‖Q₁₁ (Φ₀ (cycVec ω))‖ ‖Q₁m₁ (Φ₀ (cycVec ω))‖ / (6 * (‖Φ₀‖ + 1)))
+        ((⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re /
+          (28 * (‖Φ₀‖ + 1)))) :
+    ∃ (δ : ℝ) (Φ M_tot R_tot : ω.GNS →L[ℂ] ω.GNS),
+      0 < δ ∧ Φ = ((δ : ℝ) : ℂ) • Φ₀ ∧
+      IsSelfAdjoint Φ ∧ Γ.comp Φ = -(Φ.comp Γ) ∧
+      M_tot.comp (1 + (A' + Φ).comp R_D) = 1 ∧ (1 + (A' + Φ).comp R_D).comp M_tot = 1 ∧
+      R_tot = R_D.comp (Ring.inverse (1 + (A' + Φ).comp R_D)) ∧
+      IsSelfAdjoint R_tot ∧ Function.Injective R_tot ∧
+      R_tot - R_D = -((R_D.comp (A' + Φ)).comp R_tot) ∧
+      R_tot - R_D = -((R_tot.comp (A' + Φ)).comp R_D) ∧
+      R_tot - R_A = -((R_A.comp Φ).comp R_tot) ∧
+      R_tot - R_A = -((R_tot.comp Φ).comp R_A) ∧
+      Q₁₁ (R_tot (cycVec ω)) ≠ 0 ∧ Q₁m₁ (R_tot (cycVec ω)) ≠ 0 ∧
+      R_tot ≠ R_A ∧ R_tot ≠ R_D ∧
+      1 < ‖R_tot (cycVec ω)‖ ∧ ‖R_D‖ < ‖R_tot‖ ∧
+      (⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_tot (cycVec ω), ω.gnsStarAlgHom 1 (R_tot (cycVec ω))⟫_ℂ = 1 ∧
+      (ω (s₁ * star s₁)).re <
+        ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_tot (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_tot (cycVec ω))⟫_ℂ).re ∧
+      ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_tot (cycVec ω), ω.gnsStarAlgHom (s₁ * star s₁) (R_tot (cycVec ω))⟫_ℂ).re <
+        ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_tot (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_tot (cycVec ω))⟫_ℂ).re ∧
+      ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+          ⟪R_tot (cycVec ω), ω.gnsStarAlgHom (s₂ * star s₂) (R_tot (cycVec ω))⟫_ℂ).re <
+        (ω (s₂ * star s₂)).re ∧
+      0 < ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+        ⟪R_tot (cycVec ω), ω.gnsStarAlgHom (s₁ + star s₁) (R_tot (cycVec ω))⟫_ℂ).re := by
+  rcases fluctAddHiggs_core hω1 hRD_sa hA_sa hML hMR hRA_eq hRA_sa hRA_inj hRA_norm_le hRAΩ_gt1
+      hψA_p1_gt hψA_p1_lt_p2 hΦ₀_sa hΓ_Φ₀ hQ11_Φ_ne hQ1m1_Φ_ne hμ11_pos hvev_pos with
+    ⟨δ, Φ, M_tot, R_tot, hδ_pos, hδ_norm1, hδ_Q, hδ_vev, hδ_gap, hΦ_eq, hΦ_sa, hΓ_Φ, hMtot_L,
+      hMtot_R, hRtot_eq, hRtot_sa, hRtot_inj, hresD_r, hresD_l, hresA_r, hresA_l, hRtot_norm_le,
+      hw_eq, hw_norm, herr_norm⟩
+  let Ω := cycVec ω
+  let P₁ : A := s₁ * star s₁
+  let P₂ : A := s₂ * star s₂
+  let O : A := s₁ + star s₁
+  let v_A : ω.GNS := R_A Ω
+  let v_tot : ω.GNS := R_tot Ω
+  let w : ω.GNS := v_tot - v_A
+  let err_Φ : ω.GNS := R_A (Φ (R_tot (Φ v_A)))
+  have hΩ_norm := cycVec_norm_one ω hω1
+  have hvA_norm_le : ‖v_A‖ ≤ 2 :=
+    (R_A.le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hRA_norm_le)
+  have hvA_ne0 : v_A ≠ 0 := fun h0 ↦ by
+    dsimp only [v_A] at h0; rw [h0, norm_zero] at hRAΩ_gt1; linarith only [hRAΩ_gt1]
+  let K_Φ : ℝ := ‖Φ₀‖ + 1
+  have hKΦ_pos : 0 < K_Φ := by dsimp only [K_Φ]; linarith [norm_nonneg Φ₀]
+  let m_Q : ℝ := min ‖Q₁₁ (Φ₀ Ω)‖ ‖Q₁m₁ (Φ₀ Ω)‖
+  let p_A : ℝ := ((⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom P₁ v_A⟫_ℂ).re
+  let p2_A : ℝ := ((⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom P₂ v_A⟫_ℂ).re
+  let gap : ℝ := min (p_A - (ω P₁).re) ((p2_A - p_A) / 2)
+  change w = -(R_A (Φ v_A)) + err_Φ at hw_eq
+  change 384 * δ * K_Φ < gap at hδ_gap
+  have hlin_diff : ‖R_A (Φ₀ v_A) - R_D (Φ₀ Ω)‖ ≤
+      3 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ := by
+    have hsplit : R_A (Φ₀ v_A) - R_D (Φ₀ Ω) = (R_A - R_D) (Φ₀ v_A) + R_D (Φ₀ (v_A - Ω)) := by
+      rw [sub_apply, map_sub, map_sub]; abel
+    have hΦ0_le : ‖Φ₀‖ ≤ K_Φ := by dsimp only [K_Φ]; linarith
+    have ht1 : ‖(R_A - R_D) (Φ₀ v_A)‖ ≤ 2 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ :=
+      ((R_A - R_D).le_opNorm _).trans (by
+        calc ‖R_A - R_D‖ * ‖Φ₀ v_A‖
+            ≤ max ‖R_A - R_D‖ ‖v_A - Ω‖ * (K_Φ * 2) := mul_le_mul (le_max_left _ _)
+              ((Φ₀.le_opNorm v_A).trans (mul_le_mul hΦ0_le hvA_norm_le (norm_nonneg _) hKΦ_pos.le))
+              (norm_nonneg _) (le_trans (norm_nonneg _) (le_max_left _ _))
+          _ = 2 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ := by ring)
+    have ht2 : ‖R_D (Φ₀ (v_A - Ω))‖ ≤ K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ :=
+      (R_D.le_opNorm _).trans (by
+        rw [hRD_norm, one_mul]
+        exact (Φ₀.le_opNorm _).trans
+          (mul_le_mul hΦ0_le (le_max_right _ _) (norm_nonneg _) hKΦ_pos.le))
+    rw [hsplit]; exact (norm_add_le _ _).trans (by linarith only [ht1, ht2])
+  have hmax_Q : 3 * K_Φ * max ‖R_A - R_D‖ ‖v_A - Ω‖ ≤ μ₁₁ * m_Q / 2 := by
+    have hmax : max ‖R_A - R_D‖ ‖v_A - Ω‖ ≤ μ₁₁ * m_Q / (6 * K_Φ) :=
+      max_le (hRA_close.trans (min_le_left _ _)) (hvA_close.trans (min_le_left _ _))
+    have h := mul_le_mul_of_nonneg_left hmax (show 0 ≤ 3 * K_Φ by positivity)
+    have heq : 3 * K_Φ * (μ₁₁ * m_Q / (6 * K_Φ)) = μ₁₁ * m_Q / 2 := by
+      field_simp [hKΦ_pos.ne']; ring
+    linarith only [h, heq]
+  have hQ_ne : ∀ Q : ω.GNS →L[ℂ] ω.GNS, ‖Q‖ ≤ 1 → Q v_A = 0 → m_Q ≤ ‖Q (Φ₀ Ω)‖ → Q v_tot ≠ 0 := by
+    intro Q hQ_norm hQvA hQ_lb h0
+    have hQv_eq : Q v_tot = -(((δ : ℝ) : ℂ) • Q (R_A (Φ₀ v_A))) + Q err_Φ := by
+      have hv_eq : v_tot = v_A + w := by dsimp only [w]; abel
+      rw [hv_eq, map_add, hQvA, zero_add, hw_eq, map_add, map_neg, hΦ_eq, smul_apply, map_smul,
+        map_smul]
+    have hQ_lin : μ₁₁ * m_Q / 2 ≤ ‖Q (R_A (Φ₀ v_A))‖ := by
+      have hdiff : ‖Q (R_A (Φ₀ v_A)) - Q (R_D (Φ₀ Ω))‖ ≤ μ₁₁ * m_Q / 2 := by
+        rw [← map_sub]
+        exact (Q.le_opNorm _).trans ((mul_le_mul_of_nonneg_right hQ_norm (norm_nonneg _)).trans
+          (by rw [one_mul]; exact hlin_diff.trans hmax_Q))
+      have hRD_norm' : ‖Q (R_D (Φ₀ Ω))‖ = μ₁₁ * ‖Q (Φ₀ Ω)‖ := by
+        rw [hRD_Φ, map_smul, norm_smul, Complex.norm_real, Real.norm_of_nonneg hμ11_pos.le]
+      have htri : ‖Q (R_D (Φ₀ Ω))‖ - ‖Q (R_A (Φ₀ v_A))‖ ≤ ‖Q (R_A (Φ₀ v_A)) - Q (R_D (Φ₀ Ω))‖ := by
+        rw [norm_sub_rev]; exact norm_sub_norm_le _ _
+      have hlb : μ₁₁ * m_Q ≤ ‖Q (R_D (Φ₀ Ω))‖ := by
+        rw [hRD_norm']; exact mul_le_mul_of_nonneg_left hQ_lb hμ11_pos.le
+      linarith only [hdiff, htri, hlb]
+    have hQ_err : ‖Q err_Φ‖ ≤ 16 * δ ^ 2 * K_Φ ^ 2 :=
+      (Q.le_opNorm err_Φ).trans ((mul_le_mul_of_nonneg_right hQ_norm (norm_nonneg _)).trans
+        (by rw [one_mul]; exact herr_norm))
+    have hneg_eq : ((δ : ℝ) : ℂ) • Q (R_A (Φ₀ v_A)) = Q err_Φ := by
+      rw [h0] at hQv_eq; exact neg_add_eq_zero.mp hQv_eq.symm
+    have hnorm_eq : δ * ‖Q (R_A (Φ₀ v_A))‖ = ‖Q err_Φ‖ := by
+      have h := congrArg norm hneg_eq
+      rwa [norm_smul, Complex.norm_real, Real.norm_of_nonneg hδ_pos.le] at h
+    have hmul1 : δ * (μ₁₁ * m_Q / 2) ≤ δ * ‖Q (R_A (Φ₀ v_A))‖ :=
+      mul_le_mul_of_nonneg_left hQ_lin hδ_pos.le
+    have hmul2 : 16 * δ ^ 2 * K_Φ ^ 2 < δ * (μ₁₁ * m_Q / 2) := by
+      calc 16 * δ ^ 2 * K_Φ ^ 2 = δ * (16 * δ * K_Φ ^ 2) := by ring
+        _ < δ * (μ₁₁ * m_Q / 2) := mul_lt_mul_of_pos_left hδ_Q hδ_pos
+    linarith only [hQ_err, hnorm_eq, hmul1, hmul2]
+  have hQ11_tot_ne : Q₁₁ v_tot ≠ 0 := hQ_ne Q₁₁ hQ11_norm hQ11_vA (min_le_left _ _)
+  have hQ1m1_tot_ne : Q₁m₁ v_tot ≠ 0 := hQ_ne Q₁m₁ hQ1m1_norm hQ1m1_vA (min_le_right _ _)
+  have hRtot_ne_RA : R_tot ≠ R_A := fun h ↦
+    hQ11_tot_ne (by dsimp only [v_tot]; rw [h]; exact hQ11_vA)
+  have hRtot_ne_RD : R_tot ≠ R_D := fun h ↦ hQ11_tot_ne (by
+    dsimp only [v_tot]; rw [h, hRD_Ω]; exact hQ11_Ω)
+  have hvtot_gt1 : 1 < ‖v_tot‖ := by
+    have htri : ‖v_A‖ - ‖v_tot‖ ≤ ‖w‖ := by
+      rw [show w = v_tot - v_A from rfl, norm_sub_rev]; exact norm_sub_norm_le v_A v_tot
+    linarith only [htri, hw_norm, hδ_norm1]
+  have hRD_lt_Rtot : ‖R_D‖ < ‖R_tot‖ := by
+    rw [hRD_norm]
+    have hle : ‖v_tot‖ ≤ ‖R_tot‖ := by have h := R_tot.le_opNorm Ω; rwa [hΩ_norm, mul_one] at h
+    linarith only [hvtot_gt1, hle]
+  have hvtot_ne0 : v_tot ≠ 0 := fun h0 ↦ by
+    rw [h0, norm_zero] at hvtot_gt1; linarith only [hvtot_gt1]
+  have hvtot_one : (⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom 1 v_tot⟫_ℂ = 1 := by
+    rw [map_one, one_apply_eq_self]; exact inv_mul_cancel₀ (inner_self_ne_zero.mpr hvtot_ne0)
+  have hs1_norm : ‖s₁‖ = 1 := by
+    have hsq : ‖s₁‖ * ‖s₁‖ = 1 := by rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+    nlinarith only [hsq, norm_nonneg s₁]
+  have hP1_norm : ‖P₁‖ ≤ 1 :=
+    (norm_mul_le s₁ (star s₁)).trans_eq (by rw [norm_star, hs1_norm, mul_one])
+  have hO_norm : ‖O‖ ≤ 2 :=
+    (norm_add_le s₁ (star s₁)).trans (by rw [norm_star, hs1_norm]; norm_num)
+  have hO_sa : IsSelfAdjoint O := by
+    change star (s₁ + star s₁) = s₁ + star s₁; rw [star_add, star_star, add_comm]
+  have hvtot_norm_le : ‖v_tot‖ ≤ 4 :=
+    (R_tot.le_opNorm Ω).trans (by rw [hΩ_norm, mul_one]; exact hRtot_norm_le)
+  have hp_close : |((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re - p_A| ≤
+      384 * δ * K_Φ := by
+    have h := fluct_branch_weight_close hP1_norm hRAΩ_gt1 hvA_norm_le hvtot_gt1 hvtot_norm_le
+    change _ ≤ 48 * ‖w‖ at h
+    linarith only [h, hw_norm]
+  have hsum_re : ∀ u : ω.GNS, (⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom 1 u⟫_ℂ = 1 →
+      ((⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom P₁ u⟫_ℂ).re +
+      ((⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom P₂ u⟫_ℂ).re = 1 := fun u hu1 ↦ by
+    have hs : (⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom P₁ u⟫_ℂ +
+        (⟪u, u⟫_ℂ)⁻¹ * ⟪u, ω.gnsStarAlgHom P₂ u⟫_ℂ = 1 := by
+      rw [← mul_add, ← inner_add_right, ← add_apply, ← map_add, hsum, hu1]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re hs
+  have hvA_one : (⟪v_A, v_A⟫_ℂ)⁻¹ * ⟪v_A, ω.gnsStarAlgHom 1 v_A⟫_ℂ = 1 := by
+    rw [map_one, one_apply_eq_self]; exact inv_mul_cancel₀ (inner_self_ne_zero.mpr hvA_ne0)
+  have hsum_A : p_A + p2_A = 1 := hsum_re v_A hvA_one
+  have hsum_tot := hsum_re v_tot hvtot_one
+  have hw_sum_re : (ω P₁).re + (ω P₂).re = 1 := by
+    have hs : ω P₁ + ω P₂ = 1 := by dsimp only [P₁, P₂]; rw [← map_add, hsum, hω1]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re hs
+  have htot_p1_gt :
+      (ω P₁).re < ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re := by
+    have h1' := (abs_lt.mp (hp_close.trans_lt hδ_gap)).1
+    have h2' : gap ≤ p_A - (ω P₁).re := min_le_left _ _
+    linarith only [h1', h2']
+  have htot_p1_lt_p2 :
+      ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₁ v_tot⟫_ℂ).re <
+      ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₂ v_tot⟫_ℂ).re := by
+    have h1' := (abs_lt.mp (hp_close.trans_lt hδ_gap)).2
+    have h2' : gap ≤ (p2_A - p_A) / 2 := min_le_right _ _
+    linarith only [h1', h2', hsum_A, hsum_tot]
+  have htot_p2_lt :
+      ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom P₂ v_tot⟫_ℂ).re < (ω P₂).re := by
+    linarith only [htot_p1_gt, hsum_tot, hw_sum_re]
+  have hw_eq' : v_tot - v_A = -(((δ : ℝ) : ℂ) • R_A (Φ₀ v_A)) + err_Φ := by
+    rw [show v_tot - v_A = w from rfl, hw_eq, hΦ_eq, smul_apply, map_smul]
+  have hvev_tot_pos : 0 < ((⟪v_tot, v_tot⟫_ℂ)⁻¹ * ⟪v_tot, ω.gnsStarAlgHom O v_tot⟫_ℂ).re :=
+    fluct_higgs_vev_pos hω1 hO_sa hO_norm hRA_norm_le hvA_norm_le hvtot_gt1 hodd_vA hδ_pos
+      hKΦ_pos (by dsimp only [K_Φ]; linarith) hw_eq' hw_norm herr_norm hlin_diff
+      (max_le (hRA_close.trans (min_le_right _ _)) (hvA_close.trans (min_le_right _ _))) hδ_vev
+  exact ⟨δ, Φ, M_tot, R_tot, hδ_pos, hΦ_eq, hΦ_sa, hΓ_Φ, hMtot_L, hMtot_R, hRtot_eq, hRtot_sa,
+    hRtot_inj, hresD_r, hresD_l, hresA_r, hresA_l, hQ11_tot_ne, hQ1m1_tot_ne, hRtot_ne_RA,
+    hRtot_ne_RD, hvtot_gt1, hRD_lt_Rtot, hvtot_one, htot_p1_gt, htot_p1_lt_p2, htot_p2_lt,
+    hvev_tot_pos⟩
+
+private noncomputable def heatFn (t x : ℝ) : ℝ :=
+  (x * x⁻¹) * NormedSpace.exp (t * (1 - (x * x)⁻¹))
+
+private theorem heatFn_zero (t : ℝ) : heatFn t 0 = 0 := by
+  simp [heatFn]
+
+private theorem heatFn_ne_zero (t : ℝ) {x : ℝ} (hx : x ≠ 0) :
+    heatFn t x = Real.exp (t * (1 - (x * x)⁻¹)) := by
+  dsimp only [heatFn]
+  rw [mul_inv_cancel₀ hx, one_mul, ← Real.exp_eq_exp_ℝ]
+
+private theorem heatFn_nonneg (t x : ℝ) : 0 ≤ heatFn t x := by
+  by_cases hx : x = 0
+  · rw [hx, heatFn_zero]
+  · rw [heatFn_ne_zero t hx]; exact (Real.exp_pos _).le
+
+private theorem heatFn_mono {t : ℝ} (ht : 0 < t) {x y : ℝ} (hxy : |x| ≤ |y|) :
+    heatFn t x ≤ heatFn t y := by
+  by_cases hx : x = 0
+  · rw [hx, heatFn_zero]; exact heatFn_nonneg t y
+  · have hy : y ≠ 0 := fun h0 ↦ hx (abs_eq_zero.mp (le_antisymm (by rwa [h0, abs_zero] at hxy)
+      (abs_nonneg x)))
+    rw [heatFn_ne_zero t hx, heatFn_ne_zero t hy]
+    refine Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left ?_ ht.le)
+    have hsq : x * x ≤ y * y := by
+      have h := mul_le_mul hxy hxy (abs_nonneg x) (abs_nonneg y)
+      simpa only [← sq, sq_abs] using h
+    have hx2 : 0 < x * x := mul_self_pos.mpr hx
+    have hinv : (y * y)⁻¹ ≤ (x * x)⁻¹ := inv_anti₀ hx2 hsq
+    linarith only [hinv]
+
+private theorem heatFn_continuous {t : ℝ} (ht : 0 < t) : Continuous (heatFn t) := by
+  rw [continuous_iff_continuousAt]
+  intro x
+  by_cases hx : x = 0
+  · subst hx
+    rw [Metric.continuousAt_iff]
+    intro ε hε
+    let M : ℝ := max 1 (2 - Real.log ε / t)
+    have hM_ge1 : 1 ≤ M := le_max_left _ _
+    have hM_pos : 0 < M := lt_of_lt_of_le zero_lt_one hM_ge1
+    refine ⟨(Real.sqrt M)⁻¹, inv_pos.mpr (Real.sqrt_pos.mpr hM_pos), fun y hy ↦ ?_⟩
+    rw [Real.dist_eq, heatFn_zero, sub_zero, abs_of_nonneg (heatFn_nonneg t y)]
+    rw [Real.dist_eq, sub_zero] at hy
+    by_cases hy0 : y = 0
+    · rwa [hy0, heatFn_zero]
+    · rw [heatFn_ne_zero t hy0]
+      have hy2_pos : 0 < y * y := mul_self_pos.mpr hy0
+      have hy2_lt : y * y < M⁻¹ := by
+        have h1 : |y| * |y| < (Real.sqrt M)⁻¹ * (Real.sqrt M)⁻¹ :=
+          mul_lt_mul'' hy hy (abs_nonneg y) (abs_nonneg y)
+        rw [← sq, sq_abs, ← mul_inv, Real.mul_self_sqrt hM_pos.le] at h1
+        simpa only [sq] using h1
+      have hinv_gt : M < (y * y)⁻¹ := by
+        have h := inv_strictAnti₀ hy2_pos hy2_lt
+        rwa [inv_inv] at h
+      have hM_ge2 : 2 - Real.log ε / t ≤ M := le_max_right _ _
+      have hexp_lt : t * (1 - (y * y)⁻¹) < Real.log ε := by
+        have h1 : 1 - (y * y)⁻¹ < Real.log ε / t := by linarith only [hinv_gt, hM_ge2]
+        have h2 := mul_lt_mul_of_pos_left h1 ht
+        rwa [mul_div_cancel₀ _ ht.ne'] at h2
+      calc Real.exp (t * (1 - (y * y)⁻¹)) < Real.exp (Real.log ε) := Real.exp_lt_exp.mpr hexp_lt
+        _ = ε := Real.exp_log hε
+  · have hcont : ContinuousAt (fun y : ℝ ↦ Real.exp (t * (1 - (y * y)⁻¹))) x := by
+      refine Real.continuous_exp.continuousAt.comp ?_
+      refine continuousAt_const.mul (continuousAt_const.sub ?_)
+      exact (continuousAt_id.mul continuousAt_id).inv₀ (mul_ne_zero hx hx)
+    refine hcont.congr ?_
+    filter_upwards [isOpen_ne.mem_nhds hx] with y hy
+    exact (heatFn_ne_zero t hy).symm
+
+private theorem heatFn_thetaMu (t : ℝ) (n : ℕ) (k : ℤ) :
+    heatFn t (thetaMu n k) = thetaHeatWt t n k := by
+  rw [heatFn_ne_zero t (thetaMu_pos n k).ne']
+  dsimp only [thetaMu, thetaLam, thetaHeatWt]
+  congr 1
+  rw [mul_inv, inv_inv, Real.mul_self_sqrt (by positivity)]
+  ring
+
+private theorem clm_cfc_nonneg_inner_re {ω : A →ₚ[ℂ] ℂ} {T : ω.GNS →L[ℂ] ω.GNS}
+    (_hT : IsSelfAdjoint T) {g : ℝ → ℝ} (hg : Continuous g)
+    (hnn : ∀ x ∈ spectrum ℝ T, 0 ≤ g x) (v : ω.GNS) :
+    0 ≤ (⟪v, cfc g T v⟫_ℂ).re := by
+  let B : ω.GNS →L[ℂ] ω.GNS := cfc (Real.sqrt ∘ g) T
+  have hB_sa : IsSelfAdjoint B := cfc_predicate (Real.sqrt ∘ g) T
+  have hB_sq : B * B = cfc g T := by
+    dsimp only [B]
+    rw [← cfc_mul (Real.sqrt ∘ g) (Real.sqrt ∘ g) T (Real.continuous_sqrt.comp hg).continuousOn
+      (Real.continuous_sqrt.comp hg).continuousOn]
+    exact cfc_congr fun x hx ↦ Real.mul_self_sqrt (hnn x hx)
+  have heq : ⟪v, cfc g T v⟫_ℂ = ⟪B v, B v⟫_ℂ := by
+    rw [← hB_sq]; change ⟪v, B (B v)⟫_ℂ = ⟪B v, B v⟫_ℂ
+    exact sa_inner_right hB_sa v (B v)
+  rw [heq, inner_self_eq_norm_sq_to_K]
+  simpa [sq] using mul_nonneg (norm_nonneg (B v)) (norm_nonneg (B v))
+
+private theorem cfc_eigenvector {ω : A →ₚ[ℂ] ℂ} {T : ω.GNS →L[ℂ] ω.GNS}
+    (hT : IsSelfAdjoint T) {f : ℝ → ℝ} (hf : Continuous f) {μ : ℝ} {v : ω.GNS}
+    (hv : T v = ((μ : ℝ) : ℂ) • v) :
+    cfc f T v = ((f μ : ℝ) : ℂ) • v := by
+  by_cases hv0 : v = 0
+  · subst hv0; simp
+  have hv_pos : 0 < ‖v‖ := norm_pos_iff.mpr hv0
+  have hT₂_sa : IsSelfAdjoint (cfc f T - (f μ : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)) :=
+    (cfc_predicate f T).sub (by
+      change star ((f μ : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)) = (f μ : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)
+      rw [star_smul, star_one, star_trivial])
+  have hle_eps : ∀ ε : ℝ, 0 < ε → ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ ≤ ε * ‖v‖ := by
+    intro ε hε
+    rcases (isCompact_Icc (a := -‖T‖) (b := ‖T‖)).exists_bound_of_continuousOn
+        (f := fun x : ℝ ↦ f x - f μ) (hf.sub continuous_const).continuousOn with ⟨M, hM⟩
+    let M' : ℝ := max 0 M
+    have hM'_nn : 0 ≤ M' := le_max_left _ _
+    rcases Metric.continuousAt_iff.mp hf.continuousAt ε hε with ⟨δ, hδ_pos, hδ⟩
+    let C : ℝ := M' ^ 2 / δ ^ 2
+    have hC_nn : 0 ≤ C := by positivity
+    let g : ℝ → ℝ := fun x ↦ ε ^ 2 + C * ((x - μ) * (x - μ)) - (f x - f μ) * (f x - f μ)
+    have hg_nn : ∀ x ∈ spectrum ℝ T, 0 ≤ g x := fun x hx ↦ by
+      dsimp only [g]
+      have hx_le : |x| ≤ ‖T‖ := by
+        simpa only [Real.norm_eq_abs] using
+          IsometricContinuousFunctionalCalculus.norm_spectrum_le (𝕜 := ℝ) T hx hT
+      have hfx : |f x - f μ| ≤ M' :=
+        (hM x (abs_le.mp hx_le)).trans (le_max_right _ _)
+      by_cases hclose : |x - μ| < δ
+      · have hlt : |f x - f μ| < ε := by
+          have h := hδ (by rwa [Real.dist_eq] : dist x μ < δ)
+          rwa [Real.dist_eq] at h
+        have hsq : (f x - f μ) * (f x - f μ) ≤ ε ^ 2 := by
+          have h := mul_le_mul hlt.le hlt.le (abs_nonneg _) hε.le
+          simpa only [← sq, sq_abs] using h
+        have hCterm : 0 ≤ C * ((x - μ) * (x - μ)) := mul_nonneg hC_nn (mul_self_nonneg _)
+        linarith only [hsq, hCterm]
+      · push Not at hclose
+        have hsq1 : (f x - f μ) * (f x - f μ) ≤ M' ^ 2 := by
+          have h := mul_le_mul hfx hfx (abs_nonneg _) hM'_nn
+          simpa only [← sq, sq_abs] using h
+        have hsq2 : δ ^ 2 ≤ (x - μ) * (x - μ) := by
+          have h := mul_le_mul hclose hclose hδ_pos.le (abs_nonneg _)
+          simpa only [← sq, sq_abs] using h
+        have hCmul : M' ^ 2 ≤ C * ((x - μ) * (x - μ)) := by
+          have h := mul_le_mul_of_nonneg_left hsq2 hC_nn
+          have heq : C * δ ^ 2 = M' ^ 2 := by dsimp only [C]; field_simp [hδ_pos.ne']
+          linarith only [h, heq]
+        linarith only [hsq1, hCmul, sq_nonneg ε]
+    have hg_cont : Continuous g :=
+      (continuous_const.add (continuous_const.mul
+        ((continuous_id.sub continuous_const).mul (continuous_id.sub continuous_const)))).sub
+        ((hf.sub continuous_const).mul (hf.sub continuous_const))
+    have hcont1 : ContinuousOn (fun x : ℝ ↦ x - μ) (spectrum ℝ T) :=
+      (continuous_id.sub continuous_const).continuousOn
+    have hcont2 : ContinuousOn (fun x : ℝ ↦ f x - f μ) (spectrum ℝ T) :=
+      (hf.sub continuous_const).continuousOn
+    let T₁ : ω.GNS →L[ℂ] ω.GNS := T - (μ : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)
+    let T₂ : ω.GNS →L[ℂ] ω.GNS := cfc f T - (f μ : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)
+    have hcfc_T1 : cfc (fun x : ℝ ↦ x - μ) T = T₁ := by
+      rw [cfc_sub (a := T) (fun x : ℝ ↦ x) (fun _ ↦ μ) continuous_id.continuousOn
+          continuous_const.continuousOn,
+        cfc_id' ℝ T, cfc_const μ T, Algebra.algebraMap_eq_smul_one]
+    have hcfc_T2 : cfc (fun x : ℝ ↦ f x - f μ) T = T₂ := by
+      rw [cfc_sub (a := T) f (fun _ ↦ f μ) hf.continuousOn continuous_const.continuousOn,
+        cfc_const (f μ) T, Algebra.algebraMap_eq_smul_one]
+    have hS_eq : cfc g T =
+        (ε ^ 2 : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS) + C • (T₁ * T₁) - T₂ * T₂ := by
+      dsimp only [g]
+      have hc1 : ContinuousOn (fun x : ℝ ↦ (x - μ) * (x - μ)) (spectrum ℝ T) := hcont1.mul hcont1
+      have hc2 : ContinuousOn (fun x : ℝ ↦ (f x - f μ) * (f x - f μ)) (spectrum ℝ T) :=
+        hcont2.mul hcont2
+      rw [cfc_sub (a := T) (fun x ↦ ε ^ 2 + C * ((x - μ) * (x - μ)))
+          (fun x ↦ (f x - f μ) * (f x - f μ)) (continuousOn_const.add (continuousOn_const.mul hc1))
+          hc2,
+        cfc_add (a := T) (fun _ ↦ ε ^ 2) (fun x ↦ C * ((x - μ) * (x - μ))) continuousOn_const
+          (continuousOn_const.mul hc1),
+        cfc_const (ε ^ 2) T, Algebra.algebraMap_eq_smul_one,
+        cfc_const_mul C (fun x ↦ (x - μ) * (x - μ)) T hc1,
+        cfc_mul (fun x ↦ x - μ) (fun x ↦ x - μ) T hcont1 hcont1,
+        cfc_mul (fun x ↦ f x - f μ) (fun x ↦ f x - f μ) T hcont2 hcont2,
+        hcfc_T1, hcfc_T2]
+    have hT1_v : T₁ v = 0 := by
+      dsimp only [T₁]
+      rw [sub_apply, smul_apply, one_apply_eq_self, ← Complex.coe_smul, hv, sub_self]
+    have hinner := clm_cfc_nonneg_inner_re hT hg_cont hg_nn v
+    rw [hS_eq] at hinner
+    have heval : (⟪v, ((ε ^ 2 : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS) + C • (T₁ * T₁) - T₂ * T₂) v⟫_ℂ).re =
+        ε ^ 2 * ‖v‖ ^ 2 - ‖T₂ v‖ ^ 2 := by
+      have ht1' : (C • (T₁ * T₁)) v = 0 := by
+        rw [smul_apply]; change C • T₁ (T₁ v) = 0; rw [hT1_v, map_zero, smul_zero]
+      have ht2 : ⟪v, (T₂ * T₂) v⟫_ℂ = ((‖T₂ v‖ ^ 2 : ℝ) : ℂ) := by
+        change ⟪v, T₂ (T₂ v)⟫_ℂ = _
+        rw [sa_inner_right hT₂_sa v (T₂ v), inner_self_eq_norm_sq_to_K]; push_cast; rfl
+      have ht0 : ⟪v, ((ε ^ 2 : ℝ) • (1 : ω.GNS →L[ℂ] ω.GNS)) v⟫_ℂ =
+          ((ε ^ 2 * ‖v‖ ^ 2 : ℝ) : ℂ) := by
+        rw [smul_apply, one_apply_eq_self, ← Complex.coe_smul, inner_smul_right,
+          inner_self_eq_norm_sq_to_K]
+        push_cast; rfl
+      rw [sub_apply, add_apply, ht1', add_zero, inner_sub_right, ht0, ht2,
+        Complex.sub_re, Complex.ofReal_re, Complex.ofReal_re]
+    rw [heval] at hinner
+    have hT2_v : T₂ v = cfc f T v - ((f μ : ℝ) : ℂ) • v := by
+      dsimp only [T₂]; rw [sub_apply, smul_apply, one_apply_eq_self, ← Complex.coe_smul]
+    rw [hT2_v] at hinner
+    by_contra hlt
+    push Not at hlt
+    have hsq : (ε * ‖v‖) ^ 2 < ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ ^ 2 := by
+      rw [sq, sq]
+      exact mul_lt_mul'' hlt hlt (mul_nonneg hε.le hv_pos.le) (mul_nonneg hε.le hv_pos.le)
+    rw [mul_pow] at hsq
+    linarith only [hinner, hsq]
+  have hnorm0 : ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ = 0 := by
+    refine le_antisymm ?_ (norm_nonneg _)
+    by_contra hgt
+    push Not at hgt
+    have hε : 0 < ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ / (2 * ‖v‖) := by positivity
+    have h := hle_eps _ hε
+    have heq : ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ / (2 * ‖v‖) * ‖v‖ =
+        ‖cfc f T v - ((f μ : ℝ) : ℂ) • v‖ / 2 := by field_simp [hv_pos.ne']
+    linarith only [h, heq, hgt]
+  exact sub_eq_zero.mp (norm_eq_zero.mp hnorm0)
+
+private theorem cfc_heatFn_props {ω : A →ₚ[ℂ] ℂ} {R : ω.GNS →L[ℂ] ω.GNS} {t : ℝ}
+    (hR_sa : IsSelfAdjoint R) (hR_pos : 0 < ‖R‖) (ht_pos : 0 < t) :
+    let H := cfc (heatFn t) R
+    IsSelfAdjoint H ∧
+    (∀ v : ω.GNS, 0 ≤ (⟪v, H v⟫_ℂ).re) ∧
+    ‖H‖ = NormedSpace.exp (t * (1 - (‖R‖ * ‖R‖)⁻¹)) ∧
+    (∀ U : ω.GNS →L[ℂ] ω.GNS, (star U).comp U = 1 → U.comp (star U) = 1 →
+      cfc (heatFn t) ((U.comp R).comp (star U)) = (U.comp H).comp (star U)) ∧
+    (∀ c : ℝ, c < ‖H‖ → ∃ v : ω.GNS, ‖v‖ = 1 ∧ c < (⟪v, H v⟫_ℂ).re) := by
+  intro H
+  have hcont := heatFn_continuous ht_pos
+  have hH_sa : IsSelfAdjoint H := cfc_predicate (heatFn t) R
+  have hH_pos_quad : ∀ v : ω.GNS, 0 ≤ (⟪v, H v⟫_ℂ).re :=
+    clm_cfc_nonneg_inner_re hR_sa hcont fun x _ ↦ heatFn_nonneg t x
+  have : Nontrivial (ω.GNS →L[ℂ] ω.GNS) := nontrivial_of_ne R 0 (norm_pos_iff.mp hR_pos)
+  have hH_norm : ‖H‖ = NormedSpace.exp (t * (1 - (‖R‖ * ‖R‖)⁻¹)) := by
+    rw [← Real.exp_eq_exp_ℝ]
+    refine le_antisymm ?_ ?_
+    · refine norm_cfc_le (Real.exp_pos _).le fun x hx ↦ ?_
+      rw [Real.norm_eq_abs, abs_of_nonneg (heatFn_nonneg t x)]
+      have hx_le : |x| ≤ |‖R‖| := by
+        rw [abs_of_pos hR_pos]
+        simpa only [Real.norm_eq_abs] using
+          IsometricContinuousFunctionalCalculus.norm_spectrum_le (𝕜 := ℝ) R hx hR_sa
+      exact (heatFn_mono ht_pos hx_le).trans_eq (heatFn_ne_zero t hR_pos.ne')
+    · rcases (IsometricContinuousFunctionalCalculus.isGreatest_norm_spectrum (𝕜 := ℝ) R hR_sa).1
+        with ⟨x₀, hx₀, hx₀_norm⟩
+      have hx₀_abs : |x₀| = ‖R‖ := by simpa only [Real.norm_eq_abs] using hx₀_norm
+      have hx₀_ne : x₀ ≠ 0 := fun h0 ↦ hR_pos.ne' (by rw [← hx₀_abs, h0, abs_zero])
+      have hx₀_sq : x₀ * x₀ = ‖R‖ * ‖R‖ := by
+        have h := congrArg (fun r : ℝ ↦ r ^ 2) hx₀_abs
+        rw [sq_abs] at h; simpa only [sq] using h
+      have hle := norm_apply_le_norm_cfc (heatFn t) R hx₀ hcont.continuousOn hR_sa
+      rw [heatFn_ne_zero t hx₀_ne, hx₀_sq, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)] at hle
+      exact hle
+  have hcov : ∀ U : ω.GNS →L[ℂ] ω.GNS, (star U).comp U = 1 → U.comp (star U) = 1 →
+      cfc (heatFn t) ((U.comp R).comp (star U)) = (U.comp H).comp (star U) := by
+    intro U hU1 hU2
+    have hU1' : star U * U = 1 := hU1
+    have hU2' : U * star U = 1 := hU2
+    let Φ : (ω.GNS →L[ℂ] ω.GNS) →⋆ₐ[ℂ] (ω.GNS →L[ℂ] ω.GNS) :=
+      { toFun := fun T ↦ U * T * star U
+        map_one' := by rw [mul_one, hU2']
+        map_mul' := fun S T ↦ by
+          calc U * (S * T) * star U = U * S * (star U * U) * T * star U := by
+                rw [hU1', mul_one]; simp only [mul_assoc]
+            _ = (U * S * star U) * (U * T * star U) := by simp only [mul_assoc]
+        map_zero' := by simp
+        map_add' := fun S T ↦ by rw [mul_add, add_mul]
+        commutes' := fun c ↦ by
+          simp only [Algebra.algebraMap_eq_smul_one, mul_smul_comm, smul_mul_assoc, mul_one, hU2']
+        map_star' := fun T ↦ by rw [star_mul, star_mul, star_star]; simp only [mul_assoc] }
+    have hΦ_cont : Continuous (Φ.restrictScalars ℝ) :=
+      (continuous_const.mul continuous_id).mul continuous_const
+    exact (StarAlgHomClass.map_cfc (Φ.restrictScalars ℝ) (heatFn t) R (hφ := hΦ_cont)).symm
+  have hnum : ∀ c : ℝ, c < ‖H‖ → ∃ v : ω.GNS, ‖v‖ = 1 ∧ c < (⟪v, H v⟫_ℂ).re := by
+    intro c hc
+    have hH_pos : 0 < ‖H‖ := by rw [hH_norm, ← Real.exp_eq_exp_ℝ]; exact Real.exp_pos _
+    let c' : ℝ := max 0 c
+    have hc'_nn : 0 ≤ c' := le_max_left _ _
+    have hc'_lt : c' < ‖H‖ := max_lt hH_pos hc
+    let r : ℝ := Real.sqrt (c' * ‖H‖)
+    have hr_nn : 0 ≤ r := Real.sqrt_nonneg _
+    have hr_lt : r < ‖H‖ := by
+      have hsq : r ^ 2 < ‖H‖ ^ 2 := by
+        dsimp only [r]; rw [Real.sq_sqrt (mul_nonneg hc'_nn hH_pos.le)]
+        nlinarith only [hc'_lt, hH_pos]
+      nlinarith only [hsq, hr_nn, hH_pos]
+    have hex : ∃ x : ω.GNS, r * ‖x‖ < ‖H x‖ := by
+      by_contra hall; push Not at hall
+      have hle := ContinuousLinearMap.opNorm_le_iff hr_nn |>.mpr hall
+      linarith only [hle, hr_lt]
+    rcases hex with ⟨x, hx⟩
+    have hx_ne : x ≠ 0 := fun h0 ↦ by
+      rw [h0, norm_zero, mul_zero, map_zero, norm_zero] at hx; exact lt_irrefl 0 hx
+    have hx_pos : 0 < ‖x‖ := norm_pos_iff.mpr hx_ne
+    let v : ω.GNS := ((‖x‖⁻¹ : ℝ) : ℂ) • x
+    have hv1 : ‖v‖ = 1 := by
+      dsimp only [v]
+      rw [norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hx_pos.le),
+        inv_mul_cancel₀ hx_pos.ne']
+    have hHv_gt : r < ‖H v‖ := by
+      dsimp only [v]
+      rw [map_smul, norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hx_pos.le)]
+      have h := mul_lt_mul_of_pos_left hx (inv_pos.mpr hx_pos)
+      rwa [mul_left_comm, inv_mul_cancel₀ hx_pos.ne', mul_one] at h
+    let S : ω.GNS →L[ℂ] ω.GNS := cfc (Real.sqrt ∘ heatFn t) R
+    have hS_sa : IsSelfAdjoint S := cfc_predicate (Real.sqrt ∘ heatFn t) R
+    have hS_sq : S * S = H := by
+      dsimp only [S, H]
+      rw [← cfc_mul (Real.sqrt ∘ heatFn t) (Real.sqrt ∘ heatFn t) R
+        (Real.continuous_sqrt.comp hcont).continuousOn
+        (Real.continuous_sqrt.comp hcont).continuousOn]
+      exact cfc_congr fun x _ ↦ Real.mul_self_sqrt (heatFn_nonneg t x)
+    have hS_norm_sq : ‖S‖ ^ 2 = ‖H‖ := by
+      have h := CStarRing.norm_star_mul_self (x := S)
+      rw [hS_sa.star_eq, hS_sq] at h; simpa only [sq] using h.symm
+    have hHv_le : ‖H v‖ ^ 2 ≤ ‖H‖ * (⟪v, H v⟫_ℂ).re := by
+      have h1 : ‖H v‖ = ‖S (S v)‖ := by rw [← hS_sq]; rfl
+      have h2 : ‖S (S v)‖ ^ 2 ≤ ‖S‖ ^ 2 * ‖S v‖ ^ 2 := by
+        have h := S.le_opNorm (S v)
+        have hsq := mul_le_mul h h (norm_nonneg _) (mul_nonneg (norm_nonneg S) (norm_nonneg _))
+        linarith only [hsq]
+      have h3 : ‖S v‖ ^ 2 = (⟪v, H v⟫_ℂ).re := by
+        have hin : ⟪v, H v⟫_ℂ = ⟪S v, S v⟫_ℂ := by
+          rw [← hS_sq]; change ⟪v, S (S v)⟫_ℂ = ⟪S v, S v⟫_ℂ; exact sa_inner_right hS_sa v (S v)
+        rw [hin, inner_self_eq_norm_sq_to_K]; simp [sq]
+      rw [h1, ← hS_norm_sq, ← h3]; exact h2
+    have hlt_mul : c' * ‖H‖ < ‖H‖ * (⟪v, H v⟫_ℂ).re := by
+      have hsq : r ^ 2 < ‖H v‖ ^ 2 :=
+        mul_lt_mul'' hHv_gt hHv_gt hr_nn hr_nn |> fun h ↦ by simpa only [sq] using h
+      rw [show r ^ 2 = c' * ‖H‖ from Real.sq_sqrt (mul_nonneg hc'_nn hH_pos.le)] at hsq
+      exact lt_of_lt_of_le hsq hHv_le
+    have hlt_c' : c' < (⟪v, H v⟫_ℂ).re := by nlinarith only [hlt_mul, hH_pos]
+    exact ⟨v, hv1, lt_of_le_of_lt (le_max_right 0 c) hlt_c'⟩
+  exact ⟨hH_sa, hH_pos_quad, hH_norm, hcov, hnum⟩
+
+private theorem cfc_heatFn_thetaResolvent {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
+    {t : ℝ} (ht_pos : 0 < t) :
+    cfc (heatFn t) (thetaResolvent hK) = ∑' n : ℕ, thetaHeatTerm s₁ s₂ ω t n := by
+  let R_D := thetaResolvent hK
+  let H_cfc := cfc (heatFn t) R_D
+  let H_t := ∑' n : ℕ, thetaHeatTerm s₁ s₂ ω t n
+  have hRD_sa := thetaResolvent_sa hK
+  have hcont := heatFn_continuous ht_pos
+  have hH_summ := thetaHeatTerm_summable hK ht_pos
+  have hHcfc_sa : IsSelfAdjoint H_cfc := cfc_predicate (heatFn t) R_D
+  have hHt_sa : IsSelfAdjoint H_t := by
+    have hterm_sa : ∀ n : ℕ, star (thetaHeatTerm s₁ s₂ ω t n) = thetaHeatTerm s₁ s₂ ω t n := by
+      intro n; dsimp only [thetaHeatTerm]; rw [star_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ ?_
+      rw [star_smul, (thetaQ_sa s₁ s₂ ω n k).star_eq, Complex.star_def, Complex.conj_ofReal]
+    have hs1 : HasSum (thetaHeatTerm s₁ s₂ ω t) H_t := hH_summ.hasSum
+    have hs2 : HasSum (fun n ↦ star (thetaHeatTerm s₁ s₂ ω t n)) (star H_t) := by
+      rw [HasSum]
+      simpa only [Function.comp_def, star_sum] using (continuous_star.tendsto H_t).comp hs1
+    simp_rw [hterm_sa] at hs2; exact hs2.unique hs1
+  have hdiff_Q : ∀ (n : ℕ) (k : ℤ), (H_cfc - H_t).comp (thetaQ s₁ s₂ ω n k) = 0 := by
+    intro n k
+    by_cases hk : k.natAbs ≤ n
+    · have hHcfc_Q : H_cfc.comp (thetaQ s₁ s₂ ω n k) =
+          ((thetaHeatWt t n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k := by
+        ext ξ
+        rw [ContinuousLinearMap.comp_apply, smul_apply]
+        have heig : R_D (thetaQ s₁ s₂ ω n k ξ) =
+            ((thetaMu n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k ξ := by
+          have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) (thetaResolvent_comp_Q hK hk)
+          simpa only [ContinuousLinearMap.comp_apply, smul_apply] using h
+        rw [cfc_eigenvector hRD_sa hcont heig, heatFn_thetaMu]
+      have hHt_Q : H_t.comp (thetaQ s₁ s₂ ω n k) =
+          ((thetaHeatWt t n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k := by
+        have hs1 : HasSum (fun m ↦ (thetaHeatTerm s₁ s₂ ω t m).comp (thetaQ s₁ s₂ ω n k))
+            (H_t.comp (thetaQ s₁ s₂ ω n k)) :=
+          ((ContinuousLinearMap.compL ℂ ω.GNS ω.GNS ω.GNS).flip
+            (thetaQ s₁ s₂ ω n k)).hasSum hH_summ.hasSum
+        have hterm_eq : ∀ m : ℕ, (thetaHeatTerm s₁ s₂ ω t m).comp (thetaQ s₁ s₂ ω n k) =
+            if m = n then ((thetaHeatWt t n k : ℝ) : ℂ) • thetaQ s₁ s₂ ω n k else 0 := fun m ↦ by
+          dsimp only [thetaHeatTerm]; rw [sum_comp_clm]
+          by_cases hmn : m = n
+          · subst hmn; rw [ite_eq_left rfl, Finset.sum_eq_single k]
+            · rw [ContinuousLinearMap.smul_comp, thetaQ_idem hK m k]
+            · intro k' _ hne
+              rw [ContinuousLinearMap.smul_comp,
+                thetaQ_orth hK fun h ↦ hne (Prod.mk.inj h).2, smul_zero]
+            · intro hmem; exact absurd (Finset.mem_Icc.mpr (by omega)) hmem
+          · rw [ite_eq_right hmn]
+            refine Finset.sum_eq_zero fun k' _ ↦ ?_
+            rw [ContinuousLinearMap.smul_comp,
+              thetaQ_orth hK fun h ↦ hmn (Prod.mk.inj h).1, smul_zero]
+        simp_rw [hterm_eq] at hs1; exact hs1.unique (hasSum_ite_eq n _)
+      rw [ContinuousLinearMap.sub_comp, hHcfc_Q, hHt_Q, sub_self]
+    · ext ξ; rw [ContinuousLinearMap.comp_apply, zero_apply]
+      have hQ0 : thetaQ s₁ s₂ ω n k ξ = 0 := by
+        rw [thetaQ_apply]
+        have hlen0 : (thetaSliceBasis s₁ s₂ ω n k).length = 0 := by
+          dsimp only [thetaSliceBasis]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]; rfl
+        exact Finset.sum_eq_zero fun i _ ↦ (by have := i.2; omega : False).elim
+      rw [hQ0, map_zero]
+  ext ξ
+  refine sub_eq_zero.mp (thetaKer_zero hK hgen (H_cfc ξ - H_t ξ) fun n k ↦ ?_)
+  have hstar := congrArg star (hdiff_Q n k)
+  change star ((H_cfc - H_t) * thetaQ s₁ s₂ ω n k) = star (0 : ω.GNS →L[ℂ] ω.GNS) at hstar
+  rw [star_mul, star_sub, hHcfc_sa.star_eq, hHt_sa.star_eq, (thetaQ_sa s₁ s₂ ω n k).star_eq,
+    star_zero] at hstar
+  have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ) hstar
+  change (thetaQ s₁ s₂ ω n k * (H_cfc - H_t)) ξ = 0
+  simpa only [zero_apply] using h
+
+private noncomputable def thetaDressedTrTerm (s₁ s₂ : A) (ω : A →ₚ[ℂ] ℂ)
+    (M : ω.GNS →L[ℂ] ω.GNS) (t : ℝ) (a : A) (n : ℕ) : ℂ :=
+  ∑ k ∈ Finset.Icc (-(n : ℤ)) n, ((thetaHeatWt t n k : ℝ) : ℂ) *
+    ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+      ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+        ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ
+
+private theorem thetaDressedTrTerm_summable {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ} (hK : ThetaKMS s₁ s₂ ω)
+    (M : ω.GNS →L[ℂ] ω.GNS) {t : ℝ} (ht_pos : 0 < t) (a : A) :
+    Summable (thetaDressedTrTerm s₁ s₂ ω M t a) := by
+  refine Summable.of_norm_bounded ((thetaHeatBd_summable ht_pos).mul_left (‖star M‖ ^ 2 * ‖a‖))
+    fun n ↦ ?_
+  dsimp only [thetaDressedTrTerm]
+  have hpi_le : ‖ω.gnsStarAlgHom a‖ ≤ ‖a‖ := NonUnitalStarAlgHom.norm_apply_le ω.gnsStarAlgHom a
+  calc ‖∑ k ∈ Finset.Icc (-(n : ℤ)) n, ((thetaHeatWt t n k : ℝ) : ℂ) *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+              ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ‖
+      ≤ ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+          ‖((thetaHeatWt t n k : ℝ) : ℂ) *
+            ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+              ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+                ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ‖ :=
+        norm_sum_le _ _
+    _ ≤ ∑ _k ∈ Finset.Icc (-(n : ℤ)) n,
+          (‖star M‖ ^ 2 * ‖a‖) * (3 * (4 : ℝ) ^ n) * Real.exp (-(t * (n : ℝ) ^ 2)) := by
+        refine Finset.sum_le_sum fun k _ ↦ ?_
+        rw [norm_mul, Complex.norm_real,
+          Real.norm_of_nonneg (show 0 ≤ thetaHeatWt t n k from (Real.exp_pos _).le)]
+        have hinner_le :
+            ‖∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+              ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+                ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ‖ ≤
+            (‖star M‖ ^ 2 * ‖a‖) * (3 * (4 : ℝ) ^ n) := by
+          calc _ ≤ ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+                ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+                  ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ‖ :=
+                norm_sum_le _ _
+            _ ≤ ∑ _i : Fin (thetaSliceBasis s₁ s₂ ω n k).length, (‖star M‖ ^ 2 * ‖a‖) := by
+                refine Finset.sum_le_sum fun i _ ↦ ?_
+                have hvi : ‖(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2‖ = 1 := by
+                  have hsq : ‖(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2‖ ^ 2 = 1 := by
+                    have h := congrArg Complex.re ((thetaSliceBasis_onb hK n k).1 i)
+                    rw [inner_self_eq_norm_sq_to_K] at h; simpa [sq] using h
+                  nlinarith only [hsq, norm_nonneg ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)]
+                have hMvi : ‖(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)‖ ≤ ‖star M‖ :=
+                  ((star M).le_opNorm _).trans_eq (by rw [hvi, mul_one])
+                calc ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+                        ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ‖
+                    ≤ ‖(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)‖ *
+                        ‖ω.gnsStarAlgHom a ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))‖ :=
+                      norm_inner_le_norm _ _
+                  _ ≤ ‖star M‖ * (‖a‖ * ‖star M‖) := by
+                      refine mul_le_mul hMvi ?_ (norm_nonneg _) (norm_nonneg _)
+                      exact ((ω.gnsStarAlgHom a).le_opNorm _).trans
+                        (mul_le_mul hpi_le hMvi (norm_nonneg _) (norm_nonneg a))
+                  _ = ‖star M‖ ^ 2 * ‖a‖ := by ring
+            _ = ((thetaSliceBasis s₁ s₂ ω n k).length : ℝ) * (‖star M‖ ^ 2 * ‖a‖) := by simp
+            _ ≤ (3 * (4 : ℝ) ^ n) * (‖star M‖ ^ 2 * ‖a‖) :=
+                mul_le_mul_of_nonneg_right (by exact_mod_cast thetaSliceBasis_len_le s₁ s₂ ω n k)
+                  (by positivity)
+            _ = (‖star M‖ ^ 2 * ‖a‖) * (3 * (4 : ℝ) ^ n) := mul_comm _ _
+        have hhwt_le : thetaHeatWt t n k ≤ Real.exp (-(t * (n : ℝ) ^ 2)) :=
+          Real.exp_le_exp.mpr (by nlinarith only [ht_pos, sq_nonneg (k : ℝ)])
+        calc thetaHeatWt t n k * _
+            ≤ Real.exp (-(t * (n : ℝ) ^ 2)) * ((‖star M‖ ^ 2 * ‖a‖) * (3 * (4 : ℝ) ^ n)) :=
+              mul_le_mul hhwt_le hinner_le (norm_nonneg _) (Real.exp_pos _).le
+          _ = (‖star M‖ ^ 2 * ‖a‖) * (3 * (4 : ℝ) ^ n) * Real.exp (-(t * (n : ℝ) ^ 2)) := by ring
+    _ = (‖star M‖ ^ 2 * ‖a‖) * thetaHeatBd t n := by
+        rw [Finset.sum_const, nsmul_eq_mul]
+        have hcard : (Finset.Icc (-(n : ℤ)) n).card = 2 * n + 1 := by rw [Int.card_Icc]; omega
+        rw [hcard]; dsimp only [thetaHeatBd]; push_cast; ring
+
+private theorem thetaDressedTrTerm_nonneg (s₁ s₂ : A) (ω : A →ₚ[ℂ] ℂ)
+    (M : ω.GNS →L[ℂ] ω.GNS) (t : ℝ) {p : A} (hp : (0 : A) ≤ p) (n : ℕ) :
+    (0 : ℂ) ≤ thetaDressedTrTerm s₁ s₂ ω M t p n := by
+  dsimp only [thetaDressedTrTerm]
+  refine Finset.sum_nonneg fun k _ ↦ ?_
+  have hsum_nn : (0 : ℂ) ≤ ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+      ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+        ω.gnsStarAlgHom p ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ :=
+    Finset.sum_nonneg fun i _ ↦ gns_inner_nn ω _ hp
+  rw [Complex.le_def] at hsum_nn ⊢
+  refine ⟨?_, ?_⟩
+  · rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    exact mul_nonneg (Real.exp_pos _).le hsum_nn.1
+  · rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero,
+      ← hsum_nn.2, Complex.zero_im, mul_zero]
+
+private noncomputable def thetaDressedTrace {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ} (hK : ThetaKMS s₁ s₂ ω)
+    (M : ω.GNS →L[ℂ] ω.GNS) {t : ℝ} (ht_pos : 0 < t) : A →ₚ[ℂ] ℂ where
+  toLinearMap :=
+    { toFun := fun a ↦ ∑' n : ℕ, thetaDressedTrTerm s₁ s₂ ω M t a n
+      map_add' := fun a b ↦ by
+        have hpt : ∀ n, thetaDressedTrTerm s₁ s₂ ω M t (a + b) n =
+            thetaDressedTrTerm s₁ s₂ ω M t a n + thetaDressedTrTerm s₁ s₂ ω M t b n := fun n ↦ by
+          dsimp only [thetaDressedTrTerm]; rw [← Finset.sum_add_distrib]
+          refine Finset.sum_congr rfl fun k _ ↦ ?_
+          rw [← mul_add, ← Finset.sum_add_distrib]
+          refine congrArg _ (Finset.sum_congr rfl fun i _ ↦ ?_)
+          rw [map_add, add_apply, inner_add_right]
+        simp_rw [hpt]
+        exact (thetaDressedTrTerm_summable hK M ht_pos a).tsum_add
+          (thetaDressedTrTerm_summable hK M ht_pos b)
+      map_smul' := fun c a ↦ by
+        have hpt : ∀ n, thetaDressedTrTerm s₁ s₂ ω M t (c • a) n =
+            c * thetaDressedTrTerm s₁ s₂ ω M t a n := fun n ↦ by
+          dsimp only [thetaDressedTrTerm]; rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun k _ ↦ ?_
+          rw [mul_left_comm]; refine congrArg _ ?_; rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun i _ ↦ ?_
+          rw [map_smul, smul_apply, inner_smul_right]
+        simp_rw [hpt]; exact tsum_mul_left }
+  monotone' := fun x y hxy ↦ by
+    have hsub_nn : (0 : A) ≤ y - x := sub_nonneg.mpr hxy
+    have hpt_sub : ∀ n, thetaDressedTrTerm s₁ s₂ ω M t y n - thetaDressedTrTerm s₁ s₂ ω M t x n =
+        thetaDressedTrTerm s₁ s₂ ω M t (y - x) n := fun n ↦ by
+      dsimp only [thetaDressedTrTerm]; rw [← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun k _ ↦ ?_
+      rw [← mul_sub, ← Finset.sum_sub_distrib]
+      refine congrArg _ (Finset.sum_congr rfl fun i _ ↦ ?_)
+      rw [map_sub, sub_apply, inner_sub_right]
+    change ∑' n : ℕ, thetaDressedTrTerm s₁ s₂ ω M t x n ≤
+      ∑' n : ℕ, thetaDressedTrTerm s₁ s₂ ω M t y n
+    rw [← sub_nonneg, ← (thetaDressedTrTerm_summable hK M ht_pos y).tsum_sub
+      (thetaDressedTrTerm_summable hK M ht_pos x)]
+    simp_rw [hpt_sub]
+    have hnn := thetaDressedTrTerm_nonneg s₁ s₂ ω M t hsub_nn
+    rw [Complex.le_def]
+    refine ⟨?_, ?_⟩
+    · rw [show (∑' n, thetaDressedTrTerm s₁ s₂ ω M t (y - x) n).re =
+          ∑' n, (thetaDressedTrTerm s₁ s₂ ω M t (y - x) n).re from
+        Complex.reCLM.map_tsum (thetaDressedTrTerm_summable hK M ht_pos (y - x))]
+      exact tsum_nonneg fun n ↦ (Complex.le_def.mp (hnn n)).1
+    · rw [show (∑' n, thetaDressedTrTerm s₁ s₂ ω M t (y - x) n).im =
+          ∑' n, (thetaDressedTrTerm s₁ s₂ ω M t (y - x) n).im from
+        Complex.imCLM.map_tsum (thetaDressedTrTerm_summable hK M ht_pos (y - x))]
+      have hz : ∀ n, (thetaDressedTrTerm s₁ s₂ ω M t (y - x) n).im = 0 := fun n ↦
+        (Complex.le_def.mp (hnn n)).2.symm
+      simp [hz]
+
+private theorem thetaDressedTrace_props {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ} (hK : ThetaKMS s₁ s₂ ω)
+    {M R_M : ω.GNS →L[ℂ] ω.GNS} {t : ℝ} (ht_pos : 0 < t)
+    (hRM_eq : R_M = (thetaResolvent hK).comp M) (hRM_sa : IsSelfAdjoint R_M)
+    (hRMΩ_ge1 : 1 ≤ ‖R_M (cycVec ω)‖) :
+    let τ_M := thetaDressedTrace hK M ht_pos
+    let H_t := ∑' n : ℕ, thetaHeatTerm s₁ s₂ ω t n
+    let v := R_M (cycVec ω)
+    ‖v‖ ^ 2 ≤ (τ_M 1).re ∧
+    (∀ a : A, 0 ≤ a → ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom a v⟫_ℂ).re ≤ (τ_M a).re) ∧
+    (∀ ξ : ω.GNS, 0 ≤ (⟪ξ, ((star M).comp (H_t.comp M)) ξ⟫_ℂ).re ∧
+      (⟪ξ, ((star M).comp (H_t.comp M)) ξ⟫_ℂ).re ≤ (τ_M 1).re * (⟪ξ, ξ⟫_ℂ).re) := by
+  intro τ_M H_t v
+  have hRD_sa := thetaResolvent_sa hK
+  have hRD_Ω := thetaResolvent_cycVec hK
+  have hMstar_Ω : (star M) (cycVec ω) = v := by
+    have h := congrArg star hRM_eq
+    change star R_M = star ((thetaResolvent hK) * M) at h
+    rw [hRM_sa.star_eq, star_mul, hRD_sa.star_eq] at h
+    have h1 := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (cycVec ω)) h
+    change v = (star M) (thetaResolvent hK (cycVec ω)) at h1
+    rw [hRD_Ω] at h1; exact h1.symm
+  have htr0 : ∀ a : A, thetaDressedTrTerm s₁ s₂ ω M t a 0 = ⟪v, ω.gnsStarAlgHom a v⟫_ℂ := fun a ↦ by
+    dsimp only [thetaDressedTrTerm]
+    have h0 : Finset.Icc (-((0 : ℕ) : ℤ)) ((0 : ℕ) : ℤ) = {0} := by decide
+    rw [h0, Finset.sum_singleton]
+    have hh0 : thetaHeatWt t 0 0 = 1 := by simp [thetaHeatWt]
+    rw [hh0, Complex.ofReal_one, one_mul]
+    have hlist : thetaSliceBasis s₁ s₂ ω 0 0 = [cycVec ω] := by
+      have h1' : thetaEHat s₁ s₂ ω [] [] = cycVec ω := by
+        dsimp only [thetaEHat, mUnit, sWord, wordWt]
+        simp only [List.foldr_nil, star_one, mul_one, Real.sqrt_one, inv_one, Complex.ofReal_one,
+          one_smul, map_one, one_apply_eq_self]
+      simp [thetaSliceBasis, pairList, pLen, qLen, wordsOfLen, h1']
+    have hlen : (thetaSliceBasis s₁ s₂ ω 0 0).length = 1 := by rw [hlist]; rfl
+    have hu : (Finset.univ : Finset (Fin (thetaSliceBasis s₁ s₂ ω 0 0).length)) =
+        {⟨0, by omega⟩} := by
+      ext ⟨i, hi⟩; simp only [Finset.mem_univ, Finset.mem_singleton, Fin.mk.injEq, true_iff]; omega
+    rw [hu, Finset.sum_singleton]
+    have h0' : (thetaSliceBasis s₁ s₂ ω 0 0)[0]'(by omega) = cycVec ω := by simp [hlist]
+    rw [h0', hMstar_Ω]
+  have hdom_raw : ∀ a : A, 0 ≤ a → (⟪v, ω.gnsStarAlgHom a v⟫_ℂ).re ≤ (τ_M a).re := fun a ha ↦ by
+    have hs := (Complex.reCLM.hasSum (thetaDressedTrTerm_summable hK M ht_pos a).hasSum).summable
+    have hre : (τ_M a).re = ∑' n : ℕ, (thetaDressedTrTerm s₁ s₂ ω M t a n).re :=
+      Complex.reCLM.map_tsum (thetaDressedTrTerm_summable hK M ht_pos a)
+    rw [hre, ← htr0 a]
+    simpa using hs.sum_le_tsum ({0} : Finset ℕ) fun n _ ↦
+      (Complex.le_def.mp (thetaDressedTrTerm_nonneg s₁ s₂ ω M t ha n)).1
+  have hv_sq_le : ‖v‖ ^ 2 ≤ (τ_M 1).re := by
+    have h := hdom_raw 1 zero_le_one
+    rw [map_one, one_apply_eq_self, inner_self_eq_norm_sq_to_K] at h
+    simpa [sq] using h
+  have hv_sq_ge1 : 1 ≤ ‖v‖ ^ 2 := by nlinarith only [hRMΩ_ge1]
+  have hdom_ψ : ∀ a : A, 0 ≤ a →
+      ((⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom a v⟫_ℂ).re ≤ (τ_M a).re := fun a ha ↦ by
+    have hnn : 0 ≤ (⟪v, ω.gnsStarAlgHom a v⟫_ℂ).re := (Complex.le_def.mp (gns_inner_nn ω v ha)).1
+    have hden : ⟪v, v⟫_ℂ = ((‖v‖ ^ 2 : ℝ) : ℂ) := by rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+    rw [hden, ← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero, ← div_eq_inv_mul]
+    exact (div_le_self hnn hv_sq_ge1).trans (hdom_raw a ha)
+  have hquad : ∀ ξ : ω.GNS, 0 ≤ (⟪ξ, ((star M).comp (H_t.comp M)) ξ⟫_ℂ).re ∧
+      (⟪ξ, ((star M).comp (H_t.comp M)) ξ⟫_ℂ).re ≤ (τ_M 1).re * (⟪ξ, ξ⟫_ℂ).re := by
+    intro ξ
+    have hH_summ := thetaHeatTerm_summable hK ht_pos
+    have hinner_eq : ⟪ξ, ((star M).comp (H_t.comp M)) ξ⟫_ℂ = ⟪M ξ, H_t (M ξ)⟫_ℂ := by
+      change ⟪ξ, (star M) (H_t (M ξ))⟫_ℂ = ⟪M ξ, H_t (M ξ)⟫_ℂ
+      rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_right]
+    have hs_v : HasSum (fun n ↦ ⟪M ξ, thetaHeatTerm s₁ s₂ ω t n (M ξ)⟫_ℂ) ⟪M ξ, H_t (M ξ)⟫_ℂ :=
+      ((innerSL ℂ (M ξ)).comp (ContinuousLinearMap.apply ℂ ω.GNS (M ξ))).hasSum hH_summ.hasSum
+    have hs_re : HasSum (fun n ↦ (⟪M ξ, thetaHeatTerm s₁ s₂ ω t n (M ξ)⟫_ℂ).re)
+        (⟪M ξ, H_t (M ξ)⟫_ℂ).re := Complex.reCLM.hasSum hs_v
+    have hpt : ∀ n : ℕ, (⟪M ξ, thetaHeatTerm s₁ s₂ ω t n (M ξ)⟫_ℂ).re =
+        ∑ k ∈ Finset.Icc (-(n : ℤ)) n, thetaHeatWt t n k *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2), ξ⟫_ℂ‖ ^ 2 := fun n ↦ by
+      dsimp only [thetaHeatTerm]; rw [sum_apply, inner_sum, Complex.re_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ ?_
+      rw [smul_apply, inner_smul_right, thetaQ_apply, inner_sum]
+      have hsum_i :
+          (∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ⟪M ξ, ⟪(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2, M ξ⟫_ℂ •
+              (thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2⟫_ℂ) =
+          ((∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2), ξ⟫_ℂ‖ ^ 2 : ℝ) : ℂ) := by
+        rw [Complex.ofReal_sum]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        have hadj : ⟪(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2, M ξ⟫_ℂ =
+            ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2), ξ⟫_ℂ := by
+          rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_left]
+        rw [inner_smul_right, ← inner_conj_symm (M ξ) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+          hadj, Complex.mul_conj', ← Complex.ofReal_pow]
+      rw [hsum_i, ← Complex.ofReal_mul, Complex.ofReal_re]
+    simp_rw [hpt] at hs_re
+    rw [hinner_eq, ← hs_re.tsum_eq]
+    have hnn : 0 ≤ ∑' n : ℕ, ∑ k ∈ Finset.Icc (-(n : ℤ)) n, thetaHeatWt t n k *
+        ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+          ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2), ξ⟫_ℂ‖ ^ 2 :=
+      tsum_nonneg fun n ↦ Finset.sum_nonneg fun k _ ↦
+        mul_nonneg (Real.exp_pos _).le (Finset.sum_nonneg fun _ _ ↦ sq_nonneg _)
+    refine ⟨hnn, ?_⟩
+    have htr1_re : ∀ n : ℕ, (thetaDressedTrTerm s₁ s₂ ω M t 1 n).re =
+        ∑ k ∈ Finset.Icc (-(n : ℤ)) n, thetaHeatWt t n k *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ‖(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)‖ ^ 2 := fun n ↦ by
+      dsimp only [thetaDressedTrTerm]; rw [Complex.re_sum]
+      refine Finset.sum_congr rfl fun k _ ↦ ?_
+      have hsum_i :
+          (∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2),
+              ω.gnsStarAlgHom 1 ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2))⟫_ℂ) =
+          ((∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ‖(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)‖ ^ 2 : ℝ) : ℂ) := by
+        rw [Complex.ofReal_sum]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [map_one, one_apply_eq_self, inner_self_eq_norm_sq_to_K]; simp [sq]
+      rw [hsum_i, ← Complex.ofReal_mul, Complex.ofReal_re]
+    have hτ1_tsum : (τ_M 1).re = ∑' n : ℕ, (thetaDressedTrTerm s₁ s₂ ω M t 1 n).re :=
+      Complex.reCLM.map_tsum (thetaDressedTrTerm_summable hK M ht_pos 1)
+    have hs1 := (Complex.reCLM.hasSum (thetaDressedTrTerm_summable hK M ht_pos 1).hasSum).summable
+    have hξξ : (⟪ξ, ξ⟫_ℂ).re = ‖ξ‖ ^ 2 := by rw [inner_self_eq_norm_sq_to_K]; simp [sq]
+    rw [hτ1_tsum, hξξ, ← tsum_mul_right]
+    have hterm_le : ∀ n : ℕ,
+        (∑ k ∈ Finset.Icc (-(n : ℤ)) n, thetaHeatWt t n k *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+            ‖⟪(star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2), ξ⟫_ℂ‖ ^ 2) ≤
+        (thetaDressedTrTerm s₁ s₂ ω M t 1 n).re * ‖ξ‖ ^ 2 := fun n ↦ by
+      rw [htr1_re n, Finset.sum_mul]
+      refine Finset.sum_le_sum fun k _ ↦ ?_
+      rw [mul_assoc, Finset.sum_mul]
+      refine mul_le_mul_of_nonneg_left (Finset.sum_le_sum fun i _ ↦ ?_) (Real.exp_pos _).le
+      exact (pow_le_pow_left₀ (norm_nonneg _)
+        (norm_inner_le_norm ((star M) ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)) ξ) 2).trans_eq
+        (mul_pow _ _ 2)
+    exact hs_re.summable.tsum_le_tsum hterm_le (hs1.mul_right _)
+  exact ⟨hv_sq_le, hdom_ψ, hquad⟩
+
+private theorem thetaHeatTrace_ir_bound [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ T₀ : ℝ, 0 < T₀ ∧ ∀ (t : ℝ) (ht : 0 < t), T₀ ≤ t → (thetaHeatTrace hK ht 1).re < 1 + δ := by
+  let r : ℝ := max 0 (Real.log (19 / δ))
+  have hr_nn : 0 ≤ r := le_max_left _ _
+  have hr_log : Real.log (19 / δ) ≤ r := le_max_right _ _
+  have hexp_r : Real.exp (-r) ≤ δ / 19 := by
+    have h1 : 19 / δ ≤ Real.exp r := by
+      rw [← Real.exp_log (show (0 : ℝ) < 19 / δ by positivity)]
+      exact Real.exp_le_exp.mpr hr_log
+    rw [Real.exp_neg]
+    have h2 := inv_anti₀ (show (0 : ℝ) < 19 / δ by positivity) h1
+    rwa [inv_div] at h2
+  have hlog4_nn : 0 ≤ Real.log 4 := Real.log_nonneg (by norm_num)
+  let T₀ : ℝ := 2 + Real.log 4 + r
+  refine ⟨T₀, by dsimp only [T₀]; linarith only [hlog4_nn, hr_nn], fun t ht ht_ge ↦ ?_⟩
+  have hτ_re : (thetaHeatTrace hK ht 1).re = ∑' n : ℕ, (thetaTrTerm s₁ s₂ ω t 1 n).re :=
+    Complex.reCLM.map_tsum (thetaTrTerm_summable hK ht 1)
+  have hs_re : Summable (fun n : ℕ ↦ (thetaTrTerm s₁ s₂ ω t 1 n).re) :=
+    (Complex.reCLM.hasSum (thetaTrTerm_summable hK ht 1).hasSum).summable
+  rw [hτ_re, hs_re.tsum_eq_zero_add]
+  have h0 : (thetaTrTerm s₁ s₂ ω t 1 0).re = 1 := by
+    dsimp only [thetaTrTerm]
+    have h0' : Finset.Icc (-((0 : ℕ) : ℤ)) ((0 : ℕ) : ℤ) = {0} := by decide
+    rw [h0', Finset.sum_singleton]
+    have hh0 : thetaHeatWt t 0 0 = 1 := by simp [thetaHeatWt]
+    rw [hh0, Complex.ofReal_one, one_mul]
+    have hlist : thetaSliceBasis s₁ s₂ ω 0 0 = [cycVec ω] := by
+      have h1' : thetaEHat s₁ s₂ ω [] [] = cycVec ω := by
+        dsimp only [thetaEHat, mUnit, sWord, wordWt]
+        simp only [List.foldr_nil, star_one, mul_one, Real.sqrt_one, inv_one, Complex.ofReal_one,
+          one_smul, map_one, one_apply_eq_self]
+      simp [thetaSliceBasis, pairList, pLen, qLen, wordsOfLen, h1']
+    have hlen : (thetaSliceBasis s₁ s₂ ω 0 0).length = 1 := by rw [hlist]; rfl
+    have hu : (Finset.univ : Finset (Fin (thetaSliceBasis s₁ s₂ ω 0 0).length)) =
+        {⟨0, by omega⟩} := by
+      ext ⟨i, hi⟩; simp only [Finset.mem_univ, Finset.mem_singleton, Fin.mk.injEq, true_iff]; omega
+    rw [hu, Finset.sum_singleton]
+    have h0'' : (thetaSliceBasis s₁ s₂ ω 0 0)[0]'(by omega) = cycVec ω := by simp [hlist]
+    rw [h0'', cycVec_expect, hK.2.2.2.1, Complex.one_re]
+  have he1_le : Real.exp (-1) ≤ 1 / 2 := by
+    have h2 : (2 : ℝ) ≤ Real.exp 1 := by linarith only [Real.add_one_le_exp (1 : ℝ)]
+    rw [Real.exp_neg, one_div]; exact inv_anti₀ (by norm_num) h2
+  have hgeom : Summable (fun m : ℕ ↦ (9 * Real.exp (-r)) * (Real.exp (-1)) ^ (m + 1)) := by
+    have hg := summable_geometric_of_lt_one (Real.exp_pos _).le
+      (lt_of_le_of_lt he1_le (by norm_num : (1 / 2 : ℝ) < 1))
+    exact ((summable_nat_add_iff 1).mpr hg).mul_left _
+  have hterm_le : ∀ m : ℕ, (thetaTrTerm s₁ s₂ ω t 1 (m + 1)).re ≤
+      (9 * Real.exp (-r)) * (Real.exp (-1)) ^ (m + 1) := fun m ↦ by
+    let n : ℕ := m + 1
+    have hn1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast Nat.succ_pos m
+    have hbd1 : (thetaTrTerm s₁ s₂ ω t 1 n).re ≤ thetaHeatBd t n := by
+      have hre : (thetaTrTerm s₁ s₂ ω t 1 n).re ≤ ‖thetaTrTerm s₁ s₂ ω t 1 n‖ :=
+        Complex.re_le_norm _
+      have hnorm : ‖thetaTrTerm s₁ s₂ ω t 1 n‖ ≤ thetaHeatBd t n := by
+        dsimp only [thetaTrTerm]
+        calc _ ≤ ∑ k ∈ Finset.Icc (-(n : ℤ)) n,
+              ‖((thetaHeatWt t n k : ℝ) : ℂ) *
+                ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+                  ⟪(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2,
+                    ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)⟫_ℂ‖ :=
+              norm_sum_le _ _
+          _ ≤ ∑ _k ∈ Finset.Icc (-(n : ℤ)) n,
+                (3 * (4 : ℝ) ^ n) * Real.exp (-(t * (n : ℝ) ^ 2)) := by
+              refine Finset.sum_le_sum fun k _ ↦ ?_
+              rw [norm_mul, Complex.norm_real,
+                Real.norm_of_nonneg (show 0 ≤ thetaHeatWt t n k from (Real.exp_pos _).le)]
+              have hsum_i :
+                  ∑ i : Fin (thetaSliceBasis s₁ s₂ ω n k).length,
+                    ⟪(thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2,
+                      ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω n k)[i.1]'i.2)⟫_ℂ =
+                  ((thetaSliceBasis s₁ s₂ ω n k).length : ℂ) := by
+                simp only [map_one, one_apply_eq_self]
+                rw [Finset.sum_congr rfl fun i _ ↦ (thetaSliceBasis_onb hK n k).1 i]; simp
+              rw [hsum_i, Complex.norm_natCast]
+              have hlen : ((thetaSliceBasis s₁ s₂ ω n k).length : ℝ) ≤ 3 * (4 : ℝ) ^ n := by
+                exact_mod_cast thetaSliceBasis_len_le s₁ s₂ ω n k
+              have hhwt : thetaHeatWt t n k ≤ Real.exp (-(t * (n : ℝ) ^ 2)) :=
+                Real.exp_le_exp.mpr (by nlinarith only [ht, sq_nonneg (k : ℝ)])
+              exact (mul_le_mul hhwt hlen (Nat.cast_nonneg _) (Real.exp_pos _).le).trans_eq
+                (mul_comm _ _)
+          _ = thetaHeatBd t n := by
+              rw [Finset.sum_const, nsmul_eq_mul]
+              have hcard : (Finset.Icc (-(n : ℤ)) n).card = 2 * n + 1 := by rw [Int.card_Icc]; omega
+              rw [hcard]; dsimp only [thetaHeatBd]; push_cast; ring
+      exact hre.trans hnorm
+    have hlin : (2 * (n : ℝ) + 1) ≤ 3 * Real.exp (n : ℝ) := by
+      have h1' : (n : ℝ) + 1 ≤ Real.exp (n : ℝ) := Real.add_one_le_exp (n : ℝ)
+      linarith only [h1', Real.exp_pos (n : ℝ)]
+    have h4 : (4 : ℝ) ^ n = Real.exp ((n : ℝ) * Real.log 4) := by
+      rw [mul_comm, Real.exp_mul, Real.exp_log (by norm_num)]; exact (Real.rpow_natCast 4 n).symm
+    have hcomb : (n : ℝ) + (n : ℝ) * Real.log 4 + -(t * (n : ℝ) ^ 2) ≤ -r + -(n : ℝ) := by
+      have ht_ge' : 2 + Real.log 4 + r ≤ t := ht_ge
+      have hn_le : (n : ℝ) ≤ (n : ℝ) ^ 2 := by nlinarith only [hn1]
+      have h1 : (n : ℝ) * (2 + Real.log 4 + r) ≤ t * (n : ℝ) ^ 2 := by
+        nlinarith only [ht_ge', hn1, hn_le, hlog4_nn, hr_nn]
+      have h2 : r ≤ r * (n : ℝ) := by nlinarith only [hn1, hr_nn]
+      nlinarith only [h1, h2]
+    have hbd2 : thetaHeatBd t n ≤ (9 * Real.exp (-r)) * (Real.exp (-1)) ^ n := by
+      dsimp only [thetaHeatBd]
+      calc ((2 * (n : ℝ) + 1) * (3 * (4 : ℝ) ^ n)) * Real.exp (-(t * (n : ℝ) ^ 2))
+          ≤ ((3 * Real.exp (n : ℝ)) * (3 * Real.exp ((n : ℝ) * Real.log 4))) *
+              Real.exp (-(t * (n : ℝ) ^ 2)) := by
+            rw [h4]
+            exact mul_le_mul_of_nonneg_right
+              (mul_le_mul_of_nonneg_right hlin (by positivity)) (Real.exp_pos _).le
+        _ = 9 * (Real.exp (n : ℝ) * Real.exp ((n : ℝ) * Real.log 4) *
+              Real.exp (-(t * (n : ℝ) ^ 2))) := by ring
+        _ = 9 * Real.exp ((n : ℝ) + (n : ℝ) * Real.log 4 + -(t * (n : ℝ) ^ 2)) := by
+            rw [← Real.exp_add, ← Real.exp_add]
+        _ ≤ 9 * Real.exp (-r + -(n : ℝ)) :=
+            mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hcomb) (by norm_num)
+        _ = (9 * Real.exp (-r)) * (Real.exp (-1)) ^ n := by
+            rw [Real.exp_add, ← mul_assoc, ← Real.exp_nat_mul]; congr 2; ring
+    exact hbd1.trans hbd2
+  have htail_le : ∑' m : ℕ, (thetaTrTerm s₁ s₂ ω t 1 (m + 1)).re ≤ 18 * Real.exp (-r) := by
+    have h1 := ((summable_nat_add_iff 1).mpr hs_re).tsum_le_tsum hterm_le hgeom
+    have h2 : ∑' m : ℕ, (9 * Real.exp (-r)) * (Real.exp (-1)) ^ (m + 1) ≤
+        (9 * Real.exp (-r)) * 2 := by
+      rw [tsum_mul_left]
+      refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+      have hg := summable_geometric_of_lt_one (Real.exp_pos _).le
+        (lt_of_le_of_lt he1_le (by norm_num : (1 / 2 : ℝ) < 1))
+      have hsub : ∑' m : ℕ, (Real.exp (-1)) ^ (m + 1) ≤ ∑' n : ℕ, (Real.exp (-1)) ^ n := by
+        rw [hg.tsum_eq_zero_add]; simp [pow_zero]
+      have hval : ∑' n : ℕ, (Real.exp (-1)) ^ n ≤ 2 := by
+        rw [tsum_geometric_of_lt_one (Real.exp_pos _).le
+          (lt_of_le_of_lt he1_le (by norm_num : (1 / 2 : ℝ) < 1))]
+        have hpos : (0 : ℝ) < 1 - Real.exp (-1) := by linarith only [he1_le]
+        exact (inv_le_comm₀ hpos (by norm_num)).mpr (by linarith only [he1_le])
+      exact hsub.trans hval
+    linarith only [h1, h2]
+  have h18 : 18 * Real.exp (-r) < δ := by linarith only [hexp_r, hδ]
+  linarith only [h0, htail_le, h18]
+
+private noncomputable def thetaHeatTrace_pg (τ : A →ₚ[ℂ] ℂ) (u : A) : A →ₚ[ℂ] ℂ where
+  toLinearMap :=
+    { toFun := fun a ↦ τ (star u * a * u)
+      map_add' := fun a b ↦ by rw [mul_add, add_mul, map_add]
+      map_smul' := fun c a ↦ by
+        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul] }
+  monotone' := fun x y hxy ↦ by
+    rw [StarOrderedRing.le_iff] at hxy
+    rcases hxy with ⟨p, hp, rfl⟩
+    change τ (star u * x * u) ≤ τ (star u * (x + p) * u)
+    rw [mul_add, add_mul, map_add]
+    refine le_add_of_nonneg_right (τ.map_nonneg ?_)
+    induction hp using AddSubmonoid.closure_induction with
+    | mem _ ha =>
+      rcases ha with ⟨a, rfl⟩
+      have heq : star u * (star a * a) * u = star (a * u) * (a * u) := by
+        rw [star_mul]; simp only [mul_assoc]
+      rw [heq]; exact star_mul_self_nonneg _
+    | zero => simp
+    | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+
+private theorem thetaHeatActionResponse_at [Nontrivial A] {s₁ s₂ u : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
+    {R_D U M R_A M_tot R_tot R_pg R_Au R_totu : ω.GNS →L[ℂ] ω.GNS}
+    (hRD_eq : R_D = thetaResolvent hK)
+    (hu_star : star u = u) (hu_sq : u * u = 1)
+    (hU1 : (star U).comp U = 1) (hU2 : U.comp (star U) = 1)
+    (hRpg_eq : R_pg = (U.comp R_D).comp (star U))
+    (hRA_comp : R_A = R_D.comp M) (hRA_sa : IsSelfAdjoint R_A)
+    (hRAΩ_gt1 : 1 < ‖R_A (cycVec ω)‖) (hRD_lt_RA : 1 < ‖R_A‖)
+    (hRtot_comp : R_tot = R_D.comp M_tot) (hRtot_sa : IsSelfAdjoint R_tot)
+    (hRtotΩ_gt1 : 1 < ‖R_tot (cycVec ω)‖) (hRD_lt_Rtot : 1 < ‖R_tot‖)
+    (hRAu_eq : R_Au = (U.comp R_A).comp (star U))
+    (hRtotu_eq : R_totu = (U.comp R_tot).comp (star U)) :
+    ∃ s₀ : A, s₀ ≠ 0 ∧
+      ∀ s : A, s ≠ 0 →
+        let f_s : ℝ → ℝ := fun x ↦ (x * x⁻¹) * NormedSpace.exp (‖s‖ * (1 - (x * x)⁻¹))
+        let H_t := cfc f_s R_D
+        let H_pg := cfc f_s R_pg
+        let H_A := cfc f_s R_A
+        let H_tot := cfc f_s R_tot
+        ∃ τ_t τ_pg τ_A τ_tot : A →ₚ[ℂ] ℂ,
+          IsSelfAdjoint H_t ∧ IsSelfAdjoint H_pg ∧ IsSelfAdjoint H_A ∧ IsSelfAdjoint H_tot ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, H_t v⟫_ℂ).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, H_pg v⟫_ℂ).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, H_A v⟫_ℂ).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, H_tot v⟫_ℂ).re) ∧
+          H_pg = (U.comp H_t).comp (star U) ∧
+          ‖H_pg‖ = ‖H_t‖ ∧ ‖H_t‖ = 1 ∧
+          ‖H_A‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_A‖ * ‖R_A‖)⁻¹)) ∧
+          ‖H_t‖ < ‖H_A‖ ∧
+          ‖H_tot‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹)) ∧
+          ‖H_t‖ < ‖H_tot‖ ∧
+          cfc f_s R_Au = (U.comp H_A).comp (star U) ∧
+          cfc f_s R_totu = (U.comp H_tot).comp (star U) ∧
+          (∀ a : A, τ_pg a = τ_t (star u * a * u)) ∧
+          τ_pg 1 = τ_t 1 ∧
+          1 < (τ_t 1).re ∧
+          (∀ a : A, 0 ≤ a → (ω a).re ≤ (τ_t a).re) ∧
+          (∀ v : ω.GNS, (⟪v, H_t v⟫_ℂ).re ≤ (τ_t 1).re * (⟪v, v⟫_ℂ).re) ∧
+          (∀ v : ω.GNS, (⟪v, H_pg v⟫_ℂ).re ≤ (τ_pg 1).re * (⟪v, v⟫_ℂ).re) ∧
+          1 < (τ_A 1).re ∧ 1 < (τ_tot 1).re ∧
+          (∀ a : A, 0 ≤ a → ((⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+            ⟪R_A (cycVec ω), ω.gnsStarAlgHom a (R_A (cycVec ω))⟫_ℂ).re ≤ (τ_A a).re) ∧
+          (∀ a : A, 0 ≤ a → ((⟪R_tot (cycVec ω), R_tot (cycVec ω)⟫_ℂ)⁻¹ *
+            ⟪R_tot (cycVec ω), ω.gnsStarAlgHom a (R_tot (cycVec ω))⟫_ℂ).re ≤ (τ_tot a).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, ((star M).comp (H_t.comp M)) v⟫_ℂ).re ∧
+            (⟪v, ((star M).comp (H_t.comp M)) v⟫_ℂ).re ≤ (τ_A 1).re * (⟪v, v⟫_ℂ).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, ((star M_tot).comp (H_t.comp M_tot)) v⟫_ℂ).re ∧
+            (⟪v, ((star M_tot).comp (H_t.comp M_tot)) v⟫_ℂ).re ≤ (τ_tot 1).re * (⟪v, v⟫_ℂ).re) ∧
+          (‖s₀‖ ≤ ‖s‖ →
+            (τ_t 1).re < (τ_A 1).re ∧
+            (τ_t 1).re < (τ_tot 1).re ∧
+            (τ_t 1).re < ‖H_A‖ ∧
+            (τ_t 1).re < ‖H_tot‖ ∧
+            (∀ τ' : A →ₚ[ℂ] ℂ,
+              (∀ v : ω.GNS, (⟪v, H_A v⟫_ℂ).re ≤ (τ' 1).re * (⟪v, v⟫_ℂ).re) →
+              (τ_t 1).re < (τ' 1).re) ∧
+            (∀ τ' : A →ₚ[ℂ] ℂ,
+              (∀ v : ω.GNS, (⟪v, H_tot v⟫_ℂ).re ≤ (τ' 1).re * (⟪v, v⟫_ℂ).re) →
+              (τ_t 1).re < (τ' 1).re)) := by
+  subst hRD_eq
+  have hRD_sa := thetaResolvent_sa hK
+  have hRD_norm := thetaResolvent_norm hK
+  have hRA_gap : 0 < 1 - (‖R_A‖ * ‖R_A‖)⁻¹ := by
+    have hsq : 1 < ‖R_A‖ * ‖R_A‖ := by nlinarith only [hRD_lt_RA]
+    have hinv : (‖R_A‖ * ‖R_A‖)⁻¹ < 1 := (inv_lt_one_iff₀.mpr (Or.inr hsq))
+    linarith only [hinv]
+  have hRtot_gap : 0 < 1 - (‖R_tot‖ * ‖R_tot‖)⁻¹ := by
+    have hsq : 1 < ‖R_tot‖ * ‖R_tot‖ := by nlinarith only [hRD_lt_Rtot]
+    have hinv : (‖R_tot‖ * ‖R_tot‖)⁻¹ < 1 := (inv_lt_one_iff₀.mpr (Or.inr hsq))
+    linarith only [hinv]
+  let δ : ℝ := min (min (‖R_A (cycVec ω)‖ ^ 2 - 1) (‖R_tot (cycVec ω)‖ ^ 2 - 1))
+    (min (Real.exp (1 - (‖R_A‖ * ‖R_A‖)⁻¹) - 1) (Real.exp (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹) - 1))
+  have hδ_pos : 0 < δ := by
+    dsimp only [δ]
+    refine lt_min (lt_min (by nlinarith only [hRAΩ_gt1]) (by nlinarith only [hRtotΩ_gt1]))
+      (lt_min (by linarith only [Real.one_lt_exp_iff.mpr hRA_gap])
+        (by linarith only [Real.one_lt_exp_iff.mpr hRtot_gap]))
+  rcases thetaHeatTrace_ir_bound hK hδ_pos with ⟨T₁, _, hT₁⟩
+  let T₀ : ℝ := max 1 T₁
+  have hT₀_ge1 : 1 ≤ T₀ := le_max_left _ _
+  have hT₀_pos : 0 < T₀ := lt_of_lt_of_le zero_lt_one hT₀_ge1
+  let s₀ : A := ((T₀ : ℝ) : ℂ) • (1 : A)
+  have hs₀_norm : ‖s₀‖ = T₀ := by
+    dsimp only [s₀]
+    rw [norm_smul, norm_one, mul_one, Complex.norm_real, Real.norm_of_nonneg hT₀_pos.le]
+  have hs₀_ne : s₀ ≠ 0 := fun h0 ↦ hT₀_pos.ne' (by rw [← hs₀_norm, h0, norm_zero])
+  refine ⟨s₀, hs₀_ne, fun s hs ↦ ?_⟩
+  intro f_s H_t H_pg H_A H_tot
+  have ht_pos : 0 < ‖s‖ := norm_pos_iff.mpr hs
+  have hf_eq : f_s = heatFn ‖s‖ := rfl
+  rcases cfc_heatFn_props (ω := ω) hRD_sa (by rw [hRD_norm]; exact zero_lt_one) ht_pos with
+    ⟨hHt_sa, hHt_nn, hHt_norm', hHt_cov, _⟩
+  rcases cfc_heatFn_props (ω := ω) hRA_sa (lt_trans zero_lt_one hRD_lt_RA) ht_pos with
+    ⟨hHA_sa, hHA_nn, hHA_norm, hHA_cov, hHA_num⟩
+  rcases cfc_heatFn_props (ω := ω) hRtot_sa (lt_trans zero_lt_one hRD_lt_Rtot) ht_pos with
+    ⟨hHtot_sa, hHtot_nn, hHtot_norm, hHtot_cov, hHtot_num⟩
+  have hHt_norm : ‖H_t‖ = 1 := by
+    change ‖cfc (heatFn ‖s‖) (thetaResolvent hK)‖ = 1
+    rw [hHt_norm', hRD_norm, mul_one, inv_one, sub_self, mul_zero, ← Real.exp_eq_exp_ℝ,
+      Real.exp_zero]
+  have hHpg_eq : H_pg = (U.comp H_t).comp (star U) := by
+    change cfc (heatFn ‖s‖) R_pg = _; rw [hRpg_eq]; exact hHt_cov U hU1 hU2
+  have hHpg_sa : IsSelfAdjoint H_pg := by
+    have hHt_sa' : IsSelfAdjoint H_t := hHt_sa
+    rw [hHpg_eq]
+    change star (U * H_t * star U) = U * H_t * star U
+    rw [star_mul, star_mul, star_star, hHt_sa'.star_eq]; simp only [mul_assoc]
+  have hHpg_nn : ∀ v : ω.GNS, 0 ≤ (⟪v, H_pg v⟫_ℂ).re := fun v ↦ by
+    rw [hHpg_eq]
+    have heq : ⟪v, ((U.comp H_t).comp (star U)) v⟫_ℂ = ⟪(star U) v, H_t ((star U) v)⟫_ℂ := by
+      change ⟪v, U (H_t ((star U) v))⟫_ℂ = _
+      rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_left]
+    rw [heq]; exact hHt_nn _
+  have hHpg_norm : ‖H_pg‖ = ‖H_t‖ := by
+    rw [hHpg_eq]; exact clm_unitary_conj_norm hU1 hU2 H_t
+  have hHt_lt_HA : ‖H_t‖ < ‖H_A‖ := by
+    rw [hHt_norm, show ‖H_A‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_A‖ * ‖R_A‖)⁻¹)) from hHA_norm,
+      ← Real.exp_eq_exp_ℝ]
+    exact Real.one_lt_exp_iff.mpr (mul_pos ht_pos hRA_gap)
+  have hHt_lt_Htot : ‖H_t‖ < ‖H_tot‖ := by
+    rw [hHt_norm,
+      show ‖H_tot‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹)) from hHtot_norm,
+      ← Real.exp_eq_exp_ℝ]
+    exact Real.one_lt_exp_iff.mpr (mul_pos ht_pos hRtot_gap)
+  have hHAu_cov : cfc f_s R_Au = (U.comp H_A).comp (star U) := by
+    rw [hRAu_eq]; exact hHA_cov U hU1 hU2
+  have hHtotu_cov : cfc f_s R_totu = (U.comp H_tot).comp (star U) := by
+    rw [hRtotu_eq]; exact hHtot_cov U hU1 hU2
+  have hHt_tsum : H_t = ∑' n : ℕ, thetaHeatTerm s₁ s₂ ω ‖s‖ n :=
+    cfc_heatFn_thetaResolvent hK hgen ht_pos
+  let τ_t : A →ₚ[ℂ] ℂ := thetaHeatTrace hK ht_pos
+  let τ_pg : A →ₚ[ℂ] ℂ := thetaHeatTrace_pg τ_t u
+  let τ_A : A →ₚ[ℂ] ℂ := thetaDressedTrace hK M ht_pos
+  let τ_tot : A →ₚ[ℂ] ℂ := thetaDressedTrace hK M_tot ht_pos
+  have hτ1_eq : thetaDressedTrace hK (1 : ω.GNS →L[ℂ] ω.GNS) ht_pos = τ_t := by
+    ext a
+    change ∑' n : ℕ, thetaDressedTrTerm s₁ s₂ ω 1 ‖s‖ a n = ∑' n : ℕ, thetaTrTerm s₁ s₂ ω ‖s‖ a n
+    congr 1; funext n; simp [thetaDressedTrTerm, thetaTrTerm]
+  have hτ_base := thetaDressedTrace_props hK ht_pos (M := 1) (R_M := thetaResolvent hK)
+    (by ext ξ; simp) hRD_sa (by rw [thetaResolvent_cycVec hK, cycVec_norm_one ω hK.2.2.2.1])
+  rw [hτ1_eq, ← hHt_tsum] at hτ_base
+  have hτ_dom_ω : ∀ a : A, 0 ≤ a → (ω a).re ≤ (τ_t a).re := fun a ha ↦ by
+    have h := hτ_base.2.1 a ha
+    rwa [thetaResolvent_cycVec hK, cycVec_inner_self ω hK.2.2.2.1, inv_one, one_mul,
+      cycVec_expect] at h
+  have hHt_quad : ∀ v : ω.GNS, (⟪v, H_t v⟫_ℂ).re ≤ (τ_t 1).re * (⟪v, v⟫_ℂ).re := fun v ↦ by
+    have h := (hτ_base.2.2 v).2
+    simpa only [star_one, ContinuousLinearMap.comp_apply, one_apply_eq_self] using h
+  have hτ1_gt1 : 1 < (τ_t 1).re := by
+    have hs1_re := (Complex.reCLM.hasSum (thetaTrTerm_summable hK ht_pos 1).hasSum).summable
+    have htsum : (τ_t 1).re = ∑' n : ℕ, (thetaTrTerm s₁ s₂ ω ‖s‖ 1 n).re :=
+      Complex.reCLM.map_tsum (thetaTrTerm_summable hK ht_pos 1)
+    rw [htsum]
+    have h01 : (thetaTrTerm s₁ s₂ ω ‖s‖ 1 0).re + (thetaTrTerm s₁ s₂ ω ‖s‖ 1 1).re ≤
+        ∑' n : ℕ, (thetaTrTerm s₁ s₂ ω ‖s‖ 1 n).re := by
+      have h := hs1_re.sum_le_tsum ({0, 1} : Finset ℕ) fun n _ ↦
+        (Complex.le_def.mp (thetaTrTerm_nonneg s₁ s₂ ω ‖s‖ zero_le_one n)).1
+      rwa [Finset.sum_pair (by decide)] at h
+    have h0 : (thetaTrTerm s₁ s₂ ω ‖s‖ 1 0).re = 1 := by
+      dsimp only [thetaTrTerm]
+      have h0' : Finset.Icc (-((0 : ℕ) : ℤ)) ((0 : ℕ) : ℤ) = {0} := by decide
+      rw [h0', Finset.sum_singleton]
+      have hh0 : thetaHeatWt ‖s‖ 0 0 = 1 := by simp [thetaHeatWt]
+      rw [hh0, Complex.ofReal_one, one_mul]
+      have hlist : thetaSliceBasis s₁ s₂ ω 0 0 = [cycVec ω] := by
+        have h1' : thetaEHat s₁ s₂ ω [] [] = cycVec ω := by
+          dsimp only [thetaEHat, mUnit, sWord, wordWt]
+          simp only [List.foldr_nil, star_one, mul_one, Real.sqrt_one, inv_one, Complex.ofReal_one,
+            one_smul, map_one, one_apply_eq_self]
+        simp [thetaSliceBasis, pairList, pLen, qLen, wordsOfLen, h1']
+      have hlen : (thetaSliceBasis s₁ s₂ ω 0 0).length = 1 := by rw [hlist]; rfl
+      have hu : (Finset.univ : Finset (Fin (thetaSliceBasis s₁ s₂ ω 0 0).length)) =
+          {⟨0, by omega⟩} := by
+        ext ⟨i, hi⟩
+        simp only [Finset.mem_univ, Finset.mem_singleton, Fin.mk.injEq, true_iff]; omega
+      rw [hu, Finset.sum_singleton]
+      have h0'' : (thetaSliceBasis s₁ s₂ ω 0 0)[0]'(by omega) = cycVec ω := by simp [hlist]
+      rw [h0'', cycVec_expect, hK.2.2.2.1, Complex.one_re]
+    have h1_pos : 0 < (thetaTrTerm s₁ s₂ ω ‖s‖ 1 1).re := by
+      dsimp only [thetaTrTerm]; rw [Nat.cast_one, Complex.re_sum]
+      have hmem : (0 : ℤ) ∈ Finset.Icc (-(1 : ℤ)) 1 := by decide
+      have hle := Finset.single_le_sum (s := Finset.Icc (-(1 : ℤ)) 1)
+        (f := fun k ↦ (((thetaHeatWt ‖s‖ 1 k : ℝ) : ℂ) *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω 1 k).length,
+            ⟪(thetaSliceBasis s₁ s₂ ω 1 k)[i.1]'i.2,
+              ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω 1 k)[i.1]'i.2)⟫_ℂ).re)
+        (fun k _ ↦ by
+          have hsum_i : ∑ i : Fin (thetaSliceBasis s₁ s₂ ω 1 k).length,
+              ⟪(thetaSliceBasis s₁ s₂ ω 1 k)[i.1]'i.2,
+                ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω 1 k)[i.1]'i.2)⟫_ℂ =
+              ((thetaSliceBasis s₁ s₂ ω 1 k).length : ℂ) := by
+            simp only [map_one, one_apply_eq_self]
+            rw [Finset.sum_congr rfl fun i _ ↦ (thetaSliceBasis_onb hK 1 k).1 i]; simp
+          rw [hsum_i, ← Complex.ofReal_natCast, ← Complex.ofReal_mul, Complex.ofReal_re]
+          exact mul_nonneg (Real.exp_pos _).le (Nat.cast_nonneg _)) hmem
+      have h0val : (((thetaHeatWt ‖s‖ 1 0 : ℝ) : ℂ) *
+          ∑ i : Fin (thetaSliceBasis s₁ s₂ ω 1 0).length,
+            ⟪(thetaSliceBasis s₁ s₂ ω 1 0)[i.1]'i.2,
+              ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω 1 0)[i.1]'i.2)⟫_ℂ).re =
+          thetaHeatWt ‖s‖ 1 0 * ((thetaSliceBasis s₁ s₂ ω 1 0).length : ℝ) := by
+        have hsum_i : ∑ i : Fin (thetaSliceBasis s₁ s₂ ω 1 0).length,
+            ⟪(thetaSliceBasis s₁ s₂ ω 1 0)[i.1]'i.2,
+              ω.gnsStarAlgHom 1 ((thetaSliceBasis s₁ s₂ ω 1 0)[i.1]'i.2)⟫_ℂ =
+            ((thetaSliceBasis s₁ s₂ ω 1 0).length : ℂ) := by
+          simp only [map_one, one_apply_eq_self]
+          rw [Finset.sum_congr rfl fun i _ ↦ (thetaSliceBasis_onb hK 1 0).1 i]; simp
+        rw [hsum_i, ← Complex.ofReal_natCast, ← Complex.ofReal_mul, Complex.ofReal_re]
+      have hlen10 : 0 < (thetaSliceBasis s₁ s₂ ω 1 0).length := by
+        dsimp only [thetaSliceBasis]
+        rw [ite_eq_left (by decide), thetaFlat3_len, pairList_length]; positivity
+      have hpos : 0 < thetaHeatWt ‖s‖ 1 0 * ((thetaSliceBasis s₁ s₂ ω 1 0).length : ℝ) :=
+        mul_pos (Real.exp_pos _) (Nat.cast_pos.mpr hlen10)
+      linarith only [hle, h0val, hpos]
+    linarith only [h01, h0, h1_pos]
+  have hτpg_1 : τ_pg 1 = τ_t 1 := by
+    change τ_t (star u * 1 * u) = τ_t 1; rw [mul_one, hu_star, hu_sq]
+  have hHpg_quad : ∀ v : ω.GNS, (⟪v, H_pg v⟫_ℂ).re ≤ (τ_pg 1).re * (⟪v, v⟫_ℂ).re := fun v ↦ by
+    rw [hτpg_1, hHpg_eq]
+    have heq : ⟪v, ((U.comp H_t).comp (star U)) v⟫_ℂ = ⟪(star U) v, H_t ((star U) v)⟫_ℂ := by
+      change ⟪v, U (H_t ((star U) v))⟫_ℂ = _
+      rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_left]
+    have hv_eq : ⟪(star U) v, (star U) v⟫_ℂ = ⟪v, v⟫_ℂ := by
+      rw [ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_left,
+        ← ContinuousLinearMap.star_eq_adjoint]
+      change ⟪v, (U.comp (star U)) v⟫_ℂ = ⟪v, v⟫_ℂ; rw [hU2, one_apply_eq_self]
+    rw [heq, ← hv_eq]; exact hHt_quad ((star U) v)
+  have hτA := thetaDressedTrace_props hK ht_pos hRA_comp hRA_sa hRAΩ_gt1.le
+  rw [← hHt_tsum] at hτA
+  have hτtot := thetaDressedTrace_props hK ht_pos hRtot_comp hRtot_sa hRtotΩ_gt1.le
+  rw [← hHt_tsum] at hτtot
+  have hτA_gt1 : 1 < (τ_A 1).re := lt_of_lt_of_le (by nlinarith only [hRAΩ_gt1]) hτA.1
+  have hτtot_gt1 : 1 < (τ_tot 1).re := lt_of_lt_of_le (by nlinarith only [hRtotΩ_gt1]) hτtot.1
+  refine ⟨τ_t, τ_pg, τ_A, τ_tot, hHt_sa, hHpg_sa, hHA_sa, hHtot_sa,
+    hHt_nn, hHpg_nn, hHA_nn, hHtot_nn, hHpg_eq, hHpg_norm, hHt_norm,
+    hHA_norm, hHt_lt_HA, hHtot_norm, hHt_lt_Htot, hHAu_cov, hHtotu_cov,
+    fun _ ↦ rfl, hτpg_1, hτ1_gt1, hτ_dom_ω, hHt_quad, hHpg_quad,
+    hτA_gt1, hτtot_gt1, hτA.2.1, hτtot.2.1, hτA.2.2, hτtot.2.2, fun hge ↦ ?_⟩
+  rw [hs₀_norm] at hge
+  have ht_ge1 : 1 ≤ ‖s‖ := le_trans (le_max_left 1 T₁) hge
+  have ht_geT1 : T₁ ≤ ‖s‖ := le_trans (le_max_right 1 T₁) hge
+  have hτ_lt : (τ_t 1).re < 1 + δ := hT₁ ‖s‖ ht_pos ht_geT1
+  have hτ_lt_A : (τ_t 1).re < (τ_A 1).re := by
+    have hδ1 : δ ≤ ‖R_A (cycVec ω)‖ ^ 2 - 1 := (min_le_left _ _).trans (min_le_left _ _)
+    linarith only [hτ_lt, hδ1, hτA.1]
+  have hτ_lt_tot : (τ_t 1).re < (τ_tot 1).re := by
+    have hδ2 : δ ≤ ‖R_tot (cycVec ω)‖ ^ 2 - 1 := (min_le_left _ _).trans (min_le_right _ _)
+    linarith only [hτ_lt, hδ2, hτtot.1]
+  have hτ_lt_HA : (τ_t 1).re < ‖H_A‖ := by
+    have hδ3 : δ ≤ Real.exp (1 - (‖R_A‖ * ‖R_A‖)⁻¹) - 1 :=
+      (min_le_right _ _).trans (min_le_left _ _)
+    have hexp_le : Real.exp (1 - (‖R_A‖ * ‖R_A‖)⁻¹) ≤ ‖H_A‖ := by
+      rw [show ‖H_A‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_A‖ * ‖R_A‖)⁻¹)) from hHA_norm,
+        ← Real.exp_eq_exp_ℝ]
+      exact Real.exp_le_exp.mpr (by nlinarith only [ht_ge1, hRA_gap])
+    linarith only [hτ_lt, hδ3, hexp_le]
+  have hτ_lt_Htot : (τ_t 1).re < ‖H_tot‖ := by
+    have hδ4 : δ ≤ Real.exp (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹) - 1 :=
+      (min_le_right _ _).trans (min_le_right _ _)
+    have hexp_le : Real.exp (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹) ≤ ‖H_tot‖ := by
+      rw [show ‖H_tot‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹)) from hHtot_norm,
+        ← Real.exp_eq_exp_ℝ]
+      exact Real.exp_le_exp.mpr (by nlinarith only [ht_ge1, hRtot_gap])
+    linarith only [hτ_lt, hδ4, hexp_le]
+  have hτ_lt_anyA : ∀ τ' : A →ₚ[ℂ] ℂ,
+      (∀ v : ω.GNS, (⟪v, H_A v⟫_ℂ).re ≤ (τ' 1).re * (⟪v, v⟫_ℂ).re) → (τ_t 1).re < (τ' 1).re := by
+    intro τ' hbd
+    rcases hHA_num (τ_t 1).re hτ_lt_HA with ⟨v, hv1, hlt⟩
+    have hv := hbd v
+    have hvv : (⟪v, v⟫_ℂ).re = 1 := by rw [inner_self_eq_norm_sq_to_K, hv1]; simp
+    rw [hvv, mul_one] at hv; exact lt_of_lt_of_le hlt hv
+  have hτ_lt_anyTot : ∀ τ' : A →ₚ[ℂ] ℂ,
+      (∀ v : ω.GNS, (⟪v, H_tot v⟫_ℂ).re ≤ (τ' 1).re * (⟪v, v⟫_ℂ).re) → (τ_t 1).re < (τ' 1).re := by
+    intro τ' hbd
+    rcases hHtot_num (τ_t 1).re hτ_lt_Htot with ⟨v, hv1, hlt⟩
+    have hv := hbd v
+    have hvv : (⟪v, v⟫_ℂ).re = 1 := by rw [inner_self_eq_norm_sq_to_K, hv1]; simp
+    rw [hvv, mul_one] at hv; exact lt_of_lt_of_le hlt hv
+  exact ⟨hτ_lt_A, hτ_lt_tot, hτ_lt_HA, hτ_lt_Htot, hτ_lt_anyA, hτ_lt_anyTot⟩
+
+private theorem thetaGrading_even_depth2 {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {R_D C_Y Γ : ω.GNS →L[ℂ] ω.GNS}
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_inj : Function.Injective R_D)
+    (hΓ_RD : Γ.comp R_D = R_D.comp Γ)
+    (hΓ_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) =
+      -((ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ))
+    (hΓ_star_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (star (sgen s₁ s₂ b))) =
+      -((ω.gnsStarAlgHom (star (sgen s₁ s₂ b))).comp Γ))
+    (hC_Y : (R_D.comp C_Y).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom (Complex.I • (s₁ * s₁ * star s₂ * star s₁ -
+          s₁ * s₂ * star s₁ * star s₁))) -
+        (ω.gnsStarAlgHom (Complex.I • (s₁ * s₁ * star s₂ * star s₁ -
+          s₁ * s₂ * star s₁ * star s₁))).comp R_D)) :
+    let X : A := s₁ * s₁ * star s₂ * star s₁ + s₁ * s₂ * star s₁ * star s₁
+    let A₀ : ω.GNS →L[ℂ] ω.GNS :=
+      Complex.I • ((ω.gnsStarAlgHom X).comp C_Y + C_Y.comp (ω.gnsStarAlgHom X))
+    Γ.comp A₀ = A₀.comp Γ := by
+  intro X A₀
+  have hodd_mul : ∀ {a b : A},
+      Γ.comp (ω.gnsStarAlgHom a) = -((ω.gnsStarAlgHom a).comp Γ) →
+      Γ.comp (ω.gnsStarAlgHom b) = -((ω.gnsStarAlgHom b).comp Γ) →
+      Γ.comp (ω.gnsStarAlgHom (a * b)) = (ω.gnsStarAlgHom (a * b)).comp Γ := by
+    intro a b ha hb
+    have ha' : Γ * ω.gnsStarAlgHom a = -(ω.gnsStarAlgHom a * Γ) := ha
+    have hb' : Γ * ω.gnsStarAlgHom b = -(ω.gnsStarAlgHom b * Γ) := hb
+    change Γ * (ω.gnsStarAlgHom (a * b)) = ω.gnsStarAlgHom (a * b) * Γ
+    rw [map_mul, ← mul_assoc, ha', neg_mul, mul_assoc, hb', mul_neg, neg_neg, mul_assoc]
+  have heven_mul : ∀ {a b : A},
+      Γ.comp (ω.gnsStarAlgHom a) = (ω.gnsStarAlgHom a).comp Γ →
+      Γ.comp (ω.gnsStarAlgHom b) = (ω.gnsStarAlgHom b).comp Γ →
+      Γ.comp (ω.gnsStarAlgHom (a * b)) = (ω.gnsStarAlgHom (a * b)).comp Γ := by
+    intro a b ha hb
+    have ha' : Γ * ω.gnsStarAlgHom a = ω.gnsStarAlgHom a * Γ := ha
+    have hb' : Γ * ω.gnsStarAlgHom b = ω.gnsStarAlgHom b * Γ := hb
+    change Γ * (ω.gnsStarAlgHom (a * b)) = ω.gnsStarAlgHom (a * b) * Γ
+    rw [map_mul, ← mul_assoc, ha', mul_assoc, hb', mul_assoc]
+  have hs1 := hΓ_sgen false
+  have hs2 := hΓ_sgen true
+  have hs1s := hΓ_star_sgen false
+  have hs2s := hΓ_star_sgen true
+  have heR : Γ.comp (ω.gnsStarAlgHom (s₁ * s₁ * star s₂ * star s₁)) =
+      (ω.gnsStarAlgHom (s₁ * s₁ * star s₂ * star s₁)).comp Γ := by
+    rw [show s₁ * s₁ * star s₂ * star s₁ = (s₁ * s₁) * (star s₂ * star s₁) by simp only [mul_assoc]]
+    exact heven_mul (hodd_mul hs1 hs1) (hodd_mul hs2s hs1s)
+  have heRs : Γ.comp (ω.gnsStarAlgHom (s₁ * s₂ * star s₁ * star s₁)) =
+      (ω.gnsStarAlgHom (s₁ * s₂ * star s₁ * star s₁)).comp Γ := by
+    rw [show s₁ * s₂ * star s₁ * star s₁ = (s₁ * s₂) * (star s₁ * star s₁) by simp only [mul_assoc]]
+    exact heven_mul (hodd_mul hs1 hs2) (hodd_mul hs1s hs1s)
+  have hΓ_X : Γ.comp (ω.gnsStarAlgHom X) = (ω.gnsStarAlgHom X).comp Γ := by
+    dsimp only [X]
+    rw [map_add, ContinuousLinearMap.comp_add, ContinuousLinearMap.add_comp, heR, heRs]
+  have hΓ_Y : Γ.comp (ω.gnsStarAlgHom
+      (Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁))) =
+      (ω.gnsStarAlgHom
+        (Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁))).comp Γ := by
+    rw [map_smul, map_sub, ContinuousLinearMap.comp_smul, ContinuousLinearMap.smul_comp,
+      ContinuousLinearMap.comp_sub, ContinuousLinearMap.sub_comp, heR, heRs]
+  have hΓ_CY : Γ.comp C_Y = C_Y.comp Γ := by
+    have h := thetaGrading_rcomm hRD_sa hRD_inj hΓ_RD hC_Y (σ := 1) (by rw [one_smul]; exact hΓ_Y)
+    rwa [one_smul] at h
+  dsimp only [A₀]
+  have hX' : Γ * ω.gnsStarAlgHom X = ω.gnsStarAlgHom X * Γ := hΓ_X
+  have hCY' : Γ * C_Y = C_Y * Γ := hΓ_CY
+  change Γ * (Complex.I • (ω.gnsStarAlgHom X * C_Y + C_Y * ω.gnsStarAlgHom X)) =
+    Complex.I • (ω.gnsStarAlgHom X * C_Y + C_Y * ω.gnsStarAlgHom X) * Γ
+  rw [mul_smul_comm, smul_mul_assoc, mul_add, add_mul, ← mul_assoc, hX', mul_assoc, hCY',
+    ← mul_assoc, ← mul_assoc Γ, hCY', mul_assoc C_Y, hX', ← mul_assoc C_Y]
+
+private theorem thetaDepth2Setup [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (hK : ThetaKMS s₁ s₂ ω)
+    {C_s₁ C_s₂ Γ : ω.GNS →L[ℂ] ω.GNS}
+    (hRD_inj : Function.Injective (thetaResolvent hK))
+    (hΓ_RD : Γ.comp (thetaResolvent hK) = (thetaResolvent hK).comp Γ)
+    (hΓ_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (sgen s₁ s₂ b)) =
+      -((ω.gnsStarAlgHom (sgen s₁ s₂ b)).comp Γ))
+    (hΓ_star_sgen : ∀ b : Bool, Γ.comp (ω.gnsStarAlgHom (star (sgen s₁ s₂ b))) =
+      -((ω.gnsStarAlgHom (star (sgen s₁ s₂ b))).comp Γ))
+    (hCs₁_id : ((thetaResolvent hK).comp C_s₁).comp (thetaResolvent hK) =
+      -((thetaResolvent hK).comp (ω.gnsStarAlgHom s₁) -
+        (ω.gnsStarAlgHom s₁).comp (thetaResolvent hK)))
+    (hCs₂_id : ((thetaResolvent hK).comp C_s₂).comp (thetaResolvent hK) =
+      -((thetaResolvent hK).comp (ω.gnsStarAlgHom s₂) -
+        (ω.gnsStarAlgHom s₂).comp (thetaResolvent hK))) :
+    let R_D := thetaResolvent hK
+    let X : A := s₁ * s₁ * star s₂ * star s₁ + s₁ * s₂ * star s₁ * star s₁
+    let Y : A := Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁)
+    let v_diag : ω.GNS := ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)
+    let D₂ : A := s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)
+    ∃ (C_X C_Y A₀ : ω.GNS →L[ℂ] ω.GNS) (μ₁ μ₂ : ℝ),
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+      (R_D.comp C_X).comp R_D = -(R_D.comp (ω.gnsStarAlgHom X) - (ω.gnsStarAlgHom X).comp R_D) ∧
+      (R_D.comp C_Y).comp R_D = -(R_D.comp (ω.gnsStarAlgHom Y) - (ω.gnsStarAlgHom Y).comp R_D) ∧
+      IsSelfAdjoint A₀ ∧ Γ.comp A₀ = A₀.comp Γ ∧
+      0 < -(⟪cycVec ω, A₀ (cycVec ω)⟫_ℂ).re ∧
+      0 < -(⟪v_diag, A₀ (cycVec ω)⟫_ℂ).re ∧
+      0 < μ₁ ∧ R_D v_diag = ((μ₁ : ℝ) : ℂ) • v_diag ∧
+      ⟪cycVec ω, v_diag⟫_ℂ = 0 ∧ ‖v_diag‖ ≤ 1 ∧
+      0 < (⟪ω.gnsStarAlgHom D₂ (cycVec ω), A₀ (cycVec ω)⟫_ℂ).re ∧
+      0 < μ₂ ∧
+      R_D (ω.gnsStarAlgHom D₂ (cycVec ω)) = ((μ₂ : ℝ) : ℂ) • ω.gnsStarAlgHom D₂ (cycVec ω) ∧
+      ⟪cycVec ω, ω.gnsStarAlgHom D₂ (cycVec ω)⟫_ℂ = 0 ∧ ‖ω.gnsStarAlgHom D₂ (cycVec ω)‖ ≤ 1 := by
+  intro R_D X Y v_diag D₂
+  have h1 := hK.1
+  have h2 := hK.2.1
+  have hsum := hK.2.2.1
+  have hω1 := hK.2.2.2.1
+  have hw1_pos := hK.2.2.2.2.1
+  have hw1_lt_w2 := hK.2.2.2.2.2.1
+  have hωc11 := hK.2.2.2.2.2.2.2.1
+  have hRD_sa := thetaResolvent_sa hK
+  have hRD_Ω := thetaResolvent_cycVec hK
+  have hCs₁Star_id := gns_rcomm_star ω hRD_sa hCs₁_id
+  have hCs₂Star_id := gns_rcomm_star ω hRD_sa hCs₂_id
+  have hnorm2 : ‖s₁ + s₂‖ * ‖s₁ + s₂‖ = 2 := cuntz_norm_sum_sq h1 h2 hsum
+  have hmu10_sq : thetaMu 1 0 * thetaMu 1 0 = (2 : ℝ)⁻¹ := by
+    dsimp only [thetaMu, thetaLam]; rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]; norm_num
+  have hmu20_sq : thetaMu 2 0 * thetaMu 2 0 = (5 : ℝ)⁻¹ := by
+    dsimp only [thetaMu, thetaLam]; rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]; norm_num
+  have hQ00_spec : ∀ ξ : ω.GNS,
+      ⟪cycVec ω, thetaQ s₁ s₂ ω 0 0 ξ⟫_ℂ = ⟪cycVec ω, ξ⟫_ℂ ∧
+      ⟪thetaQ s₁ s₂ ω 0 0 ξ, thetaQ s₁ s₂ ω 0 0 ξ⟫_ℂ =
+        star ⟪cycVec ω, ξ⟫_ℂ * ⟪cycVec ω, ξ⟫_ℂ := fun ξ ↦ by
+    have hΩ1 := cycVec_inner_self ω hω1
+    exact ⟨by rw [thetaQ00_eq, inner_smul_right, hΩ1, mul_one],
+      by rw [thetaQ00_eq, inner_smul_left, inner_smul_right, hΩ1, mul_one, Complex.star_def]⟩
+  have hRD_Q10_quad : ∀ ξ : ω.GNS, ⟪ξ, R_D (thetaQ s₁ s₂ ω 1 0 ξ)⟫_ℂ =
+      ((‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖ : ℝ) : ℂ) * ⟪ξ, thetaQ s₁ s₂ ω 1 0 ξ⟫_ℂ := fun ξ ↦ by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ)
+      (thetaResolvent_comp_Q hK (n := 1) (k := 0) (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply] at h
+    rw [h, inner_smul_right, thetaResolvent_Q_norm hK (n := 1) (k := 0) (by decide)]
+  have hRD_Q20_quad : ∀ ξ : ω.GNS, ⟪ξ, R_D (thetaQ s₁ s₂ ω 2 0 ξ)⟫_ℂ =
+      ((‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖ : ℝ) : ℂ) * ⟪ξ, thetaQ s₁ s₂ ω 2 0 ξ⟫_ℂ := fun ξ ↦ by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ)
+      (thetaResolvent_comp_Q hK (n := 2) (k := 0) (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply] at h
+    rw [h, inner_smul_right, thetaResolvent_Q_norm hK (n := 2) (k := 0) (by decide)]
+  have hμ2_pos : 0 < ‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖ := by
+    rw [thetaResolvent_Q_norm hK (n := 2) (k := 0) (by decide)]; exact thetaMu_pos 2 0
+  have hμ2_lt_μ1sq :
+      ‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖ <
+        ‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖ * ‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖ := by
+    rw [thetaResolvent_Q_norm hK (n := 2) (k := 0) (by decide),
+      thetaResolvent_Q_norm hK (n := 1) (k := 0) (by decide), hmu10_sq]
+    have hsq : thetaMu 2 0 * thetaMu 2 0 < (2 : ℝ)⁻¹ * (2 : ℝ)⁻¹ := by rw [hmu20_sq]; norm_num
+    nlinarith only [hsq, thetaMu_pos 2 0]
+  have hμ1sq_eq :
+      ‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖ * ‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖ =
+        (‖s₁ + s₂‖ * ‖s₁ + s₂‖)⁻¹ := by
+    rw [thetaResolvent_Q_norm hK (n := 1) (k := 0) (by decide), hmu10_sq, hnorm2]
+  rcases fluctDepth2Alg h1 h2 hsum hωc11 with
+    ⟨heR_star, hX_sa, hY_sa, hXY, hYX, hP1_X, hY_P1, hω_diff⟩
+  rcases fluctDepth2Comm hRD_sa hRD_inj heR_star hY_sa hCs₁_id hCs₁Star_id hCs₂Star_id with
+    ⟨C_X, C_Y, hC_X, hC_Y, hCY_star⟩
+  rcases fluctVDiagProps h1 h2 hsum hω1 (thetaQ_idem hK 1 0) (thetaQ_idem hK 2 0) hRD_inj hRD_Ω
+      hRD_Q10_quad hRD_Q20_quad hμ2_pos hμ2_lt_μ1sq hμ1sq_eq hQ00_spec (thetaP1_Q01 hK)
+      (thetaQ20_eR hK) (thetaQ20_eRstar hK) hY_P1 hC_Y with
+    ⟨hμ1_pos, hμ1_gt_half, hμ2_lt_half, hRD_vdiag, hv_diag_orth, hvdiag_norm_le, hCY_Ω, hCY_vdiag⟩
+  rcases fluctCurvedFormBounds hsum hω1 hw1_pos hw1_lt_w2 hX_sa hY_sa hCY_star hXY hYX hP1_X
+      hω_diff hμ1_gt_half hμ2_pos hμ2_lt_half hCY_Ω hCY_vdiag with
+    ⟨hA₀_sa, hc₀_pos, hc₁_pos⟩
+  have hΓ_A₀ := thetaGrading_even_depth2 hRD_sa hRD_inj hΓ_RD hΓ_sgen hΓ_star_sgen hC_Y
+  rcases thetaQ20_D2 hK with ⟨hQ20_D2, hD2_norm⟩
+  have hRD_Q20_all : ∀ ξ : ω.GNS, R_D (thetaQ s₁ s₂ ω 2 0 ξ) =
+      ((‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖ : ℝ) : ℂ) • thetaQ s₁ s₂ ω 2 0 ξ := fun ξ ↦ by
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S ξ)
+      (thetaResolvent_comp_Q hK (n := 2) (k := 0) (by decide))
+    rw [ContinuousLinearMap.comp_apply, smul_apply] at h
+    rw [h, thetaResolvent_Q_norm hK (n := 2) (k := 0) (by decide)]
+  have hQ20_X : thetaQ s₁ s₂ ω 2 0 (ω.gnsStarAlgHom X (cycVec ω)) =
+      ω.gnsStarAlgHom X (cycVec ω) := by
+    dsimp only [X]; rw [map_add, add_apply, map_add, thetaQ20_eR hK, thetaQ20_eRstar hK]
+  rcases fluctDepth2Defect_inner h1 h2 hsum hω1 hw1_pos hw1_lt_w2 hωc11 hRD_sa hQ20_D2 hQ20_X
+      hRD_Q20_all hμ2_pos (by linarith only [hμ2_lt_half]) hC_Y hCY_Ω hXY with
+    ⟨hc₂_pos, hD2_orth⟩
+  have hRD_D2 : R_D (ω.gnsStarAlgHom D₂ (cycVec ω)) =
+      ((‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖ : ℝ) : ℂ) • ω.gnsStarAlgHom D₂ (cycVec ω) := by
+    have h := hRD_Q20_all (ω.gnsStarAlgHom D₂ (cycVec ω)); rwa [hQ20_D2] at h
+  exact ⟨C_X, C_Y, _, ‖R_D.comp (thetaQ s₁ s₂ ω 1 0)‖, ‖R_D.comp (thetaQ s₁ s₂ ω 2 0)‖,
+    hX_sa, hY_sa, hC_X, hC_Y, hA₀_sa, hΓ_A₀, hc₀_pos, hc₁_pos, hμ1_pos, hRD_vdiag, hv_diag_orth,
+    hvdiag_norm_le, hc₂_pos, hμ2_pos, hRD_D2, hD2_orth, hD2_norm⟩
+
+private theorem thetaHiggsPerturbations [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    {Q₀₀ Q₁₁ Q₁m₁ R_D Γ U C_u Φ₀ A₀ : ω.GNS →L[ℂ] ω.GNS} {μ₁ μ₂ μ₁₁ : ℝ}
+    (h1 : star s₁ * s₁ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hw2_lt1 : (ω (s₂ * star s₂)).re < 1)
+    (hωc11 : ∀ y : A, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y)
+    (hRD_sa : IsSelfAdjoint R_D) (hRD_inj : Function.Injective R_D)
+    (hRD_Ω : R_D (cycVec ω) = cycVec ω) (hRD_norm : ‖R_D‖ = 1)
+    (hΓ_sa : IsSelfAdjoint Γ) (hΓ_sq : Γ.comp Γ = 1) (hΓ_RD : Γ.comp R_D = R_D.comp Γ)
+    (hΓ_Ω : Γ (cycVec ω) = cycVec ω)
+    (hΓ_Q11 : Γ.comp Q₁₁ = -Q₁₁) (hΓ_Q1m1 : Γ.comp Q₁m₁ = -Q₁m₁)
+    (hΓ_O : Γ.comp (ω.gnsStarAlgHom (s₁ + star s₁)) =
+      -((ω.gnsStarAlgHom (s₁ + star s₁)).comp Γ))
+    (hQ11_sa : IsSelfAdjoint Q₁₁) (hQ1m1_sa : IsSelfAdjoint Q₁m₁)
+    (hQ11_norm : ‖Q₁₁‖ ≤ 1) (hQ1m1_norm : ‖Q₁m₁‖ ≤ 1) (hQ11_Ω : Q₁₁ (cycVec ω) = 0)
+    (hU1 : (star U).comp U = 1) (hU2 : U.comp (star U) = 1)
+    (hCu_leib : C_u.comp (star U) + U.comp C_u = 0)
+    (hCu_comm : (R_D.comp C_u).comp R_D = U.comp R_D - R_D.comp U)
+    (hCuStar_comm : (R_D.comp C_u).comp R_D = (star U).comp R_D - R_D.comp (star U))
+    (hΦ₀_sa : IsSelfAdjoint Φ₀) (hΓ_Φ₀ : Γ.comp Φ₀ = -(Φ₀.comp Γ))
+    (hQ00_Φ₀ : Q₀₀ (Φ₀ (cycVec ω)) = 0)
+    (hΦ₀_split : Φ₀ (cycVec ω) = Q₁₁ (Φ₀ (cycVec ω)) + Q₁m₁ (Φ₀ (cycVec ω)))
+    (hRD_Φ₀ : R_D (Φ₀ (cycVec ω)) = ((μ₁₁ : ℝ) : ℂ) • Φ₀ (cycVec ω))
+    (hQ11_Φ₀_ne : Q₁₁ (Φ₀ (cycVec ω)) ≠ 0) (hQ1m1_Φ₀_ne : Q₁m₁ (Φ₀ (cycVec ω)) ≠ 0)
+    (hmu11_pos : 0 < μ₁₁)
+    (hvev_pos : 0 < (⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re)
+    (hA₀_sa : IsSelfAdjoint A₀) (hΓ_A₀ : Γ.comp A₀ = A₀.comp Γ)
+    (hc₀_pos : 0 < -(⟪cycVec ω, A₀ (cycVec ω)⟫_ℂ).re)
+    (hc₁_pos : 0 < -(⟪ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω),
+      A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ1_pos : 0 < μ₁)
+    (hRD_vdiag : R_D (ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)) =
+      ((μ₁ : ℝ) : ℂ) • ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω))
+    (hv_diag_orth : ⟪cycVec ω,
+      ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)⟫_ℂ = 0)
+    (hvdiag_norm_le :
+      ‖ω.gnsStarAlgHom (s₁ * star s₁ - ω (s₁ * star s₁) • (1 : A)) (cycVec ω)‖ ≤ 1)
+    (hc₂_pos : 0 < (⟪ω.gnsStarAlgHom
+        (s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω),
+      A₀ (cycVec ω)⟫_ℂ).re)
+    (hμ2_pos : 0 < μ₂)
+    (hRD_D2 : R_D (ω.gnsStarAlgHom
+        (s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)) =
+      ((μ₂ : ℝ) : ℂ) • ω.gnsStarAlgHom
+        (s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω))
+    (hD2_orth : ⟪cycVec ω, ω.gnsStarAlgHom
+        (s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)⟫_ℂ = 0)
+    (hD2_norm : ‖ω.gnsStarAlgHom
+        (s₁ * (s₁ * star s₁) * star s₁ - ω (s₁ * star s₁) • (s₁ * star s₁)) (cycVec ω)‖ ≤ 1) :
+    let Ω : ω.GNS := cycVec ω
+    let ip : ω.GNS → ω.GNS → ℂ := fun x y ↦ ⟪x, y⟫_ℂ
+    let ev : ω.GNS → A → ℂ := fun v a ↦ (ip v v)⁻¹ * ip v (ω.gnsStarAlgHom a v)
+    ∃ (A' M R_A Φ M_tot R_tot : ω.GNS →L[ℂ] ω.GNS),
+      IsSelfAdjoint A' ∧ Γ.comp A' = A'.comp Γ ∧
+      M.comp (1 + A'.comp R_D) = 1 ∧ (1 + A'.comp R_D).comp M = 1 ∧
+      R_A = R_D.comp (Ring.inverse (1 + A'.comp R_D)) ∧
+      R_A = R_D.comp M ∧ 1 < ‖R_A Ω‖ ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A').comp R_A) ∧ R_A - R_D = -((R_A.comp A').comp R_D) ∧
+      (ip Ω (A' Ω)).re < 0 ∧ ‖R_D‖ < ‖R_A‖ ∧
+      R_D.comp (Ring.inverse (1 + ((U.comp A').comp (star U) + U.comp C_u).comp R_D)) =
+        (U.comp R_A).comp (star U) ∧
+      ‖R_D.comp (Ring.inverse (1 + ((U.comp A').comp (star U) + U.comp C_u).comp R_D))‖ = ‖R_A‖ ∧
+      Γ.comp R_A = R_A.comp Γ ∧ Q₁₁ (R_A Ω) = 0 ∧ Q₁m₁ (R_A Ω) = 0 ∧
+      ω (s₁ + star s₁) = 0 ∧
+      ev (R_A Ω) (s₁ + star s₁) = 0 ∧
+      ev (R_A Ω) 1 = 1 ∧
+      (ω (s₁ * star s₁)).re < (ev (R_A Ω) (s₁ * star s₁)).re ∧
+      (ev (R_A Ω) (s₁ * star s₁)).re < (ev (R_A Ω) (s₂ * star s₂)).re ∧
+      (ev (R_A Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+      0 < (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re ∧
+      (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re <
+        (ω (s₁ * star s₁)).re * (ev (R_A Ω) (s₁ * star s₁)).re ∧
+      IsSelfAdjoint Φ ∧ Γ.comp Φ = -(Φ.comp Γ) ∧
+      Q₀₀ (Φ Ω) = 0 ∧ Φ Ω = Q₁₁ (Φ Ω) + Q₁m₁ (Φ Ω) ∧ Q₁₁ (Φ Ω) ≠ 0 ∧ Q₁m₁ (Φ Ω) ≠ 0 ∧
+      M_tot.comp (1 + (A' + Φ).comp R_D) = 1 ∧ (1 + (A' + Φ).comp R_D).comp M_tot = 1 ∧
+      R_tot = R_D.comp (Ring.inverse (1 + (A' + Φ).comp R_D)) ∧
+      R_tot = R_D.comp M_tot ∧ 1 < ‖R_tot Ω‖ ∧
+      IsSelfAdjoint R_tot ∧ Function.Injective R_tot ∧
+      R_tot - R_D = -((R_D.comp (A' + Φ)).comp R_tot) ∧
+      R_tot - R_D = -((R_tot.comp (A' + Φ)).comp R_D) ∧
+      R_tot - R_A = -((R_A.comp Φ).comp R_tot) ∧
+      R_tot - R_A = -((R_tot.comp Φ).comp R_A) ∧
+      R_D.comp (Ring.inverse (1 + ((U.comp (A' + Φ)).comp (star U) + U.comp C_u).comp R_D)) =
+        (U.comp R_tot).comp (star U) ∧
+      ‖R_D.comp (Ring.inverse (1 + ((U.comp (A' + Φ)).comp (star U) + U.comp C_u).comp R_D))‖ =
+        ‖R_tot‖ ∧
+      Q₁₁ (R_tot Ω) ≠ 0 ∧ Q₁m₁ (R_tot Ω) ≠ 0 ∧ R_tot ≠ R_A ∧ R_tot ≠ R_D ∧ ‖R_D‖ < ‖R_tot‖ ∧
+      ev (R_tot Ω) 1 = 1 ∧
+      (ω (s₁ * star s₁)).re < (ev (R_tot Ω) (s₁ * star s₁)).re ∧
+      (ev (R_tot Ω) (s₁ * star s₁)).re < (ev (R_tot Ω) (s₂ * star s₂)).re ∧
+      (ev (R_tot Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+      0 < (ev (R_tot Ω) (s₁ + star s₁)).re := by
+  let η : ℝ :=
+    min (μ₁₁ * min ‖Q₁₁ (Φ₀ (cycVec ω))‖ ‖Q₁m₁ (Φ₀ (cycVec ω))‖ / (6 * (‖Φ₀‖ + 1)))
+      ((⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re /
+        (28 * (‖Φ₀‖ + 1)))
+  have hη_pos : 0 < η := by
+    dsimp only [η]
+    have h1' : 0 < min ‖Q₁₁ (Φ₀ (cycVec ω))‖ ‖Q₁m₁ (Φ₀ (cycVec ω))‖ :=
+      lt_min (norm_pos_iff.mpr hQ11_Φ₀_ne) (norm_pos_iff.mpr hQ1m1_Φ₀_ne)
+    have h2' : 0 < ‖Φ₀‖ + 1 := by linarith [norm_nonneg Φ₀]
+    exact lt_min (by positivity) (by positivity)
+  rcases fluctGaugePerturbWithDefect h1 hsum hω1 hw1_pos hw1_lt_w2 hw2_lt1 hωc11 hRD_sa hRD_inj
+      hRD_Ω hRD_norm hA₀_sa hc₀_pos hc₁_pos hμ1_pos hRD_vdiag hv_diag_orth hvdiag_norm_le
+      hc₂_pos hμ2_pos hRD_D2 hD2_orth hD2_norm hη_pos with
+    ⟨ε, A', M, R_A, _, hA'_eq, hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l,
+      hAvac, hRAΩ_gt1, hRD_lt_RA, hRA_le2, hRA_close, hvA_close, hψA1, hψA_p1_gt, hψA_p1_lt_p2,
+      hψA_p2_lt, hψA_P11_pos, hψA_P11_lt⟩
+  have hΓ_A' : Γ.comp A' = A'.comp Γ := by
+    rw [hA'_eq, ContinuousLinearMap.comp_smul, ContinuousLinearMap.smul_comp, hΓ_A₀]
+  rcases thetaGrading_even_odd_props hΓ_sa hΓ_sq hΓ_RD hΓ_A' hML hMR hΓ_Ω with
+    ⟨hΓ_RA, _, hQ_kill, hodd_kill⟩
+  rw [← hRA_eq] at hΓ_RA hQ_kill hodd_kill
+  have hQ11_vA : Q₁₁ (R_A (cycVec ω)) = 0 := hQ_kill Q₁₁ hQ11_sa hΓ_Q11
+  have hQ1m1_vA : Q₁m₁ (R_A (cycVec ω)) = 0 := hQ_kill Q₁m₁ hQ1m1_sa hΓ_Q1m1
+  have hodd_vA : ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ + star s₁) (R_A (cycVec ω))⟫_ℂ = 0 :=
+    hodd_kill (s₁ + star s₁) hΓ_O
+  have hψA_odd0 : (⟪R_A (cycVec ω), R_A (cycVec ω)⟫_ℂ)⁻¹ *
+      ⟪R_A (cycVec ω), ω.gnsStarAlgHom (s₁ + star s₁) (R_A (cycVec ω))⟫_ℂ = 0 := by
+    rw [hodd_vA, mul_zero]
+  have hω_odd0 : ω (s₁ + star s₁) = 0 := by
+    rw [← cycVec_expect ω (s₁ + star s₁)]
+    have h1' : ⟪cycVec ω, ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω)⟫_ℂ =
+        -⟪cycVec ω, ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω)⟫_ℂ := by
+      calc ⟪cycVec ω, ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω)⟫_ℂ
+          = ⟪Γ (cycVec ω), ω.gnsStarAlgHom (s₁ + star s₁) (Γ (cycVec ω))⟫_ℂ := by rw [hΓ_Ω]
+        _ = ⟪cycVec ω, (Γ.comp (ω.gnsStarAlgHom (s₁ + star s₁))).comp Γ (cycVec ω)⟫_ℂ := by
+              change ⟪Γ (cycVec ω), _⟫_ℂ = ⟪cycVec ω, Γ _⟫_ℂ
+              exact (sa_inner_right hΓ_sa (cycVec ω) _).symm
+        _ = -⟪cycVec ω, ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω)⟫_ℂ := by
+              rw [hΓ_O, ContinuousLinearMap.neg_comp, neg_apply, inner_neg_right]
+              change -⟪cycVec ω, (ω.gnsStarAlgHom (s₁ + star s₁)) (Γ (Γ (cycVec ω)))⟫_ℂ = _
+              have hsq : Γ (Γ (cycVec ω)) = cycVec ω := by
+                have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (cycVec ω)) hΓ_sq
+                simpa only [ContinuousLinearMap.comp_apply, one_apply_eq_self] using h
+              rw [hsq]
+    have h2 := sub_eq_zero.mpr h1'
+    rw [sub_neg_eq_add, ← two_mul] at h2
+    exact (mul_eq_zero.mp h2).resolve_left two_ne_zero
+  rcases fluctAddHiggs h1 hsum hω1 hRD_sa hRD_Ω hRD_norm hA_sa hML hMR hRA_eq hRA_sa hRA_inj
+      hRA_le2 hRAΩ_gt1 hψA_p1_gt hψA_p1_lt_p2 hQ11_norm hQ1m1_norm hQ11_Ω hQ11_vA hQ1m1_vA
+      hodd_vA hΦ₀_sa hΓ_Φ₀ hQ11_Φ₀_ne hQ1m1_Φ₀_ne hRD_Φ₀ hmu11_pos hvev_pos hRA_close hvA_close with
+    ⟨δ, Φ, M_tot, R_tot, hδ_pos, hΦ_eq, hΦ_sa, hΓ_Φ, hMtot_L, hMtot_R, hRtot_eq, hRtot_sa,
+      hRtot_inj, hresD_r, hresD_l, hresA_r, hresA_l, hQ11_tot_ne, hQ1m1_tot_ne, hRtot_ne_RA,
+      hRtot_ne_RD, hRtotΩ_gt1, hRD_lt_Rtot, hψtot1, hψtot_p1_gt, hψtot_p1_lt_p2, hψtot_p2_lt,
+      hvev_tot_pos⟩
+  have hQ00_Φ : Q₀₀ (Φ (cycVec ω)) = 0 := by rw [hΦ_eq, smul_apply, map_smul, hQ00_Φ₀, smul_zero]
+  have hΦ_split : Φ (cycVec ω) = Q₁₁ (Φ (cycVec ω)) + Q₁m₁ (Φ (cycVec ω)) := by
+    rw [hΦ_eq, smul_apply, map_smul, map_smul, ← smul_add, ← hΦ₀_split]
+  have hQ11_Φ_ne : Q₁₁ (Φ (cycVec ω)) ≠ 0 := by
+    rw [hΦ_eq, smul_apply, map_smul]
+    exact smul_ne_zero (Complex.ofReal_ne_zero.mpr hδ_pos.ne') hQ11_Φ₀_ne
+  have hQ1m1_Φ_ne : Q₁m₁ (Φ (cycVec ω)) ≠ 0 := by
+    rw [hΦ_eq, smul_apply, map_smul]
+    exact smul_ne_zero (Complex.ofReal_ne_zero.mpr hδ_pos.ne') hQ1m1_Φ₀_ne
+  have hgaugeA := clm_fluct_gauge_cov hML hMR hU1 hU2 hCu_leib hCu_comm hCuStar_comm
+  rw [← hRA_eq] at hgaugeA
+  have hgaugeTot := clm_fluct_gauge_cov hMtot_L hMtot_R hU1 hU2 hCu_leib hCu_comm hCuStar_comm
+  rw [← hRtot_eq] at hgaugeTot
+  have hRA_comp : R_A = R_D.comp M := by rw [hRA_eq]; exact clm_fluct_eq_comp hML hMR
+  have hRtot_comp : R_tot = R_D.comp M_tot := by
+    rw [hRtot_eq]; exact clm_fluct_eq_comp hMtot_L hMtot_R
+  exact ⟨A', M, R_A, Φ, M_tot, R_tot,
+    hA_sa, hΓ_A', hML, hMR, hRA_eq, hRA_comp, hRAΩ_gt1, hRA_sa, hRA_inj, hres_r, hres_l,
+    hAvac, hRD_lt_RA, hgaugeA.1, hgaugeA.2, hΓ_RA, hQ11_vA, hQ1m1_vA, hω_odd0, hψA_odd0,
+    hψA1, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt, hψA_P11_pos, hψA_P11_lt,
+    hΦ_sa, hΓ_Φ, hQ00_Φ, hΦ_split, hQ11_Φ_ne, hQ1m1_Φ_ne,
+    hMtot_L, hMtot_R, hRtot_eq, hRtot_comp, hRtotΩ_gt1, hRtot_sa, hRtot_inj,
+    hresD_r, hresD_l, hresA_r, hresA_l, hgaugeTot.1, hgaugeTot.2,
+    hQ11_tot_ne, hQ1m1_tot_ne, hRtot_ne_RA, hRtot_ne_RD, hRD_lt_Rtot,
+    hψtot1, hψtot_p1_gt, hψtot_p1_lt_p2, hψtot_p2_lt, hvev_tot_pos⟩
+
+private def FullGNSHiggsHeatProp (s₁ s₂ : A) (ω : A →ₚ[ℂ] ℂ) : Prop :=
+  let Ω : ω.GNS := (ω.toPreGNS (1 : A) : ω.GNS)
+  let ip : ω.GNS → ω.GNS → ℂ := fun x y ↦ ⟪x, y⟫_ℂ
+  let ev : ω.GNS → A → ℂ := fun v a ↦ (ip v v)⁻¹ * ip v (ω.gnsStarAlgHom a v)
+  let fl : (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) :=
+    fun R B ↦ R.comp (Ring.inverse (1 + B.comp R))
+  let hk : A → (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) :=
+    fun s R ↦ cfc (fun x : ℝ ↦ (x * x⁻¹) * NormedSpace.exp (‖s‖ * (1 - (x * x)⁻¹))) R
+  ∃ (u X Y : A)
+    (Q₀₀ Q₁₁ Q₁m₁ R_D Γ U : ω.GNS →L[ℂ] ω.GNS)
+    (C_s₁ C_s₂ C_s₁Star C_s₂Star C_u C_X C_Y : ω.GNS →L[ℂ] ω.GNS)
+    (A' M R_A Φ M_tot R_tot : ω.GNS →L[ℂ] ω.GNS),
+    IsSelfAdjoint R_D ∧ Function.Injective R_D ∧ ¬ Function.Surjective R_D ∧
+    R_D Ω = Ω ∧ ‖R_D‖ = 1 ∧
+    IsSelfAdjoint Γ ∧ Γ.comp Γ = 1 ∧ Γ.comp R_D = R_D.comp Γ ∧ Γ Ω = Ω ∧
+    Γ.comp Q₁₁ = -Q₁₁ ∧ Γ.comp Q₁m₁ = -Q₁m₁ ∧
+    (R_D.comp C_s₁).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₁) - (ω.gnsStarAlgHom s₁).comp R_D) ∧
+    (R_D.comp C_s₂).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₂) - (ω.gnsStarAlgHom s₂).comp R_D) ∧
+    (R_D.comp C_s₁Star).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom (star s₁)) - (ω.gnsStarAlgHom (star s₁)).comp R_D) ∧
+    (R_D.comp C_s₂Star).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom (star s₂)) - (ω.gnsStarAlgHom (star s₂)).comp R_D) ∧
+    C_s₁Star = -star C_s₁ ∧ C_s₂Star = -star C_s₂ ∧
+    u = s₁ * star s₂ + s₂ * star s₁ ∧ star u = u ∧ u * u = 1 ∧
+    U = ω.gnsStarAlgHom u ∧ (star U).comp U = 1 ∧ U.comp (star U) = 1 ∧
+    (R_D.comp C_u).comp R_D = -(R_D.comp U - U.comp R_D) ∧
+    fl R_D (U.comp C_u) = (U.comp R_D).comp (star U) ∧
+    ‖fl R_D (U.comp C_u)‖ = ‖R_D‖ ∧
+    X = s₁ * s₁ * star s₂ * star s₁ + s₁ * s₂ * star s₁ * star s₁ ∧
+    Y = Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁) ∧
+    IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+    (R_D.comp C_X).comp R_D = -(R_D.comp (ω.gnsStarAlgHom X) - (ω.gnsStarAlgHom X).comp R_D) ∧
+    (R_D.comp C_Y).comp R_D = -(R_D.comp (ω.gnsStarAlgHom Y) - (ω.gnsStarAlgHom Y).comp R_D) ∧
+    IsSelfAdjoint A' ∧ Γ.comp A' = A'.comp Γ ∧
+    M.comp (1 + A'.comp R_D) = 1 ∧ (1 + A'.comp R_D).comp M = 1 ∧
+    R_A = fl R_D A' ∧
+    IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+    R_A - R_D = -((R_D.comp A').comp R_A) ∧ R_A - R_D = -((R_A.comp A').comp R_D) ∧
+    (ip Ω (A' Ω)).re < 0 ∧ ‖R_D‖ < ‖R_A‖ ∧
+    fl R_D ((U.comp A').comp (star U) + U.comp C_u) = (U.comp R_A).comp (star U) ∧
+    ‖fl R_D ((U.comp A').comp (star U) + U.comp C_u)‖ = ‖R_A‖ ∧
+    Γ.comp R_A = R_A.comp Γ ∧ Q₁₁ (R_A Ω) = 0 ∧ Q₁m₁ (R_A Ω) = 0 ∧
+    ω (s₁ + star s₁) = 0 ∧
+    ev (R_A Ω) (s₁ + star s₁) = 0 ∧
+    ev (R_A Ω) 1 = 1 ∧
+    (ω (s₁ * star s₁)).re < (ev (R_A Ω) (s₁ * star s₁)).re ∧
+    (ev (R_A Ω) (s₁ * star s₁)).re < (ev (R_A Ω) (s₂ * star s₂)).re ∧
+    (ev (R_A Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+    0 < (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re ∧
+    (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re <
+      (ω (s₁ * star s₁)).re * (ev (R_A Ω) (s₁ * star s₁)).re ∧
+    IsSelfAdjoint Φ ∧ Γ.comp Φ = -(Φ.comp Γ) ∧
+    Q₀₀ (Φ Ω) = 0 ∧ Φ Ω = Q₁₁ (Φ Ω) + Q₁m₁ (Φ Ω) ∧ Q₁₁ (Φ Ω) ≠ 0 ∧ Q₁m₁ (Φ Ω) ≠ 0 ∧
+    M_tot.comp (1 + (A' + Φ).comp R_D) = 1 ∧ (1 + (A' + Φ).comp R_D).comp M_tot = 1 ∧
+    R_tot = fl R_D (A' + Φ) ∧
+    IsSelfAdjoint R_tot ∧ Function.Injective R_tot ∧
+    R_tot - R_D = -((R_D.comp (A' + Φ)).comp R_tot) ∧
+    R_tot - R_D = -((R_tot.comp (A' + Φ)).comp R_D) ∧
+    R_tot - R_A = -((R_A.comp Φ).comp R_tot) ∧
+    R_tot - R_A = -((R_tot.comp Φ).comp R_A) ∧
+    fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u) = (U.comp R_tot).comp (star U) ∧
+    ‖fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u)‖ = ‖R_tot‖ ∧
+    Q₁₁ (R_tot Ω) ≠ 0 ∧ Q₁m₁ (R_tot Ω) ≠ 0 ∧ R_tot ≠ R_A ∧ R_tot ≠ R_D ∧ ‖R_D‖ < ‖R_tot‖ ∧
+    ev (R_tot Ω) 1 = 1 ∧
+    (ω (s₁ * star s₁)).re < (ev (R_tot Ω) (s₁ * star s₁)).re ∧
+    (ev (R_tot Ω) (s₁ * star s₁)).re < (ev (R_tot Ω) (s₂ * star s₂)).re ∧
+    (ev (R_tot Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+    0 < (ev (R_tot Ω) (s₁ + star s₁)).re ∧
+    (∃ s₀ : A, s₀ ≠ 0 ∧
+      ∀ s : A, s ≠ 0 →
+        let H_t := hk s R_D
+        let H_pg := hk s (fl R_D (U.comp C_u))
+        let H_A := hk s R_A
+        let H_tot := hk s R_tot
+        ∃ τ_t τ_pg τ_A τ_tot : A →ₚ[ℂ] ℂ,
+          IsSelfAdjoint H_t ∧ IsSelfAdjoint H_pg ∧ IsSelfAdjoint H_A ∧ IsSelfAdjoint H_tot ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (H_t v)).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (H_pg v)).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (H_A v)).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (H_tot v)).re) ∧
+          H_pg = (U.comp H_t).comp (star U) ∧
+          ‖H_pg‖ = ‖H_t‖ ∧ ‖H_t‖ = 1 ∧
+          ‖H_A‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_A‖ * ‖R_A‖)⁻¹)) ∧
+          ‖H_t‖ < ‖H_A‖ ∧
+          ‖H_tot‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹)) ∧
+          ‖H_t‖ < ‖H_tot‖ ∧
+          hk s (fl R_D ((U.comp A').comp (star U) + U.comp C_u)) = (U.comp H_A).comp (star U) ∧
+          hk s (fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u)) =
+            (U.comp H_tot).comp (star U) ∧
+          (∀ a : A, τ_pg a = τ_t (star u * a * u)) ∧
+          τ_pg 1 = τ_t 1 ∧
+          1 < (τ_t 1).re ∧
+          (∀ a : A, 0 ≤ a → (ω a).re ≤ (τ_t a).re) ∧
+          (∀ v : ω.GNS, (ip v (H_t v)).re ≤ (τ_t 1).re * (ip v v).re) ∧
+          (∀ v : ω.GNS, (ip v (H_pg v)).re ≤ (τ_pg 1).re * (ip v v).re) ∧
+          1 < (τ_A 1).re ∧ 1 < (τ_tot 1).re ∧
+          (∀ a : A, 0 ≤ a → (ev (R_A Ω) a).re ≤ (τ_A a).re) ∧
+          (∀ a : A, 0 ≤ a → (ev (R_tot Ω) a).re ≤ (τ_tot a).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (((star M).comp (H_t.comp M)) v)).re ∧
+            (ip v (((star M).comp (H_t.comp M)) v)).re ≤ (τ_A 1).re * (ip v v).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (ip v (((star M_tot).comp (H_t.comp M_tot)) v)).re ∧
+            (ip v (((star M_tot).comp (H_t.comp M_tot)) v)).re ≤ (τ_tot 1).re * (ip v v).re) ∧
+          (‖s₀‖ ≤ ‖s‖ →
+            (τ_t 1).re < (τ_A 1).re ∧
+            (τ_t 1).re < (τ_tot 1).re ∧
+            (τ_t 1).re < ‖H_A‖ ∧
+            (τ_t 1).re < ‖H_tot‖ ∧
+            (∀ τ' : A →ₚ[ℂ] ℂ,
+              (∀ v : ω.GNS, (ip v (H_A v)).re ≤ (τ' 1).re * (ip v v).re) →
+              (τ_t 1).re < (τ' 1).re) ∧
+            (∀ τ' : A →ₚ[ℂ] ℂ,
+              (∀ v : ω.GNS, (ip v (H_tot v)).re ≤ (τ' 1).re * (ip v v).re) →
+              (τ_t 1).re < (τ' 1).re)))
+
+private theorem fullGNSHiggsHeatProp_holds [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
+    (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hw2_lt1 : (ω (s₂ * star s₂)).re < 1)
+    (hωc11 : ∀ y : A, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y)
+    (hωc22 : ∀ y : A, ω (s₂ * y * star s₂) = ω (s₂ * star s₂) * ω y)
+    (hωc12 : ∀ y : A, ω (s₁ * y * star s₂) = 0)
+    (hωc21 : ∀ y : A, ω (s₂ * y * star s₁) = 0)
+    (hωL1 : ∀ y : A, ω (s₁ * y) = ω (s₁ * star s₁) * ω (y * s₁))
+    (hωL2 : ∀ y : A, ω (s₂ * y) = ω (s₂ * star s₂) * ω (y * s₂)) :
+    FullGNSHiggsHeatProp s₁ s₂ ω := by
+  have hK : ThetaKMS s₁ s₂ ω :=
+    ⟨h1, h2, hsum, hω1, hw1_pos, hw1_lt_w2, hw2_lt1, hωc11, hωc22, hωc12, hωc21, hωL1, hωL2⟩
+  obtain ⟨Q₀₀, hQ00_eq⟩ : ∃ Q : ω.GNS →L[ℂ] ω.GNS, Q = thetaQ s₁ s₂ ω 0 0 := ⟨_, rfl⟩
+  obtain ⟨Q₁₁, hQ11_eq⟩ : ∃ Q : ω.GNS →L[ℂ] ω.GNS, Q = thetaQ s₁ s₂ ω 1 1 := ⟨_, rfl⟩
+  obtain ⟨Q₁m₁, hQ1m1_eq⟩ : ∃ Q : ω.GNS →L[ℂ] ω.GNS, Q = thetaQ s₁ s₂ ω 1 (-1) := ⟨_, rfl⟩
+  obtain ⟨R_D, hRD_eq⟩ : ∃ R : ω.GNS →L[ℂ] ω.GNS, R = thetaResolvent hK := ⟨_, rfl⟩
+  have hRD_sa : IsSelfAdjoint R_D := by rw [hRD_eq]; exact thetaResolvent_sa hK
+  have hRD_inj : Function.Injective R_D := by rw [hRD_eq]; exact thetaResolvent_inj hK hgen
+  have hRD_not_surj : ¬ Function.Surjective R_D := by rw [hRD_eq]; exact thetaResolvent_not_surj hK
+  have hRD_Ω : R_D (cycVec ω) = cycVec ω := by rw [hRD_eq]; exact thetaResolvent_cycVec hK
+  have hRD_norm : ‖R_D‖ = 1 := by rw [hRD_eq]; exact thetaResolvent_norm hK
+  rcases thetaDiracComm_sgen_exists hK hgen false with ⟨C_s₁, hCs₁_id, _⟩
+  rcases thetaDiracComm_sgen_exists hK hgen true with ⟨C_s₂, hCs₂_id, _⟩
+  rw [← hRD_eq] at hCs₁_id hCs₂_id
+  change (R_D.comp C_s₁).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₁) - (ω.gnsStarAlgHom s₁).comp R_D)
+    at hCs₁_id
+  change (R_D.comp C_s₂).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₂) - (ω.gnsStarAlgHom s₂).comp R_D)
+    at hCs₂_id
+  obtain ⟨C_s₁Star, hCs1s_eq⟩ : ∃ C : ω.GNS →L[ℂ] ω.GNS, C = -star C_s₁ := ⟨_, rfl⟩
+  obtain ⟨C_s₂Star, hCs2s_eq⟩ : ∃ C : ω.GNS →L[ℂ] ω.GNS, C = -star C_s₂ := ⟨_, rfl⟩
+  have hCs₁Star_id : (R_D.comp C_s₁Star).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom (star s₁)) - (ω.gnsStarAlgHom (star s₁)).comp R_D) := by
+    rw [hCs1s_eq]; exact gns_rcomm_star ω hRD_sa hCs₁_id
+  have hCs₂Star_id : (R_D.comp C_s₂Star).comp R_D =
+      -(R_D.comp (ω.gnsStarAlgHom (star s₂)) - (ω.gnsStarAlgHom (star s₂)).comp R_D) := by
+    rw [hCs2s_eq]; exact gns_rcomm_star ω hRD_sa hCs₂_id
+  rcases thetaGrading_exists hK hgen with
+    ⟨Γ, hΓ_sa, hΓ_sq, hΓ_RD, hΓ_Ω, hΓ_Q, hΓ_sgen, hΓ_star_sgen⟩
+  rw [← hRD_eq] at hΓ_RD
+  have hΓ_Q11 : Γ.comp Q₁₁ = -Q₁₁ := by
+    rw [hQ11_eq]; have h := hΓ_Q 1 1 (by decide)
+    have hs : thetaGradeSign 1 = -1 := by
+      dsimp only [thetaGradeSign]; exact ite_eq_right (by decide)
+    rwa [hs, Complex.ofReal_neg, Complex.ofReal_one, neg_one_smul] at h
+  have hΓ_Q1m1 : Γ.comp Q₁m₁ = -Q₁m₁ := by
+    rw [hQ1m1_eq]; have h := hΓ_Q 1 (-1) (by decide)
+    have hs : thetaGradeSign (-1) = -1 := by
+      dsimp only [thetaGradeSign]; exact ite_eq_right (by decide)
+    rwa [hs, Complex.ofReal_neg, Complex.ofReal_one, neg_one_smul] at h
+  have hΓ_O : Γ.comp (ω.gnsStarAlgHom (s₁ + star s₁)) =
+      -((ω.gnsStarAlgHom (s₁ + star s₁)).comp Γ) := by
+    have hs1 : Γ.comp (ω.gnsStarAlgHom s₁) = -((ω.gnsStarAlgHom s₁).comp Γ) := hΓ_sgen false
+    have hs1s : Γ.comp (ω.gnsStarAlgHom (star s₁)) = -((ω.gnsStarAlgHom (star s₁)).comp Γ) :=
+      hΓ_star_sgen false
+    rw [map_add, ContinuousLinearMap.comp_add, ContinuousLinearMap.add_comp, hs1, hs1s, neg_add]
+  rcases thetaHiggsForm_props hK (by rwa [← hRD_eq]) (by rwa [← hRD_eq]) hΓ_sgen hΓ_star_sgen
+      (by rwa [← hRD_eq]) (by rwa [← hRD_eq]) with
+    ⟨hΦ₀_sa, hΓ_Φ₀, hQ00_Φ₀, _, _, hΦ₀_split, hRD_Φ₀, hQ11_Φ₀_ne, hQ1m1_Φ₀_ne, hvev_eq⟩
+  obtain ⟨Φ₀, hΦ₀_eq⟩ : ∃ Φ₀ : ω.GNS →L[ℂ] ω.GNS, Φ₀ = (C_s₁Star - C_s₁) + (C_s₂Star - C_s₂) :=
+    ⟨_, rfl⟩
+  simp only [← hCs1s_eq, ← hCs2s_eq, ← hΦ₀_eq] at hΦ₀_sa hΓ_Φ₀ hQ00_Φ₀ hΦ₀_split hRD_Φ₀
+  simp only [← hCs1s_eq, ← hCs2s_eq, ← hΦ₀_eq] at hQ11_Φ₀_ne hQ1m1_Φ₀_ne hvev_eq
+  simp only [← hRD_eq, ← hQ00_eq, ← hQ11_eq, ← hQ1m1_eq] at hQ00_Φ₀ hΦ₀_split hRD_Φ₀
+  simp only [← hRD_eq, ← hQ11_eq, ← hQ1m1_eq] at hQ11_Φ₀_ne hQ1m1_Φ₀_ne hvev_eq
+  have hmu11_pos : 0 < thetaMu 1 1 := thetaMu_pos 1 1
+  have hmu11_lt1 : thetaMu 1 1 < 1 := by
+    have hsq : thetaMu 1 1 * thetaMu 1 1 = (3 : ℝ)⁻¹ := by
+      dsimp only [thetaMu, thetaLam]; rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]; norm_num
+    nlinarith only [hsq, hmu11_pos]
+  have hvev_pos :
+      0 < (⟪ω.gnsStarAlgHom (s₁ + star s₁) (cycVec ω), -(R_D (Φ₀ (cycVec ω)))⟫_ℂ).re := by
+    rw [hvev_eq]; exact mul_pos (by linarith only [hmu11_lt1]) (lt_trans hw1_pos hw1_lt_w2)
+  rcases fluctPureGauge h1 h2 hsum hRD_sa hRD_inj hCs₁_id hCs₂_id hCs₁Star_id hCs₂Star_id with
+    ⟨C_u, hu_star, hu_sq, hU1, hU2, hCu_leib, hCu_id, hCu_comm, hCuStar_comm, hpg1, hpg2⟩
+  rcases thetaDepth2Setup hK (by rwa [← hRD_eq]) (by rwa [← hRD_eq]) hΓ_sgen hΓ_star_sgen
+      (by rwa [← hRD_eq]) (by rwa [← hRD_eq]) with
+    ⟨C_X, C_Y, A₀, μ₁, μ₂, hX_sa, hY_sa, hC_X, hC_Y, hA₀_sa, hΓ_A₀, hc₀_pos, hc₁_pos, hμ1_pos,
+      hRD_vdiag, hv_diag_orth, hvdiag_norm_le, hc₂_pos, hμ2_pos, hRD_D2, hD2_orth, hD2_norm⟩
+  rw [← hRD_eq] at hC_X hC_Y hRD_vdiag hRD_D2
+  have hQ11_sa : IsSelfAdjoint Q₁₁ := by rw [hQ11_eq]; exact thetaQ_sa s₁ s₂ ω 1 1
+  have hQ1m1_sa : IsSelfAdjoint Q₁m₁ := by rw [hQ1m1_eq]; exact thetaQ_sa s₁ s₂ ω 1 (-1)
+  have hQ11_norm : ‖Q₁₁‖ ≤ 1 := by
+    rw [hQ11_eq]; exact (thetaQ_norm hK (n := 1) (k := 1) (by decide)).le
+  have hQ1m1_norm : ‖Q₁m₁‖ ≤ 1 := by
+    rw [hQ1m1_eq]; exact (thetaQ_norm hK (n := 1) (k := -1) (by decide)).le
+  have hQ11_Ω : Q₁₁ (cycVec ω) = 0 := by
+    rw [hQ11_eq]
+    have h0 : thetaQ s₁ s₂ ω 0 0 (cycVec ω) = cycVec ω := by
+      rw [thetaQ00_eq, cycVec_inner_self ω hω1, one_smul]
+    rw [← h0]
+    have h := congrArg (fun S : ω.GNS →L[ℂ] ω.GNS ↦ S (cycVec ω))
+      (thetaQ_orth hK (n := 1) (k := 1) (n' := 0) (k' := 0) (by decide))
+    simpa only [ContinuousLinearMap.comp_apply, zero_apply] using h
+  rcases thetaHiggsPerturbations h1 hsum hω1 hw1_pos hw1_lt_w2 hw2_lt1 hωc11 hRD_sa hRD_inj hRD_Ω
+      hRD_norm hΓ_sa hΓ_sq hΓ_RD hΓ_Ω hΓ_Q11 hΓ_Q1m1 hΓ_O hQ11_sa hQ1m1_sa hQ11_norm hQ1m1_norm
+      hQ11_Ω hU1 hU2 hCu_leib hCu_comm hCuStar_comm hΦ₀_sa hΓ_Φ₀ hQ00_Φ₀ hΦ₀_split hRD_Φ₀
+      hQ11_Φ₀_ne hQ1m1_Φ₀_ne hmu11_pos hvev_pos hA₀_sa hΓ_A₀ hc₀_pos hc₁_pos hμ1_pos
+      hRD_vdiag hv_diag_orth hvdiag_norm_le hc₂_pos hμ2_pos hRD_D2 hD2_orth hD2_norm with
+    ⟨A', M, R_A, Φ, M_tot, R_tot, hp⟩
+  rcases hp with ⟨hA_sa, hΓ_A', hML, hMR, hRA_eq, hRA_comp, hRAΩ_gt1, hRA_sa, hRA_inj,
+    hres_r, hres_l, hp⟩
+  rcases hp with ⟨hAvac, hRD_lt_RA, hgaugeA1, hgaugeA2, hΓ_RA, hQ11_vA, hQ1m1_vA, hω_odd0,
+    hψA_odd0, hp⟩
+  rcases hp with ⟨hψA1, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt, hψA_P11_pos, hψA_P11_lt, hp⟩
+  rcases hp with ⟨hΦ_sa, hΓ_Φ, hQ00_Φ, hΦ_split, hQ11_Φ_ne, hQ1m1_Φ_ne, hp⟩
+  rcases hp with ⟨hMtot_L, hMtot_R, hRtot_eq, hRtot_comp, hRtotΩ_gt1, hRtot_sa, hRtot_inj,
+    hresD_r, hresD_l, hresA_r, hresA_l, hp⟩
+  rcases hp with ⟨hgaugeTot1, hgaugeTot2, hQ11_tot_ne, hQ1m1_tot_ne, hRtot_ne_RA, hRtot_ne_RD,
+    hRD_lt_Rtot, hψtot1, hψtot_p1_gt, hψtot_p1_lt_p2, hψtot_p2_lt, hvev_tot_pos⟩
+  have hheat := thetaHeatActionResponse_at hK hgen hRD_eq hu_star hu_sq hU1 hU2
+    hpg1 hRA_comp hRA_sa hRAΩ_gt1 (by rwa [hRD_norm] at hRD_lt_RA) hRtot_comp hRtot_sa hRtotΩ_gt1
+    (by rwa [hRD_norm] at hRD_lt_Rtot) hgaugeA1 hgaugeTot1
+  exact ⟨s₁ * star s₂ + s₂ * star s₁,
+    s₁ * s₁ * star s₂ * star s₁ + s₁ * s₂ * star s₁ * star s₁,
+    Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁),
+    Q₀₀, Q₁₁, Q₁m₁, R_D, Γ, ω.gnsStarAlgHom (s₁ * star s₂ + s₂ * star s₁),
+    C_s₁, C_s₂, C_s₁Star, C_s₂Star, C_u, C_X, C_Y, A', M, R_A, Φ, M_tot, R_tot,
+    hRD_sa, hRD_inj, hRD_not_surj, hRD_Ω, hRD_norm,
+    hΓ_sa, hΓ_sq, hΓ_RD, hΓ_Ω, hΓ_Q11, hΓ_Q1m1,
+    hCs₁_id, hCs₂_id, hCs₁Star_id, hCs₂Star_id, hCs1s_eq, hCs2s_eq,
+    rfl, hu_star, hu_sq, rfl, hU1, hU2, hCu_id, hpg1, hpg2,
+    rfl, rfl, hX_sa, hY_sa, hC_X, hC_Y,
+    hA_sa, hΓ_A', hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+    hgaugeA1, hgaugeA2, hΓ_RA, hQ11_vA, hQ1m1_vA, hω_odd0, hψA_odd0,
+    hψA1, hψA_p1_gt, hψA_p1_lt_p2, hψA_p2_lt, hψA_P11_pos, hψA_P11_lt,
+    hΦ_sa, hΓ_Φ, hQ00_Φ, hΦ_split, hQ11_Φ_ne, hQ1m1_Φ_ne,
+    hMtot_L, hMtot_R, hRtot_eq, hRtot_sa, hRtot_inj, hresD_r, hresD_l, hresA_r, hresA_l,
+    hgaugeTot1, hgaugeTot2, hQ11_tot_ne, hQ1m1_tot_ne, hRtot_ne_RA, hRtot_ne_RD, hRD_lt_Rtot,
+    hψtot1, hψtot_p1_gt, hψtot_p1_lt_p2, hψtot_p2_lt, hvev_tot_pos, hheat⟩
+
+/-- Unified `k = 0` gauge and `k = ±1` charged Higgs inner fluctuations, spontaneous `ℤ₂` charge
+parity breaking, depth-2 non-equilibrium defect, and heat-kernel spectral-action response on the
+full-GNS `θ`-summable `(N, G)` spectral triple. -/
+theorem exists_full_gns_higgs_and_heat_response [Nontrivial A] {s₁ s₂ : A} {ω : A →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set A)) = ⊤)
+    (hω1 : ω 1 = 1)
+    (hw1_pos : 0 < (ω (s₁ * star s₁)).re)
+    (hw1_lt_w2 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re)
+    (hw2_lt1 : (ω (s₂ * star s₂)).re < 1)
+    (hωc11 : ∀ y : A, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y)
+    (hωc22 : ∀ y : A, ω (s₂ * y * star s₂) = ω (s₂ * star s₂) * ω y)
+    (hωc12 : ∀ y : A, ω (s₁ * y * star s₂) = 0)
+    (hωc21 : ∀ y : A, ω (s₂ * y * star s₁) = 0)
+    (hωL1 : ∀ y : A, ω (s₁ * y) = ω (s₁ * star s₁) * ω (y * s₁))
+    (hωL2 : ∀ y : A, ω (s₂ * y) = ω (s₂ * star s₂) * ω (y * s₂)) :
+    let Ω : ω.GNS := (ω.toPreGNS (1 : A) : ω.GNS)
+    let ip : ω.GNS → ω.GNS → ℂ := fun x y ↦ ⟪x, y⟫_ℂ
+    let ev : ω.GNS → A → ℂ := fun v a ↦ (ip v v)⁻¹ * ip v (ω.gnsStarAlgHom a v)
+    let fl : (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) :=
+      fun R B ↦ R.comp (Ring.inverse (1 + B.comp R))
+    let hk : A → (ω.GNS →L[ℂ] ω.GNS) → (ω.GNS →L[ℂ] ω.GNS) :=
+      fun s R ↦ cfc (fun x : ℝ ↦ (x * x⁻¹) * NormedSpace.exp (‖s‖ * (1 - (x * x)⁻¹))) R
+    ∃ (u X Y : A)
+      (Q₀₀ Q₁₁ Q₁m₁ R_D Γ U : ω.GNS →L[ℂ] ω.GNS)
+      (C_s₁ C_s₂ C_s₁Star C_s₂Star C_u C_X C_Y : ω.GNS →L[ℂ] ω.GNS)
+      (A' M R_A Φ M_tot R_tot : ω.GNS →L[ℂ] ω.GNS),
+      IsSelfAdjoint R_D ∧ Function.Injective R_D ∧ ¬ Function.Surjective R_D ∧
+      R_D Ω = Ω ∧ ‖R_D‖ = 1 ∧
+      IsSelfAdjoint Γ ∧ Γ.comp Γ = 1 ∧ Γ.comp R_D = R_D.comp Γ ∧ Γ Ω = Ω ∧
+      Γ.comp Q₁₁ = -Q₁₁ ∧ Γ.comp Q₁m₁ = -Q₁m₁ ∧
+      (R_D.comp C_s₁).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₁) - (ω.gnsStarAlgHom s₁).comp R_D) ∧
+      (R_D.comp C_s₂).comp R_D = -(R_D.comp (ω.gnsStarAlgHom s₂) - (ω.gnsStarAlgHom s₂).comp R_D) ∧
+      (R_D.comp C_s₁Star).comp R_D =
+        -(R_D.comp (ω.gnsStarAlgHom (star s₁)) - (ω.gnsStarAlgHom (star s₁)).comp R_D) ∧
+      (R_D.comp C_s₂Star).comp R_D =
+        -(R_D.comp (ω.gnsStarAlgHom (star s₂)) - (ω.gnsStarAlgHom (star s₂)).comp R_D) ∧
+      C_s₁Star = -star C_s₁ ∧ C_s₂Star = -star C_s₂ ∧
+      u = s₁ * star s₂ + s₂ * star s₁ ∧ star u = u ∧ u * u = 1 ∧
+      U = ω.gnsStarAlgHom u ∧ (star U).comp U = 1 ∧ U.comp (star U) = 1 ∧
+      (R_D.comp C_u).comp R_D = -(R_D.comp U - U.comp R_D) ∧
+      fl R_D (U.comp C_u) = (U.comp R_D).comp (star U) ∧
+      ‖fl R_D (U.comp C_u)‖ = ‖R_D‖ ∧
+      X = s₁ * s₁ * star s₂ * star s₁ + s₁ * s₂ * star s₁ * star s₁ ∧
+      Y = Complex.I • (s₁ * s₁ * star s₂ * star s₁ - s₁ * s₂ * star s₁ * star s₁) ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+      (R_D.comp C_X).comp R_D = -(R_D.comp (ω.gnsStarAlgHom X) - (ω.gnsStarAlgHom X).comp R_D) ∧
+      (R_D.comp C_Y).comp R_D = -(R_D.comp (ω.gnsStarAlgHom Y) - (ω.gnsStarAlgHom Y).comp R_D) ∧
+      IsSelfAdjoint A' ∧ Γ.comp A' = A'.comp Γ ∧
+      M.comp (1 + A'.comp R_D) = 1 ∧ (1 + A'.comp R_D).comp M = 1 ∧
+      R_A = fl R_D A' ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A').comp R_A) ∧ R_A - R_D = -((R_A.comp A').comp R_D) ∧
+      (ip Ω (A' Ω)).re < 0 ∧ ‖R_D‖ < ‖R_A‖ ∧
+      fl R_D ((U.comp A').comp (star U) + U.comp C_u) = (U.comp R_A).comp (star U) ∧
+      ‖fl R_D ((U.comp A').comp (star U) + U.comp C_u)‖ = ‖R_A‖ ∧
+      Γ.comp R_A = R_A.comp Γ ∧ Q₁₁ (R_A Ω) = 0 ∧ Q₁m₁ (R_A Ω) = 0 ∧
+      ω (s₁ + star s₁) = 0 ∧
+      ev (R_A Ω) (s₁ + star s₁) = 0 ∧
+      ev (R_A Ω) 1 = 1 ∧
+      (ω (s₁ * star s₁)).re < (ev (R_A Ω) (s₁ * star s₁)).re ∧
+      (ev (R_A Ω) (s₁ * star s₁)).re < (ev (R_A Ω) (s₂ * star s₂)).re ∧
+      (ev (R_A Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+      0 < (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re ∧
+      (ev (R_A Ω) (s₁ * (s₁ * star s₁) * star s₁)).re <
+        (ω (s₁ * star s₁)).re * (ev (R_A Ω) (s₁ * star s₁)).re ∧
+      IsSelfAdjoint Φ ∧ Γ.comp Φ = -(Φ.comp Γ) ∧
+      Q₀₀ (Φ Ω) = 0 ∧ Φ Ω = Q₁₁ (Φ Ω) + Q₁m₁ (Φ Ω) ∧ Q₁₁ (Φ Ω) ≠ 0 ∧ Q₁m₁ (Φ Ω) ≠ 0 ∧
+      M_tot.comp (1 + (A' + Φ).comp R_D) = 1 ∧ (1 + (A' + Φ).comp R_D).comp M_tot = 1 ∧
+      R_tot = fl R_D (A' + Φ) ∧
+      IsSelfAdjoint R_tot ∧ Function.Injective R_tot ∧
+      R_tot - R_D = -((R_D.comp (A' + Φ)).comp R_tot) ∧
+      R_tot - R_D = -((R_tot.comp (A' + Φ)).comp R_D) ∧
+      R_tot - R_A = -((R_A.comp Φ).comp R_tot) ∧
+      R_tot - R_A = -((R_tot.comp Φ).comp R_A) ∧
+      fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u) = (U.comp R_tot).comp (star U) ∧
+      ‖fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u)‖ = ‖R_tot‖ ∧
+      Q₁₁ (R_tot Ω) ≠ 0 ∧ Q₁m₁ (R_tot Ω) ≠ 0 ∧ R_tot ≠ R_A ∧ R_tot ≠ R_D ∧ ‖R_D‖ < ‖R_tot‖ ∧
+      ev (R_tot Ω) 1 = 1 ∧
+      (ω (s₁ * star s₁)).re < (ev (R_tot Ω) (s₁ * star s₁)).re ∧
+      (ev (R_tot Ω) (s₁ * star s₁)).re < (ev (R_tot Ω) (s₂ * star s₂)).re ∧
+      (ev (R_tot Ω) (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re ∧
+      0 < (ev (R_tot Ω) (s₁ + star s₁)).re ∧
+      (∃ s₀ : A, s₀ ≠ 0 ∧
+        ∀ s : A, s ≠ 0 →
+          let H_t := hk s R_D
+          let H_pg := hk s (fl R_D (U.comp C_u))
+          let H_A := hk s R_A
+          let H_tot := hk s R_tot
+          ∃ τ_t τ_pg τ_A τ_tot : A →ₚ[ℂ] ℂ,
+            IsSelfAdjoint H_t ∧ IsSelfAdjoint H_pg ∧ IsSelfAdjoint H_A ∧ IsSelfAdjoint H_tot ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (H_t v)).re) ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (H_pg v)).re) ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (H_A v)).re) ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (H_tot v)).re) ∧
+            H_pg = (U.comp H_t).comp (star U) ∧
+            ‖H_pg‖ = ‖H_t‖ ∧ ‖H_t‖ = 1 ∧
+            ‖H_A‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_A‖ * ‖R_A‖)⁻¹)) ∧
+            ‖H_t‖ < ‖H_A‖ ∧
+            ‖H_tot‖ = NormedSpace.exp (‖s‖ * (1 - (‖R_tot‖ * ‖R_tot‖)⁻¹)) ∧
+            ‖H_t‖ < ‖H_tot‖ ∧
+            hk s (fl R_D ((U.comp A').comp (star U) + U.comp C_u)) = (U.comp H_A).comp (star U) ∧
+            hk s (fl R_D ((U.comp (A' + Φ)).comp (star U) + U.comp C_u)) =
+              (U.comp H_tot).comp (star U) ∧
+            (∀ a : A, τ_pg a = τ_t (star u * a * u)) ∧
+            τ_pg 1 = τ_t 1 ∧
+            1 < (τ_t 1).re ∧
+            (∀ a : A, 0 ≤ a → (ω a).re ≤ (τ_t a).re) ∧
+            (∀ v : ω.GNS, (ip v (H_t v)).re ≤ (τ_t 1).re * (ip v v).re) ∧
+            (∀ v : ω.GNS, (ip v (H_pg v)).re ≤ (τ_pg 1).re * (ip v v).re) ∧
+            1 < (τ_A 1).re ∧ 1 < (τ_tot 1).re ∧
+            (∀ a : A, 0 ≤ a → (ev (R_A Ω) a).re ≤ (τ_A a).re) ∧
+            (∀ a : A, 0 ≤ a → (ev (R_tot Ω) a).re ≤ (τ_tot a).re) ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (((star M).comp (H_t.comp M)) v)).re ∧
+              (ip v (((star M).comp (H_t.comp M)) v)).re ≤ (τ_A 1).re * (ip v v).re) ∧
+            (∀ v : ω.GNS, 0 ≤ (ip v (((star M_tot).comp (H_t.comp M_tot)) v)).re ∧
+              (ip v (((star M_tot).comp (H_t.comp M_tot)) v)).re ≤ (τ_tot 1).re * (ip v v).re) ∧
+            (‖s₀‖ ≤ ‖s‖ →
+              (τ_t 1).re < (τ_A 1).re ∧
+              (τ_t 1).re < (τ_tot 1).re ∧
+              (τ_t 1).re < ‖H_A‖ ∧
+              (τ_t 1).re < ‖H_tot‖ ∧
+              (∀ τ' : A →ₚ[ℂ] ℂ,
+                (∀ v : ω.GNS, (ip v (H_A v)).re ≤ (τ' 1).re * (ip v v).re) →
+                (τ_t 1).re < (τ' 1).re) ∧
+              (∀ τ' : A →ₚ[ℂ] ℂ,
+                (∀ v : ω.GNS, (ip v (H_tot v)).re ≤ (τ' 1).re * (ip v v).re) →
+                (τ_t 1).re < (τ' 1).re))) :=
+  fullGNSHiggsHeatProp_holds h1 h2 hsum hgen hω1 hw1_pos hw1_lt_w2 hw2_lt1
+    hωc11 hωc22 hωc12 hωc21 hωL1 hωL2
+
+end FullGNSHiggsAndHeatActionEngine

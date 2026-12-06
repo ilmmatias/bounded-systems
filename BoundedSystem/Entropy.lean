@@ -77,6 +77,48 @@ theorem gnsNormSq_aut_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃�
   unfold gnsNormSq
   rw [← map_star, ← map_mul, hinv]
 
+/-- Any positive functional `ω` is invariant under conjugation by any isometry
+`U ∈ stateCentralizer ω` with `star U * U = 1`. -/
+theorem posMap_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (x : B.Alg) : ω (U * x * star U) = ω x := by
+  rw [← (star_mem hU_cent) (U * x), ← mul_assoc, hU, one_mul]
+
+/-- `gnsNormSq ω` is invariant under conjugation by any centralizer isometry `star U * U = 1`. -/
+theorem gnsNormSq_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (ρ : B.Alg) : gnsNormSq ω (U * ρ * star U) = gnsNormSq ω ρ := by
+  have hmul : star (U * ρ * star U) * (U * ρ * star U) = U * (star ρ * ρ) * star U := by
+    simp only [star_mul, star_star, mul_assoc]
+    rw [← mul_assoc (star U) U, hU, one_mul]
+  change (ω (star (U * ρ * star U) * (U * ρ * star U))).re = _
+  rw [hmul, posMap_unitary_conj hU_cent hU]
+  rfl
+
+/-- `hsDistSq ω` is invariant under centralizer isometric conjugation. -/
+theorem hsDistSq_unitary_conj {ω : B.Alg →ₚ[ℂ] ℂ} {U : B.Alg} (hU_cent : U ∈ stateCentralizer ω)
+    (hU : star U * U = 1) (ρ₁ ρ₂ : B.Alg) :
+    hsDistSq ω (U * ρ₁ * star U) (U * ρ₂ * star U) = hsDistSq ω ρ₁ ρ₂ := by
+  have hsub : U * ρ₁ * star U - U * ρ₂ * star U = U * (ρ₁ - ρ₂) * star U := by
+    rw [mul_sub, sub_mul]
+  change gnsNormSq ω (U * ρ₁ * star U - U * ρ₂ * star U) = gnsNormSq ω (ρ₁ - ρ₂)
+  rw [hsub, gnsNormSq_unitary_conj hU_cent hU]
+
+/-- Quadratic expansion of `gnsNormSq ω (ρ₀ + δρ)` for self-adjoint `ρ₀, δρ`. -/
+theorem gnsNormSq_add_eq (ω : B.Alg →ₚ[ℂ] ℂ) {ρ₀ δρ : B.Alg} (h0 : IsSelfAdjoint ρ₀)
+    (hδ : IsSelfAdjoint δρ) :
+    gnsNormSq ω (ρ₀ + δρ) =
+      gnsNormSq ω ρ₀ + (ω (ρ₀ * δρ)).re + (ω (δρ * ρ₀)).re + gnsNormSq ω δρ := by
+  have hsa : IsSelfAdjoint (ρ₀ + δρ) := by
+    change star (ρ₀ + δρ) = ρ₀ + δρ
+    rw [star_add, h0.star_eq, hδ.star_eq]
+  have hmul : star (ρ₀ + δρ) * (ρ₀ + δρ) =
+      star ρ₀ * ρ₀ + ρ₀ * δρ + δρ * ρ₀ + star δρ * δρ := by
+    rw [hsa.star_eq, h0.star_eq, hδ.star_eq]
+    simp only [add_mul, mul_add]
+    abel
+  change (ω (star (ρ₀ + δρ) * (ρ₀ + δρ))).re = _
+  rw [hmul, map_add, map_add, map_add, Complex.add_re, Complex.add_re, Complex.add_re]
+  rfl
+
 /-- Binary projection entropy `H(Re (ω P))` relative to any positive functional `ω`. -/
 noncomputable def projectionEntropy (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) : ℝ :=
   -((ω P).re * Real.log (ω P).re) - (1 - (ω P).re) * Real.log (1 - (ω P).re)

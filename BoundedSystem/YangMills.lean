@@ -1,6 +1,7 @@
 module
 
-public import BoundedSystem.GeneralRelativity
+public import BoundedSystem.QuantumMechanics
+public import BoundedSystem.InnerFluctuations
 
 /-!
 This module develops non-abelian algebraic Yang–Mills gauge theory for any `BoundedSystem`:
@@ -318,143 +319,6 @@ end StateCovariantYangMills
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
-
-/-- Every `BoundedSystem` contains self-adjoint operators `X, Y` with non-zero non-abelian field
-strength and positive `ymAction ω X Y` in every normalized state `ω : B.Alg →ₚ[ℂ] ℂ`. -/
-theorem exists_nonzero_fieldStrength :
-    ∃ X Y : B.Alg, IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ fieldStrength X Y ≠ 0 ∧
-      ∀ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 → 0 < ymAction ω X Y := by
-  rcases B.exists_pauli_triple with
-    ⟨_, _, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, _, _, hZsq, hXY, _⟩
-  have hF : fieldStrength X Y = (2 : ℂ) • Z := by
-    rw [fieldStrength, adOp_apply, hXY, pauli_mul_rev hX hY hZ hXY, ← sub_smul, smul_smul]
-    congr 1
-    calc Complex.I * (-Complex.I - Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
-      _ = 2 := by rw [Complex.I_mul_I]; ring
-  have hF_ne : fieldStrength X Y ≠ 0 := by
-    rw [hF]
-    intro h0
-    have hz : Z = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
-    have h1 : Z * Z = 0 := by rw [hz, zero_mul]
-    rw [hZsq] at h1
-    exact one_ne_zero h1
-  refine ⟨X, Y, hX, hY, hF_ne, fun ω h1 ↦ ?_⟩
-  rw [ymAction, hF, gnsNormSq, star_smul, smul_mul_smul_comm, hZ.star_eq, hZsq, map_smul, h1,
-    smul_eq_mul, mul_one]
-  norm_num
-
-/-- Every `BoundedSystem` admits a normalized state `ω`, non-commuting self-adjoint background
-operators `D₁, D₂`, and nontrivial centralizer two-sided unitaries `U, V ≠ 1` exhibiting a
-non-vanishing self-adjoint inhomogeneous pure-gauge shift
-`gaugeTransform D₁ U 0 = U * adOp D₁ (star U) ≠ 0`, the gauge-group composition law, covariant
-transformation of `adOp`, `fieldStrength`, and `ymCurrent`, inhomogeneous gauge invariance of
-`ymAction ω` (with `0 < ymAction ω D₁ D₂`), and invariance under unitary conjugation by `U`. -/
-theorem exists_yang_mills_gauge_covariance :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (D₁ D₂ U V : B.Alg),
-      ω 1 = 1 ∧
-      IsSelfAdjoint D₁ ∧ IsSelfAdjoint D₂ ∧
-      U ∈ stateCentralizer ω ∧ star U * U = 1 ∧ U * star U = 1 ∧ U ≠ 1 ∧
-      V ∈ stateCentralizer ω ∧ star V * V = 1 ∧ V * star V = 1 ∧ V ≠ 1 ∧
-      gaugeTransform D₁ U 0 ≠ 0 ∧
-      IsSelfAdjoint (gaugeTransform D₁ U 0) ∧
-      gaugeTransform D₁ U 0 = U * adOp D₁ (star U) ∧
-      gaugeTransform D₁ (U * V) 0 = gaugeTransform D₁ U (gaugeTransform D₁ V 0) ∧
-      adOp (D₁ + gaugeTransform D₁ U 0) (U * D₂ * star U) = U * adOp (D₁ + 0) D₂ * star U ∧
-      fieldStrength (D₁ + gaugeTransform D₁ U 0) (D₂ + gaugeTransform D₂ U 0) =
-        U * fieldStrength (D₁ + 0) (D₂ + 0) * star U ∧
-      ymCurrent (U * D₁ * star U) (U * D₂ * star U) = U * ymCurrent D₁ D₂ * star U ∧
-      0 < ymAction ω D₁ D₂ ∧
-      ymAction ω (D₁ + gaugeTransform D₁ U 0) (D₂ + gaugeTransform D₂ U 0) = ymAction ω D₁ D₂ ∧
-      innerDeriv U D₁ ≠ 0 ∧
-      ymAction ω (U * D₁ * star U) (U * D₂ * star U) = ymAction ω D₁ D₂ := by
-  rcases B.exists_pauli_triple with
-    ⟨ω, _, _, X, Y, Z, hω1, _, _, _, hY_cent, hZ_cent, hX_sa, hY_sa, hZ_sa,
-      hXsq, hYsq, hZsq, hXY, hZX, _, _, _, _, _, _, _, _, _, hωY, hωZ⟩
-  have hU1 : star Z * Z = 1 := by rw [hZ_sa.star_eq, hZsq]
-  have hU2 : Z * star Z = 1 := by rw [hZ_sa.star_eq, hZsq]
-  have hU_ne : Z ≠ 1 := by
-    intro h1
-    have h := congrArg ω h1
-    rw [hωZ, hω1] at h
-    exact zero_ne_one h
-  have hV1 : star Y * Y = 1 := by rw [hY_sa.star_eq, hYsq]
-  have hV2 : Y * star Y = 1 := by rw [hY_sa.star_eq, hYsq]
-  have hV_ne : Y ≠ 1 := by
-    intro h1
-    have h := congrArg ω h1
-    rw [hωY, hω1] at h
-    exact zero_ne_one h
-  have hXZ : X * Z = Complex.I • Y := by
-    have h := congrArg star hZX
-    rw [star_mul, hZ_sa.star_eq, hX_sa.star_eq, star_smul, hY_sa.star_eq, star_neg,
-      Complex.star_def, Complex.conj_I, neg_neg] at h
-    exact h
-  have hZY : Z * Y = Complex.I • X := by
-    calc
-      Z * Y = (Complex.I • (X * Y)) * Y := by
-        rw [hXY, smul_smul, mul_neg, Complex.I_mul_I, neg_neg, one_smul]
-      _ = Complex.I • (X * (Y * Y)) := by rw [smul_mul_assoc, mul_assoc]
-      _ = Complex.I • X := by rw [hYsq, mul_one]
-  have hZXZ : Z * X * Z = -X := by
-    calc
-      Z * X * Z = Z * (Complex.I • Y) := by rw [mul_assoc, hXZ]
-      _ = Complex.I • (Z * Y) := by rw [mul_smul_comm]
-      _ = Complex.I • (Complex.I • X) := by rw [hZY]
-      _ = -X := by rw [smul_smul, Complex.I_mul_I, neg_one_smul]
-  have hgauge_eq : gaugeTransform X Z 0 = (-2 : ℂ) • X := by
-    simp only [gaugeTransform, add_zero, hZ_sa.star_eq, hZXZ]
-    rw [neg_smul, two_smul]
-    abel
-  have hgauge_ne : gaugeTransform X Z 0 ≠ 0 := by
-    rw [hgauge_eq]
-    intro h0
-    have hX0 : X = 0 := (smul_eq_zero.mp h0).resolve_left (by norm_num)
-    have h1 : X * X = 0 := by rw [hX0, zero_mul]
-    rw [hXsq] at h1
-    exact one_ne_zero h1
-  have hgauge_sa : IsSelfAdjoint (gaugeTransform X Z 0) :=
-    isSelfAdjoint_gaugeTransform hX_sa (star_zero B.Alg) Z
-  have hgauge_inhom : gaugeTransform X Z 0 = Z * adOp X (star Z) := by
-    rw [gaugeTransform_eq_inhomogeneous hU2 X 0, mul_zero, zero_mul, zero_add]
-  have hF : fieldStrength X Y = (2 : ℂ) • Z := by
-    rw [fieldStrength, adOp_apply, hXY, pauli_mul_rev hX_sa hY_sa hZ_sa hXY, ← sub_smul, smul_smul]
-    congr 1
-    calc Complex.I * (-Complex.I - Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
-      _ = 2 := by rw [Complex.I_mul_I]; ring
-  have hact_pos : 0 < ymAction ω X Y := by
-    rw [ymAction, hF, gnsNormSq, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZsq, map_smul,
-      hω1, smul_eq_mul, mul_one]
-    norm_num
-  have hact_gt : ymAction ω (X + gaugeTransform X Z 0) (Y + gaugeTransform Y Z 0) =
-      ymAction ω X Y := by
-    rw [ymAction_gaugeTransform hZ_cent hU1 X Y 0 0, add_zero, add_zero]
-  have hY_ne : Y ≠ 0 := by
-    intro h0
-    have h1 : Y * Y = 0 := by rw [h0, zero_mul]
-    rw [hYsq] at h1
-    exact one_ne_zero h1
-  have hd_ZX : innerDeriv Z X ≠ 0 := by
-    intro h0
-    have hcomm : Z * X - X * Z = ((-2 : ℂ) * Complex.I) • Y := by
-      rw [hZX, hXZ, ← sub_smul]
-      congr 1
-      ring
-    rw [innerDeriv_apply, hcomm, smul_smul] at h0
-    have hc : Complex.I * ((-2 : ℂ) * Complex.I) = 2 := by
-      calc
-        Complex.I * ((-2 : ℂ) * Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
-        _ = 2 := by rw [Complex.I_mul_I]; ring
-    rw [hc] at h0
-    exact hY_ne ((smul_eq_zero.mp h0).resolve_left (by norm_num))
-  exact ⟨ω, X, Y, Z, Y, hω1, hX_sa, hY_sa, hZ_cent, hU1, hU2, hU_ne,
-    hY_cent, hV1, hV2, hV_ne, hgauge_ne, hgauge_sa, hgauge_inhom,
-    gaugeTransform_mul X Z Y 0,
-    adOp_gaugeTransform hU1 X 0 Y,
-    fieldStrength_gaugeTransform hU1 X Y 0 0,
-    ymCurrent_unitary_conj hU1 X Y,
-    hact_pos, hact_gt, hd_ZX,
-    ymAction_unitary_conj hZ_cent hU1 X Y⟩
-
 /-- Every `BoundedSystem` admits a normalized state `ω`, a centralizer self-adjoint operator `X`,
 self-adjoint partners `Y, Z`, and a nontrivial commuting projection `P` witnessing non-vanishing
 zero-mean field strength (`0 < ymAction ω X Y`) and nontrivial cancellation in the algebraic Bianchi
@@ -817,18 +681,19 @@ theorem exists_full_gns_connes_ym_unification_witness :
       ymAction ω X Y < ymAction ψ_A X Y ∧
       ymAction ψ_A X Y = ymAction ω_A X Y := by
   rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
-    ⟨s₁, s₂, u, X, Y, ω, ψ_A, ω_A, _, _, _, _, _, R_D, R_A, U,
-      _, _, _, _, C_u, C_X, C_Y, A, M,
-      h1, h2, hsum, _, hω1, hωsc, _, hw1_pos, _, _,
-      hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm,
-      _, _, _, _, _, _, _, _, _, _, _,
-      _, hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm,
-      hX_eq, hY_eq, hX_sa, hY_sa, hCX_id, hCY_id,
-      hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
-      hgauge_eq, hgauge_norm,
-      hψA_eq, hψA1, hψA_p1_gt, _, _,
-      _, _, _, _, hnot_frozen,
-      hωA1, hωA_sc, _, hωA_ne, hωA_p1, _, _, _, _, _⟩
+    ⟨s₁, s₂, u, X, Y, ω, ψ_A, ω_A, h⟩
+  rcases h with ⟨_, _, _, _, _, R_D, R_A, U, h⟩
+  rcases h with ⟨_, _, _, _, C_u, C_X, C_Y, A, M, h⟩
+  rcases h with ⟨h1, h2, hsum, _, hω1, hωsc, _, hw1_pos, _, _, h⟩
+  rcases h with ⟨hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm, h⟩
+  rcases h with ⟨_, _, _, _, _, _, _, _, _, _, _, h⟩
+  rcases h with ⟨_, hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm, h⟩
+  rcases h with ⟨hX_eq, hY_eq, hX_sa, hY_sa, hCX_id, hCY_id, h⟩
+  rcases h with ⟨hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+    hgauge_eq, hgauge_norm, h⟩
+  rcases h with ⟨hψA_eq, hψA1, hψA_p1_gt, _, _, h⟩
+  rcases h with ⟨_, _, _, _, hnot_frozen, h⟩
+  rcases h with ⟨hωA1, hωA_sc, _, hωA_ne, hωA_p1, _, _, _, _, _⟩
   let P₁ : B.Alg := s₁ * star s₁
   have hP₁ : IsProjection P₁ :=
     ⟨by dsimp only [P₁]

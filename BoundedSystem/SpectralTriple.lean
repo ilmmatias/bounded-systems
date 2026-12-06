@@ -567,13 +567,13 @@ theorem exists_full_gns_theta_summable_spectral_triple_witness :
     ⟨hωc11, hωc22, hωc12, hωc21, hωL1, hωL2, _, _⟩
   rcases exists_full_gns_theta_spectral_triple h1 h2 hsum hgen hω1 hw1_pos hw1_lt_w2 hw2_lt1
       hωc11 hωc22 hωc12 hωc21 hωL1 hωL2 with
-    ⟨Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, C_s₁, C_s₂, C_s₁Star, C_s₂Star,
-      hQ00i, hQ00s, hQ10i, hQ10s, hQ11i, hQ11s, hQ1m1i, hQ1m1s, hQ20i, hQ20s,
-      ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho8, ho9, ho10,
-      hRDs, hRDi, hRDns, hRDΩ, hRDn, hRD00, hRD10q, hRD20q,
-      hn20p, hn20_10sq, hn10sq, hn20_11, hn11_1m1, hn11_10, hn10_00, hn00,
-      hQ00sp, hP1Q01, hQ20eR, hQ20eRs,
-      hCs1, hCs2, hCs1s, hCs2s, hCs1eq, hCs2eq, hCs1ne, hCs2ne, hCs1sne, hCs2sne, htheta⟩
+    ⟨Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, C_s₁, C_s₂, C_s₁Star, C_s₂Star, h⟩
+  rcases h with ⟨hQ00i, hQ00s, hQ10i, hQ10s, hQ11i, hQ11s, hQ1m1i, hQ1m1s, hQ20i, hQ20s, h⟩
+  rcases h with ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho8, ho9, ho10, h⟩
+  rcases h with ⟨hRDs, hRDi, hRDns, hRDΩ, hRDn, hRD00, hRD10q, hRD20q, h⟩
+  rcases h with ⟨hn20p, hn20_10sq, hn10sq, hn20_11, hn11_1m1, hn11_10, hn10_00, hn00, h⟩
+  rcases h with ⟨hQ00sp, hP1Q01, hQ20eR, hQ20eRs, h⟩
+  rcases h with ⟨hCs1, hCs2, hCs1s, hCs2s, hCs1eq, hCs2eq, hCs1ne, hCs2ne, hCs1sne, hCs2sne, htheta⟩
   have hRDΩ' : R_D (gnsCyclicVector ω) = gnsCyclicVector ω := hRDΩ
   have hres_self : B.resolventState ω R_D = ω := by
     ext a
