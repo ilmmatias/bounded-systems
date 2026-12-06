@@ -26,6 +26,10 @@ def standardAxioms : NameSet :=
 def allowedExternalTypeTheorems : NameSet :=
   { ``BoundedSystem.not_nonempty_starAlgEquiv_prod }
 
+/-- Whitelist of impossibility theorems proving non-finite-dimensionality of `B.Alg`. -/
+def allowedFiniteImpossibilityTheorems : NameSet :=
+  { ``BoundedSystem.not_finiteDimensional }
+
 /-- Typeclasses allowed in theorem hypotheses and predicate bodies (`OfNat` is gated to `{0, 1}`
 by `evalPureNum?`). -/
 def allowedHypClasses : NameSet :=
@@ -66,8 +70,8 @@ def allowedDefClassesExtra : NameSet :=
 /-- Extra typeclasses allowed in theorem conclusions and `∃` bodies. -/
 def allowedConclClassesExtra : NameSet :=
   { `Bot, `CommMonoid, `CommRing, `ConditionallyCompleteLattice, `DistribMulAction, `HasSubset,
-    `Inf, `Inter, `IsEmpty, `IsTopologicalAddGroup, `Max, `Min, `Module.Finite, `MulAction,
-    `OrderBot, `Semigroup, `SemigroupAction, `SemilatticeInf, `Sup }
+    `Inf, `Inter, `IsEmpty, `IsTopologicalAddGroup, `Max, `Min, `MulAction, `OrderBot, `Semigroup,
+    `SemigroupAction, `SemilatticeInf, `Sup }
 
 /-- Constants allowed in data definition bodies and return types. -/
 def allowedDefConstants : NameSet :=
@@ -93,9 +97,9 @@ def allowedDefConstants : NameSet :=
 
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
 def allowedConclConstantsExtra : NameSet :=
-  { `Complex.im, `Continuous, `DenseRange, `Eq.ndrec, `ExistsUnique, `False, `FiniteDimensional,
-    `Function.Injective, `Function.Surjective, `LinearIsometry.instFunLike, `Monotone, `Nonempty,
-    `Or, `Set.image, `StarAlgEquiv.refl, `StarAlgEquiv.trans, `StarAlgHom.comp, `StarAlgHom.id,
+  { `Complex.im, `Continuous, `DenseRange, `Eq.ndrec, `ExistsUnique, `False, `Function.Injective,
+    `Function.Surjective, `LinearIsometry.instFunLike, `Monotone, `Or, `Set.image,
+    `StarAlgEquiv.refl, `StarAlgEquiv.trans, `StarAlgHom.comp, `StarAlgHom.id,
     `StarAlgebra.elemental, `StarSubalgebra.map, `True, `abs, `spectrum }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
@@ -411,8 +415,8 @@ private def findTermMultiplicityViolations (terms : List (Bool × Expr)) :
       | none => tally ((delta, t) :: acc) rest
   (tally [] terms).filter fun (k, _) => k.natAbs >= 2
 
-private partial def findDisallowedNumericConsts (ctx : Simp.Context) (env : Environment) (e : Expr) :
-    MetaM (Array String) := do
+private partial def findDisallowedNumericConsts
+    (ctx : Simp.Context) (env : Environment) (e : Expr) : MetaM (Array String) := do
   match evalPureNum? e with
   | some (true, _) => return #[]
   | some (false, desc) => return #[desc]
@@ -529,7 +533,8 @@ private partial def findExternalLambdas (sIds : Array FVarId) (e : Expr) :
     pure (e0 ++ e1 ++ e2)
   | .bvar _ | .fvar _ | .mvar _ | .sort _ | .const _ _ | .lit _ => pure #[]
 
-private partial def auditNestedBody (ctx : Simp.Context) (env : Environment) (modName declName : Name)
+private partial def auditNestedBody
+    (ctx : Simp.Context) (env : Environment) (modName declName : Name)
     (okClasses okConsts conclClasses conclConsts : NameSet)
     (systemIds otherIds : Array FVarId) (e : Expr) : MetaM (Array String) := do
   let e := e.consumeMData
@@ -565,7 +570,9 @@ private partial def auditNestedBody (ctx : Simp.Context) (env : Environment) (mo
             errs := errs.push
               s!"({modName}) {declName} [{decl.userName}]: disallowed ∃ binder num(s) {nums}"
         oIds := oIds.push fv.fvarId!
-      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody
+        ctx env modName declName
+        okClasses okConsts conclClasses conclConsts
         systemIds oIds body
       pure (errs ++ tail)
   else if let .letE n t v b _ := e then
@@ -587,7 +594,9 @@ private partial def auditNestedBody (ctx : Simp.Context) (env : Environment) (mo
     let tIsObs := !(← isProp t) && isIntrinsicObsType t systemIds
     withLetDecl n t v fun fv => do
       let nextOIds := if tIsObs then otherIds.push fv.fvarId! else otherIds
-      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody
+        ctx env modName declName
+        okClasses okConsts conclClasses conclConsts
         systemIds nextOIds (b.instantiate1 fv)
       pure (lErrs ++ vErrs ++ tail)
   else if e.isForall then
@@ -631,7 +640,9 @@ private partial def auditNestedBody (ctx : Simp.Context) (env : Environment) (mo
           auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
             systemIds oIds nt
         | none => pure #[]
-      let tail ← auditNestedBody ctx env modName declName okClasses okConsts conclClasses conclConsts
+      let tail ← auditNestedBody
+        ctx env modName declName
+        okClasses okConsts conclClasses conclConsts
         systemIds oIds body
       pure (errs ++ negErrs ++ tail)
   else
@@ -717,7 +728,6 @@ def auditProject : MetaM Unit := do
   let env ← getEnv
   let simpCtx ← mkAuditSimpContext env
   let mut errs : Array String := #[]
-
   -- Check every `.lean` source file in the repo is imported and audited.
   for m in ← sourceModules "." .anonymous do
     if m == `AuditProject || m == `lakefile then continue
@@ -725,7 +735,6 @@ def auditProject : MetaM Unit := do
       errs := errs.push s!"local file posing as a library module: {m}"
     else if !env.header.moduleNames.contains m then
       errs := errs.push s!"source file never imported, so never audited: {m}"
-
   -- No non-witness declaring module may directly or transitively import a witness module.
   let mods := env.header.moduleNames
   let mut reachesWitness : NameSet := witnessModules
@@ -745,27 +754,22 @@ def auditProject : MetaM Unit := do
     if isProjectModule m && !witnessModules.contains m then
       if reachesWitness.contains m && declares m then
         errs := errs.push s!"{m} declares things and (transitively) imports a witness module"
-
   let defClasses := allowedHypClasses.union allowedDefClassesExtra
   let conclClasses := defClasses.union allowedConclClassesExtra
   let conclConsts :=
     (allowedDefConstants.union allowedHypConstants).union allowedConclConstantsExtra
   let mut checked := 0
-
   for (declName, info) in env.constants.map₁.toList do
     unless isProjectConst env declName do continue
     let modName := (moduleOf env declName).getD .anonymous
     checked := checked + 1
-
     -- Axiom check applies to EVERY project constant.
     let badAx := (← collectAxioms declName).filter (!standardAxioms.contains ·)
     unless badAx.isEmpty do
       errs := errs.push s!"({modName}) {declName}: forbidden axiom(s) {badAx.toList}"
-
     if info matches .axiomInfo _ | .opaqueInfo _ then
       errs := errs.push s!"({modName}) {declName}: axiom / opaque declaration"
       continue
-
     if witnessModules.contains modName then continue
     if engineModules.contains modName then
       if (privateToUserName? declName).isNone then
@@ -776,7 +780,6 @@ def auditProject : MetaM Unit := do
             s!"({modName}) {declName}: non-theorem public declaration in engineModules"
       continue
     if (← isSystemMember env declName) || (← isCompilerAux env declName) then continue
-
     match info with
     | .inductInfo _ =>
       errs := errs.push s!"({modName}) {declName}: extra inductive / structure / class"
@@ -875,18 +878,24 @@ def auditProject : MetaM Unit := do
         for msg in defLamErrs do
           errs := errs.push s!"({modName}) {declName}: {msg}"
     | .thmInfo t =>
+      let thmConclClasses :=
+        if allowedFiniteImpossibilityTheorems.contains declName then
+          conclClasses.insert `Module.Finite
+        else conclClasses
+      let thmConclConsts :=
+        if allowedFiniteImpossibilityTheorems.contains declName then
+          conclConsts.insert `FiniteDimensional
+        else conclConsts
       let (sysCount, firstIsSys, localErrs) ←
-        auditPropType simpCtx env modName declName conclClasses conclConsts t.type
+        auditPropType simpCtx env modName declName thmConclClasses thmConclConsts t.type
       if sysCount != 1 || !firstIsSys then
         errs := errs.push
           s!"({modName}) {declName}: thm must take 1 `BoundedSystem` first (found {sysCount})"
       errs := errs ++ localErrs
     | _ => pure ()
-
   unless errs.isEmpty do
     let body := String.intercalate "\n" (errs.qsort (· < ·)).toList
     throwError m!"audit FAILED ({errs.size} finding(s)):\n{body}"
-
   logInfo m!"audit passed: {checked} project constants, nothing flagged!"
 
 #eval auditProject
