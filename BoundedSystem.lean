@@ -1,6 +1,7 @@
 module
 
 public import BoundedSystem.CuntzRigidity
+public import BoundedSystem.SpectralEngine
 public import BoundedSystem.System
 public import BoundedSystem.CuntzModel
 public import BoundedSystem.AxiomNecessity
@@ -10,6 +11,7 @@ public import BoundedSystem.GNS
 public import BoundedSystem.States
 public import BoundedSystem.RGFlow
 public import BoundedSystem.SpectralTriple
+public import BoundedSystem.InnerFluctuations
 public import BoundedSystem.Dynamics
 public import BoundedSystem.CausalFiltration
 public import BoundedSystem.CausalDiamonds

@@ -10,13 +10,15 @@ This module develops non-abelian algebraic Yang–Mills gauge theory for any `Bo
   current `ymCurrent X Y = (-Complex.I) • adOp X (F X Y)`.
 - Yang–Mills action `ymAction ω X Y = gnsNormSq ω (fieldStrength X Y)` with centralizer unitary
   and gauge invariance, `*-endomorphism` covariance, branch-normalized compression invariance,
-  norm rescaling, current orthogonality `gnsNormSq_ymCurrent_eq_zero_iff_ortho`, and
-  off-fixed-point RG action running (`exists_rg_running_ymAction_witness`).
+  norm rescaling, current orthogonality `gnsNormSq_ymCurrent_eq_zero_iff_ortho`, off-fixed-point RG
+  action running (`exists_rg_running_ymAction_witness`), and unification of non-Abelian Yang–Mills
+  curvature/action with full-GNS Connes inner fluctuations alongside state–geometry back-reaction
+  (`exists_full_gns_connes_ym_unification_witness`).
 -/
 
 @[expose] public section
 
-open scoped ComplexOrder
+open scoped ComplexOrder InnerProductSpace
 
 universe u
 
@@ -608,8 +610,8 @@ theorem exists_yang_mills_euler_lagrange_and_bianchi :
     hF_XP, hact_XP, hJ_XP, hpur_JXP,
     (gnsNormSq_ymCurrent_eq_zero_iff_ortho hX_sa hP.2).mp hpur_JXP⟩
 
-/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, an off-fixed-point state `ψ`,
-and localized self-adjoint generators `X, Y` supported on a depth-2 projection `R` whose non-abelian
+/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω`, an off-fixed-point state `ψ`, and
+localized self-adjoint generators `X, Y` supported on a depth-2 projection `R` whose non-abelian
 Yang–Mills action `ymAction φ X Y` runs downward across two RG coarse-graining steps to the IR
 fixed-point value. -/
 theorem exists_rg_running_ymAction_witness :
@@ -771,5 +773,190 @@ theorem exists_rg_running_ymAction_witness :
   · rw [hym, hym, hψ2R_eq]
   · rw [hym, hym]; linarith
   · rw [hym, hym]; linarith
+
+/-- The depth-2 non-Abelian gauge generators `X, Y` supported in `P₁ = s₁ s₁*` generate both nonzero
+Yang–Mills curvature (`¬ Commute X Y`, `fieldStrength X Y ≠ 0`, `0 < ymAction ω X Y`) and the curved
+self-adjoint Connes inner fluctuation `A` (`1 = ‖R_D‖ < ‖R_A‖`, unitary gauge covariance
+`R_{D + A^u} = U R_A U*`), whose resolvent-dressed back-reaction `ψ_A` shifts the Yang–Mills action
+`0 < ymAction ω X Y < ymAction ψ_A X Y = ymAction ω_A X Y` onto a distinct self-consistent IR fixed
+point `ω_A ≠ ω`. -/
+theorem exists_full_gns_connes_ym_unification_witness :
+    ∃ (s₁ s₂ P₁ u X Y : B.Alg) (ω ψ_A ω_A : B.Alg →ₚ[ℂ] ℂ)
+      (R_D R_A U C_u C_X C_Y A M : ω.GNS →L[ℂ] ω.GNS),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+      ω 1 = 1 ∧ ψ_A 1 = 1 ∧ ω_A 1 = 1 ∧
+      B.selfConsistentRG s₁ s₂ ω = ω ∧
+      B.selfConsistentRG s₁ s₂ ω_A = ω_A ∧
+      IsSelfAdjoint R_D ∧ Function.Injective R_D ∧ ¬ Function.Surjective R_D ∧
+      ‖R_D‖ = 1 ∧
+      star u = u ∧ u * u = 1 ∧ U = ω.gnsStarAlgHom u ∧
+      (star U).comp U = 1 ∧ U.comp (star U) = 1 ∧
+      (R_D.comp C_u).comp R_D = -B.gnsComm ω R_D u ∧
+      B.connesFluctResolvent ω R_D (U.comp C_u) = (U.comp R_D).comp (star U) ∧
+      ‖B.connesFluctResolvent ω R_D (U.comp C_u)‖ = ‖R_D‖ ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+      P₁ * X = X ∧ P₁ * Y = Y ∧
+      ¬ Commute X Y ∧ fieldStrength X Y ≠ 0 ∧
+      (R_D.comp C_X).comp R_D = -B.gnsComm ω R_D X ∧
+      (R_D.comp C_Y).comp R_D = -B.gnsComm ω R_D Y ∧
+      IsSelfAdjoint A ∧ M.comp (1 + A.comp R_D) = 1 ∧ (1 + A.comp R_D).comp M = 1 ∧
+      R_A = B.connesFluctResolvent ω R_D A ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A).comp R_A) ∧
+      R_A - R_D = -((R_A.comp A).comp R_D) ∧
+      (⟪gnsCyclicVector ω, A (gnsCyclicVector ω)⟫_ℂ).re < 0 ∧
+      ‖R_D‖ < ‖R_A‖ ∧
+      B.connesFluctResolvent ω R_D (B.connesGaugeTransform ω U C_u A) =
+        (U.comp R_A).comp (star U) ∧
+      ‖B.connesFluctResolvent ω R_D (B.connesGaugeTransform ω U C_u A)‖ = ‖R_A‖ ∧
+      ψ_A = B.resolventState ω R_A ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ_A ≠ ψ_A ∧
+      ω_A ≠ ω ∧
+      0 < ymAction ω X Y ∧
+      ymAction ω X Y < ymAction ψ_A X Y ∧
+      ymAction ψ_A X Y = ymAction ω_A X Y := by
+  rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
+    ⟨s₁, s₂, u, X, Y, ω, ψ_A, ω_A, _, _, _, _, _, R_D, R_A, U,
+      _, _, _, _, C_u, C_X, C_Y, A, M,
+      h1, h2, hsum, _, hω1, hωsc, _, hw1_pos, _, _,
+      hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm,
+      _, _, _, _, _, _, _, _, _, _, _,
+      _, hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm,
+      hX_eq, hY_eq, hX_sa, hY_sa, hCX_id, hCY_id,
+      hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+      hgauge_eq, hgauge_norm,
+      hψA_eq, hψA1, hψA_p1_gt, _, _,
+      _, _, _, _, hnot_frozen,
+      hωA1, hωA_sc, _, hωA_ne, hωA_p1, _, _, _, _, _⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  have hP₁ : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have h12 : star s₁ * s₂ = 0 := by
+    have hprod : P₁ * (s₂ * star s₂) = 0 := by
+      have h : P₁ * (P₁ + s₂ * star s₂) = P₁ := by dsimp only [P₁]; rw [hsum, mul_one]
+      rw [mul_add, hP₁.1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * (P₁ * (s₂ * star s₂)) * s₂ := by dsimp only [P₁]; simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  let u₁ : B.Alg := s₁ * s₁
+  let u₂ : B.Alg := s₁ * s₂
+  have hu1 : star u₁ * u₁ = 1 := by
+    dsimp only [u₁]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h1]
+  have hu2 : star u₂ * u₂ = 1 := by
+    dsimp only [u₂]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h2]
+  have hu12 : star u₁ * u₂ = 0 := by
+    dsimp only [u₁, u₂]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h12]
+  have hu21 : star u₂ * u₁ = 0 := by
+    have h := congrArg star hu12; simpa [star_mul, star_star] using h
+  let A₁ : B.Alg := u₁ * star u₁
+  let A₂ : B.Alg := u₂ * star u₂
+  let eR : B.Alg := u₁ * star u₂
+  have heR_eq : eR = s₁ * s₁ * star s₂ * star s₁ := by
+    dsimp only [eR, u₁, u₂]; rw [star_mul]; simp only [mul_assoc]
+  have hseR_eq : star eR = s₁ * s₂ * star s₁ * star s₁ := by
+    dsimp only [eR, u₁, u₂]; rw [star_mul, star_star, star_mul]; simp only [mul_assoc]
+  have hAsum : A₁ + A₂ = P₁ := by
+    dsimp only [A₁, A₂, u₁, u₂, P₁]; rw [star_mul s₁ s₁, star_mul s₁ s₂]
+    calc s₁ * s₁ * (star s₁ * star s₁) + s₁ * s₂ * (star s₂ * star s₁)
+        = s₁ * (s₁ * star s₁ + s₂ * star s₂) * star s₁ := by noncomm_ring
+      _ = s₁ * star s₁ := by rw [hsum, mul_one]
+  have heR_sq : eR * eR = 0 := by
+    dsimp only [eR]
+    calc u₁ * star u₂ * (u₁ * star u₂) = u₁ * (star u₂ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hu21, mul_zero, zero_mul]
+  have hseR_sq : star eR * star eR = 0 := by
+    have h := congrArg star heR_sq; simpa [star_mul] using h
+  have heR_seR : eR * star eR = A₁ := by
+    dsimp only [eR, A₁]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₁ * star u₂ * (u₂ * star u₁) = u₁ * (star u₂ * u₂) * star u₁ := by simp only [mul_assoc]
+      _ = u₁ * star u₁ := by rw [hu2, mul_one]
+  have hseR_eR : star eR * eR = A₂ := by
+    dsimp only [eR, A₂]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₂ * star u₁ * (u₁ * star u₂) = u₂ * (star u₁ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = u₂ * star u₂ := by rw [hu1, mul_one]
+  have hX_eR : X = eR + star eR := by rw [hX_eq, hseR_eq, heR_eq]
+  have hY_eR : Y = Complex.I • (eR - star eR) := by rw [hY_eq, hseR_eq, heR_eq]
+  have hP1_eR : P₁ * eR = eR := by
+    rw [heR_eq]; dsimp only [P₁]
+    calc s₁ * star s₁ * (s₁ * s₁ * star s₂ * star s₁)
+        = s₁ * (star s₁ * s₁) * s₁ * star s₂ * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * s₁ * star s₂ * star s₁ := by rw [h1, mul_one]
+  have hP1_seR : P₁ * star eR = star eR := by
+    rw [hseR_eq]; dsimp only [P₁]
+    calc s₁ * star s₁ * (s₁ * s₂ * star s₁ * star s₁)
+        = s₁ * (star s₁ * s₁) * s₂ * star s₁ * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * s₂ * star s₁ * star s₁ := by rw [h1, mul_one]
+  have hP1_X : P₁ * X = X := by rw [hX_eR, mul_add, hP1_eR, hP1_seR]
+  have hP1_Y : P₁ * Y = Y := by rw [hY_eR, mul_smul_comm, mul_sub, hP1_eR, hP1_seR]
+  let Z : B.Alg := A₁ - A₂
+  have hZ_sa : IsSelfAdjoint Z := by
+    change star (A₁ - A₂) = A₁ - A₂
+    dsimp only [A₁, A₂]
+    rw [star_sub, star_mul u₁ (star u₁), star_mul u₂ (star u₂), star_star, star_star]
+  have hXY : X * Y = (-Complex.I) • Z := by
+    rw [hX_eR, hY_eR]; dsimp only [Z]
+    rw [mul_smul_comm, add_mul, mul_sub, mul_sub, heR_sq, heR_seR, hseR_eR, hseR_sq, zero_sub,
+      sub_zero, neg_smul, ← smul_neg, neg_sub]
+    congr 1; abel
+  have hYX : Y * X = Complex.I • Z := by
+    have h := congrArg star hXY
+    rw [star_mul, hY_sa.star_eq, hX_sa.star_eq, star_smul, hZ_sa.star_eq, star_neg,
+      Complex.star_def, Complex.conj_I, neg_neg] at h
+    exact h
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := by
+    rw [fieldStrength, adOp_apply, hXY, hYX, ← sub_smul, smul_smul]
+    congr 1
+    calc Complex.I * (-Complex.I - Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
+      _ = 2 := by rw [Complex.I_mul_I]; ring
+  have hZsq : Z * Z = P₁ := by
+    have hA1sq : A₁ * A₁ = A₁ := by
+      dsimp only [A₁]
+      calc u₁ * star u₁ * (u₁ * star u₁) = u₁ * (star u₁ * u₁) * star u₁ := by simp only [mul_assoc]
+        _ = u₁ * star u₁ := by rw [hu1, mul_one]
+    have hA2sq : A₂ * A₂ = A₂ := by
+      dsimp only [A₂]
+      calc u₂ * star u₂ * (u₂ * star u₂) = u₂ * (star u₂ * u₂) * star u₂ := by simp only [mul_assoc]
+        _ = u₂ * star u₂ := by rw [hu2, mul_one]
+    have hA12 : A₁ * A₂ = 0 := by
+      dsimp only [A₁, A₂]
+      calc u₁ * star u₁ * (u₂ * star u₂) = u₁ * (star u₁ * u₂) * star u₂ := by simp only [mul_assoc]
+        _ = 0 := by rw [hu12, mul_zero, zero_mul]
+    have hA21 : A₂ * A₁ = 0 := by
+      dsimp only [A₁, A₂]
+      calc u₂ * star u₂ * (u₁ * star u₁) = u₂ * (star u₂ * u₁) * star u₁ := by simp only [mul_assoc]
+        _ = 0 := by rw [hu21, mul_zero, zero_mul]
+    dsimp only [Z]
+    rw [sub_mul, mul_sub, mul_sub, hA1sq, hA12, hA21, hA2sq, sub_zero, zero_sub, sub_neg_eq_add,
+      hAsum]
+  have hym : ∀ φ : B.Alg →ₚ[ℂ] ℂ, ymAction φ X Y = 4 * (φ P₁).re := fun φ ↦ by
+    rw [ymAction, hF, gnsNormSq, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZsq, map_smul,
+      smul_eq_mul]
+    have h4 : star (2 : ℂ) * (2 : ℂ) = ((4 : ℝ) : ℂ) := by simp; norm_num
+    rw [h4, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+  have hym_pos : 0 < ymAction ω X Y := by rw [hym ω]; linarith
+  have hF_ne : fieldStrength X Y ≠ 0 := by
+    intro h0
+    have hact0 : ymAction ω X Y = 0 := by rw [ymAction, h0, gnsNormSq]; simp
+    linarith
+  have hnc : ¬ Commute X Y := fun hc ↦ hF_ne ((fieldStrength_eq_zero_iff X Y).mpr hc)
+  have hym_lt : ymAction ω X Y < ymAction ψ_A X Y := by rw [hym ω, hym ψ_A]; linarith
+  have hym_eq : ymAction ψ_A X Y = ymAction ω_A X Y := by
+    rw [hym ψ_A, hym ω_A, show ω_A P₁ = ψ_A P₁ from hωA_p1]
+  exact ⟨s₁, s₂, P₁, u, X, Y, ω, ψ_A, ω_A, R_D, R_A, U, C_u, C_X, C_Y, A, M,
+    h1, h2, hsum, hP₁, rfl, hω1, hψA1, hωA1, hωsc, hωA_sc,
+    hRD_sa, hRD_inj, hRD_not_surj, hRD_norm,
+    hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm,
+    hX_sa, hY_sa, hP1_X, hP1_Y, hnc, hF_ne, hCX_id, hCY_id,
+    hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+    hgauge_eq, hgauge_norm, hψA_eq, hnot_frozen, hωA_ne, hym_pos, hym_lt, hym_eq⟩
 
 end BoundedSystem

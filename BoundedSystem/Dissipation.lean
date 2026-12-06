@@ -9,17 +9,15 @@ public import BoundedSystem.Information
 This module develops the GKSL / Lindblad dissipative layer for any `BoundedSystem`:
 
 - Markov dissipator `markovDissipator Φ X = Φ X - X` for a positive linear map
-  `Φ : B.Alg →ₚ[ℂ] B.Alg` and generator
-  `lindbladGen H Φ X = innerDeriv H X + markovDissipator Φ X`, with unitality, additivity, and
-  `*-preservation`.
+  `Φ : B.Alg →ₚ[ℂ] B.Alg` and generator `lindbladGen H Φ X = innerDeriv H X + markovDissipator Φ X`,
+  with unitality, additivity, and `*-preservation`.
 - Algebraic carré du champ `carreDuChamp H Φ X Y`, Leibniz cancellation of `H`, Kadison–Schwarz
   positivity `0 ≤ carreDuChamp H Φ X X` (including `projPinch_kadison_schwarz`), and the
   multiplicative identity `carreDuChamp H Φ X Y = star (Φ X - X) * (Φ Y - Y)`.
-- GNS seminorm dissipation: Dirichlet-form lower bound and non-positive decay
-  `(ω (X * lindbladGen H Φ X)).re ≤ 0` (vanishing iff `Φ X = X` for faithful `ω`) for any
-  `ω`-invariant `*-preserving` Kadison–Schwarz channel `Φ`, equality
-  `(ω (X * lindbladGen H Φ X)).re = -gnsNormSq ω (X - Φ X)` for `ω`-symmetric idempotent channels,
-  and inductive multi-channel closure `lindblad_add_channel`.
+- Dirichlet-form lower bound and non-positive decay `(ω (X * lindbladGen H Φ X)).re ≤ 0` (vanishing
+  iff `Φ X = X` for faithful `ω`) for any `ω`-invariant `*-preserving` Kadison–Schwarz channel `Φ`,
+  equality `(ω (X * lindbladGen H Φ X)).re = -gnsNormSq ω (X - Φ X)` for `ω`-symmetric idempotent
+  channels, and inductive multi-channel closure `lindblad_add_channel`.
 - Existence witness `BoundedSystem.exists_open_quantum_lindblad_witness`.
 -/
 

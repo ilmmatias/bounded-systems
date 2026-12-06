@@ -16,15 +16,18 @@ and `Dissipation` into coupled cross-domain equations on any `BoundedSystem`:
 - Spacelike gauge decoupling, Klein-4 symmetry, multi-scale holographic nets, `spin(3)` bivector and
   chiral grading witnesses, covariant current conservation, scale covariance, unit-covariant
   open-system GKSL/Lindblad unification (`exists_unit_covariant_open_unified_witness`), a
-  single-state off-fixed-point unified RG witness (`exists_rg_unified_field_witness`), and a
-  spectral-geometry unified witness (`exists_spectral_rg_unified_field_witness`) combining the
-  Christensen–Ivan unbounded-Dirac spectral triple, Powers modular KMS skew-commutation, saturated
-  horizon capacity, and non-Abelian Yang–Mills curvature on a single asymmetric RG-fixed state.
+  single-state off-fixed-point unified RG witness (`exists_rg_unified_field_witness`), a diagonal
+  spectral-geometry unified witness (`exists_spectral_rg_unified_field_witness`, scoped to
+  `H_diag ⊂ ω.GNS`), and a full-GNS dynamical back-reaction UFT witness
+  (`exists_full_gns_dynamical_uft_backreaction_witness`) combining the full-GNS `θ`-summable
+  `(N, G)` spectral triple, non-Abelian Connes inner fluctuations, Powers modular KMS
+  skew-commutation, holographic horizon-capacity back-reaction, Yang–Mills action back-reaction,
+  spectral-dimension flow, and permanent self-consistent IR moduli shift on a single state.
 -/
 
 @[expose] public section
 
-open scoped ComplexOrder
+open scoped ComplexOrder InnerProductSpace
 
 universe u
 
@@ -3200,12 +3203,13 @@ theorem exists_rg_unified_field_witness :
 
 
 /-- Every `BoundedSystem` admits a single asymmetric Powers-type RG-fixed state `ω` simultaneously
-carrying a Christensen–Ivan unbounded-Dirac spectral triple `(Q₀, Q₁, Q₂, R_D)` on `ω.GNS` with
-positive spectral dimension `B.spectralDim s₁ s₂ ω`, critical `p`-summability balance, nontrivial
-spectral commutator `B.gnsComm ω R_D P₁ ≠ 0`, powers modular KMS skew-commutation
-(`ω (s₁ * y) = ω P₁ * ω (y * s₁)`) and non-centrality (`s₁ ∉ stateCentralizer ω`), saturated horizon
-capacity (`ω ρ_ω = 1`, `P₁ * ρ_ω = ρ_ω`, `(ω P₁).re * gnsNormSq ω ρ_ω = 1`), and coupled non-Abelian
-Yang–Mills curvature (`¬ Commute X Y`, `fieldStrength X Y ≠ 0`, `0 < ymAction ω X Y`). -/
+carrying a diagonal Christensen–Ivan spectral triple `(Q₀, Q₁, Q₂, R_D)` scoped to the commutative
+Cantor subspace `H_diag ⊂ ω.GNS` (where `R_D` vanishes on `H_diag⊥`) with positive spectral
+dimension `B.spectralDim s₁ s₂ ω`, critical `p`-summability balance, nontrivial spectral commutator
+`B.gnsComm ω R_D P₁ ≠ 0`, powers modular KMS skew-commutation (`ω (s₁ * y) = ω P₁ * ω (y * s₁)`) and
+non-centrality (`s₁ ∉ stateCentralizer ω`), saturated horizon capacity (`ω ρ_ω = 1`,
+`P₁ * ρ_ω = ρ_ω`, `(ω P₁).re * gnsNormSq ω ρ_ω = 1`), and coupled non-Abelian Yang–Mills curvature
+(`¬ Commute X Y`, `fieldStrength X Y ≠ 0`, `0 < ymAction ω X Y`). -/
 theorem exists_spectral_rg_unified_field_witness :
     ∃ (s₁ s₂ P₁ ρ_ω X Y : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
       (Q₀ Q₁ Q₂ R_D : ω.GNS →L[ℂ] ω.GNS),
@@ -3370,5 +3374,289 @@ theorem exists_spectral_rg_unified_field_witness :
   exact ⟨s₁, s₂, P₁, ρ_ω, X, Y, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix,
     hkms, hnot_cent, hRDs, hnsurj, hn2p, hn21, hn10, hn0, hcq2, hcrdq2, hcrdne, hd_pos, hcrit,
     hωρ, hPρ, hsat, hgt1, hX_sa, hY_sa, hnc, hF_ne, hym_pos⟩
+
+/-- Unification of the full-GNS `θ`-summable `(N, G)` spectral triple (trivial kernel
+`Function.Injective R_D`, unbounded inverse `¬ Function.Surjective R_D`, globally bounded
+directional commutators `C_s₁, C_s₂, C_s₁Star, C_s₂Star`, trace-class heat kernel `H_t, τ_t`),
+Powers modular KMS skew-commutation and non-centrality, pure-gauge vs curved non-Abelian Connes
+inner fluctuations (`‖R_{D + U C_u}‖ = ‖R_D‖ = 1 < ‖R_A‖`, unitary gauge covariance
+`R_{D + A^u} = U R_A U*`), coupled non-Abelian Yang–Mills curvature and action shift
+(`0 < ymAction ω X Y < ymAction ψ_A X Y`), coupled holographic horizon-capacity back-reaction
+(`1 < gnsNormSq ψ_A ρ_ψA < gnsNormSq ω ρ_ω`), spectral-dimension increase, modular-temperature
+decrease, departure from the frozen-background RG fixed point, and selection of a distinct
+self-consistent IR fixed point `ω_A ≠ ω`. -/
+theorem exists_full_gns_dynamical_uft_backreaction_witness :
+    ∃ (s₁ s₂ P₁ ρ_ω ρ_ψA ρ_ωA u X Y : B.Alg) (ω ψ_A ω_A : B.Alg →ₚ[ℂ] ℂ)
+      (Q₀₀ Q₁₀ Q₁₁ Q₁m₁ Q₂₀ R_D R_A U C_s₁ C_s₂ C_s₁Star C_s₂Star C_u C_X C_Y A M :
+        ω.GNS →L[ℂ] ω.GNS),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+      ω 1 = 1 ∧ ψ_A 1 = 1 ∧ ω_A 1 = 1 ∧
+      B.selfConsistentRG s₁ s₂ ω = ω ∧
+      B.scaleShiftPullback s₁ s₂ ω = ω ∧
+      B.selfConsistentRG s₁ s₂ ω_A = ω_A ∧
+      B.scaleShiftPullback s₁ s₂ ω_A = ω_A ∧
+      (∀ y : B.Alg, ω (s₁ * y) = ω (s₁ * star s₁) * ω (y * s₁)) ∧
+      s₁ ∉ stateCentralizer ω ∧
+      IsSelfAdjoint R_D ∧ Function.Injective R_D ∧ ¬ Function.Surjective R_D ∧
+      R_D (gnsCyclicVector ω) = gnsCyclicVector ω ∧
+      B.resolventState ω R_D = ω ∧
+      ‖R_D‖ = 1 ∧
+      (R_D.comp C_s₁).comp R_D = -B.gnsComm ω R_D s₁ ∧
+      (R_D.comp C_s₂).comp R_D = -B.gnsComm ω R_D s₂ ∧
+      (R_D.comp C_s₁Star).comp R_D = -B.gnsComm ω R_D (star s₁) ∧
+      (R_D.comp C_s₂Star).comp R_D = -B.gnsComm ω R_D (star s₂) ∧
+      (∀ s : B.Alg, s ≠ 0 →
+        ∃ (H_t : ω.GNS →L[ℂ] ω.GNS) (τ_t : B.Alg →ₚ[ℂ] ℂ),
+          IsSelfAdjoint H_t ∧
+          Function.Injective H_t ∧
+          H_t.comp Q₀₀ = Q₀₀ ∧
+          ‖H_t.comp Q₁₀‖ =
+            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁₀‖ * ‖R_D.comp Q₁₀‖)⁻¹ - 1))) ∧
+          ‖H_t.comp Q₁₁‖ =
+            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁₁‖ * ‖R_D.comp Q₁₁‖)⁻¹ - 1))) ∧
+          ‖H_t.comp Q₁m₁‖ =
+            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁m₁‖ * ‖R_D.comp Q₁m₁‖)⁻¹ - 1))) ∧
+          ‖H_t.comp Q₂₀‖ =
+            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₂₀‖ * ‖R_D.comp Q₂₀‖)⁻¹ - 1))) ∧
+          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁₀ ξ)⟫_ℂ = ((‖H_t.comp Q₁₀‖ : ℝ) : ℂ) * ⟪ξ, Q₁₀ ξ⟫_ℂ) ∧
+          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁₁ ξ)⟫_ℂ = ((‖H_t.comp Q₁₁‖ : ℝ) : ℂ) * ⟪ξ, Q₁₁ ξ⟫_ℂ) ∧
+          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁m₁ ξ)⟫_ℂ = ((‖H_t.comp Q₁m₁‖ : ℝ) : ℂ) * ⟪ξ, Q₁m₁ ξ⟫_ℂ) ∧
+          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₂₀ ξ)⟫_ℂ = ((‖H_t.comp Q₂₀‖ : ℝ) : ℂ) * ⟪ξ, Q₂₀ ξ⟫_ℂ) ∧
+          1 < (τ_t 1).re ∧
+          (∀ a : B.Alg, 0 ≤ a → (ω a).re ≤ (τ_t a).re) ∧
+          (∀ v : ω.GNS, 0 ≤ (⟪v, H_t v⟫_ℂ).re ∧ (⟪v, H_t v⟫_ℂ).re ≤ (τ_t 1).re * (⟪v, v⟫_ℂ).re) ∧
+          (∀ a b : B.Alg, ω (star a * a) = 1 → ω (star b * b) = 1 → ω (star a * b) = 0 →
+            (⟪ω.gnsStarAlgHom a (gnsCyclicVector ω),
+                H_t (ω.gnsStarAlgHom a (gnsCyclicVector ω))⟫_ℂ +
+              ⟪ω.gnsStarAlgHom b (gnsCyclicVector ω),
+                H_t (ω.gnsStarAlgHom b (gnsCyclicVector ω))⟫_ℂ).re ≤ (τ_t 1).re)) ∧
+      star u = u ∧ u * u = 1 ∧ U = ω.gnsStarAlgHom u ∧
+      (star U).comp U = 1 ∧ U.comp (star U) = 1 ∧
+      (R_D.comp C_u).comp R_D = -B.gnsComm ω R_D u ∧
+      B.connesFluctResolvent ω R_D (U.comp C_u) = (U.comp R_D).comp (star U) ∧
+      ‖B.connesFluctResolvent ω R_D (U.comp C_u)‖ = ‖R_D‖ ∧
+      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧
+      ¬ Commute X Y ∧ fieldStrength X Y ≠ 0 ∧
+      (R_D.comp C_X).comp R_D = -B.gnsComm ω R_D X ∧
+      (R_D.comp C_Y).comp R_D = -B.gnsComm ω R_D Y ∧
+      IsSelfAdjoint A ∧ M.comp (1 + A.comp R_D) = 1 ∧ (1 + A.comp R_D).comp M = 1 ∧
+      R_A = B.connesFluctResolvent ω R_D A ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      R_A - R_D = -((R_D.comp A).comp R_A) ∧
+      R_A - R_D = -((R_A.comp A).comp R_D) ∧
+      (⟪gnsCyclicVector ω, A (gnsCyclicVector ω)⟫_ℂ).re < 0 ∧
+      ‖R_D‖ < ‖R_A‖ ∧
+      B.connesFluctResolvent ω R_D (B.connesGaugeTransform ω U C_u A) =
+        (U.comp R_A).comp (star U) ∧
+      ‖B.connesFluctResolvent ω R_D (B.connesGaugeTransform ω U C_u A)‖ = ‖R_A‖ ∧
+      ψ_A = B.resolventState ω R_A ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ_A ≠ ψ_A ∧
+      ω_A ≠ ω ∧
+      0 < ymAction ω X Y ∧
+      ymAction ω X Y < ymAction ψ_A X Y ∧
+      ymAction ψ_A X Y = ymAction ω_A X Y ∧
+      ω ρ_ω = 1 ∧ ψ_A ρ_ψA = 1 ∧ ω_A ρ_ωA = 1 ∧
+      P₁ * ρ_ω = ρ_ω ∧ P₁ * ρ_ψA = ρ_ψA ∧ P₁ * ρ_ωA = ρ_ωA ∧
+      (ω P₁).re * gnsNormSq ω ρ_ω = 1 ∧
+      (ψ_A P₁).re * gnsNormSq ψ_A ρ_ψA = 1 ∧
+      (ω_A P₁).re * gnsNormSq ω_A ρ_ωA = 1 ∧
+      1 < gnsNormSq ψ_A ρ_ψA ∧
+      gnsNormSq ψ_A ρ_ψA = gnsNormSq ω_A ρ_ωA ∧
+      gnsNormSq ψ_A ρ_ψA < gnsNormSq ω ρ_ω ∧
+      0 < B.spectralDim s₁ s₂ ω ∧
+      B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ψ_A ∧
+      B.spectralDim s₁ s₂ ω_A = B.spectralDim s₁ s₂ ψ_A ∧
+      0 < B.modularBeta s₁ s₂ ω_A ∧
+      B.modularBeta s₁ s₂ ω_A = B.modularBeta s₁ s₂ ψ_A ∧
+      B.modularBeta s₁ s₂ ψ_A < B.modularBeta s₁ s₂ ω := by
+  rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
+    ⟨s₁, s₂, u, X, Y, ω, ψ_A, ω_A, Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, R_A, U,
+      C_s₁, C_s₂, C_s₁Star, C_s₂Star, C_u, C_X, C_Y, A, M,
+      h1, h2, hsum, _, hω1, hωsc, hωsh, hw1_pos, hw1_lt_w2, hw2_lt1,
+      hRD_sa, hRD_inj, hRD_not_surj, hRD_Ω, hRD_state, hRD_norm,
+      hCs₁_id, hCs₂_id, hCs₁Star_id, hCs₂Star_id, _, _, _, _, _, _, htheta,
+      _, hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm,
+      hX_eq, hY_eq, hX_sa, hY_sa, hCX_id, hCY_id,
+      hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+      hgauge_eq, hgauge_norm,
+      hψA_eq, hψA1, hψA_p1_gt, hψA_p1_lt_p2, _,
+      hdim_ω_pos, hdim_lt, hβ_ψA_pos, hβ_lt, hnot_frozen,
+      hωA1, hωA_sc, hωA_sh, hωA_ne, hωA_p1, _, hωA_dim, hωA_β, _, _⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  have hP₁ : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hkms : ∀ y : B.Alg, ω (s₁ * y) = ω (s₁ * star s₁) * ω (y * s₁) :=
+    (B.weighted_pair_kms h1 h2 hsum hωsc).2.2.2.2.1
+  have hnot_cent : s₁ ∉ stateCentralizer ω := by
+    intro hc
+    have heq := hc (star s₁)
+    rw [h1, hω1] at heq
+    have hre := congrArg Complex.re heq
+    rw [Complex.one_re] at hre
+    linarith
+  have h12 : star s₁ * s₂ = 0 := by
+    have hprod : P₁ * (s₂ * star s₂) = 0 := by
+      have h : P₁ * (P₁ + s₂ * star s₂) = P₁ := by dsimp only [P₁]; rw [hsum, mul_one]
+      rw [mul_add, hP₁.1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * (P₁ * (s₂ * star s₂)) * s₂ := by dsimp only [P₁]; simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  -- Yang–Mills curvature and action shift
+  let u₁ : B.Alg := s₁ * s₁
+  let u₂ : B.Alg := s₁ * s₂
+  have hu1 : star u₁ * u₁ = 1 := by
+    dsimp only [u₁]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h1]
+  have hu2 : star u₂ * u₂ = 1 := by
+    dsimp only [u₂]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h2]
+  have hu12 : star u₁ * u₂ = 0 := by
+    dsimp only [u₁, u₂]; rw [star_mul, mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul, h12]
+  have hu21 : star u₂ * u₁ = 0 := by
+    have h := congrArg star hu12; simpa [star_mul, star_star] using h
+  let A₁ : B.Alg := u₁ * star u₁
+  let A₂ : B.Alg := u₂ * star u₂
+  let eR : B.Alg := u₁ * star u₂
+  have heR_eq : eR = s₁ * s₁ * star s₂ * star s₁ := by
+    dsimp only [eR, u₁, u₂]; rw [star_mul]; simp only [mul_assoc]
+  have hseR_eq : star eR = s₁ * s₂ * star s₁ * star s₁ := by
+    dsimp only [eR, u₁, u₂]; rw [star_mul, star_star, star_mul]; simp only [mul_assoc]
+  have hAsum : A₁ + A₂ = P₁ := by
+    dsimp only [A₁, A₂, u₁, u₂, P₁]; rw [star_mul s₁ s₁, star_mul s₁ s₂]
+    calc s₁ * s₁ * (star s₁ * star s₁) + s₁ * s₂ * (star s₂ * star s₁)
+        = s₁ * (s₁ * star s₁ + s₂ * star s₂) * star s₁ := by noncomm_ring
+      _ = s₁ * star s₁ := by rw [hsum, mul_one]
+  have heR_sq : eR * eR = 0 := by
+    dsimp only [eR]
+    calc u₁ * star u₂ * (u₁ * star u₂) = u₁ * (star u₂ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hu21, mul_zero, zero_mul]
+  have hseR_sq : star eR * star eR = 0 := by
+    have h := congrArg star heR_sq; simpa [star_mul] using h
+  have heR_seR : eR * star eR = A₁ := by
+    dsimp only [eR, A₁]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₁ * star u₂ * (u₂ * star u₁) = u₁ * (star u₂ * u₂) * star u₁ := by simp only [mul_assoc]
+      _ = u₁ * star u₁ := by rw [hu2, mul_one]
+  have hseR_eR : star eR * eR = A₂ := by
+    dsimp only [eR, A₂]; rw [star_mul u₁ (star u₂), star_star]
+    calc u₂ * star u₁ * (u₁ * star u₂) = u₂ * (star u₁ * u₁) * star u₂ := by simp only [mul_assoc]
+      _ = u₂ * star u₂ := by rw [hu1, mul_one]
+  let Z : B.Alg := A₁ - A₂
+  have hZ_sa : IsSelfAdjoint Z := by
+    change star (A₁ - A₂) = A₁ - A₂
+    dsimp only [A₁, A₂]
+    rw [star_sub, star_mul u₁ (star u₁), star_mul u₂ (star u₂), star_star, star_star]
+  have hXY : X * Y = (-Complex.I) • Z := by
+    rw [hX_eq, hY_eq, ← heR_eq, ← hseR_eq]; dsimp only [Z]
+    rw [mul_smul_comm, add_mul, mul_sub, mul_sub, heR_sq, heR_seR, hseR_eR, hseR_sq, zero_sub,
+      sub_zero, neg_smul, ← smul_neg, neg_sub]
+    congr 1; abel
+  have hYX : Y * X = Complex.I • Z := by
+    have h := congrArg star hXY
+    rw [star_mul, hY_sa.star_eq, hX_sa.star_eq, star_smul, hZ_sa.star_eq, star_neg,
+      Complex.star_def, Complex.conj_I, neg_neg] at h
+    exact h
+  have hF : fieldStrength X Y = (2 : ℂ) • Z := by
+    rw [fieldStrength, adOp_apply, hXY, hYX, ← sub_smul, smul_smul]
+    congr 1
+    calc Complex.I * (-Complex.I - Complex.I) = (-2 : ℂ) * (Complex.I * Complex.I) := by ring
+      _ = 2 := by rw [Complex.I_mul_I]; ring
+  have hZsq : Z * Z = P₁ := by
+    have hA1sq : A₁ * A₁ = A₁ := by
+      dsimp only [A₁]
+      calc u₁ * star u₁ * (u₁ * star u₁) = u₁ * (star u₁ * u₁) * star u₁ := by simp only [mul_assoc]
+        _ = u₁ * star u₁ := by rw [hu1, mul_one]
+    have hA2sq : A₂ * A₂ = A₂ := by
+      dsimp only [A₂]
+      calc u₂ * star u₂ * (u₂ * star u₂) = u₂ * (star u₂ * u₂) * star u₂ := by simp only [mul_assoc]
+        _ = u₂ * star u₂ := by rw [hu2, mul_one]
+    have hA12 : A₁ * A₂ = 0 := by
+      dsimp only [A₁, A₂]
+      calc u₁ * star u₁ * (u₂ * star u₂) = u₁ * (star u₁ * u₂) * star u₂ := by simp only [mul_assoc]
+        _ = 0 := by rw [hu12, mul_zero, zero_mul]
+    have hA21 : A₂ * A₁ = 0 := by
+      dsimp only [A₁, A₂]
+      calc u₂ * star u₂ * (u₁ * star u₁) = u₂ * (star u₂ * u₁) * star u₁ := by simp only [mul_assoc]
+        _ = 0 := by rw [hu21, mul_zero, zero_mul]
+    dsimp only [Z]
+    rw [sub_mul, mul_sub, mul_sub, hA1sq, hA12, hA21, hA2sq, sub_zero, zero_sub, sub_neg_eq_add,
+      hAsum]
+  have hym : ∀ φ : B.Alg →ₚ[ℂ] ℂ, ymAction φ X Y = 4 * (φ P₁).re := fun φ ↦ by
+    rw [ymAction, hF, gnsNormSq, star_smul, smul_mul_smul_comm, hZ_sa.star_eq, hZsq, map_smul,
+      smul_eq_mul]
+    have h4 : star (2 : ℂ) * (2 : ℂ) = ((4 : ℝ) : ℂ) := by simp; norm_num
+    rw [h4, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+  have hym_pos : 0 < ymAction ω X Y := by rw [hym ω]; linarith
+  have hF_ne : fieldStrength X Y ≠ 0 := by
+    intro h0
+    have hact0 : ymAction ω X Y = 0 := by rw [ymAction, h0, gnsNormSq]; simp
+    linarith
+  have hnc : ¬ Commute X Y := fun hc ↦ hF_ne ((fieldStrength_eq_zero_iff X Y).mpr hc)
+  have hym_lt : ymAction ω X Y < ymAction ψ_A X Y := by rw [hym ω, hym ψ_A]; linarith
+  have hym_eq : ymAction ψ_A X Y = ymAction ω_A X Y := by
+    rw [hym ψ_A, hym ω_A, show ω_A P₁ = ψ_A P₁ from hωA_p1]
+  -- Saturated horizon densities and capacity back-reaction
+  have hP₁_nonneg : (0 : B.Alg) ≤ P₁ := by
+    have hsq : star P₁ * P₁ = P₁ := by rw [hP₁.2.star_eq, hP₁.1]
+    rw [← hsq]; exact star_mul_self_nonneg P₁
+  have hsat : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), 0 < (φ P₁).re →
+      let ρ : B.Alg := (φ P₁)⁻¹ • P₁
+      φ ρ = 1 ∧ P₁ * ρ = ρ ∧ gnsNormSq φ ρ = (φ P₁).re⁻¹ ∧ (φ P₁).re * gnsNormSq φ ρ = 1 := by
+    intro φ hpos
+    have hφP_eq : φ P₁ = ((φ P₁).re : ℂ) :=
+      Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg φ hP₁_nonneg)).2.symm])
+    have hφP_ne : φ P₁ ≠ 0 := by rw [hφP_eq]; exact Complex.ofReal_ne_zero.mpr hpos.ne'
+    have hinv_eq : (φ P₁)⁻¹ = (((φ P₁).re⁻¹ : ℝ) : ℂ) := by
+      conv_lhs => rw [hφP_eq]
+      push_cast; rfl
+    have hinv_star : star (φ P₁)⁻¹ = (φ P₁)⁻¹ := by
+      rw [hinv_eq, Complex.star_def, Complex.conj_ofReal]
+    have hφρ : φ ((φ P₁)⁻¹ • P₁) = 1 := by
+      rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hφP_ne]
+    have hPρ : P₁ * ((φ P₁)⁻¹ • P₁) = (φ P₁)⁻¹ • P₁ := by
+      rw [mul_smul_comm, hP₁.1]
+    have hgns : gnsNormSq φ ((φ P₁)⁻¹ • P₁) = (φ P₁).re⁻¹ := by
+      unfold gnsNormSq
+      rw [star_smul, hinv_star, smul_mul_smul_comm, hP₁.2.star_eq, hP₁.1, map_smul, smul_eq_mul,
+        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul, Complex.ofReal_re,
+        Complex.ofReal_re]
+      field_simp [hpos.ne']
+    exact ⟨hφρ, hPρ, hgns, by rw [hgns, mul_inv_cancel₀ hpos.ne']⟩
+  have hψA_p1_pos : 0 < (ψ_A P₁).re := lt_trans hw1_pos hψA_p1_gt
+  have hωA_p1_pos : 0 < (ω_A P₁).re := by rw [show ω_A P₁ = ψ_A P₁ from hωA_p1]; exact hψA_p1_pos
+  have hsω := hsat ω hw1_pos
+  have hsψ := hsat ψ_A hψA_p1_pos
+  have hsωA := hsat ω_A hωA_p1_pos
+  have hψA_p1_lt1 : (ψ_A P₁).re < 1 := by
+    have hs : (ψ_A (s₁ * star s₁)).re + (ψ_A (s₂ * star s₂)).re = 1 := by
+      have h := congrArg Complex.re (by rw [← map_add, hsum, hψA1] :
+        ψ_A (s₁ * star s₁) + ψ_A (s₂ * star s₂) = 1)
+      simpa only [Complex.add_re, Complex.one_re] using h
+    linarith
+  have hgt1 : 1 < gnsNormSq ψ_A ((ψ_A P₁)⁻¹ • P₁) := by
+    rw [hsψ.2.2.1]; exact (one_lt_inv₀ hψA_p1_pos).mpr hψA_p1_lt1
+  have heq_gns : gnsNormSq ψ_A ((ψ_A P₁)⁻¹ • P₁) = gnsNormSq ω_A ((ω_A P₁)⁻¹ • P₁) := by
+    rw [hsψ.2.2.1, hsωA.2.2.1, show ω_A P₁ = ψ_A P₁ from hωA_p1]
+  have hmono := B.horizon_capacity_spectralDim_anti_of_weight_lt h1 h2 hsum hω1 hψA1
+    hw1_pos hψA_p1_gt hψA_p1_lt_p2 hsω.2.2.2 hsψ.2.2.2
+  exact ⟨s₁, s₂, P₁, (ω P₁)⁻¹ • P₁, (ψ_A P₁)⁻¹ • P₁, (ω_A P₁)⁻¹ • P₁, u, X, Y, ω, ψ_A, ω_A,
+    Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, R_A, U, C_s₁, C_s₂, C_s₁Star, C_s₂Star, C_u, C_X, C_Y, A, M,
+    h1, h2, hsum, hP₁, rfl, hω1, hψA1, hωA1, hωsc, hωsh, hωA_sc, hωA_sh, hkms, hnot_cent,
+    hRD_sa, hRD_inj, hRD_not_surj, hRD_Ω, hRD_state, hRD_norm,
+    hCs₁_id, hCs₂_id, hCs₁Star_id, hCs₂Star_id, htheta,
+    hu_star, hu_sq, hU_eq, hU1, hU2, hCu_id, hpg_eq, hpg_norm,
+    hX_sa, hY_sa, hnc, hF_ne, hCX_id, hCY_id,
+    hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, hres_r, hres_l, hAvac, hRD_lt_RA,
+    hgauge_eq, hgauge_norm, hψA_eq, hnot_frozen, hωA_ne,
+    hym_pos, hym_lt, hym_eq,
+    hsω.1, hsψ.1, hsωA.1, hsω.2.1, hsψ.2.1, hsωA.2.1,
+    hsω.2.2.2, hsψ.2.2.2, hsωA.2.2.2, hgt1, heq_gns, hmono.1,
+    hdim_ω_pos, hdim_lt, hωA_dim, by rwa [hωA_β], hωA_β, hβ_lt⟩
 
 end BoundedSystem

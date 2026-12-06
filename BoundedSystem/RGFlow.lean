@@ -16,6 +16,10 @@ This module develops multi-step RG coarse-graining and a RG scale-metric for any
 - Powers-type modular KMS skew-commutation, nontrivial `ω`-preserving modular automorphism `σ`
   (`exists_modular_aut_witness`), and non-factorizing inter-scale covariance `scaleCov` decaying
   under RG coarse-graining (`exists_interscale_correlated_rg_witness`).
+- Self-consistent nonlinear RG flow (`selfConsistentRG`), weight-free `scaleShift` pullback flow
+  (`scaleShiftPullback`), `*-automorphism` covariance, left-inverse duality with
+  `weightedCoarseMap`, and multi-step `scaleShift` branch-weight running
+  (`exists_scaleShift_branch_flow_witness`).
 -/
 
 @[expose] public section
@@ -1673,5 +1677,657 @@ theorem exists_interscale_correlated_rg_witness :
     hcov_ω, hcov_pos, hcov_rg⟩
 
 end ModularAndCorrelatedRG
+
+section SelfConsistentAndScaleShiftRG
+
+/-- Self-consistent nonlinear RG coarse-graining map `ψ ↦ ψ ∘ L_ψ`, where each state supplies its
+own branch weights `ψ(s₁ s₁*)`, `ψ(s₂ s₂*)` rather than using a frozen background state. -/
+noncomputable def selfConsistentRG (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₚ[ℂ] ℂ :=
+  B.rgPullback (B.weightedCoarseMap s₁ s₂ ψ) ψ
+
+@[simp]
+theorem selfConsistentRG_apply (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) :
+    B.selfConsistentRG s₁ s₂ ψ x =
+      ψ (s₁ * star s₁) * ψ (star s₁ * x * s₁) + ψ (s₂ * star s₂) * ψ (star s₂ * x * s₂) := by
+  simp only [selfConsistentRG, rgPullback_apply, weightedCoarseMap_apply, map_add, map_smul,
+    smul_eq_mul]
+
+theorem selfConsistentRG_one {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hψ1 : ψ 1 = 1) :
+    B.selfConsistentRG s₁ s₂ ψ 1 = 1 :=
+  B.rgPullback_one (B.weightedCoarseMap_one h1 h2 hsum hψ1) hψ1
+
+/-- `selfConsistentRG` is covariant under every `*-algebra` automorphism `Φ`. -/
+theorem selfConsistentRG_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) :
+    B.selfConsistentRG s₁ s₂ (pullbackPosMap Φ.toStarAlgHom ψ) =
+      pullbackPosMap Φ.toStarAlgHom (B.selfConsistentRG (Φ s₁) (Φ s₂) ψ) := by
+  ext x
+  simp only [selfConsistentRG_apply, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply,
+    map_mul, map_star]
+
+private theorem cuntz_pair_orth {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
+    star s₁ * s₂ = 0 ∧ star s₂ * s₁ = 0 := by
+  have hP1 : (s₁ * star s₁) * (s₁ * star s₁) = s₁ * star s₁ := by
+    calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * star s₁ := by rw [h1, mul_one]
+  have hprod : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
+    have h := congrArg (fun u ↦ (s₁ * star s₁) * u) hsum
+    rw [mul_add, mul_one, hP1] at h
+    exact add_left_cancel (h.trans (add_zero _).symm)
+  have h12 : star s₁ * s₂ = 0 := by
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * ((s₁ * star s₁) * (s₂ * star s₂)) * s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  exact ⟨h12, by have h := congrArg star h12; simpa [star_mul, star_star] using h⟩
+
+/-- Self-consistent RG coarse-graining conserves the depth-1 branch weight `ψ (s₁ * star s₁)`. -/
+theorem selfConsistentRG_branch_left {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hψ1 : ψ 1 = 1) :
+    B.selfConsistentRG s₁ s₂ ψ (s₁ * star s₁) = ψ (s₁ * star s₁) := by
+  rcases B.cuntz_pair_orth h1 h2 hsum with ⟨_, h21⟩
+  rw [selfConsistentRG_apply]
+  have ha : star s₁ * (s₁ * star s₁) * s₁ = 1 := by
+    calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+          simp only [mul_assoc]
+      _ = 1 := by rw [h1, mul_one]
+  have hb : star s₂ * (s₁ * star s₁) * s₂ = 0 := by
+    calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, zero_mul]
+  rw [ha, hb, hψ1, map_zero, mul_one, mul_zero, add_zero]
+
+/-- Self-consistent RG coarse-graining conserves the depth-1 branch weight `ψ (s₂ * star s₂)`. -/
+theorem selfConsistentRG_branch_right {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hψ1 : ψ 1 = 1) :
+    B.selfConsistentRG s₁ s₂ ψ (s₂ * star s₂) = ψ (s₂ * star s₂) := by
+  rcases B.cuntz_pair_orth h1 h2 hsum with ⟨h12, _⟩
+  rw [selfConsistentRG_apply]
+  have ha : star s₁ * (s₂ * star s₂) * s₁ = 0 := by
+    calc star s₁ * (s₂ * star s₂) * s₁ = (star s₁ * s₂) * (star s₂ * s₁) := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h12, zero_mul]
+  have hb : star s₂ * (s₂ * star s₂) * s₂ = 1 := by
+    calc star s₂ * (s₂ * star s₂) * s₂ = (star s₂ * s₂) * (star s₂ * s₂) := by
+          simp only [mul_assoc]
+      _ = 1 := by rw [h2, mul_one]
+  rw [ha, hb, hψ1, map_zero, mul_zero, mul_one, zero_add]
+
+theorem selfConsistentRG_fixed_iff {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ} :
+    B.selfConsistentRG s₁ s₂ ω = ω ↔ B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω :=
+  Iff.rfl
+
+/-- Every normalized state `ψ` with positive branch weights selects a unique Powers IR fixed-point
+state `ω_ψ` of `selfConsistentRG` matching `ψ`'s own branch weights. -/
+theorem exists_unique_selfConsistentRG_ir_fixed_state {s₁ s₂ : B.Alg}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
+    {ψ : B.Alg →ₚ[ℂ] ℂ} (hψ1 : ψ 1 = 1)
+    (hψ1_pos : 0 < (ψ (s₁ * star s₁)).re) (hψ2_pos : 0 < (ψ (s₂ * star s₂)).re) :
+    ∃! ω : B.Alg →ₚ[ℂ] ℂ,
+      ω 1 = 1 ∧
+      ω (s₁ * star s₁) = ψ (s₁ * star s₁) ∧
+      ω (s₂ * star s₂) = ψ (s₂ * star s₂) ∧
+      B.selfConsistentRG s₁ s₂ ω = ω := by
+  rcases B.exists_weighted_rg_fixed_state h1 h2 hsum hψ1 with ⟨ω, hω1, hω1p, hω2p, hωfix⟩
+  refine ⟨ω, ⟨hω1, hω1p, hω2p, hωfix⟩, ?_⟩
+  rintro φ ⟨hφ1, hφ1p, hφ2p, hφfix⟩
+  have hL_eq : B.weightedCoarseMap s₁ s₂ φ = B.weightedCoarseMap s₁ s₂ ω := by
+    ext x
+    rw [weightedCoarseMap_apply, weightedCoarseMap_apply, hφ1p, hω1p, hφ2p, hω2p]
+  have hφfix' : B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) φ = φ := by
+    rw [← hL_eq]; exact hφfix
+  exact B.weighted_pair_state_unique h1 h2 hsum hgen hω1 hφ1
+    (by rw [hω1p]; exact hψ1_pos) (by rw [hω2p]; exact hψ2_pos) hωfix hφfix'
+
+/-- Weight-free `scaleShift` pullback `ψ ↦ (x ↦ ψ (s₁ * x * star s₁ + s₂ * x * star s₂))`,
+dual to `weightedCoarseMap` and defining the IR-to-UV scale flow on states. -/
+noncomputable def scaleShiftPullback (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₚ[ℂ] ℂ where
+  toLinearMap :=
+    { toFun := fun x ↦ ψ (s₁ * x * star s₁ + s₂ * x * star s₂)
+      map_add' := fun x y ↦ by
+        have h : s₁ * (x + y) * star s₁ + s₂ * (x + y) * star s₂ =
+            (s₁ * x * star s₁ + s₂ * x * star s₂) + (s₁ * y * star s₁ + s₂ * y * star s₂) := by
+          simp only [mul_add, add_mul]; abel
+        rw [h, map_add]
+      map_smul' := fun c x ↦ by
+        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, ← smul_add, map_smul,
+          smul_eq_mul] }
+  monotone' := by
+    intro x y hxy
+    have hconj : ∀ (t : B.Alg) (q : B.Alg),
+        q ∈ AddSubmonoid.closure (Set.range fun a : B.Alg ↦ star a * a) →
+        (0 : B.Alg) ≤ t * q * star t := by
+      intro t q hq
+      induction hq using AddSubmonoid.closure_induction with
+      | mem _ ha =>
+        rcases ha with ⟨a, rfl⟩
+        have heq : t * (star a * a) * star t = star (a * star t) * (a * star t) := by
+          rw [star_mul, star_star]; simp only [mul_assoc]
+        rw [heq]; exact star_mul_self_nonneg _
+      | zero => simp
+      | add a b _ _ ha hb =>
+        rw [mul_add, add_mul]; exact add_nonneg ha hb
+    rw [StarOrderedRing.le_iff] at hxy
+    rcases hxy with ⟨p, hp, rfl⟩
+    change ψ (s₁ * x * star s₁ + s₂ * x * star s₂) ≤
+      ψ (s₁ * (x + p) * star s₁ + s₂ * (x + p) * star s₂)
+    have hsplit :
+        s₁ * (x + p) * star s₁ + s₂ * (x + p) * star s₂ =
+          (s₁ * x * star s₁ + s₂ * x * star s₂) + (s₁ * p * star s₁ + s₂ * p * star s₂) := by
+      simp only [mul_add, add_mul]; abel
+    rw [hsplit]
+    exact ψ.monotone (le_add_of_nonneg_right (add_nonneg (hconj s₁ p hp) (hconj s₂ p hp)))
+
+@[simp]
+theorem scaleShiftPullback_apply (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) (x : B.Alg) :
+    B.scaleShiftPullback s₁ s₂ ψ x = ψ (s₁ * x * star s₁ + s₂ * x * star s₂) :=
+  rfl
+
+theorem scaleShiftPullback_one {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
+    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (hψ1 : ψ 1 = 1) :
+    B.scaleShiftPullback s₁ s₂ ψ 1 = 1 := by
+  rw [scaleShiftPullback_apply, mul_one, mul_one, hsum, hψ1]
+
+/-- `scaleShiftPullback` is covariant under every `*-algebra` automorphism `Φ`. -/
+theorem scaleShiftPullback_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (s₁ s₂ : B.Alg) (ψ : B.Alg →ₚ[ℂ] ℂ) :
+    B.scaleShiftPullback s₁ s₂ (pullbackPosMap Φ.toStarAlgHom ψ) =
+      pullbackPosMap Φ.toStarAlgHom (B.scaleShiftPullback (Φ s₁) (Φ s₂) ψ) := by
+  ext x
+  simp only [scaleShiftPullback_apply, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply,
+    map_add, map_mul, map_star]
+
+/-- Every Powers RG-fixed state (`rgPullback (weightedCoarseMap s₁ s₂ ω) ω = ω`) is a fixed point of
+the weight-free `scaleShiftPullback` flow. -/
+theorem scaleShiftPullback_fixed_of_rgFixed {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1) (hfix : B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω) :
+    B.scaleShiftPullback s₁ s₂ ω = ω := by
+  rcases B.weighted_pair_kms h1 h2 hsum hfix with ⟨hc11, hc22, _, _, _, _, _, _⟩
+  ext x
+  rw [scaleShiftPullback_apply, map_add, hc11, hc22, ← add_mul, ← map_add, hsum, hω1, one_mul]
+
+/-- Exact left-inverse duality: `scaleShiftPullback` inverts `rgPullback (weightedCoarseMap ...)`
+on states. -/
+theorem scaleShiftPullback_rgPullback {s₁ s₂ : B.Alg} {ω ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1) :
+    B.scaleShiftPullback s₁ s₂ (B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ) = ψ := by
+  ext x
+  rw [scaleShiftPullback_apply, rgPullback_apply,
+    B.weightedCoarseMap_left_inv_scaleShift h1 h2 hsum hω1 x]
+
+/-- Exact left-inverse duality for `selfConsistentRG`. -/
+theorem scaleShiftPullback_selfConsistentRG {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hψ1 : ψ 1 = 1) :
+    B.scaleShiftPullback s₁ s₂ (B.selfConsistentRG s₁ s₂ ψ) = ψ :=
+  B.scaleShiftPullback_rgPullback h1 h2 hsum hψ1
+
+/-- Every `BoundedSystem` admits a generating Cuntz pair `(s₁, s₂)`, an asymmetric Powers fixed
+point `ω`, and a normalized excited state `ψ` whose branch weights `(ψ_k (s₁ * star s₁)).re` run
+monotonically across three steps of `scaleShiftPullback s₁ s₂` to the asymptotic fixed point
+`ψ₃ = ω`. -/
+theorem exists_scaleShift_branch_flow_witness :
+    ∃ (s₁ s₂ : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧
+      B.selfConsistentRG s₁ s₂ ω = ω ∧
+      B.scaleShiftPullback s₁ s₂ ω = ω ∧
+      let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
+      let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
+      let ψ₃ := B.scaleShiftPullback s₁ s₂ ψ₂
+      ψ₃ = ω ∧
+      0 < (ω (s₁ * star s₁)).re ∧
+      (ω (s₁ * star s₁)).re < (ψ₂ (s₁ * star s₁)).re ∧
+      (ψ₂ (s₁ * star s₁)).re < (ψ₁ (s₁ * star s₁)).re ∧
+      (ψ₁ (s₁ * star s₁)).re < (ψ (s₁ * star s₁)).re ∧
+      (ψ (s₁ * star s₁)).re < (ψ (s₂ * star s₂)).re ∧
+      (ψ (s₂ * star s₂)).re < (ψ₁ (s₂ * star s₂)).re ∧
+      (ψ₁ (s₂ * star s₂)).re < (ψ₂ (s₂ * star s₂)).re ∧
+      (ψ₂ (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re := by
+  rcases B.exists_asymmetric_rg_depth2_flow_witness with
+    ⟨s₁, s₂, _, ω, _, h1, h2, hsum, hgen, _, _, hω1, _, hw1_pos, hw1_lt_w2, hw2_lt1, hωfix, _⟩
+  rcases B.cuntz_pair_orth h1 h2 hsum with ⟨h12, h21⟩
+  rcases B.weighted_pair_kms h1 h2 hsum hωfix with ⟨hc11, hc22, _, _, _, _, _, _⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  let P₂ : B.Alg := s₂ * star s₂
+  have hw2_pos : 0 < (ω P₂).re := lt_trans hw1_pos hw1_lt_w2
+  have hnn_p : ∀ t : B.Alg, (0 : ℂ) ≤ ω (t * star t) := fun t ↦ by
+    have h0 : (0 : B.Alg) ≤ star (star t) * (star t) := star_mul_self_nonneg (star t)
+    rw [star_star] at h0
+    have hle : ω 0 ≤ ω (t * star t) := ω.monotone h0
+    rwa [map_zero] at hle
+  let w₁ : ℝ := (ω P₁).re
+  let w₂ : ℝ := (ω P₂).re
+  have hw₁_eq : ω P₁ = (w₁ : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (hnn_p s₁)).2.symm, w₁, P₁])
+  have hw₂_eq : ω P₂ = (w₂ : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (hnn_p s₂)).2.symm, w₂, P₂])
+  have hw_sum : w₁ + w₂ = 1 := by
+    have h : ω P₁ + ω P₂ = 1 := by rw [← map_add, hsum, hω1]
+    have hre := congrArg Complex.re h
+    simpa only [Complex.add_re, Complex.one_re] using hre
+  let sgen : Bool → B.Alg := fun b ↦ if b then s₂ else s₁
+  let wt1 : Bool → ℝ := fun b ↦ if b then w₂ else w₁
+  let s3 : Bool × Bool × Bool → B.Alg := fun ⟨b₁, b₂, b₃⟩ ↦ sgen b₁ * sgen b₂ * sgen b₃
+  let p3 : Bool × Bool × Bool → B.Alg := fun t ↦ s3 t * star (s3 t)
+  let wt3 : Bool × Bool × Bool → ℝ := fun ⟨b₁, b₂, b₃⟩ ↦ wt1 b₁ * wt1 b₂ * wt1 b₃
+  let z1 : Bool → ℝ := fun b ↦ if b then -w₁ else w₂
+  let d0 : ℝ := (w₂ - w₁) / 2
+  let c0 : ℝ := d0 / 2
+  let c1 : ℝ := d0 / 4
+  let c2 : ℝ := d0 / 8
+  let coef : Bool × Bool × Bool → ℝ := fun ⟨b₁, b₂, b₃⟩ ↦
+    1 + c0 * z1 b₁ + c1 * z1 b₂ + c2 * z1 b₃
+  have hd0_pos : 0 < d0 := by dsimp only [d0]; linarith
+  have hd0_lt : d0 < 1 / 2 := by dsimp only [d0]; linarith
+  have hcoef_pos : ∀ t : Bool × Bool × Bool, 0 < coef t := fun ⟨b₁, b₂, b₃⟩ ↦ by
+    have hz : ∀ b : Bool, -1 ≤ z1 b := fun b ↦ by
+      cases b <;> dsimp only [z1] <;> simp only [↓reduceIte, Bool.false_eq_true] <;> linarith
+    dsimp only [coef, c0, c1, c2]
+    nlinarith [hz b₁, hz b₂, hz b₃]
+  have hsgen_iso : ∀ b : Bool, star (sgen b) * sgen b = 1 := fun b ↦ by cases b <;> assumption
+  have hsgen_orth : ∀ a b : Bool, a ≠ b → star (sgen a) * sgen b = 0 := fun a b hab ↦ by
+    cases a <;> cases b <;> first | exact absurd rfl hab | assumption
+  have hs3_iso : ∀ t : Bool × Bool × Bool, star (s3 t) * s3 t = 1 := fun ⟨b₁, b₂, b₃⟩ ↦ by
+    dsimp only [s3]
+    rw [star_mul, star_mul]
+    calc star (sgen b₃) * (star (sgen b₂) * star (sgen b₁)) * (sgen b₁ * sgen b₂ * sgen b₃)
+        = star (sgen b₃) * (star (sgen b₂) * (star (sgen b₁) * sgen b₁) * sgen b₂) * sgen b₃ := by
+          simp only [mul_assoc]
+      _ = 1 := by rw [hsgen_iso b₁, mul_one, hsgen_iso b₂, mul_one, hsgen_iso b₃]
+  have hp3_sa : ∀ t : Bool × Bool × Bool, star (p3 t) = p3 t := fun t ↦ by
+    dsimp only [p3]; rw [star_mul, star_star]
+  have hω_sgen : ∀ (b : Bool) (x : B.Alg), ω (sgen b * x * star (sgen b)) = (wt1 b : ℂ) * ω x := by
+    intro b x
+    cases b
+    · dsimp only [sgen, wt1]
+      rw [ite_eq_right Bool.false_ne_true, ite_eq_right Bool.false_ne_true, hc11, hw₁_eq]
+    · dsimp only [sgen, wt1]; rw [ite_eq_left rfl, ite_eq_left rfl, hc22, hw₂_eq]
+  have hω_s3 : ∀ (t : Bool × Bool × Bool) (x : B.Alg),
+      ω (s3 t * x * star (s3 t)) = (wt3 t : ℂ) * ω x := fun ⟨b₁, b₂, b₃⟩ x ↦ by
+    dsimp only [s3, wt3]
+    rw [star_mul, star_mul]
+    have hassoc : sgen b₁ * sgen b₂ * sgen b₃ * x *
+          (star (sgen b₃) * (star (sgen b₂) * star (sgen b₁))) =
+        sgen b₁ * (sgen b₂ * (sgen b₃ * x * star (sgen b₃)) * star (sgen b₂)) * star (sgen b₁) := by
+      simp only [mul_assoc]
+    rw [hassoc, hω_sgen b₁, hω_sgen b₂, hω_sgen b₃]
+    push_cast; ring
+  have hα3_p3 : ∀ (t : Bool × Bool × Bool) (x : B.Alg),
+      p3 t *
+        (s₁ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+          s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₁ +
+        s₂ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+          s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₂) * p3 t =
+      s3 t * x * star (s3 t) := by
+    intro ⟨b₁, b₂, b₃⟩ x
+    have hstep : ∀ (b : Bool) (u v : B.Alg),
+        star (sgen b) * (s₁ * u * star s₁ + s₂ * v * star s₂) * sgen b = if b then v else u := by
+      intro b u v
+      cases b
+      · dsimp only [sgen]
+        rw [ite_eq_right Bool.false_ne_true, ite_eq_right Bool.false_ne_true, mul_add, add_mul]
+        have ha : star s₁ * (s₁ * u * star s₁) * s₁ = u := by
+          calc star s₁ * (s₁ * u * star s₁) * s₁ = (star s₁ * s₁) * u * (star s₁ * s₁) := by
+                simp only [mul_assoc]
+            _ = u := by rw [h1, one_mul, mul_one]
+        have hb : star s₁ * (s₂ * v * star s₂) * s₁ = 0 := by
+          calc star s₁ * (s₂ * v * star s₂) * s₁ = (star s₁ * s₂) * v * (star s₂ * s₁) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h12, zero_mul, zero_mul]
+        rw [ha, hb, add_zero]
+      · dsimp only [sgen]
+        rw [ite_eq_left rfl, ite_eq_left rfl, mul_add, add_mul]
+        have ha : star s₂ * (s₁ * u * star s₁) * s₂ = 0 := by
+          calc star s₂ * (s₁ * u * star s₁) * s₂ = (star s₂ * s₁) * u * (star s₁ * s₂) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul, zero_mul]
+        have hb : star s₂ * (s₂ * v * star s₂) * s₂ = v := by
+          calc star s₂ * (s₂ * v * star s₂) * s₂ = (star s₂ * s₂) * v * (star s₂ * s₂) := by
+                simp only [mul_assoc]
+            _ = v := by rw [h2, one_mul, mul_one]
+        rw [ha, hb, zero_add]
+    have hconj : ∀ (y : B.Alg), p3 (b₁, b₂, b₃) * y * p3 (b₁, b₂, b₃) =
+        s3 (b₁, b₂, b₃) * (star (s3 (b₁, b₂, b₃)) * y * s3 (b₁, b₂, b₃)) *
+          star (s3 (b₁, b₂, b₃)) := by
+      intro y; dsimp only [p3]; simp only [mul_assoc]
+    rw [hconj]
+    have hmid : star (s3 (b₁, b₂, b₃)) *
+        (s₁ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+          s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₁ +
+        s₂ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+          s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₂) *
+        s3 (b₁, b₂, b₃) = x := by
+      dsimp only [s3]
+      rw [star_mul, star_mul]
+      have h1' : star (sgen b₃) * (star (sgen b₂) * star (sgen b₁)) *
+          (s₁ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+            s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₁ +
+          s₂ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+            s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₂) *
+          (sgen b₁ * sgen b₂ * sgen b₃) =
+        star (sgen b₃) * (star (sgen b₂) *
+          (star (sgen b₁) *
+            (s₁ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+              s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₁ +
+            s₂ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+              s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₂) * sgen b₁) *
+          sgen b₂) * sgen b₃ := by simp only [mul_assoc]
+      rw [h1', hstep b₁, ite_self, hstep b₂, ite_self, hstep b₃, ite_self]
+    rw [hmid]
+  have hbit0 : ∀ (t : Bool × Bool × Bool),
+      p3 t * P₁ * p3 t = if t.1 then 0 else p3 t := by
+    intro ⟨b₁, b₂, b₃⟩
+    have hconj : p3 (b₁, b₂, b₃) * P₁ * p3 (b₁, b₂, b₃) =
+        s3 (b₁, b₂, b₃) * (star (s3 (b₁, b₂, b₃)) * P₁ * s3 (b₁, b₂, b₃)) *
+          star (s3 (b₁, b₂, b₃)) := by dsimp only [p3]; simp only [mul_assoc]
+    rw [hconj]
+    have h1' : star (sgen b₁) * P₁ * sgen b₁ = if b₁ then 0 else 1 := by
+      cases b₁
+      · dsimp only [sgen, P₁]; rw [ite_eq_right Bool.false_ne_true, ite_eq_right Bool.false_ne_true]
+        calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+              simp only [mul_assoc]
+          _ = 1 := by rw [h1, mul_one]
+      · dsimp only [sgen, P₁]; rw [ite_eq_left rfl, ite_eq_left rfl]
+        calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+    have hmid : star (s3 (b₁, b₂, b₃)) * P₁ * s3 (b₁, b₂, b₃) = if b₁ then 0 else 1 := by
+      dsimp only [s3]; rw [star_mul, star_mul]
+      calc star (sgen b₃) * (star (sgen b₂) * star (sgen b₁)) * P₁ *
+            (sgen b₁ * sgen b₂ * sgen b₃)
+          = star (sgen b₃) * (star (sgen b₂) * (star (sgen b₁) * P₁ * sgen b₁) * sgen b₂) *
+              sgen b₃ := by simp only [mul_assoc]
+        _ = star (sgen b₃) * (star (sgen b₂) * (if b₁ then 0 else 1) * sgen b₂) * sgen b₃ := by
+            rw [h1']
+        _ = if b₁ then 0 else 1 := by
+            cases b₁ <;> simp [hsgen_iso]
+    rw [hmid]
+    cases b₁ <;> simp [p3]
+  have hbit1 : ∀ (t : Bool × Bool × Bool),
+      p3 t * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * p3 t = if t.2.1 then 0 else p3 t := by
+    intro ⟨b₁, b₂, b₃⟩
+    have hconj : p3 (b₁, b₂, b₃) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * p3 (b₁, b₂, b₃) =
+        s3 (b₁, b₂, b₃) *
+          (star (s3 (b₁, b₂, b₃)) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * s3 (b₁, b₂, b₃)) *
+          star (s3 (b₁, b₂, b₃)) := by dsimp only [p3]; simp only [mul_assoc]
+    rw [hconj]
+    have hstep1 : star (sgen b₁) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * sgen b₁ = P₁ := by
+      cases b₁
+      · dsimp only [sgen]; rw [ite_eq_right Bool.false_ne_true, mul_add, add_mul]
+        have ha : star s₁ * (s₁ * P₁ * star s₁) * s₁ = P₁ := by
+          calc star s₁ * (s₁ * P₁ * star s₁) * s₁ = (star s₁ * s₁) * P₁ * (star s₁ * s₁) := by
+                simp only [mul_assoc]
+            _ = P₁ := by rw [h1, one_mul, mul_one]
+        have hb : star s₁ * (s₂ * P₁ * star s₂) * s₁ = 0 := by
+          calc star s₁ * (s₂ * P₁ * star s₂) * s₁ = (star s₁ * s₂) * P₁ * (star s₂ * s₁) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h12, zero_mul, zero_mul]
+        rw [ha, hb, add_zero]
+      · dsimp only [sgen]; rw [ite_eq_left rfl, mul_add, add_mul]
+        have ha : star s₂ * (s₁ * P₁ * star s₁) * s₂ = 0 := by
+          calc star s₂ * (s₁ * P₁ * star s₁) * s₂ = (star s₂ * s₁) * P₁ * (star s₁ * s₂) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul, zero_mul]
+        have hb : star s₂ * (s₂ * P₁ * star s₂) * s₂ = P₁ := by
+          calc star s₂ * (s₂ * P₁ * star s₂) * s₂ = (star s₂ * s₂) * P₁ * (star s₂ * s₂) := by
+                simp only [mul_assoc]
+            _ = P₁ := by rw [h2, one_mul, mul_one]
+        rw [ha, hb, zero_add]
+    have hstep2 : star (sgen b₂) * P₁ * sgen b₂ = if b₂ then 0 else 1 := by
+      cases b₂
+      · dsimp only [sgen, P₁]; rw [ite_eq_right Bool.false_ne_true, ite_eq_right Bool.false_ne_true]
+        calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+              simp only [mul_assoc]
+          _ = 1 := by rw [h1, mul_one]
+      · dsimp only [sgen, P₁]; rw [ite_eq_left rfl, ite_eq_left rfl]
+        calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+    have hmid : star (s3 (b₁, b₂, b₃)) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) *
+        s3 (b₁, b₂, b₃) = if b₂ then 0 else 1 := by
+      dsimp only [s3]; rw [star_mul, star_mul]
+      calc star (sgen b₃) * (star (sgen b₂) * star (sgen b₁)) *
+            (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * (sgen b₁ * sgen b₂ * sgen b₃)
+          = star (sgen b₃) * (star (sgen b₂) *
+              (star (sgen b₁) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * sgen b₁) *
+              sgen b₂) * sgen b₃ := by simp only [mul_assoc]
+        _ = star (sgen b₃) * (star (sgen b₂) * P₁ * sgen b₂) * sgen b₃ := by rw [hstep1]
+        _ = star (sgen b₃) * (if b₂ then 0 else 1) * sgen b₃ := by rw [hstep2]
+        _ = if b₂ then 0 else 1 := by cases b₂ <;> simp [hsgen_iso]
+    rw [hmid]
+    cases b₂ <;> simp [p3]
+  have hbit2 : ∀ (t : Bool × Bool × Bool),
+      p3 t *
+        (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+          s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * p3 t =
+      if t.2.2 then 0 else p3 t := by
+    intro ⟨b₁, b₂, b₃⟩
+    have hconj : p3 (b₁, b₂, b₃) *
+          (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+            s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * p3 (b₁, b₂, b₃) =
+        s3 (b₁, b₂, b₃) *
+          (star (s3 (b₁, b₂, b₃)) *
+            (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+              s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * s3 (b₁, b₂, b₃)) *
+          star (s3 (b₁, b₂, b₃)) := by dsimp only [p3]; simp only [mul_assoc]
+    rw [hconj]
+    have hstep : ∀ (b : Bool) (u : B.Alg),
+        star (sgen b) * (s₁ * u * star s₁ + s₂ * u * star s₂) * sgen b = u := by
+      intro b u
+      cases b
+      · dsimp only [sgen]; rw [ite_eq_right Bool.false_ne_true, mul_add, add_mul]
+        have ha : star s₁ * (s₁ * u * star s₁) * s₁ = u := by
+          calc star s₁ * (s₁ * u * star s₁) * s₁ = (star s₁ * s₁) * u * (star s₁ * s₁) := by
+                simp only [mul_assoc]
+            _ = u := by rw [h1, one_mul, mul_one]
+        have hb : star s₁ * (s₂ * u * star s₂) * s₁ = 0 := by
+          calc star s₁ * (s₂ * u * star s₂) * s₁ = (star s₁ * s₂) * u * (star s₂ * s₁) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h12, zero_mul, zero_mul]
+        rw [ha, hb, add_zero]
+      · dsimp only [sgen]; rw [ite_eq_left rfl, mul_add, add_mul]
+        have ha : star s₂ * (s₁ * u * star s₁) * s₂ = 0 := by
+          calc star s₂ * (s₁ * u * star s₁) * s₂ = (star s₂ * s₁) * u * (star s₁ * s₂) := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h21, zero_mul, zero_mul]
+        have hb : star s₂ * (s₂ * u * star s₂) * s₂ = u := by
+          calc star s₂ * (s₂ * u * star s₂) * s₂ = (star s₂ * s₂) * u * (star s₂ * s₂) := by
+                simp only [mul_assoc]
+            _ = u := by rw [h2, one_mul, mul_one]
+        rw [ha, hb, zero_add]
+    have hstep3 : star (sgen b₃) * P₁ * sgen b₃ = if b₃ then 0 else 1 := by
+      cases b₃
+      · dsimp only [sgen, P₁]; rw [ite_eq_right Bool.false_ne_true, ite_eq_right Bool.false_ne_true]
+        calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+              simp only [mul_assoc]
+          _ = 1 := by rw [h1, mul_one]
+      · dsimp only [sgen, P₁]; rw [ite_eq_left rfl, ite_eq_left rfl]
+        calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
+              simp only [mul_assoc]
+          _ = 0 := by rw [h21, zero_mul]
+    have hmid : star (s3 (b₁, b₂, b₃)) *
+          (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+            s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * s3 (b₁, b₂, b₃) =
+        if b₃ then 0 else 1 := by
+      dsimp only [s3]; rw [star_mul, star_mul]
+      calc star (sgen b₃) * (star (sgen b₂) * star (sgen b₁)) *
+            (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+              s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) *
+            (sgen b₁ * sgen b₂ * sgen b₃)
+          = star (sgen b₃) * (star (sgen b₂) *
+              (star (sgen b₁) *
+                (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+                  s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * sgen b₁) *
+              sgen b₂) * sgen b₃ := by simp only [mul_assoc]
+        _ = star (sgen b₃) *
+              (star (sgen b₂) * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * sgen b₂) * sgen b₃ := by
+            rw [hstep b₁]
+        _ = star (sgen b₃) * P₁ * sgen b₃ := by rw [hstep b₂]
+        _ = if b₃ then 0 else 1 := hstep3
+    rw [hmid]
+    cases b₃ <;> simp [p3]
+  let ψ : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap :=
+        { toFun := fun x ↦ ∑ t : Bool × Bool × Bool, ((coef t : ℝ) : ℂ) * ω (p3 t * x * p3 t)
+          map_add' := fun x y ↦ by
+            simp only [mul_add, add_mul, map_add, mul_add, Finset.sum_add_distrib]
+          map_smul' := fun k x ↦ by
+            simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul,
+              Finset.mul_sum]
+            refine Finset.sum_congr rfl fun t _ ↦ by ring }
+      monotone' := by
+        intro x y hxy
+        rw [StarOrderedRing.le_iff] at hxy
+        rcases hxy with ⟨q, hq, rfl⟩
+        change ∑ t : Bool × Bool × Bool, ((coef t : ℝ) : ℂ) * ω (p3 t * x * p3 t) ≤
+          ∑ t : Bool × Bool × Bool, ((coef t : ℝ) : ℂ) * ω (p3 t * (x + q) * p3 t)
+        simp only [mul_add, add_mul, map_add, mul_add, Finset.sum_add_distrib]
+        refine le_add_of_nonneg_right (Finset.sum_nonneg fun t _ ↦ ?_)
+        have hqp : (0 : B.Alg) ≤ p3 t * q * p3 t := by
+          induction hq using AddSubmonoid.closure_induction with
+          | mem _ ha =>
+            rcases ha with ⟨a, rfl⟩
+            have heq : p3 t * (star a * a) * p3 t = star (a * p3 t) * (a * p3 t) := by
+              rw [star_mul, hp3_sa t]; simp only [mul_assoc]
+            rw [heq]; exact star_mul_self_nonneg _
+          | zero => simp
+          | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+        have hz : (0 : ℂ) ≤ ω (p3 t * q * p3 t) := posMap_nonneg ω hqp
+        rw [Complex.le_def] at hz ⊢
+        refine ⟨?_, ?_⟩
+        · rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+          exact mul_nonneg (hcoef_pos t).le hz.1
+        · rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero, ← hz.2,
+            Complex.zero_im, mul_zero] }
+  have hw2_sub : w₂ = 1 - w₁ := by linarith
+  have hsum_norm : ∑ t : Bool × Bool × Bool, coef t * wt3 t = 1 := by
+    simp only [Fintype.sum_prod_type, Fintype.sum_bool, coef, wt3, wt1, z1, ↓reduceIte,
+      Bool.false_eq_true]
+    rw [hw2_sub]; ring
+  have hsum_b0 : ∑ t : Bool × Bool × Bool, (if t.1 then 0 else coef t * wt3 t) =
+      w₁ + c0 * w₁ * w₂ := by
+    simp only [Fintype.sum_prod_type, Fintype.sum_bool, coef, wt3, wt1, z1, ↓reduceIte,
+      Bool.false_eq_true]
+    rw [hw2_sub]; ring
+  have hsum_b1 : ∑ t : Bool × Bool × Bool, (if t.2.1 then 0 else coef t * wt3 t) =
+      w₁ + c1 * w₁ * w₂ := by
+    simp only [Fintype.sum_prod_type, Fintype.sum_bool, coef, wt3, wt1, z1, ↓reduceIte,
+      Bool.false_eq_true]
+    rw [hw2_sub]; ring
+  have hsum_b2 : ∑ t : Bool × Bool × Bool, (if t.2.2 then 0 else coef t * wt3 t) =
+      w₁ + c2 * w₁ * w₂ := by
+    simp only [Fintype.sum_prod_type, Fintype.sum_bool, coef, wt3, wt1, z1, ↓reduceIte,
+      Bool.false_eq_true]
+    rw [hw2_sub]; ring
+  have hω_p3 : ∀ t : Bool × Bool × Bool, ω (p3 t) = (wt3 t : ℂ) := fun t ↦ by
+    have h : p3 t = s3 t * 1 * star (s3 t) := by dsimp only [p3]; rw [mul_one]
+    rw [h, hω_s3 t 1, hω1, mul_one]
+  have hψ1 : ψ 1 = 1 := by
+    change ∑ t : Bool × Bool × Bool, ((coef t : ℝ) : ℂ) * ω (p3 t * 1 * p3 t) = 1
+    have hp3_sq : ∀ t, p3 t * 1 * p3 t = p3 t := fun t ↦ by
+      dsimp only [p3]; rw [mul_one]
+      calc s3 t * star (s3 t) * (s3 t * star (s3 t))
+          = s3 t * (star (s3 t) * s3 t) * star (s3 t) := by simp only [mul_assoc]
+        _ = s3 t * star (s3 t) := by rw [hs3_iso t, mul_one]
+    simp_rw [hp3_sq, hω_p3, ← Complex.ofReal_mul, ← Complex.ofReal_sum, hsum_norm,
+      Complex.ofReal_one]
+  let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
+  let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
+  let ψ₃ := B.scaleShiftPullback s₁ s₂ ψ₂
+  have hψ₃_eq : ψ₃ = ω := by
+    ext x
+    change ∑ t : Bool × Bool × Bool,
+      ((coef t : ℝ) : ℂ) *
+        ω (p3 t *
+          (s₁ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+            s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₁ +
+          s₂ * (s₁ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₁ +
+            s₂ * (s₁ * x * star s₁ + s₂ * x * star s₂) * star s₂) * star s₂) * p3 t) = ω x
+    simp_rw [hα3_p3, hω_s3, ← mul_assoc, ← Finset.sum_mul, ← Complex.ofReal_mul,
+      ← Complex.ofReal_sum, hsum_norm, Complex.ofReal_one, one_mul]
+  have hψP₁ : (ψ P₁).re = w₁ + c0 * w₁ * w₂ := by
+    have h : ψ P₁ = ((w₁ + c0 * w₁ * w₂ : ℝ) : ℂ) := by
+      change ∑ t : Bool × Bool × Bool, ((coef t : ℝ) : ℂ) * ω (p3 t * P₁ * p3 t) = _
+      simp_rw [hbit0]
+      have hterm : ∀ t : Bool × Bool × Bool,
+          ((coef t : ℝ) : ℂ) * ω (if t.1 then 0 else p3 t) =
+            ((if t.1 then 0 else coef t * wt3 t : ℝ) : ℂ) := fun t ↦ by
+        cases t.1 <;> simp [hω_p3]
+      simp_rw [hterm, ← Complex.ofReal_sum, hsum_b0]
+    rw [h, Complex.ofReal_re]
+  have hψ₁P₁ : (ψ₁ P₁).re = w₁ + c1 * w₁ * w₂ := by
+    have h : ψ₁ P₁ = ((w₁ + c1 * w₁ * w₂ : ℝ) : ℂ) := by
+      change ∑ t : Bool × Bool × Bool,
+        ((coef t : ℝ) : ℂ) * ω (p3 t * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * p3 t) = _
+      simp_rw [hbit1]
+      have hterm : ∀ t : Bool × Bool × Bool,
+          ((coef t : ℝ) : ℂ) * ω (if t.2.1 then 0 else p3 t) =
+            ((if t.2.1 then 0 else coef t * wt3 t : ℝ) : ℂ) := fun t ↦ by
+        cases t.2.1 <;> simp [hω_p3]
+      simp_rw [hterm, ← Complex.ofReal_sum, hsum_b1]
+    rw [h, Complex.ofReal_re]
+  have hψ₂P₁ : (ψ₂ P₁).re = w₁ + c2 * w₁ * w₂ := by
+    have h : ψ₂ P₁ = ((w₁ + c2 * w₁ * w₂ : ℝ) : ℂ) := by
+      change ∑ t : Bool × Bool × Bool,
+        ((coef t : ℝ) : ℂ) *
+          ω (p3 t *
+            (s₁ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₁ +
+              s₂ * (s₁ * P₁ * star s₁ + s₂ * P₁ * star s₂) * star s₂) * p3 t) = _
+      simp_rw [hbit2]
+      have hterm : ∀ t : Bool × Bool × Bool,
+          ((coef t : ℝ) : ℂ) * ω (if t.2.2 then 0 else p3 t) =
+            ((if t.2.2 then 0 else coef t * wt3 t : ℝ) : ℂ) := fun t ↦ by
+        cases t.2.2 <;> simp [hω_p3]
+      simp_rw [hterm, ← Complex.ofReal_sum, hsum_b2]
+    rw [h, Complex.ofReal_re]
+  have hP₂_re : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), φ 1 = 1 → (φ P₂).re = 1 - (φ P₁).re := fun φ hφ1 ↦ by
+    have h : φ P₁ + φ P₂ = 1 := by rw [← map_add, hsum, hφ1]
+    have hre := congrArg Complex.re h
+    simp only [Complex.add_re, Complex.one_re] at hre
+    linarith
+  have hψ₁1 : ψ₁ 1 = 1 := B.scaleShiftPullback_one hsum hψ1
+  have hψ₂1 : ψ₂ 1 = 1 := B.scaleShiftPullback_one hsum hψ₁1
+  have hψP₂ : (ψ P₂).re = w₂ - c0 * w₁ * w₂ := by rw [hP₂_re ψ hψ1, hψP₁]; linarith
+  have hψ₁P₂ : (ψ₁ P₂).re = w₂ - c1 * w₁ * w₂ := by rw [hP₂_re ψ₁ hψ₁1, hψ₁P₁]; linarith
+  have hψ₂P₂ : (ψ₂ P₂).re = w₂ - c2 * w₁ * w₂ := by rw [hP₂_re ψ₂ hψ₂1, hψ₂P₁]; linarith
+  have hprod_pos : 0 < w₁ * w₂ := mul_pos hw1_pos hw2_pos
+  have hc2_pos : 0 < c2 * w₁ * w₂ := by
+    rw [mul_assoc]; exact mul_pos (by dsimp only [c2]; linarith) hprod_pos
+  have hc21 : c2 * w₁ * w₂ < c1 * w₁ * w₂ := by
+    rw [mul_assoc c2, mul_assoc c1]
+    exact mul_lt_mul_of_pos_right (by dsimp only [c1, c2]; linarith) hprod_pos
+  have hc10 : c1 * w₁ * w₂ < c0 * w₁ * w₂ := by
+    rw [mul_assoc c1, mul_assoc c0]
+    exact mul_lt_mul_of_pos_right (by dsimp only [c0, c1]; linarith) hprod_pos
+  have hgap : 2 * (c0 * w₁ * w₂) < w₂ - w₁ := by
+    have hw_prod_lt : w₁ * w₂ < 1 := by
+      have h1' : w₁ < 1 := by linarith
+      have h2' : w₂ < 1 := hw2_lt1
+      have := mul_lt_mul_of_pos_right h1' hw2_pos
+      linarith
+    have hmul : 2 * c0 * (w₁ * w₂) < 2 * c0 * 1 :=
+      mul_lt_mul_of_pos_left hw_prod_lt (by dsimp only [c0]; linarith)
+    have hc0_eq : 2 * c0 = (w₂ - w₁) / 2 := by dsimp only [c0, d0]; ring
+    linarith
+  refine ⟨s₁, s₂, ω, ψ, h1, h2, hsum, hgen, hω1, hψ1, hωfix,
+    B.scaleShiftPullback_fixed_of_rgFixed h1 h2 hsum hω1 hωfix,
+    hψ₃_eq, hw1_pos, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · change w₁ < (ψ₂ P₁).re; rw [hψ₂P₁]; linarith
+  · change (ψ₂ P₁).re < (ψ₁ P₁).re; rw [hψ₂P₁, hψ₁P₁]; linarith
+  · change (ψ₁ P₁).re < (ψ P₁).re; rw [hψ₁P₁, hψP₁]; linarith
+  · change (ψ P₁).re < (ψ P₂).re; rw [hψP₁, hψP₂]; linarith
+  · change (ψ P₂).re < (ψ₁ P₂).re; rw [hψP₂, hψ₁P₂]; linarith
+  · change (ψ₁ P₂).re < (ψ₂ P₂).re; rw [hψ₁P₂, hψ₂P₂]; linarith
+  · change (ψ₂ P₂).re < w₂; rw [hψ₂P₂]; linarith
+
+end SelfConsistentAndScaleShiftRG
 
 end BoundedSystem

@@ -1,7 +1,7 @@
 module
 
 public import BoundedSystem.QuantumFieldTheory
-public import BoundedSystem.SpectralTriple
+public import BoundedSystem.InnerFluctuations
 
 /-!
 This module develops algebraic spacetime geometry, unitary gauge invariance, causal focusing,
@@ -18,9 +18,13 @@ holographic horizon capacity bounds, and quadratic GNS seminorm thermodynamics f
 - Causal focusing (`exists_dir_causalFocusingDefect_pos`), horizon capacity bound
   `1 ≤ (ω P).re * gnsNormSq ω ρ`, quadratic GNS seminorm expansion `gnsNormSq_add_eq`,
   off-fixed-point RG horizon-capacity running (`exists_rg_horizon_capacity_flow_witness`), finite
-  anisotropic RG scale-metric (`exists_anisotropic_rg_scale_metric_witness`), and the
-  Christensen–Ivan unbounded-Dirac spectral-geometry horizon witness
-  (`exists_spectral_geometry_rg_horizon_witness`).
+  anisotropic RG scale-metric (`exists_anisotropic_rg_scale_metric_witness`), the diagonal
+  Christensen–Ivan spectral-geometry horizon witness scoped to `H_diag ⊂ ω.GNS`
+  (`exists_spectral_geometry_rg_horizon_witness`), horizon-capacity vs spectral-dimension
+  back-reaction monotonicity (`horizon_capacity_spectralDim_anti_of_weight_lt`), alongside full-GNS
+  back-reaction and `scaleShift` dimensional-flow horizon witnesses
+  (`exists_full_gns_backreaction_horizon_and_dim_flow_witness`,
+  `exists_scaleShift_horizon_and_dim_flow_witness`).
 -/
 
 @[expose] public section
@@ -1043,10 +1047,11 @@ theorem exists_rg_horizon_capacity_flow_witness :
 
 
 /-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω` and horizon projection `P₁`
-simultaneously carrying a Christensen–Ivan unbounded-Dirac spectral triple `(Q₀, Q₁, Q₂, R_D)` on
-`ω.GNS` with positive spectral dimension `B.spectralDim s₁ s₂ ω`, critical `p`-summability balance,
-nontrivial Dirac commutator `B.gnsComm ω R_D P₁ ≠ 0`, and a saturated horizon-capacity state `ρ_ω`
-with `(ω P₁).re * gnsNormSq ω ρ_ω = 1` and `1 < gnsNormSq ω ρ_ω`. -/
+simultaneously carrying a diagonal Christensen–Ivan spectral triple `(Q₀, Q₁, Q₂, R_D)` scoped to
+the commutative Cantor subspace `H_diag ⊂ ω.GNS` (where `R_D` vanishes on `H_diag⊥`) with positive
+spectral dimension `B.spectralDim s₁ s₂ ω`, critical `p`-summability balance, nontrivial Dirac
+commutator `B.gnsComm ω R_D P₁ ≠ 0`, and a saturated horizon-capacity state `ρ_ω` with
+`(ω P₁).re * gnsNormSq ω ρ_ω = 1` and `1 < gnsNormSq ω ρ_ω`. -/
 theorem exists_spectral_geometry_rg_horizon_witness :
     ∃ (s₁ s₂ P₁ ρ_ω : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
       (Q₀ Q₁ Q₂ R_D : ω.GNS →L[ℂ] ω.GNS),
@@ -1111,5 +1116,233 @@ theorem exists_spectral_geometry_rg_horizon_witness :
   exact ⟨s₁, s₂, P₁, ρ_ω, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix,
     hRDs, hnsurj, hn2p, hn21, hn10, hn0, hcq2, hcrdq2, hcrdne, hd_pos, hcrit,
     hωρ, hPρ, hsat, hgt1⟩
+
+/-- Whenever a branch weight shifts toward the lighter branch (`0 < ω(P₁) < ψ(P₁) < ψ(P₂)`), the
+saturated horizon capacity `gnsNormSq` decreases while `spectralDim` increases and `modularBeta`
+decreases. -/
+theorem horizon_capacity_spectralDim_anti_of_weight_lt
+    {s₁ s₂ ρ_ω ρ_ψ : B.Alg} {ω ψ : B.Alg →ₚ[ℂ] ℂ}
+    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (hω1 : ω 1 = 1) (hψ1 : ψ 1 = 1)
+    (hw1 : 0 < (ω (s₁ * star s₁)).re)
+    (hlt : (ω (s₁ * star s₁)).re < (ψ (s₁ * star s₁)).re)
+    (hord : (ψ (s₁ * star s₁)).re < (ψ (s₂ * star s₂)).re)
+    (hsat_ω : (ω (s₁ * star s₁)).re * gnsNormSq ω ρ_ω = 1)
+    (hsat_ψ : (ψ (s₁ * star s₁)).re * gnsNormSq ψ ρ_ψ = 1) :
+    gnsNormSq ψ ρ_ψ < gnsNormSq ω ρ_ω ∧
+    B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ψ ∧
+    B.modularBeta s₁ s₂ ψ < B.modularBeta s₁ s₂ ω := by
+  have hψ1_pos : 0 < (ψ (s₁ * star s₁)).re := lt_trans hw1 hlt
+  have hω_inv : gnsNormSq ω ρ_ω = (ω (s₁ * star s₁)).re⁻¹ := by
+    have h := congrArg (fun x ↦ (ω (s₁ * star s₁)).re⁻¹ * x) hsat_ω
+    rwa [← mul_assoc, inv_mul_cancel₀ hw1.ne', one_mul, mul_one] at h
+  have hψ_inv : gnsNormSq ψ ρ_ψ = (ψ (s₁ * star s₁)).re⁻¹ := by
+    have h := congrArg (fun x ↦ (ψ (s₁ * star s₁)).re⁻¹ * x) hsat_ψ
+    rwa [← mul_assoc, inv_mul_cancel₀ hψ1_pos.ne', one_mul, mul_one] at h
+  refine ⟨?_,
+    B.spectralDim_strictMono_of_weight_lt h1 h2 hsum hω1 hψ1 hw1 hlt hord,
+    B.modularBeta_strictAnti_of_weight_lt hsum hω1 hψ1 hw1 hlt hord⟩
+  rw [hψ_inv, hω_inv]
+  exact inv_strictAnti₀ hw1 hlt
+
+/-- Full-GNS Connes inner-fluctuation back-reaction drives a holographic horizon-capacity shift
+coupled with spectral-dimension increase, modular-temperature decrease, and a permanent
+self-consistent IR moduli shift `ω_A ≠ ω` on a single `BoundedSystem`. -/
+theorem exists_full_gns_backreaction_horizon_and_dim_flow_witness :
+    ∃ (s₁ s₂ P₁ ρ_ω ρ_ψA ρ_ωA : B.Alg) (ω ψ_A ω_A : B.Alg →ₚ[ℂ] ℂ)
+      (R_D R_A A M : ω.GNS →L[ℂ] ω.GNS),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+      ω 1 = 1 ∧ ψ_A 1 = 1 ∧ ω_A 1 = 1 ∧
+      B.selfConsistentRG s₁ s₂ ω = ω ∧
+      B.scaleShiftPullback s₁ s₂ ω = ω ∧
+      B.selfConsistentRG s₁ s₂ ω_A = ω_A ∧
+      B.scaleShiftPullback s₁ s₂ ω_A = ω_A ∧
+      IsSelfAdjoint R_D ∧ Function.Injective R_D ∧ ¬ Function.Surjective R_D ∧
+      IsSelfAdjoint A ∧ M.comp (1 + A.comp R_D) = 1 ∧ (1 + A.comp R_D).comp M = 1 ∧
+      R_A = B.connesFluctResolvent ω R_D A ∧
+      IsSelfAdjoint R_A ∧ Function.Injective R_A ∧
+      ‖R_D‖ = 1 ∧ ‖R_D‖ < ‖R_A‖ ∧
+      ψ_A = B.resolventState ω R_A ∧
+      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ψ_A ≠ ψ_A ∧
+      ω_A ≠ ω ∧
+      ω ρ_ω = 1 ∧ ψ_A ρ_ψA = 1 ∧ ω_A ρ_ωA = 1 ∧
+      P₁ * ρ_ω = ρ_ω ∧ P₁ * ρ_ψA = ρ_ψA ∧ P₁ * ρ_ωA = ρ_ωA ∧
+      (ω P₁).re * gnsNormSq ω ρ_ω = 1 ∧
+      (ψ_A P₁).re * gnsNormSq ψ_A ρ_ψA = 1 ∧
+      (ω_A P₁).re * gnsNormSq ω_A ρ_ωA = 1 ∧
+      1 < gnsNormSq ψ_A ρ_ψA ∧
+      gnsNormSq ψ_A ρ_ψA = gnsNormSq ω_A ρ_ωA ∧
+      gnsNormSq ψ_A ρ_ψA < gnsNormSq ω ρ_ω ∧
+      0 < B.spectralDim s₁ s₂ ω ∧
+      B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ψ_A ∧
+      B.spectralDim s₁ s₂ ω_A = B.spectralDim s₁ s₂ ψ_A ∧
+      0 < B.modularBeta s₁ s₂ ω_A ∧
+      B.modularBeta s₁ s₂ ω_A = B.modularBeta s₁ s₂ ψ_A ∧
+      B.modularBeta s₁ s₂ ψ_A < B.modularBeta s₁ s₂ ω := by
+  rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
+    ⟨s₁, s₂, _, _, _, ω, ψ_A, ω_A, _, _, _, _, _, R_D, R_A, _,
+      _, _, _, _, _, _, _, A, M,
+      h1, h2, hsum, _, hω1, hωsc, hωsh, hw1_pos, _, _,
+      hRD_sa, hRD_inj, hRD_not_surj, _, _, hRD_norm,
+      _, _, _, _, _, _, _, _, _, _, _,
+      _, _, _, _, _, _, _, _, _,
+      _, _, _, _, _, _,
+      hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj, _, _, _, hRD_lt_RA, _, _,
+      hψA_eq, hψA1, hψA_p1_gt, hψA_p1_lt_p2, _,
+      hdim_ω_pos, hdim_lt, hβ_ψA_pos, hβ_lt, hnot_frozen,
+      hωA1, hωA_sc, hωA_sh, hωA_ne, hωA_p1, _, hωA_dim, hωA_β, _, _⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  have hP₁ : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hP₁_nonneg : (0 : B.Alg) ≤ P₁ := by
+    have hsq : star P₁ * P₁ = P₁ := by rw [hP₁.2.star_eq, hP₁.1]
+    rw [← hsq]; exact star_mul_self_nonneg P₁
+  have hsat : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), 0 < (φ P₁).re →
+      let ρ : B.Alg := (φ P₁)⁻¹ • P₁
+      φ ρ = 1 ∧ P₁ * ρ = ρ ∧ gnsNormSq φ ρ = (φ P₁).re⁻¹ ∧ (φ P₁).re * gnsNormSq φ ρ = 1 := by
+    intro φ hpos
+    have hφP_eq : φ P₁ = ((φ P₁).re : ℂ) :=
+      Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg φ hP₁_nonneg)).2.symm])
+    have hφP_ne : φ P₁ ≠ 0 := by rw [hφP_eq]; exact Complex.ofReal_ne_zero.mpr hpos.ne'
+    have hinv_eq : (φ P₁)⁻¹ = (((φ P₁).re⁻¹ : ℝ) : ℂ) := by
+      conv_lhs => rw [hφP_eq]
+      push_cast; rfl
+    have hinv_star : star (φ P₁)⁻¹ = (φ P₁)⁻¹ := by
+      rw [hinv_eq, Complex.star_def, Complex.conj_ofReal]
+    have hφρ : φ ((φ P₁)⁻¹ • P₁) = 1 := by
+      rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hφP_ne]
+    have hPρ : P₁ * ((φ P₁)⁻¹ • P₁) = (φ P₁)⁻¹ • P₁ := by
+      rw [mul_smul_comm, hP₁.1]
+    have hgns : gnsNormSq φ ((φ P₁)⁻¹ • P₁) = (φ P₁).re⁻¹ := by
+      unfold gnsNormSq
+      rw [star_smul, hinv_star, smul_mul_smul_comm, hP₁.2.star_eq, hP₁.1, map_smul, smul_eq_mul,
+        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul, Complex.ofReal_re,
+        Complex.ofReal_re]
+      field_simp [hpos.ne']
+    exact ⟨hφρ, hPρ, hgns, by rw [hgns, mul_inv_cancel₀ hpos.ne']⟩
+  have hψA_p1_pos : 0 < (ψ_A P₁).re := lt_trans hw1_pos hψA_p1_gt
+  have hωA_p1_pos : 0 < (ω_A P₁).re := by rw [show ω_A P₁ = ψ_A P₁ from hωA_p1]; exact hψA_p1_pos
+  have hsω := hsat ω hw1_pos
+  have hsψ := hsat ψ_A hψA_p1_pos
+  have hsωA := hsat ω_A hωA_p1_pos
+  have hψA_p1_lt1 : (ψ_A P₁).re < 1 := by
+    have hs : (ψ_A (s₁ * star s₁)).re + (ψ_A (s₂ * star s₂)).re = 1 := by
+      have h := congrArg Complex.re (by rw [← map_add, hsum, hψA1] :
+        ψ_A (s₁ * star s₁) + ψ_A (s₂ * star s₂) = 1)
+      simpa only [Complex.add_re, Complex.one_re] using h
+    linarith
+  have hgt1 : 1 < gnsNormSq ψ_A ((ψ_A P₁)⁻¹ • P₁) := by
+    rw [hsψ.2.2.1]; exact (one_lt_inv₀ hψA_p1_pos).mpr hψA_p1_lt1
+  have heq_gns : gnsNormSq ψ_A ((ψ_A P₁)⁻¹ • P₁) = gnsNormSq ω_A ((ω_A P₁)⁻¹ • P₁) := by
+    rw [hsψ.2.2.1, hsωA.2.2.1, show ω_A P₁ = ψ_A P₁ from hωA_p1]
+  have hmono := B.horizon_capacity_spectralDim_anti_of_weight_lt h1 h2 hsum hω1 hψA1
+    hw1_pos hψA_p1_gt hψA_p1_lt_p2 hsω.2.2.2 hsψ.2.2.2
+  exact ⟨s₁, s₂, P₁, (ω P₁)⁻¹ • P₁, (ψ_A P₁)⁻¹ • P₁, (ω_A P₁)⁻¹ • P₁, ω, ψ_A, ω_A,
+    R_D, R_A, A, M, h1, h2, hsum, hP₁, rfl, hω1, hψA1, hωA1, hωsc, hωsh, hωA_sc, hωA_sh,
+    hRD_sa, hRD_inj, hRD_not_surj, hA_sa, hML, hMR, hRA_eq, hRA_sa, hRA_inj,
+    hRD_norm, hRD_lt_RA, hψA_eq, hnot_frozen, hωA_ne,
+    hsω.1, hsψ.1, hsωA.1, hsω.2.1, hsψ.2.1, hsωA.2.1,
+    hsω.2.2.2, hsψ.2.2.2, hsωA.2.2.2, hgt1, heq_gns, hmono.1,
+    hdim_ω_pos, hdim_lt, hωA_dim, by rwa [hωA_β], hωA_β, hβ_lt⟩
+
+/-- Along the 3-step weight-free `scaleShiftPullback` flow `ψ → ψ₁ → ψ₂ → ψ₃ = ω`, saturated
+horizon capacity runs monotonically in lockstep with `spectralDim` and `modularBeta`. -/
+theorem exists_scaleShift_horizon_and_dim_flow_witness :
+    ∃ (s₁ s₂ P₁ ρ₀ ρ₁ ρ₂ ρ_ω : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
+      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
+      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+      ω 1 = 1 ∧ ψ 1 = 1 ∧
+      B.selfConsistentRG s₁ s₂ ω = ω ∧
+      B.scaleShiftPullback s₁ s₂ ω = ω ∧
+      let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
+      let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
+      let ψ₃ := B.scaleShiftPullback s₁ s₂ ψ₂
+      ψ₃ = ω ∧
+      ψ ρ₀ = 1 ∧ ψ₁ ρ₁ = 1 ∧ ψ₂ ρ₂ = 1 ∧ ω ρ_ω = 1 ∧
+      P₁ * ρ₀ = ρ₀ ∧ P₁ * ρ₁ = ρ₁ ∧ P₁ * ρ₂ = ρ₂ ∧ P₁ * ρ_ω = ρ_ω ∧
+      (ψ P₁).re * gnsNormSq ψ ρ₀ = 1 ∧
+      (ψ₁ P₁).re * gnsNormSq ψ₁ ρ₁ = 1 ∧
+      (ψ₂ P₁).re * gnsNormSq ψ₂ ρ₂ = 1 ∧
+      (ω P₁).re * gnsNormSq ω ρ_ω = 1 ∧
+      gnsNormSq ψ ρ₀ < gnsNormSq ψ₁ ρ₁ ∧
+      gnsNormSq ψ₁ ρ₁ < gnsNormSq ψ₂ ρ₂ ∧
+      gnsNormSq ψ₂ ρ₂ < gnsNormSq ω ρ_ω ∧
+      0 < B.spectralDim s₁ s₂ ω ∧
+      B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ψ₂ ∧
+      B.spectralDim s₁ s₂ ψ₂ < B.spectralDim s₁ s₂ ψ₁ ∧
+      B.spectralDim s₁ s₂ ψ₁ < B.spectralDim s₁ s₂ ψ ∧
+      0 < B.modularBeta s₁ s₂ ψ ∧
+      B.modularBeta s₁ s₂ ψ < B.modularBeta s₁ s₂ ψ₁ ∧
+      B.modularBeta s₁ s₂ ψ₁ < B.modularBeta s₁ s₂ ψ₂ ∧
+      B.modularBeta s₁ s₂ ψ₂ < B.modularBeta s₁ s₂ ω := by
+  rcases B.exists_scaleShift_branch_flow_witness with
+    ⟨s₁, s₂, ω, ψ, h1, h2, hsum, _, hω1, hψ1, hωsc, hωsh, hψ3,
+      hw0, h02, h21, h10, h0m, h01', h12', h2ω'⟩
+  let P₁ : B.Alg := s₁ * star s₁
+  let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
+  let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
+  have hψ₁1 : ψ₁ 1 = 1 := B.scaleShiftPullback_one hsum hψ1
+  have hψ₂1 : ψ₂ 1 = 1 := B.scaleShiftPullback_one hsum hψ₁1
+  have hP₁ : IsProjection P₁ :=
+    ⟨by dsimp only [P₁]
+        calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
+              simp only [mul_assoc]
+          _ = s₁ * star s₁ := by rw [h1, mul_one],
+     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
+  have hP₁_nonneg : (0 : B.Alg) ≤ P₁ := by
+    have hsq : star P₁ * P₁ = P₁ := by rw [hP₁.2.star_eq, hP₁.1]
+    rw [← hsq]; exact star_mul_self_nonneg P₁
+  have hsat : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), 0 < (φ P₁).re →
+      let ρ : B.Alg := (φ P₁)⁻¹ • P₁
+      φ ρ = 1 ∧ P₁ * ρ = ρ ∧ gnsNormSq φ ρ = (φ P₁).re⁻¹ ∧ (φ P₁).re * gnsNormSq φ ρ = 1 := by
+    intro φ hpos
+    have hφP_eq : φ P₁ = ((φ P₁).re : ℂ) :=
+      Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg φ hP₁_nonneg)).2.symm])
+    have hφP_ne : φ P₁ ≠ 0 := by rw [hφP_eq]; exact Complex.ofReal_ne_zero.mpr hpos.ne'
+    have hinv_eq : (φ P₁)⁻¹ = (((φ P₁).re⁻¹ : ℝ) : ℂ) := by
+      conv_lhs => rw [hφP_eq]
+      push_cast; rfl
+    have hinv_star : star (φ P₁)⁻¹ = (φ P₁)⁻¹ := by
+      rw [hinv_eq, Complex.star_def, Complex.conj_ofReal]
+    have hφρ : φ ((φ P₁)⁻¹ • P₁) = 1 := by
+      rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hφP_ne]
+    have hPρ : P₁ * ((φ P₁)⁻¹ • P₁) = (φ P₁)⁻¹ • P₁ := by
+      rw [mul_smul_comm, hP₁.1]
+    have hgns : gnsNormSq φ ((φ P₁)⁻¹ • P₁) = (φ P₁).re⁻¹ := by
+      unfold gnsNormSq
+      rw [star_smul, hinv_star, smul_mul_smul_comm, hP₁.2.star_eq, hP₁.1, map_smul, smul_eq_mul,
+        hinv_eq, hφP_eq, ← Complex.ofReal_mul, ← Complex.ofReal_mul, Complex.ofReal_re,
+        Complex.ofReal_re]
+      field_simp [hpos.ne']
+    exact ⟨hφρ, hPρ, hgns, by rw [hgns, mul_inv_cancel₀ hpos.ne']⟩
+  have hw2_pos : 0 < (ψ₂ P₁).re := lt_trans hw0 h02
+  have hw1_pos : 0 < (ψ₁ P₁).re := lt_trans hw2_pos h21
+  have hw_pos : 0 < (ψ P₁).re := lt_trans hw1_pos h10
+  have hord2 : (ψ₂ P₁).re < (ψ₂ (s₂ * star s₂)).re :=
+    lt_trans (lt_trans h21 h10) (lt_trans h0m (lt_trans h01' h12'))
+  have hord1 : (ψ₁ P₁).re < (ψ₁ (s₂ * star s₂)).re := lt_trans h10 (lt_trans h0m h01')
+  have hordω : (ω P₁).re < (ω (s₂ * star s₂)).re := lt_trans h02 (lt_trans hord2 h2ω')
+  have hs0 := hsat ψ hw_pos
+  have hs1 := hsat ψ₁ hw1_pos
+  have hs2 := hsat ψ₂ hw2_pos
+  have hsω := hsat ω hw0
+  have hmω2 := B.horizon_capacity_spectralDim_anti_of_weight_lt h1 h2 hsum hω1 hψ₂1
+    hw0 h02 hord2 hsω.2.2.2 hs2.2.2.2
+  have hm21 := B.horizon_capacity_spectralDim_anti_of_weight_lt h1 h2 hsum hψ₂1 hψ₁1
+    hw2_pos h21 hord1 hs2.2.2.2 hs1.2.2.2
+  have hm10 := B.horizon_capacity_spectralDim_anti_of_weight_lt h1 h2 hsum hψ₁1 hψ1
+    hw1_pos h10 h0m hs1.2.2.2 hs0.2.2.2
+  exact ⟨s₁, s₂, P₁, (ψ P₁)⁻¹ • P₁, (ψ₁ P₁)⁻¹ • P₁, (ψ₂ P₁)⁻¹ • P₁, (ω P₁)⁻¹ • P₁, ω, ψ,
+    h1, h2, hsum, hP₁, rfl, hω1, hψ1, hωsc, hωsh, hψ3,
+    hs0.1, hs1.1, hs2.1, hsω.1, hs0.2.1, hs1.2.1, hs2.2.1, hsω.2.1,
+    hs0.2.2.2, hs1.2.2.2, hs2.2.2.2, hsω.2.2.2,
+    hm10.1, hm21.1, hmω2.1,
+    B.spectralDim_pos h1 h2 hsum hw0 hordω, hmω2.2.1, hm21.2.1, hm10.2.1,
+    B.modularBeta_pos hw_pos h0m, hm10.2.2, hm21.2.2, hmω2.2.2⟩
 
 end BoundedSystem

@@ -7,11 +7,11 @@ public import BoundedSystem.CausalGrowth
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 
 /-!
-This module develops squared GNS seminorm, relative projection entropy, and measurement GNS
-seminorm decrease:
+This module develops squared GNS seminorm, relative projection entropy, and measurement GNS seminorm
+decrease:
 
-- Squared GNS seminorm `gnsNormSq ω ρ`, Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and
-  projection entropy `projectionEntropy ω P` / `relProjectionEntropy ω P P₀`.
+- Squared GNS seminorm `gnsNormSq ω ρ`, Hilbert–Schmidt distance `hsDistSq ω ρ₁ ρ₂`, and projection
+  entropy `projectionEntropy ω P` / `relProjectionEntropy ω P P₀`.
 - Unit bounds `0 ≤ relProjectionEntropy ω P P₀ ≤ 1` for any `ω`-preserving automorphism `Φ` with
   `P₀ + Φ P₀ = 1` (`exists_flipAut_complement_proj`, `exists_maximal_relProjectionEntropy`).
 - Pythagorean GNS seminorm drop identities under `projPinch` and pinching refinement when the
@@ -158,8 +158,8 @@ theorem projectionEntropy_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {
   unfold projectionEntropy
   rw [hinv]
 
-/-- Splitting orthogonal centralizer projections `P₁, P₂` refines `(P₁ + P₂) * ρ * (P₁ + P₂)`
-into `P₁ * ρ * P₁ + P₂ * ρ * P₂` with a Pythagorean `gnsNormSq` drop. -/
+/-- Splitting orthogonal centralizer projections `P₁, P₂` refines `(P₁ + P₂) * ρ * (P₁ + P₂)` into
+`P₁ * ρ * P₁ + P₂ * ρ * P₂` with a Pythagorean `gnsNormSq` drop. -/
 theorem gnsNormSq_pinch_refine_add_hsDistSq {ω : B.Alg →ₚ[ℂ] ℂ} {P₁ P₂ : B.Alg}
     (hP₁ : IsProjection P₁) (hP₂ : IsProjection P₂)
     (hC₁ : P₁ ∈ stateCentralizer ω) (hC₂ : P₂ ∈ stateCentralizer ω)

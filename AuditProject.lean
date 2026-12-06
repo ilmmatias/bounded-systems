@@ -8,10 +8,10 @@ constructors. -/
 def witnessModules : NameSet :=
   { `BoundedSystem.CuntzModel, `BoundedSystem.AxiomNecessity }
 
-/-- Structural `O₂` C⋆-rigidity engine imported by `System.lean` before `BoundedSystem` is
-defined. Only `Prop`-valued theorems may be exported from here. -/
-def cuntzEngineModules : NameSet :=
-  { `BoundedSystem.CuntzRigidity }
+/-- Structural `O₂` C⋆-rigidity and GNS spectral engines (`CuntzRigidity`, `SpectralEngine`). Only
+`Prop`-valued theorems may be exported from here. -/
+def engineModules : NameSet :=
+  { `BoundedSystem.CuntzRigidity, `BoundedSystem.SpectralEngine }
 
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
@@ -27,7 +27,7 @@ def allowedExternalTypeTheorems : NameSet :=
   { ``BoundedSystem.not_nonempty_starAlgEquiv_prod }
 
 /-- Typeclasses allowed in theorem hypotheses and predicate bodies (`OfNat` is gated to `{0, 1}`
-by `evalPureNum?`; `HPow`, `Pow`, `NatCast`, `HDiv`, `Inv` are excluded). -/
+by `evalPureNum?`). -/
 def allowedHypClasses : NameSet :=
   { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne, `Algebra,
     `BoundedOrder, `CStarAlgebra, `CStarRing, `CommCStarAlgebra, `CommSemiring, `CompleteLattice,
@@ -58,7 +58,7 @@ def allowedDefClassesExtra : NameSet :=
   { `AddCommMagma, `AddCommSemigroup, `AddZero, `AddZeroClass, `CompleteLinearOrder,
     `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
     `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `DistribSMul,
-    `DivisionRing, `EquivLike, `Field, `HDiv, `InnerProductSpace, `Inv, `IsStarNormal,
+    `DivisionRing, `EquivLike, `Field, `HDiv, `Inner, `InnerProductSpace, `Inv, `IsStarNormal,
     `IsTopologicalDivisionRing, `IsTopologicalRing, `MetricSpace, `MonoidWithZero, `MulOne,
     `MulOneClass, `MulZeroOneClass, `NonUnitalIsometricContinuousFunctionalCalculus,
     `NormedAddCommGroup, `NormedDivisionRing, `RCLike, `SMul, `SMulZeroClass, `TopologicalSpace }
@@ -66,7 +66,7 @@ def allowedDefClassesExtra : NameSet :=
 /-- Extra typeclasses allowed in theorem conclusions and `∃` bodies. -/
 def allowedConclClassesExtra : NameSet :=
   { `Bot, `CommMonoid, `CommRing, `ConditionallyCompleteLattice, `DistribMulAction, `HasSubset,
-    `Inf, `Inner, `Inter, `IsEmpty, `IsTopologicalAddGroup, `Max, `Min, `Module.Finite, `MulAction,
+    `Inf, `Inter, `IsEmpty, `IsTopologicalAddGroup, `Max, `Min, `Module.Finite, `MulAction,
     `OrderBot, `Semigroup, `SemigroupAction, `SemilatticeInf, `Sup }
 
 /-- Constants allowed in data definition bodies and return types. -/
@@ -121,7 +121,7 @@ private def isCompilerAux (env : Environment) (c : Name) : MetaM Bool := do
   if (← findDeclarationRanges? c).isSome then return false
   let user := (privateToUserName? c).getD c
   let s := user.toString
-  if s.endsWith ".eq_1" || s.endsWith ".eq_def" then return true
+  if s.endsWith ".eq_1" || s.endsWith ".eq_def" || s.endsWith ".congr_simp" then return true
   unless user.isInternalDetail || s.endsWith ".splitter" do return false
   let mut p := user.getPrefix
   while !p.isAnonymous do
@@ -202,7 +202,7 @@ private def inspectConsts (env : Environment) (okClasses okConsts : NameSet) (e 
       let mod? := moduleOf env c
       if mod?.any witnessModules.contains then
         bad := bad.push c
-      else if mod?.any cuntzEngineModules.contains then
+      else if mod?.any engineModules.contains then
         let (kind, _) ← classifyConst env c
         if kind != "proof" then
           bad := bad.push c
@@ -255,7 +255,7 @@ private def mkAuditSimpContext (env : Environment) : MetaM Simp.Context := do
   for (c, info) in env.constants.map₁.toList do
     if isProjectConst env c then
       let mod? := moduleOf env c
-      if mod?.any witnessModules.contains || mod?.any cuntzEngineModules.contains then continue
+      if mod?.any witnessModules.contains || mod?.any engineModules.contains then continue
       if (← isSystemMember env c) || (← isCompilerAux env c) then continue
       if info matches .defnInfo _ then
         if !(← isProp info.type) then
@@ -767,13 +767,13 @@ def auditProject : MetaM Unit := do
       continue
 
     if witnessModules.contains modName then continue
-    if cuntzEngineModules.contains modName then
+    if engineModules.contains modName then
       if (privateToUserName? declName).isNone then
         match info with
         | .thmInfo _ => pure ()
         | _ =>
           errs := errs.push
-            s!"({modName}) {declName}: non-theorem public declaration in cuntzEngineModules"
+            s!"({modName}) {declName}: non-theorem public declaration in engineModules"
       continue
     if (← isSystemMember env declName) || (← isCompilerAux env declName) then continue
 
