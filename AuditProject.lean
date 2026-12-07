@@ -354,6 +354,14 @@ private partial def evalPureNum? (e : Expr) : Option (Bool × String) :=
     match evalPureNum? (e.getArg! 4), evalPureNum? (e.getArg! 5) with
     | some (_, a), some (_, b) => some (false, s!"({a} ^ {b})")
     | _, _ => none
+  else if e.isAppOfArity ``Real.exp 1 then
+    (evalPureNum? (e.getArg! 0)).map fun (_, a) => (false, s!"exp({a})")
+  else if e.isAppOfArity ``Real.log 1 then
+    (evalPureNum? (e.getArg! 0)).map fun (_, a) => (false, s!"log({a})")
+  else if e.isAppOfArity ``Real.sqrt 1 then
+    (evalPureNum? (e.getArg! 0)).map fun (_, a) => (false, s!"sqrt({a})")
+  else if e.isAppOf `NormedSpace.exp && e.getAppArgs.size >= 1 then
+    (evalPureNum? e.getAppArgs.back!).map fun (_, a) => (false, s!"exp({a})")
   else
     none
 
@@ -767,6 +775,17 @@ def auditProject : MetaM Unit := do
     let badAx := (← collectAxioms declName).filter (!standardAxioms.contains ·)
     unless badAx.isEmpty do
       errs := errs.push s!"({modName}) {declName}: forbidden axiom(s) {badAx.toList}"
+    let isAutoRec :=
+      (← findDeclarationRanges? declName).isNone && declName.toString.endsWith "._unsafe_rec"
+    if info.isUnsafe && !isAutoRec then
+      errs := errs.push s!"({modName}) {declName}: unsafe declaration"
+    if Lean.isExtern env declName then
+      errs := errs.push s!"({modName}) {declName}: extern declaration"
+    if (Lean.Compiler.getImplementedBy? env declName).isSome then
+      errs := errs.push s!"({modName}) {declName}: implemented_by declaration"
+    if let .defnInfo d := info then
+      if d.safety != .safe && !isAutoRec then
+        errs := errs.push s!"({modName}) {declName}: non-safe definition"
     if info matches .axiomInfo _ | .opaqueInfo _ then
       errs := errs.push s!"({modName}) {declName}: axiom / opaque declaration"
       continue

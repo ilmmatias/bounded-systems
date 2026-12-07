@@ -999,10 +999,32 @@ theorem trivial_center :
     ∀ (z : B.Alg) (ψ : StrongDual ℂ B.Alg),
       ψ 1 = 1 → (∀ x : B.Alg, z * x = x * z) → z = ψ z • (1 : B.Alg) := by
   rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, hgen⟩
-  obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  obtain ⟨g0, hg0_norm, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
   have hg01 : g0 1 = 1 := by simpa using hg0_one
-  obtain ⟨ω, _, hω_eq, hω_coarse, hω_fix⟩ := exists_pairCoarseMap_invariant h1 h2 hsum g0 hg01
+  obtain ⟨ω, hω_norm_le, hω_eq, hω_coarse, hω_fix⟩ :=
+    exists_pairCoarseMap_invariant h1 h2 hsum g0 hg01
   have hω1 : ω 1 = 1 := (hω_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg01
+  have hω_p1 : ω (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have hadd : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
+    have h2p : (2 : ℂ) * ω (s₁ * star s₁) = 1 := by
+      rw [two_mul]; rw [← hω_eq] at hadd; exact hadd
+    calc ω (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω (s₁ * star s₁)) := by ring
+      _ = (2 : ℂ)⁻¹ := by rw [h2p, mul_one]
+  have hω_norm : ‖ω‖ = 1 := by
+    refine le_antisymm (hω_norm_le.trans_eq hg0_norm) ?_
+    have h := ω.le_opNorm (1 : B.Alg)
+    simpa [hω1] using h
+  have hω_mono : Monotone ω :=
+    ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hω_norm, hω1]; norm_num)
+  let ωPos : B.Alg →ₚ[ℂ] ℂ := ⟨ω.toLinearMap, hω_mono⟩
+  have hkms : ∀ x : B.Alg, ωPos (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ωPos x := by
+    intro x
+    have h := hω_coarse x; rw [← hω_eq, hω_p1, ← mul_add, ← map_add] at h
+    have hm := congrArg ((2 : ℂ) * ·) h
+    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hm
+    exact hm
+  have hfaith :=
+    isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ωPos hω1 hkms
   intro z ψ hψ1 hz_eq
   have hz : ∀ x : B.Alg, Commute z x := hz_eq
   suffices h0 : z = ω z • (1 : B.Alg) by
@@ -1040,46 +1062,7 @@ theorem trivial_center :
     change ω (y * star y) = 0 at hφs
     change ω (star y * y) = 0
     rwa [← (hy_cent (star y)).eq]
-  have ha_cent : ∀ x : B.Alg, Commute a x := fun x ↦ by
-    have hsy : Commute (star y) x := by
-      change star y * x = x * star y
-      have h := congrArg star (hy_cent (star x)).eq
-      simpa [star_mul] using h.symm
-    exact hsy.mul_left (hy_cent x)
-  have ht1 : star s₁ * a * s₁ = a := by
-    rw [mul_assoc, (ha_cent s₁).eq, ← mul_assoc, h1, one_mul]
-  have ht2 : star s₂ * a * s₂ = a := by
-    rw [mul_assoc, (ha_cent s₂).eq, ← mul_assoc, h2, one_mul]
-  have ha0 : a = 0 := by
-    by_contra hne
-    obtain ⟨g, _, hg_a⟩ := exists_dual_vector ℂ a (norm_ne_zero_iff.mpr hne)
-    let g' : StrongDual ℂ B.Alg := g + (1 - g 1) • ω
-    have hg'1 : g' 1 = 1 := by simp [g', hω1]
-    have hg'_a : g' a = (‖a‖ : ℂ) := by simp [g', hg_a, ha_vac]
-    obtain ⟨ψ, _, hψ_eq, hψ_coarse, hψ_fix⟩ :=
-      exists_pairCoarseMap_invariant h1 h2 hsum g' hg'1
-    have hψ1 : ψ 1 = 1 := (hψ_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg'1
-    have hψ_p1 : ψ (s₁ * star s₁) = ω (s₁ * star s₁) := by
-      have hp_eq : ∀ (f : StrongDual ℂ B.Alg), f 1 = 1 →
-          f (s₁ * star s₁) = f (s₂ * star s₂) → f (s₁ * star s₁) = (2 : ℂ)⁻¹ :=
-        fun f hf1 hfeq ↦ by
-          have hadd : f (s₁ * star s₁) + f (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hf1]
-          have h2f : (2 : ℂ) * f (s₁ * star s₁) = 1 := by
-            rw [two_mul]; rw [← hfeq] at hadd; exact hadd
-          calc f (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * f (s₁ * star s₁)) := by ring
-            _ = (2 : ℂ)⁻¹ := by rw [h2f, mul_one]
-      rw [hp_eq ψ hψ1 hψ_eq, hp_eq ω hω1 hω_eq]
-    have hψ_p2 : ψ (s₂ * star s₂) = ω (s₂ * star s₂) := by rw [← hψ_eq, ← hω_eq, hψ_p1]
-    have hψ_coarse' : ∀ x : B.Alg,
-        ω (s₁ * star s₁) * ψ (star s₁ * x * s₁) + ω (s₂ * star s₂) * ψ (star s₂ * x * s₂) =
-          ψ x := fun x ↦ by
-      rw [← hψ_p1, ← hψ_p2]; exact hψ_coarse x
-    have hψ_a : ψ a = (‖a‖ : ℂ) := (hψ_fix a ht1 ht2).trans hg'_a
-    have hψ_smul :=
-      pairCoarseMap_invariant_eq_smul h1 h2 hsum hgen hω_eq hψ_coarse' hω_coarse hω1 a
-    rw [ha_vac, mul_zero] at hψ_smul
-    rw [hψ_smul] at hψ_a
-    exact hne (norm_eq_zero.mp (Complex.ofReal_eq_zero.mp hψ_a.symm))
+  have ha0 : a = 0 := hfaith a (star_mul_self_nonneg y) ha_vac
   have hy0 : y = 0 := by
     have hsq : ‖y‖ * ‖y‖ = 0 := by
       rw [← CStarRing.norm_star_mul_self]
