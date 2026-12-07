@@ -869,9 +869,8 @@ theorem dirOf_acyclic {s₁ s₂ : B.Alg}
   have hφ_mono : Monotone φ :=
     ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hφ_norm, hφ1]; norm_num)
   let ω : B.Alg →ₚ[ℂ] ℂ := ⟨φ.toLinearMap, hφ_mono⟩
-  have hkms : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x :=
-    fun x ↦ by change φ _ = 2 * φ x; rw [two_mul]; exact hφ_coarse x
-  have hfaith := isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ω hφ1 hkms
+  have hfaith :=
+    isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ω hφ1 hφ_eq hφ_w
   let K : Submodule ℂ B.Alg := LinearMap.ker φ.toLinearMap
   have hK_closed : IsClosed (K : Set B.Alg) :=
     isClosed_eq φ.continuous continuous_const
@@ -1004,12 +1003,6 @@ theorem trivial_center :
   obtain ⟨ω, hω_norm_le, hω_eq, hω_coarse, hω_fix⟩ :=
     exists_pairCoarseMap_invariant h1 h2 hsum g0 hg01
   have hω1 : ω 1 = 1 := (hω_fix 1 (by rw [mul_one, h1]) (by rw [mul_one, h2])).trans hg01
-  have hω_p1 : ω (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
-    have hadd : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
-    have h2p : (2 : ℂ) * ω (s₁ * star s₁) = 1 := by
-      rw [two_mul]; rw [← hω_eq] at hadd; exact hadd
-    calc ω (s₁ * star s₁) = (2 : ℂ)⁻¹ * ((2 : ℂ) * ω (s₁ * star s₁)) := by ring
-      _ = (2 : ℂ)⁻¹ := by rw [h2p, mul_one]
   have hω_norm : ‖ω‖ = 1 := by
     refine le_antisymm (hω_norm_le.trans_eq hg0_norm) ?_
     have h := ω.le_opNorm (1 : B.Alg)
@@ -1017,14 +1010,8 @@ theorem trivial_center :
   have hω_mono : Monotone ω :=
     ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hω_norm, hω1]; norm_num)
   let ωPos : B.Alg →ₚ[ℂ] ℂ := ⟨ω.toLinearMap, hω_mono⟩
-  have hkms : ∀ x : B.Alg, ωPos (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ωPos x := by
-    intro x
-    have h := hω_coarse x; rw [← hω_eq, hω_p1, ← mul_add, ← map_add] at h
-    have hm := congrArg ((2 : ℂ) * ·) h
-    rw [← mul_assoc, mul_inv_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul] at hm
-    exact hm
-  have hfaith :=
-    isFaithful_of_two_fold_kms h1 h2 hsum (B.gen_of_topClosure_eq_top hgen) ωPos hω1 hkms
+  have hfaith := isFaithful_of_two_fold_kms h1 h2 hsum
+    (B.gen_of_topClosure_eq_top hgen) ωPos hω1 hω_eq hω_coarse
   intro z ψ hψ1 hz_eq
   have hz : ∀ x : B.Alg, Commute z x := hz_eq
   suffices h0 : z = ω z • (1 : B.Alg) by

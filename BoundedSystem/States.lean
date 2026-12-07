@@ -959,15 +959,9 @@ theorem exists_faithful_pair_base :
     have h2w : (2 : ℂ) * ω (s₁ * star s₁) = 1 := by rw [two_mul]; exact hs
     have h := congrArg ((2 : ℂ)⁻¹ * ·) h2w
     rwa [← mul_assoc, inv_mul_cancel₀ h2ne, one_mul, mul_one] at h
-  have hω2_mul : ∀ x : B.Alg, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x := by
-    intro x
-    have hx := hω2 x
-    rw [← hωeq, hωs1, ← mul_add, ← map_add] at hx
-    have h := congrArg ((2 : ℂ) * ·) hx
-    rwa [← mul_assoc, mul_inv_cancel₀ h2ne, one_mul] at h
   have hfaith : IsFaithful ω := by
     intro x hx
-    have h0 := isFaithful_of_two_fold_kms h1 h2 hsum hgen' ω hω1 hω2_mul (star x * x)
+    have h0 := isFaithful_of_two_fold_kms h1 h2 hsum hgen' ω hω1 hωeq hω2 (star x * x)
       (star_mul_self_nonneg x) hx
     have hsq : ‖x‖ * ‖x‖ = 0 := by rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
     exact norm_eq_zero.mp (mul_self_eq_zero.mp hsq)

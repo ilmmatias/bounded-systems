@@ -732,6 +732,33 @@ private def auditPropType (ctx : Simp.Context) (env : Environment) (modName decl
       conclClasses conclConsts sIds oIds body
     pure (sIds.size, firstOk, eAcc ++ negErrs ++ nestErrs)
 
+private partial def findDisallowedNumsInProp (ctx : Simp.Context) (env : Environment) (e : Expr) :
+    MetaM (Array String) := do
+  let e := e.consumeMData
+  if e.isAppOfArity ``And 2 || e.isAppOfArity ``Or 2 || e.isAppOfArity ``Iff 2 then
+    return (← findDisallowedNumsInProp ctx env (e.getArg! 0)) ++
+           (← findDisallowedNumsInProp ctx env (e.getArg! 1))
+  else if e.isAppOfArity ``Not 1 then
+    findDisallowedNumsInProp ctx env (e.getArg! 0)
+  else if e.isAppOfArity ``Exists 2 then
+    lambdaTelescope (e.getArg! 1) fun fvars body => do
+      let mut out : Array String := #[]
+      for fv in fvars do
+        out := out ++ (← findDisallowedNumericConsts ctx env (← inferType fv))
+      return out ++ (← findDisallowedNumsInProp ctx env body)
+  else if e.isForall then
+    forallTelescope e fun fvars body => do
+      let mut out : Array String := #[]
+      for fv in fvars do
+        let ty ← inferType fv
+        if ← isProp ty then
+          out := out ++ (← findDisallowedNumsInProp ctx env ty)
+        else
+          out := out ++ (← findDisallowedNumericConsts ctx env ty)
+      return out ++ (← findDisallowedNumsInProp ctx env body)
+  else
+    findDisallowedNumericConsts ctx env e
+
 def auditProject : MetaM Unit := do
   let env ← getEnv
   let simpCtx ← mkAuditSimpContext env
@@ -793,7 +820,12 @@ def auditProject : MetaM Unit := do
     if engineModules.contains modName then
       if (privateToUserName? declName).isNone then
         match info with
-        | .thmInfo _ => pure ()
+        | .thmInfo t =>
+          let badNums ← findDisallowedNumsInProp simpCtx env t.type
+          unless badNums.isEmpty do
+            let nums := badNums.toList.eraseDups
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed engine thm num(s) {nums}"
         | _ =>
           errs := errs.push
             s!"({modName}) {declName}: non-theorem public declaration in engineModules"
@@ -917,4 +949,7 @@ def auditProject : MetaM Unit := do
     throwError m!"audit FAILED ({errs.size} finding(s)):\n{body}"
   logInfo m!"audit passed: {checked} project constants, nothing flagged!"
 
+set_option maxHeartbeats 1000000 in
+-- auditProject runs simp/canonicalization through a LOT of large theorems and lemmas, so, we need
+-- to bump up the maxHeartbeats or we'll timeout.
 #eval auditProject

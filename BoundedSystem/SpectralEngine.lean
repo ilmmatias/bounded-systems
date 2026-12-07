@@ -13,8 +13,10 @@ public import Mathlib.Analysis.Normed.Algebra.Exponential
 This module proves general GNS, Hilbert-space, operator-algebraic, and binary word-filtration
 theorems used to build spectral triples and Connes inner fluctuations on unital C⋆-algebras:
 
-- Algebraic and operator-level resolvent fluctuation formulas, Neumann series inverses, and unitary
-  gauge covariance `R_{D + A^u} = U R_{D + A} U*` (`gnsStarAlgHom_fluctResolvent_gaugeTransform`).
+- Algebraic and operator-level resolvent fluctuation formulas, Neumann series inverses, unitary
+  gauge covariance `R_{D + A^u} = U R_{D + A} U*` (`gnsStarAlgHom_fluctResolvent_gaugeTransform`),
+  `2 × 2` projection-block Schur-complement inversion (`schur_block_inv`, `schur_matrix2_inv`,
+  `schur_matrix2_nonneg`), and positive-invertibility C⋆-algebra bounds.
 - Diagonal Haar-wavelet Christensen–Ivan spectral triple construction on the Cantor subspace
   (`exists_haar_spectral_triple`).
 - Full-GNS `θ`-summable `(N, G)` filtration, injective non-surjective compact resolvent
@@ -745,6 +747,439 @@ theorem gnsStarAlgHom_fluctResolvent_gaugeTransform {ω : A →ₚ[ℂ] ℂ}
       star (ω.gnsStarAlgHom u) * ω.gnsStarAlgHom r - ω.gnsStarAlgHom r * star (ω.gnsStarAlgHom u)
     rw [← map_star, ← map_mul, ← map_mul, ← map_mul, ← map_mul, ← map_sub, hCuStar]
   exact clm_fluct_gauge_cov hML hMR hU1 hU2 hleib' hCu' hCuS'
+
+/-- Two-sided Banachiewicz / Schur-complement inverse of a `2 × 2` block element `a + b + c + d`
+relative to complementary idempotents `P + Q = 1` (`P * Q = 0`, `Q * P = 0`), given a `P`-corner
+inverse `a_inv` of `a` and a `Q`-corner inverse `s_inv` of the Schur complement
+`d - c * a_inv * b`. -/
+theorem schur_block_inv {R : Type*} [Ring R]
+    {P Q a b c d a_inv s_inv : R}
+    (hsum : P + Q = 1) (hPQ : P * Q = 0) (hQP : Q * P = 0)
+    (haL : P * a = a) (haR : a * P = a)
+    (hbL : P * b = b) (hbR : b * Q = b)
+    (hcL : Q * c = c) (hcR : c * P = c)
+    (hdL : Q * d = d) (hdR : d * Q = d)
+    (haiL : P * a_inv = a_inv) (haiR : a_inv * P = a_inv)
+    (ha_invR : a * a_inv = P) (ha_invL : a_inv * a = P)
+    (hsiL : Q * s_inv = s_inv) (hsiR : s_inv * Q = s_inv)
+    (hs_invR : (d - c * a_inv * b) * s_inv = Q)
+    (hs_invL : s_inv * (d - c * a_inv * b) = Q) :
+    let x : R := a + b + c + d
+    let y : R :=
+      (a_inv + a_inv * b * s_inv * c * a_inv) - a_inv * b * s_inv - s_inv * c * a_inv + s_inv
+    x * y = 1 ∧ y * x = 1 ∧ Ring.inverse x = y := by
+  intro x y
+  have hPQ_zero : ∀ u v : R, u * P = u → Q * v = v → u * v = 0 := fun u v hu hv ↦ by
+    calc u * v = (u * P) * (Q * v) := by rw [hu, hv]
+      _ = u * (P * Q) * v := by simp only [mul_assoc]
+      _ = 0 := by rw [hPQ, mul_zero, zero_mul]
+  have hQP_zero : ∀ u v : R, u * Q = u → P * v = v → u * v = 0 := fun u v hu hv ↦ by
+    calc u * v = (u * Q) * (P * v) := by rw [hu, hv]
+      _ = u * (Q * P) * v := by simp only [mul_assoc]
+      _ = 0 := by rw [hQP, mul_zero, zero_mul]
+  let y11 : R := a_inv + a_inv * b * s_inv * c * a_inv
+  let y12 : R := -(a_inv * b * s_inv)
+  let y21 : R := -(s_inv * c * a_inv)
+  let y22 : R := s_inv
+  have hy_eq : y = y11 + y12 + y21 + y22 := by
+    dsimp only [y, y11, y12, y21, y22]; abel
+  have hy11L : P * y11 = y11 := by
+    dsimp only [y11]; rw [mul_add, haiL, ← mul_assoc, ← mul_assoc, ← mul_assoc, ← mul_assoc, haiL]
+  have hy11R : y11 * P = y11 := by
+    dsimp only [y11]; rw [add_mul, haiR, mul_assoc (a_inv * b * s_inv * c), haiR]
+  have hy12L : P * y12 = y12 := by
+    dsimp only [y12]; rw [mul_neg, ← mul_assoc, ← mul_assoc, haiL]
+  have hy12R : y12 * Q = y12 := by
+    dsimp only [y12]; rw [neg_mul, mul_assoc (a_inv * b), hsiR]
+  have hy21L : Q * y21 = y21 := by
+    dsimp only [y21]; rw [mul_neg, ← mul_assoc, ← mul_assoc, hsiL]
+  have hy21R : y21 * P = y21 := by
+    dsimp only [y21]; rw [neg_mul, mul_assoc (s_inv * c), haiR]
+  have hr11 : a * y11 + b * y21 = P := by
+    dsimp only [y11, y21]
+    rw [mul_add, ha_invR, mul_neg]
+    have h1 : a * (a_inv * b * s_inv * c * a_inv) = b * s_inv * c * a_inv := by
+      calc a * (a_inv * b * s_inv * c * a_inv)
+          = (a * a_inv) * b * s_inv * c * a_inv := by simp only [mul_assoc]
+        _ = (P * b) * s_inv * c * a_inv := by rw [ha_invR]
+        _ = b * s_inv * c * a_inv := by rw [hbL]
+    rw [h1]; simp only [mul_assoc]; abel
+  have hr12 : a * y12 + b * y22 = 0 := by
+    dsimp only [y12, y22]
+    rw [mul_neg]
+    have h1 : a * (a_inv * b * s_inv) = b * s_inv := by
+      calc a * (a_inv * b * s_inv) = (a * a_inv) * b * s_inv := by simp only [mul_assoc]
+        _ = (P * b) * s_inv := by rw [ha_invR]
+        _ = b * s_inv := by rw [hbL]
+    rw [h1, neg_add_cancel]
+  have hr21 : c * y11 + d * y21 = 0 := by
+    dsimp only [y11, y21]
+    rw [mul_add, mul_neg]
+    have h1 : c * (a_inv * b * s_inv * c * a_inv) + -(d * (s_inv * c * a_inv)) =
+        -((d - c * a_inv * b) * s_inv) * (c * a_inv) := by
+      rw [sub_mul, neg_sub, sub_mul]; simp only [mul_assoc]; abel
+    rw [add_assoc, h1, hs_invR, neg_mul, ← mul_assoc Q c a_inv, hcL, add_neg_cancel]
+  have hr22 : c * y12 + d * y22 = Q := by
+    dsimp only [y12, y22]
+    rw [mul_neg]
+    have h1 : -(c * (a_inv * b * s_inv)) + d * s_inv = (d - c * a_inv * b) * s_inv := by
+      rw [sub_mul]; simp only [mul_assoc]; abel
+    rw [h1, hs_invR]
+  have hxy : x * y = 1 := by
+    rw [hy_eq]
+    dsimp only [x]
+    have haz1 : a * y21 = 0 := hPQ_zero a y21 haR hy21L
+    have haz2 : a * y22 = 0 := hPQ_zero a y22 haR hsiL
+    have hbz1 : b * y11 = 0 := hQP_zero b y11 hbR hy11L
+    have hbz2 : b * y12 = 0 := hQP_zero b y12 hbR hy12L
+    have hcz1 : c * y21 = 0 := hPQ_zero c y21 hcR hy21L
+    have hcz2 : c * y22 = 0 := hPQ_zero c y22 hcR hsiL
+    have hdz1 : d * y11 = 0 := hQP_zero d y11 hdR hy11L
+    have hdz2 : d * y12 = 0 := hQP_zero d y12 hdR hy12L
+    have hexp : (a + b + c + d) * (y11 + y12 + y21 + y22) =
+        (a * y11 + b * y21) + (a * y12 + b * y22) + (c * y11 + d * y21) + (c * y12 + d * y22) := by
+      simp only [add_mul, mul_add, haz1, haz2, hbz1, hbz2, hcz1, hcz2, hdz1, hdz2]
+      abel
+    rw [hexp, hr11, hr12, hr21, hr22, add_zero, add_zero, hsum]
+  have hl11 : y11 * a + y12 * c = P := by
+    dsimp only [y11, y12]
+    rw [add_mul, ha_invL, neg_mul]
+    have h1 : a_inv * b * s_inv * c * a_inv * a = a_inv * b * s_inv * c := by
+      calc a_inv * b * s_inv * c * a_inv * a
+          = a_inv * b * s_inv * c * (a_inv * a) := by simp only [mul_assoc]
+        _ = a_inv * b * s_inv * (c * P) := by rw [ha_invL]; simp only [mul_assoc]
+        _ = a_inv * b * s_inv * c := by rw [hcR]
+    rw [h1]
+    abel
+  have hl12 : y11 * b + y12 * d = 0 := by
+    dsimp only [y11, y12]
+    rw [add_mul, neg_mul]
+    have h1 : a_inv * b * s_inv * c * a_inv * b + -(a_inv * b * s_inv * d) =
+        -(a_inv * b) * (s_inv * (d - c * a_inv * b)) := by
+      rw [mul_sub, neg_mul, mul_sub]; simp only [mul_assoc]; abel
+    rw [add_assoc, h1, hs_invL, neg_mul, mul_assoc a_inv b Q, hbR, add_neg_cancel]
+  have hl21 : y21 * a + y22 * c = 0 := by
+    dsimp only [y21, y22]
+    rw [neg_mul]
+    have h1 : s_inv * c * a_inv * a = s_inv * c := by
+      calc s_inv * c * a_inv * a = s_inv * c * (a_inv * a) := by simp only [mul_assoc]
+        _ = s_inv * (c * P) := by rw [ha_invL]; simp only [mul_assoc]
+        _ = s_inv * c := by rw [hcR]
+    rw [h1, neg_add_cancel]
+  have hl22 : y21 * b + y22 * d = Q := by
+    dsimp only [y21, y22]
+    rw [neg_mul]
+    have h1 : -(s_inv * c * a_inv * b) + s_inv * d = s_inv * (d - c * a_inv * b) := by
+      rw [mul_sub]; simp only [mul_assoc]; abel
+    rw [h1, hs_invL]
+  have hyx : y * x = 1 := by
+    rw [hy_eq]
+    dsimp only [x]
+    have h11c : y11 * c = 0 := hPQ_zero y11 c hy11R hcL
+    have h11d : y11 * d = 0 := hPQ_zero y11 d hy11R hdL
+    have h12a : y12 * a = 0 := hQP_zero y12 a hy12R haL
+    have h12b : y12 * b = 0 := hQP_zero y12 b hy12R hbL
+    have h21c : y21 * c = 0 := hPQ_zero y21 c hy21R hcL
+    have h21d : y21 * d = 0 := hPQ_zero y21 d hy21R hdL
+    have h22a : y22 * a = 0 := hQP_zero y22 a hsiR haL
+    have h22b : y22 * b = 0 := hQP_zero y22 b hsiR hbL
+    have hexp : (y11 + y12 + y21 + y22) * (a + b + c + d) =
+        (y11 * a + y12 * c) + (y11 * b + y12 * d) + (y21 * a + y22 * c) + (y21 * b + y22 * d) := by
+      simp only [add_mul, mul_add, h11c, h11d, h12a, h12b, h21c, h21d, h22a, h22b]
+      abel
+    rw [hexp, hl11, hl12, hl21, hl22, add_zero, add_zero, hsum]
+  refine ⟨hxy, hyx, ?_⟩
+  let u : Rˣ := ⟨x, y, hxy, hyx⟩
+  change Ring.inverse (u : R) = (↑u⁻¹ : R)
+  exact Ring.inverse_unit u
+
+/-- Scalar `2 × 2` matrix-unit block inversion derived from `schur_block_inv`, inverting
+`α • P + β • e + γ • f + δ • Q` whenever `α ≠ 0` and `α * δ - β * γ ≠ 0`. -/
+theorem schur_matrix2_inv {R : Type*} [Ring R] [Algebra ℂ R]
+    {P Q e f : R} {α β γ δ : ℂ}
+    (hsum : P + Q = 1) (hPQ : P * Q = 0) (hQP : Q * P = 0)
+    (heL : P * e = e) (heR : e * Q = e)
+    (hfL : Q * f = f) (hfR : f * P = f)
+    (hef : e * f = P) (hfe : f * e = Q)
+    (hα : α ≠ 0) (hdet : α * δ - β * γ ≠ 0) :
+    let x : R := α • P + β • e + γ • f + δ • Q
+    let y : R := (α * δ - β * γ)⁻¹ • (δ • P - β • e - γ • f + α • Q)
+    x * y = 1 ∧ y * x = 1 ∧ Ring.inverse x = y := by
+  intro x y
+  have hPP : P * P = P := by
+    calc P * P = P * P + P * Q := by rw [hPQ, add_zero]
+      _ = P * (P + Q) := (mul_add P P Q).symm
+      _ = P := by rw [hsum, mul_one]
+  have hQQ : Q * Q = Q := by
+    calc Q * Q = Q * P + Q * Q := by rw [hQP, zero_add]
+      _ = Q * (P + Q) := (mul_add Q P Q).symm
+      _ = Q := by rw [hsum, mul_one]
+  let s : ℂ := δ - γ * α⁻¹ * β
+  have hαs : α * s = α * δ - β * γ := by
+    dsimp only [s]; field_simp [hα]
+  have hs_ne : s ≠ 0 := fun h0 ↦ hdet (by rw [← hαs, h0, mul_zero])
+  have hs_inv : s⁻¹ = α * (α * δ - β * γ)⁻¹ := by
+    rw [← hαs, mul_inv, ← mul_assoc, mul_inv_cancel₀ hα, one_mul]
+  have hschur_eq : δ • Q - (γ • f) * (α⁻¹ • P) * (β • e) = s • Q := by
+    have h1 : (γ • f) * (α⁻¹ • P) * (β • e) = (γ * α⁻¹ * β) • Q := by
+      simp only [smul_mul_smul_comm, hfR, hfe]
+    rw [h1, ← sub_smul]
+  have hblk := schur_block_inv (R := R)
+    (P := P) (Q := Q) (a := α • P) (b := β • e) (c := γ • f) (d := δ • Q)
+    (a_inv := α⁻¹ • P) (s_inv := s⁻¹ • Q)
+    hsum hPQ hQP
+    (by rw [mul_smul_comm, hPP]) (by rw [smul_mul_assoc, hPP])
+    (by rw [mul_smul_comm, heL]) (by rw [smul_mul_assoc, heR])
+    (by rw [mul_smul_comm, hfL]) (by rw [smul_mul_assoc, hfR])
+    (by rw [mul_smul_comm, hQQ]) (by rw [smul_mul_assoc, hQQ])
+    (by rw [mul_smul_comm, hPP]) (by rw [smul_mul_assoc, hPP])
+    (by rw [smul_mul_smul_comm, mul_inv_cancel₀ hα, one_smul, hPP])
+    (by rw [smul_mul_smul_comm, inv_mul_cancel₀ hα, one_smul, hPP])
+    (by rw [mul_smul_comm, hQQ]) (by rw [smul_mul_assoc, hQQ])
+    (by rw [hschur_eq, smul_mul_smul_comm, mul_inv_cancel₀ hs_ne, one_smul, hQQ])
+    (by rw [hschur_eq, smul_mul_smul_comm, inv_mul_cancel₀ hs_ne, one_smul, hQQ])
+  have hy_match :
+      ((α⁻¹ • P + (α⁻¹ • P) * (β • e) * (s⁻¹ • Q) * (γ • f) * (α⁻¹ • P)) -
+        (α⁻¹ • P) * (β • e) * (s⁻¹ • Q) - (s⁻¹ • Q) * (γ • f) * (α⁻¹ • P) + s⁻¹ • Q) = y := by
+    have h11 : (α⁻¹ • P) * (β • e) * (s⁻¹ • Q) * (γ • f) * (α⁻¹ • P) =
+        (α⁻¹ * β * s⁻¹ * γ * α⁻¹) • P := by
+      simp only [smul_mul_smul_comm, heL, heR, hef, hPP]
+    have h12 : (α⁻¹ • P) * (β • e) * (s⁻¹ • Q) = (α⁻¹ * β * s⁻¹) • e := by
+      simp only [smul_mul_smul_comm, heL, heR]
+    have h21 : (s⁻¹ • Q) * (γ • f) * (α⁻¹ • P) = (s⁻¹ * γ * α⁻¹) • f := by
+      simp only [smul_mul_smul_comm, hfL, hfR]
+    rw [h11, h12, h21, ← add_smul]
+    have hc11 : α⁻¹ + α⁻¹ * β * s⁻¹ * γ * α⁻¹ = (α * δ - β * γ)⁻¹ * δ := by
+      rw [hs_inv]; field_simp [hα, hdet]; ring
+    have hc12 : α⁻¹ * β * s⁻¹ = (α * δ - β * γ)⁻¹ * β := by
+      rw [hs_inv]; field_simp [hα, hdet]
+    have hc21 : s⁻¹ * γ * α⁻¹ = (α * δ - β * γ)⁻¹ * γ := by
+      rw [hs_inv]; field_simp [hα, hdet]
+    have hc22 : s⁻¹ = (α * δ - β * γ)⁻¹ * α := by
+      rw [hs_inv]; ring
+    rw [hc11, hc12, hc21, hc22]
+    dsimp only [y]
+    simp only [smul_add, smul_sub, smul_smul]
+  simpa only [hy_match] using hblk
+
+/-- Schur-complement positivity for a `2 × 2` Hermitian matrix-unit block in a C⋆-algebra:
+whenever `0 < α` and `‖β‖ * ‖β‖ ≤ α * δ`, `((α : ℂ) • P + β • e + star β • star e + (δ : ℂ) • Q)`
+is positive via Cholesky completion of squares. -/
+theorem schur_matrix2_nonneg
+    {P Q e : A} {α δ : ℝ} {β : ℂ}
+    (hP_sa : IsSelfAdjoint P) (hQ_sa : IsSelfAdjoint Q)
+    (hPP : P * P = P) (hQQ : Q * Q = Q)
+    (heL : P * e = e) (hef : star e * e = Q)
+    (hα : 0 < α) (hschur : ‖β‖ * ‖β‖ ≤ α * δ) :
+    (0 : A) ≤ (α : ℂ) • P + β • e + star β • star e + (δ : ℂ) • Q := by
+  let ra : ℝ := Real.sqrt α
+  have hra_pos : 0 < ra := Real.sqrt_pos.mpr hα
+  have hra_sq : ra * ra = α := Real.mul_self_sqrt hα.le
+  have hra_ne : (ra : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hra_pos.ne'
+  have hs_nn : 0 ≤ δ - ‖β‖ * ‖β‖ / α := by
+    rw [sub_nonneg, div_le_iff₀ hα]
+    linarith
+  let rs : ℝ := Real.sqrt (δ - ‖β‖ * ‖β‖ / α)
+  have hrs_sq : rs * rs = δ - ‖β‖ * ‖β‖ / α := Real.mul_self_sqrt hs_nn
+  let u : A := (ra : ℂ) • P + ((ra : ℂ)⁻¹ * β) • e
+  let v : A := (rs : ℂ) • Q
+  have hstar_e_P : star e * P = star e := by
+    have h := congrArg star heL
+    rwa [star_mul, hP_sa.star_eq] at h
+  have hβ_norm : star β * β = ((‖β‖ * ‖β‖ : ℝ) : ℂ) := by
+    rw [Complex.star_def, Complex.conj_mul', sq, Complex.ofReal_mul]
+  have hu_sq : star u * u = (α : ℂ) • P + β • e + star β • star e +
+      ((‖β‖ * ‖β‖ / α : ℝ) : ℂ) • Q := by
+    dsimp only [u]
+    rw [star_add, star_smul, star_smul, hP_sa.star_eq, Complex.star_def, Complex.conj_ofReal,
+      map_mul, map_inv₀, Complex.conj_ofReal,
+      add_mul, mul_add, mul_add, smul_mul_smul_comm, smul_mul_smul_comm,
+      smul_mul_smul_comm, smul_mul_smul_comm, hPP, heL, hstar_e_P, hef]
+    have h1 : (ra : ℂ) * (ra : ℂ) = (α : ℂ) := by rw [← Complex.ofReal_mul, hra_sq]
+    have h2 : (ra : ℂ) * ((ra : ℂ)⁻¹ * β) = β := by
+      rw [← mul_assoc, mul_inv_cancel₀ hra_ne, one_mul]
+    have h3 : ((ra : ℂ)⁻¹ * starRingEnd ℂ β) * (ra : ℂ) = star β := by
+      rw [mul_comm (ra : ℂ)⁻¹, mul_assoc, inv_mul_cancel₀ hra_ne, mul_one, Complex.star_def]
+    have h4 : ((ra : ℂ)⁻¹ * starRingEnd ℂ β) * ((ra : ℂ)⁻¹ * β) =
+        ((‖β‖ * ‖β‖ / α : ℝ) : ℂ) := by
+      have hc : ((ra : ℂ)⁻¹ * starRingEnd ℂ β) * ((ra : ℂ)⁻¹ * β) =
+          (star β * β) * ((ra : ℂ) * (ra : ℂ))⁻¹ := by
+        rw [Complex.star_def, mul_inv]; ring
+      rw [hc, hβ_norm, h1, Complex.ofReal_div, div_eq_mul_inv]
+    rw [h1, h2, h3, h4, Complex.star_def]
+    abel
+  have hv_sq : star v * v = ((δ - ‖β‖ * ‖β‖ / α : ℝ) : ℂ) • Q := by
+    dsimp only [v]
+    rw [star_smul, hQ_sa.star_eq, Complex.star_def, Complex.conj_ofReal, smul_mul_smul_comm,
+      hQQ, ← Complex.ofReal_mul, hrs_sq]
+  have hdecomp : (α : ℂ) • P + β • e + star β • star e + (δ : ℂ) • Q =
+      star u * u + star v * v := by
+    rw [hu_sq, hv_sq, add_assoc ((α : ℂ) • P + β • e + star β • star e), ← add_smul,
+      ← Complex.ofReal_add, add_sub_cancel]
+  rw [hdecomp]
+  exact add_nonneg (star_mul_self_nonneg u) (star_mul_self_nonneg v)
+
+/-- Any positive invertible element `h` with two-sided inverse `u` in a C⋆-algebra satisfies
+`1 ≤ ((‖u‖ : ℝ) : ℂ) • h`. -/
+theorem cstar_one_le_norm_inv_smul [Nontrivial A] {h u : A} (hh : (0 : A) ≤ h)
+    (hL : h * u = 1) (hR : u * h = 1) :
+    (1 : A) ≤ ((‖u‖ : ℝ) : ℂ) • h := by
+  have hh_sa : IsSelfAdjoint h := IsSelfAdjoint.of_nonneg hh
+  have hu_sa : IsSelfAdjoint u := by
+    change star u = u
+    have h1 : star u * h = 1 := by
+      have := congrArg star hL
+      rwa [star_mul, hh_sa.star_eq, star_one] at this
+    calc star u = star u * (h * u) := by rw [hL, mul_one]
+      _ = (star u * h) * u := by rw [← mul_assoc]
+      _ = u := by rw [h1, one_mul]
+  let r : A := cfc Real.sqrt h
+  have hr_sa : IsSelfAdjoint r := cfc_predicate Real.sqrt h
+  have hr_sq : r * r = h := by
+    dsimp only [r]
+    rw [← cfc_mul Real.sqrt Real.sqrt h Real.continuous_sqrt.continuousOn
+      Real.continuous_sqrt.continuousOn]
+    have hcongr : cfc (fun x : ℝ ↦ Real.sqrt x * Real.sqrt x) h = cfc (id : ℝ → ℝ) h :=
+      cfc_congr fun x hx ↦ Real.mul_self_sqrt (spectrum_nonneg_of_nonneg hh hx)
+    rw [hcongr, cfc_id ℝ h]
+  have hu_nn : (0 : A) ≤ u := by
+    have heq : star (r * u) * (r * u) = u := by
+      rw [star_mul, hr_sa.star_eq, hu_sa.star_eq]
+      calc u * r * (r * u) = u * (r * r) * u := by simp only [mul_assoc]
+        _ = u * h * u := by rw [hr_sq]
+        _ = u := by rw [hR, one_mul]
+    rw [← heq]; exact star_mul_self_nonneg (r * u)
+  have hu_le : u ≤ ((‖u‖ : ℝ) : ℂ) • (1 : A) := by
+    rw [← sub_nonneg]
+    have hcfc : ((‖u‖ : ℝ) : ℂ) • (1 : A) - u = cfc (fun x : ℝ ↦ ‖u‖ - x) u := by
+      rw [cfc_sub (fun _ : ℝ ↦ ‖u‖) (fun x : ℝ ↦ x) u continuousOn_const continuousOn_id,
+        cfc_const (‖u‖ : ℝ) u, cfc_id' ℝ u, Algebra.algebraMap_eq_smul_one,
+        Complex.coe_smul]
+    rw [hcfc]
+    refine cfc_nonneg fun x hx ↦ ?_
+    have hnorm : ‖x‖ ≤ ‖u‖ := spectrum.norm_le_norm_of_mem hx
+    have hle : x ≤ ‖x‖ := Real.le_norm_self x
+    linarith
+  have hru_comm : r * u = u * r := by
+    calc r * u = (u * h) * (r * u) := by rw [hR, one_mul]
+      _ = u * (r * r) * (r * u) := by rw [hr_sq]
+      _ = u * r * ((r * r) * u) := by simp only [mul_assoc]
+      _ = u * r * (h * u) := by rw [hr_sq]
+      _ = u * r := by rw [hL, mul_one]
+  have hconj : ∀ {p : A}, (0 : A) ≤ p → (0 : A) ≤ r * p * r := fun {p} hp ↦ by
+    rw [StarOrderedRing.nonneg_iff] at hp
+    induction hp using AddSubmonoid.closure_induction with
+    | mem _ ha =>
+      rcases ha with ⟨a, rfl⟩
+      have heq : r * (star a * a) * r = star (a * r) * (a * r) := by
+        rw [star_mul, hr_sa.star_eq]; simp only [mul_assoc]
+      rw [heq]; exact star_mul_self_nonneg (a * r)
+    | zero => simp
+    | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+  have hdiff := hconj (sub_nonneg.mpr hu_le)
+  have heq : r * (((‖u‖ : ℝ) : ℂ) • (1 : A) - u) * r = ((‖u‖ : ℝ) : ℂ) • h - 1 := by
+    rw [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, mul_one, hr_sq, hru_comm,
+      mul_assoc u r r, hr_sq, hR]
+  rw [heq, sub_nonneg] at hdiff
+  exact hdiff
+
+/-- Any element `y` in a C⋆-algebra satisfying `((c : ℝ) : ℂ) • 1 ≤ y` for `0 < c` has a two-sided
+inverse. -/
+theorem cstar_inv_of_pos_smul_le {y : A} {c : ℝ} (hc : 0 < c)
+    (hy : ((c : ℝ) : ℂ) • (1 : A) ≤ y) :
+    y * Ring.inverse y = 1 ∧ Ring.inverse y * y = 1 := by
+  have hc1_nn : (0 : A) ≤ ((c : ℝ) : ℂ) • (1 : A) := by
+    have heq : star (((Real.sqrt c : ℝ) : ℂ) • (1 : A)) * (((Real.sqrt c : ℝ) : ℂ) • (1 : A)) =
+        ((c : ℝ) : ℂ) • (1 : A) := by
+      rw [star_smul, star_one, Complex.star_def, Complex.conj_ofReal, smul_mul_smul_comm, mul_one,
+        ← Complex.ofReal_mul, Real.mul_self_sqrt hc.le]
+    rw [← heq]; exact star_mul_self_nonneg _
+  have hy_nn : (0 : A) ≤ y := le_trans hc1_nn hy
+  have hy_sa : IsSelfAdjoint y := IsSelfAdjoint.of_nonneg hy_nn
+  have hsub_nn : (0 : A) ≤ y - ((c : ℝ) : ℂ) • (1 : A) := sub_nonneg.mpr hy
+  have hspec : ∀ x ∈ spectrum ℝ y, c ≤ x := fun x hx ↦ by
+    have hx' : x - c ∈ spectrum ℝ (y - ((c : ℝ) : ℂ) • (1 : A)) := by
+      rw [spectrum.mem_iff] at hx ⊢
+      have halg : algebraMap ℝ A (x - c) - (y - ((c : ℝ) : ℂ) • (1 : A)) =
+          algebraMap ℝ A x - y := by
+        simp only [map_sub, Algebra.algebraMap_eq_smul_one, Complex.coe_smul]
+        abel
+      rwa [halg]
+    have hnn := spectrum_nonneg_of_nonneg hsub_nn hx'
+    linarith
+  let f : ℝ → ℝ := fun x ↦ (max x c)⁻¹
+  have hf_cont : Continuous f :=
+    Continuous.inv₀ (continuous_id.max continuous_const) fun x ↦
+      (lt_of_lt_of_le hc (le_max_right x c)).ne'
+  have hmulR : y * cfc f y = 1 := by
+    have h1 : cfc (id : ℝ → ℝ) y * cfc f y = cfc (fun x : ℝ ↦ x * f x) y :=
+      (cfc_mul (id : ℝ → ℝ) f y continuousOn_id hf_cont.continuousOn).symm
+    rw [cfc_id ℝ y] at h1
+    rw [h1]
+    have hcongr : cfc (fun x : ℝ ↦ x * f x) y = cfc (fun _ : ℝ ↦ (1 : ℝ)) y :=
+      cfc_congr fun x hx ↦ by
+        have hcx := hspec x hx
+        dsimp only [f]
+        rw [max_eq_left hcx, mul_inv_cancel₀ (lt_of_lt_of_le hc hcx).ne']
+    rw [hcongr, cfc_const (1 : ℝ) y, map_one]
+  have hmulL : cfc f y * y = 1 := by
+    have h1 : cfc f y * cfc (id : ℝ → ℝ) y = cfc (fun x : ℝ ↦ f x * x) y :=
+      (cfc_mul f (id : ℝ → ℝ) y hf_cont.continuousOn continuousOn_id).symm
+    rw [cfc_id ℝ y] at h1
+    rw [h1]
+    have hcongr : cfc (fun x : ℝ ↦ f x * x) y = cfc (fun _ : ℝ ↦ (1 : ℝ)) y :=
+      cfc_congr fun x hx ↦ by
+        have hcx := hspec x hx
+        dsimp only [f]
+        rw [max_eq_left hcx, inv_mul_cancel₀ (lt_of_lt_of_le hc hcx).ne']
+    rw [hcongr, cfc_const (1 : ℝ) y, map_one]
+  let uy : Aˣ := ⟨y, cfc f y, hmulR, hmulL⟩
+  have hinv : Ring.inverse y = cfc f y := by
+    change Ring.inverse (uy : A) = (↑uy⁻¹ : A)
+    exact Ring.inverse_unit uy
+  rw [hinv]
+  exact ⟨hmulR, hmulL⟩
+
+/-- If `1 ≤ ((‖u‖ : ℝ) : ℂ) • y` in a C⋆-algebra, then `y` has a two-sided inverse. -/
+theorem cstar_inv_of_one_le_pos_smul {y u : A}
+    (hy : (1 : A) ≤ ((‖u‖ : ℝ) : ℂ) • y) :
+    y * Ring.inverse y = 1 ∧ Ring.inverse y * y = 1 := by
+  by_cases hu : ‖u‖ = 0
+  · rw [hu, Complex.ofReal_zero, zero_smul] at hy
+    have h01 : (0 : A) ≤ 1 := by simp
+    have h10 : (1 : A) = 0 := le_antisymm hy h01
+    have hzero : ∀ a : A, a = 0 := fun a ↦ by rw [← mul_one a, h10, mul_zero]
+    rw [hzero (y * Ring.inverse y), hzero (Ring.inverse y * y), h10]
+    exact ⟨rfl, rfl⟩
+  · have hu_pos : 0 < ‖u‖ := lt_of_le_of_ne (norm_nonneg u) (Ne.symm hu)
+    have hsc : ((‖u‖⁻¹ : ℝ) : ℂ) • (1 : A) ≤ y := by
+      have hsub := sub_nonneg.mpr hy
+      have hr_nn : (0 : A) ≤ ((‖u‖⁻¹ : ℝ) : ℂ) • (((‖u‖ : ℝ) : ℂ) • y - 1) := by
+        let s : A := ((Real.sqrt ‖u‖⁻¹ : ℝ) : ℂ) • (1 : A)
+        have hs_sa : IsSelfAdjoint s := by
+          change star s = s
+          dsimp only [s]; rw [star_smul, star_one, Complex.star_def, Complex.conj_ofReal]
+        have heq : s * (((‖u‖ : ℝ) : ℂ) • y - 1) * s =
+            ((‖u‖⁻¹ : ℝ) : ℂ) • (((‖u‖ : ℝ) : ℂ) • y - 1) := by
+          dsimp only [s]
+          rw [smul_mul_assoc, one_mul, mul_smul_comm, mul_one, smul_smul,
+            ← Complex.ofReal_mul, Real.mul_self_sqrt (inv_nonneg.mpr hu_pos.le)]
+        have hconj_s : ∀ {p : A}, (0 : A) ≤ p → (0 : A) ≤ s * p * s := fun {p} hp ↦ by
+          rw [StarOrderedRing.nonneg_iff] at hp
+          induction hp using AddSubmonoid.closure_induction with
+          | mem _ ha =>
+            rcases ha with ⟨a, rfl⟩
+            have hsq : s * (star a * a) * s = star (a * s) * (a * s) := by
+              rw [star_mul, hs_sa.star_eq]; simp only [mul_assoc]
+            rw [hsq]; exact star_mul_self_nonneg (a * s)
+          | zero => simp
+          | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+        rw [← heq]
+        exact hconj_s hsub
+      rw [smul_sub, smul_smul, ← Complex.ofReal_mul, inv_mul_cancel₀ hu_pos.ne',
+        Complex.ofReal_one, one_smul, sub_nonneg] at hr_nn
+      exact hr_nn
+    exact cstar_inv_of_pos_smul_le (inv_pos.mpr hu_pos) hsc
 
 end GeneralGNSAndOperators
 

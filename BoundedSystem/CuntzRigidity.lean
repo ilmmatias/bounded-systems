@@ -1577,8 +1577,22 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S)
     (ω : A →ₚ[ℂ] ℂ) (hω1 : ω 1 = 1)
-    (hkms : ∀ x : A, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x) :
+    (hωeq : ω (s₁ * star s₁) = ω (s₂ * star s₂))
+    (hcoarse : ∀ x : A, ω (s₁ * star s₁) * ω (star s₁ * x * s₁) +
+      ω (s₂ * star s₂) * ω (star s₂ * x * s₂) = ω x) :
     ∀ x : A, (0 : A) ≤ x → ω x = 0 → x = 0 := by
+  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
+  have hωs1 : ω (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+    have hs : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
+    rw [← hωeq] at hs
+    have h2w : (2 : ℂ) * ω (s₁ * star s₁) = 1 := by rw [two_mul]; exact hs
+    have h := congrArg ((2 : ℂ)⁻¹ * ·) h2w
+    rwa [← mul_assoc, inv_mul_cancel₀ h2ne, one_mul, mul_one] at h
+  have hkms : ∀ x : A, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x := fun x ↦ by
+    have hx := hcoarse x
+    rw [← hωeq, hωs1, ← mul_add, ← map_add] at hx
+    have h := congrArg ((2 : ℂ) * ·) hx
+    rwa [← mul_assoc, mul_inv_cancel₀ h2ne, one_mul] at h
   have h12 := star_left_mul_right h1 h2 hsum
   have h21 := star_right_mul_left h1 h2 hsum
   let I : Set A := { a : A | ω (star a * a) = 0 }
