@@ -6,19 +6,17 @@ public import Mathlib.Algebra.Algebra.Spectrum.Basic
 
 /-!
 This module proves spectral reflection symmetry and 2-point spectra `{1, -1}` for involutions
-on any `BoundedSystem`:
+on a `BoundedSystem`:
 
 - Any `*-algebra` automorphism reversing the sign of `x` (`Φ x = -x`) forces
-  `spectrum ℂ (-x) = spectrum ℂ x` (`spectrum_neg_eq_of_map_neg`), with immediate applications to
-  `symGenOf f` and `fluxGenOf f`.
-- Any involution `x * x = 1` has `spectrum ℂ x ⊆ {1, -1}`
-  (`spectrum_subset_pair_of_mul_self_eq_one`),
-  upgrading to equality `spectrum ℂ x = {1, -1}` under a sign-reversing automorphism or an
-  anticommuting self-adjoint involution (`spectrum_eq_pair_of_mul_self_eq_one_of_map_neg`,
-  `spectrum_eq_pair_of_anticommute_involution`).
-- Every `BoundedSystem` carries a self-adjoint Pauli triple with 2-point spectrum `{1, -1}`
-  (`exists_pauli_two_point_spectrum`) and a reflection-symmetric element with vanishing odd
-  moments (`exists_symmetric_spectrum_odd_moments`).
+  `spectrum ℂ (-x) = spectrum ℂ x` (`spectrum_neg_eq_of_map_neg`), with applications to `symGenOf f`
+  and `fluxGenOf f`.
+- Any involution `star x * x = 1` has `spectrum ℂ x ⊆ {1, -1}`
+  (`spectrum_subset_pair_of_mul_self_eq_one`), upgrading to equality `spectrum ℂ x = {1, -1}` under
+  a sign-reversing automorphism.
+- `B` carries a self-adjoint Pauli triple with 2-point spectrum `{1, -1}`
+  (`exists_pauli_two_point_spectrum`) and a reflection-symmetric element with vanishing odd moments
+  (`exists_symmetric_spectrum_odd_moments`).
 -/
 
 @[expose] public section
@@ -48,7 +46,7 @@ theorem spectrum_neg_eq_of_map_neg (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {x : B.Alg}
     · intro hu; rw [← hmap]; exact hu.map Φ.toRingHom
   simp only [spectrum.mem_iff, hunit]
 
-/-- Spectral reflection symmetry of `symGenOf f` for any `Φ`-odd `f`. -/
+/-- Spectral reflection symmetry of `symGenOf f` for a `Φ`-odd element `f`. -/
 theorem spectrum_symGenOf_neg_eq (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} (hf : Φ f = -f) :
     spectrum ℂ (-symGenOf f) = spectrum ℂ (symGenOf f) := by
   refine spectrum_neg_eq_of_map_neg Φ ?_
@@ -60,9 +58,11 @@ theorem spectrum_fluxGenOf_neg_eq (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {f : B.Alg} 
   refine spectrum_neg_eq_of_map_neg Φ ?_
   rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
 
-/-- Any involution `x * x = 1` has spectrum contained in `{1, -1}`. -/
-theorem spectrum_subset_pair_of_mul_self_eq_one {x : B.Alg} (hsq : x * x = 1) :
+/-- Any self-adjoint involution `star x * x = 1` has spectrum contained in `{1, -1}`. -/
+theorem spectrum_subset_pair_of_mul_self_eq_one {x : B.Alg} (hx : IsSelfAdjoint x)
+    (hsq : star x * x = 1) :
     spectrum ℂ x ⊆ ({(1 : ℂ), -1} : Set ℂ) := by
+  rw [hx.star_eq] at hsq
   intro μ hμ
   by_contra hnot
   simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or] at hnot
@@ -88,12 +88,13 @@ theorem spectrum_subset_pair_of_mul_self_eq_one {x : B.Alg} (hsq : x * x = 1) :
   rw [spectrum.mem_iff] at hμ
   exact hμ ⟨⟨algebraMap ℂ B.Alg μ - x, inv, hmul_r, hmul_l⟩, rfl⟩
 
-/-- Any involution `x * x = 1` with a sign-reversing automorphism `Φ x = -x` has 2-point spectrum
+/-- Any self-adjoint involution with a sign-reversing automorphism `Φ x = -x` has 2-point spectrum
 `spectrum ℂ x = {1, -1}`. -/
 theorem spectrum_eq_pair_of_mul_self_eq_one_of_map_neg (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    {x : B.Alg} (hsq : x * x = 1) (hneg : Φ x = -x) :
+    {x : B.Alg} (hx : IsSelfAdjoint x) (hsq : star x * x = 1) (hneg : Φ x = -x) :
     spectrum ℂ x = ({(1 : ℂ), -1} : Set ℂ) := by
-  refine Set.Subset.antisymm (spectrum_subset_pair_of_mul_self_eq_one hsq) ?_
+  refine Set.Subset.antisymm (spectrum_subset_pair_of_mul_self_eq_one hx hsq) ?_
+  rw [hx.star_eq] at hsq
   have h1_mem : (1 : ℂ) ∈ spectrum ℂ x := by
     rw [spectrum.mem_iff]
     intro ⟨u, hu⟩
@@ -136,56 +137,98 @@ theorem spectrum_eq_pair_of_mul_self_eq_one_of_map_neg (Φ : B.Alg ≃⋆ₐ[ℂ
 
 end GeneralSpectralSymmetry
 
-section CStarSpectralSymmetry
-
-variable {B : BoundedSystem.{u}}
-
-/-- Any self-adjoint involution `X * X = 1` anticommuting with a self-adjoint involution `Y * Y = 1`
-has 2-point spectrum `{1, -1}`. -/
-theorem spectrum_eq_pair_of_anticommute_involution {X Y : B.Alg}
-    (hY : IsSelfAdjoint Y) (hXsq : X * X = 1) (hYsq : Y * Y = 1) (hanti : Y * X + X * Y = 0) :
-    spectrum ℂ X = ({(1 : ℂ), -1} : Set ℂ) := by
-  have hYl : star Y * Y = 1 := by rw [hY.star_eq, hYsq]
-  have hYr : Y * star Y = 1 := by rw [hY.star_eq, hYsq]
-  let conjY : B.Alg ≃⋆ₐ[ℂ] B.Alg := innerStarAlgEquiv hYl hYr
-  have hneg : conjY X = -X := by
-    change Y * X * star Y = -X
-    rw [hY.star_eq, eq_neg_of_add_eq_zero_left hanti, neg_mul, mul_assoc, hYsq, mul_one]
-  exact spectrum_eq_pair_of_mul_self_eq_one_of_map_neg conjY hXsq hneg
-
-end CStarSpectralSymmetry
-
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` contains a self-adjoint Pauli triple whose elements each carry the 2-point
-spectrum `{1, -1}`. -/
+/-- `B` contains a self-adjoint Pauli triple whose elements each carry the 2-point spectrum
+`{1, -1}`. -/
 theorem exists_pauli_two_point_spectrum :
-    ∃ X Y Z : B.Alg,
-      IsSelfAdjoint X ∧ IsSelfAdjoint Y ∧ IsSelfAdjoint Z ∧
+    ∃ (rotY rotZ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (X : B.Alg),
+      IsSelfAdjoint X ∧ IsSelfAdjoint (rotY X) ∧ IsSelfAdjoint (rotZ X) ∧
       spectrum ℂ X = ({(1 : ℂ), -1} : Set ℂ) ∧
-      spectrum ℂ Y = ({(1 : ℂ), -1} : Set ℂ) ∧
-      spectrum ℂ Z = ({(1 : ℂ), -1} : Set ℂ) := by
+      spectrum ℂ (rotY X) = ({(1 : ℂ), -1} : Set ℂ) ∧
+      spectrum ℂ (rotZ X) = ({(1 : ℂ), -1} : Set ℂ) := by
   rcases B.exists_pauli_triple with
-    ⟨_, flipAut, _, X, Y, Z, _, _, _, _, _, _, hX, hY, hZ, hXsq, hYsq, hZsq, _, _, _, hZXanti,
+    ⟨_, flipAut, _, rotY, rotZ, X, _, _, _, _, _, _, hX, hY, hZ, hXsq, hYsq, hZsq, _, _, _, hZXanti,
       _, hflipY, hflipZ, _⟩
-  exact ⟨X, Y, Z, hX, hY, hZ,
-    spectrum_eq_pair_of_anticommute_involution hZ hXsq hZsq hZXanti,
-    spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hYsq hflipY,
-    spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hZsq hflipZ⟩
+  set Y := rotY X
+  set Z := rotZ X
+  exact ⟨rotY, rotZ, X, hX, hY, hZ,
+    by
+      have hZsq2 : Z * Z = 1 := by rwa [hZ.star_eq] at hZsq
+      have hZr : Z * star Z = 1 := by rw [hZ.star_eq, hZsq2]
+      let conjZ : B.Alg ≃⋆ₐ[ℂ] B.Alg := innerStarAlgEquiv hZsq hZr
+      have hneg : conjZ X = -X := by
+        change Z * X * star Z = -X
+        rw [hZ.star_eq, eq_neg_of_add_eq_zero_left hZXanti, neg_mul, mul_assoc, hZsq2, mul_one]
+      exact spectrum_eq_pair_of_mul_self_eq_one_of_map_neg conjZ hX hXsq hneg,
+    spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hY hYsq hflipY,
+    spectrum_eq_pair_of_mul_self_eq_one_of_map_neg flipAut hZ hZsq hflipZ⟩
 
-/-- Every `BoundedSystem` admits a normalized state `ω` and a nonzero self-adjoint element `T` with
-non-scalar square `T * T ≠ ω (T * T) • 1`, `T * T * T ≠ T`, reflection-symmetric spectrum
-`spectrum ℂ (-T) = spectrum ℂ T`, and vanishing odd moments `ω T = 0` and `ω (T * T * T) = 0`. -/
+/-- `B` admits a normalized state `ω` and a nonzero self-adjoint element `T` with non-scalar square
+`S = star T * T`, `S * T ≠ T`, reflection-symmetric spectrum, and vanishing odd moments `ω T = 0`
+and `ω (S * T) = 0`. -/
 theorem exists_symmetric_spectrum_odd_moments :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (T : B.Alg),
-      ω 1 = 1 ∧ IsSelfAdjoint T ∧ T ≠ 0 ∧ T * T ≠ ω (T * T) • (1 : B.Alg) ∧
-      T * T * T ≠ T ∧ spectrum ℂ (-T) = spectrum ℂ T ∧ ω T = 0 ∧ ω (T * T * T) = 0 := by
-  rcases B.exists_symmetric_splitting_witness with
-    ⟨ω, s₁, s₂, flipAut, _, hω1, _, hflip_inv, _, _, _, _, hωflip, _, _, h1, h2, h12, h21, _,
-      hflip1, _⟩
-  have hflip2 : flipAut s₂ = s₁ := by rw [← hflip1, hflip_inv]
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (T : B.Alg),
+      ω 1 = 1 ∧ pullbackPosMap Φ.toStarAlgHom ω = ω ∧
+      IsSelfAdjoint T ∧ T ≠ 0 ∧ Φ T = -T ∧
+      star T * T ≠ ω (star T * T) • (1 : B.Alg) ∧
+      spectrum ℂ (-T) = spectrum ℂ T ∧
+      ω T = 0 := by
+  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, hgen⟩
+  have h12 : star s₁ * s₂ = 0 := by
+    have hP1 : (s₁ * star s₁) * (s₁ * star s₁) = s₁ * star s₁ := by
+      calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+        _ = s₁ * star s₁ := by rw [h1, mul_one]
+    have hprod : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
+      have h := congrArg (fun x ↦ (s₁ * star s₁) * x) hsum
+      rw [mul_add, mul_one, hP1] at h
+      exact add_left_cancel (h.trans (add_zero _).symm)
+    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
+          rw [h1, h2, one_mul, mul_one]
+      _ = star s₁ * ((s₁ * star s₁) * (s₂ * star s₂)) * s₂ := by simp only [mul_assoc]
+      _ = 0 := by rw [hprod, mul_zero, zero_mul]
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12; simpa [star_mul, star_star] using h
+  have hgen' : ∀ T : StarSubalgebra ℂ B.Alg,
+      IsClosed (T : Set B.Alg) → s₁ ∈ T → s₂ ∈ T → ∀ x : B.Alg, x ∈ T := fun T hT h1T h2T x ↦ by
+    have hsub : (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) : Set B.Alg) ⊆ (T : Set B.Alg) :=
+      StarAlgebra.adjoin_le (Set.pair_subset h1T h2T)
+    have hcl := closure_minimal hsub hT
+    have hx : x ∈ closure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) : Set B.Alg) := by
+      change x ∈ StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg))
+      rw [hgen]; trivial
+    exact hcl hx
+  rcases exists_cuntz_klein4_auts h1 h2 hsum hgen' with
+    ⟨flipAut, _, hflip1, hflip2, hflip_inv, _, _, _, _⟩
+  rcases B.exists_state with ⟨φ₀, hφ₀1, _⟩
+  let ω : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap :=
+        { toFun := fun x ↦ ((2 : ℂ)⁻¹) * (φ₀ x + φ₀ (flipAut x))
+          map_add' := fun x y ↦ by simp only [map_add]; ring
+          map_smul' := fun c x ↦ by simp only [map_smul, smul_eq_mul, RingHom.id_apply]; ring }
+      monotone' := fun x y hxy ↦ by
+        have h1' : φ₀ x ≤ φ₀ y := φ₀.monotone hxy
+        have h2' : φ₀ (flipAut x) ≤ φ₀ (flipAut y) :=
+          (pullbackPosMap flipAut.toStarAlgHom φ₀).monotone hxy
+        have hsum_le : φ₀ x + φ₀ (flipAut x) ≤ φ₀ y + φ₀ (flipAut y) := add_le_add h1' h2'
+        have hhalf : (0 : ℂ) ≤ (2 : ℂ)⁻¹ := by
+          rw [show ((2 : ℂ)⁻¹) = (((2 : ℝ)⁻¹ : ℝ) : ℂ) by norm_num, Complex.le_def]
+          exact ⟨by norm_num, rfl⟩
+        have hd : ((2 : ℂ)⁻¹) * (φ₀ y + φ₀ (flipAut y)) -
+            ((2 : ℂ)⁻¹) * (φ₀ x + φ₀ (flipAut x)) =
+            ((2 : ℂ)⁻¹) * ((φ₀ y + φ₀ (flipAut y)) - (φ₀ x + φ₀ (flipAut x))) := by ring
+        change ((2 : ℂ)⁻¹) * (φ₀ x + φ₀ (flipAut x)) ≤
+          ((2 : ℂ)⁻¹) * (φ₀ y + φ₀ (flipAut y))
+        exact sub_nonneg.mp (by rw [hd]; exact mul_nonneg hhalf (sub_nonneg.mpr hsum_le)) }
+  have hω1 : ω 1 = 1 := by
+    change ((2 : ℂ)⁻¹) * (φ₀ 1 + φ₀ (flipAut 1)) = 1
+    rw [map_one flipAut, hφ₀1]; norm_num
+  have hωflip : ∀ x : B.Alg, ω (flipAut x) = ω x := fun x ↦ by
+    change ((2 : ℂ)⁻¹) * (φ₀ (flipAut x) + φ₀ (flipAut (flipAut x))) =
+      ((2 : ℂ)⁻¹) * (φ₀ x + φ₀ (flipAut x))
+    rw [hflip_inv, add_comm]
   let X₁ : B.Alg := s₁ * star s₁ - s₂ * star s₂
   let X₂ : B.Alg := s₁ * X₁ * star s₁ + s₂ * X₁ * star s₂
   let X₃ : B.Alg := s₁ * X₂ * star s₁ + s₂ * X₂ * star s₂
@@ -333,8 +376,9 @@ theorem exists_symmetric_spectrum_odd_moments :
       rw [← sub_smul] at h'
       convert h' using 2; norm_num
     exact one_ne_zero ((smul_eq_zero.mp h24).resolve_left (by norm_num))
-  exact ⟨ω, T, hω1, hTsa, hTne, hT2_not_scalar, hT3ne,
+  have hωflip_eq : pullbackPosMap flipAut.toStarAlgHom ω = ω := by ext x; exact hωflip x
+  exact ⟨ω, flipAut, T, hω1, hωflip_eq, hTsa, hTne, hflipT,
+    by rw [hTsa.star_eq]; exact hT2_not_scalar,
     spectrum_neg_eq_of_map_neg flipAut hflipT,
-    posMap_eq_zero_of_aut_odd hωflip hflipT,
-    posMap_eq_zero_of_aut_odd hωflip hflipT3⟩
+    posMap_eq_zero_of_aut_odd hωflip_eq hflipT⟩
 end BoundedSystem

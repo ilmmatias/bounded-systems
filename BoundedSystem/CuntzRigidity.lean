@@ -37,16 +37,13 @@ section PrivateRigidity
 
 variable {A : Type*} [CStarAlgebra A]
 
-private def cuntzWord (s₁ s₂ : A) : List Bool → A
-  | [] => 1
-  | false :: l => s₁ * cuntzWord s₁ s₂ l
-  | true :: l => s₂ * cuntzWord s₁ s₂ l
-
 private theorem cuntzWord_append (s₁ s₂ : A) (l₁ l₂ : List Bool) :
-    cuntzWord s₁ s₂ (l₁ ++ l₂) = cuntzWord s₁ s₂ l₁ * cuntzWord s₁ s₂ l₂ := by
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (l₁ ++ l₂) =
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂ := by
   induction l₁ with
-  | nil => simp [cuntzWord]
-  | cons b l₁ ih => cases b <;> simp [cuntzWord, ih, mul_assoc]
+  | nil => simp
+  | cons b l₁ ih => rw [List.cons_append, List.foldr_cons, List.foldr_cons, ih, mul_assoc]
 
 private theorem star_left_mul_right {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
@@ -58,7 +55,8 @@ private theorem star_left_mul_right {s₁ s₂ : A}
   have hb : star s₁ * (s₂ * star s₂) * s₂ = star s₁ * s₂ := by
     rw [mul_assoc (star s₁) (s₂ * star s₂) s₂, mul_assoc s₂ (star s₂) s₂, h2, mul_one]
   rw [ha, hb] at h
-  exact add_eq_left.mp h
+  have h0 : star s₁ * s₂ + star s₁ * s₂ = star s₁ * s₂ + 0 := by simpa using h
+  exact add_left_cancel h0
 
 private theorem star_right_mul_left {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) :
@@ -68,19 +66,23 @@ private theorem star_right_mul_left {s₁ s₂ : A}
 
 private theorem star_cuntzWord_mul_self {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (l : List Bool) :
-    star (cuntzWord s₁ s₂ l) * cuntzWord s₁ s₂ l = 1 := by
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l = 1 := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  change star (cw l) * cw l = 1
   induction l with
-  | nil => simp [cuntzWord]
+  | nil => simp [cw]
   | cons b l ih =>
     cases b
     · calc
-        star (s₁ * cuntzWord s₁ s₂ l) * (s₁ * cuntzWord s₁ s₂ l)
-          = star (cuntzWord s₁ s₂ l) * (star s₁ * s₁) * cuntzWord s₁ s₂ l := by
+        star (s₁ * cw l) * (s₁ * cw l)
+          = star (cw l) * (star s₁ * s₁) * cw l := by
             simp only [star_mul, mul_assoc]
         _ = 1 := by rw [h1, mul_one, ih]
     · calc
-        star (s₂ * cuntzWord s₁ s₂ l) * (s₂ * cuntzWord s₁ s₂ l)
-          = star (cuntzWord s₁ s₂ l) * (star s₂ * s₂) * cuntzWord s₁ s₂ l := by
+        star (s₂ * cw l) * (s₂ * cw l)
+          = star (cw l) * (star s₂ * s₂) * cw l := by
             simp only [star_mul, mul_assoc]
         _ = 1 := by rw [h2, mul_one, ih]
 
@@ -88,32 +90,43 @@ private theorem star_cuntzWord_mul_cuntzWord_exact {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (l₁ l₂ : List Bool) :
     (∃ t : List Bool, l₂ = l₁ ++ t ∧
-      star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ = cuntzWord s₁ s₂ t) ∨
+      star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁) *
+        List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂ =
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) t) ∨
     (∃ t : List Bool, l₁ = l₂ ++ t ∧
-      star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ = star (cuntzWord s₁ s₂ t)) ∨
-    (¬ l₁ <+: l₂ ∧ ¬ l₂ <+: l₁ ∧ star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ = 0) := by
+      star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁) *
+        List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂ =
+      star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) t)) ∨
+    (¬ l₁ <+: l₂ ∧ ¬ l₂ <+: l₁ ∧
+      star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁) *
+        List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂ = 0) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  change (∃ t : List Bool, l₂ = l₁ ++ t ∧ star (cw l₁) * cw l₂ = cw t) ∨
+    (∃ t : List Bool, l₁ = l₂ ++ t ∧ star (cw l₁) * cw l₂ = star (cw t)) ∨
+    (¬ l₁ <+: l₂ ∧ ¬ l₂ <+: l₁ ∧ star (cw l₁) * cw l₂ = 0)
   have h12 := star_left_mul_right h1 h2 hsum
   have h21 := star_right_mul_left h1 h2 hsum
   induction l₁ generalizing l₂ with
   | nil =>
     left
-    exact ⟨l₂, rfl, by simp [cuntzWord]⟩
+    exact ⟨l₂, rfl, by simp [cw]⟩
   | cons a l₁ ih =>
     cases l₂ with
     | nil =>
       right; left
-      exact ⟨a :: l₁, rfl, by simp [cuntzWord]⟩
+      exact ⟨a :: l₁, rfl, by simp [cw]⟩
     | cons b l₂ =>
       cases a <;> cases b
       · have hstep :
-            star (cuntzWord s₁ s₂ (false :: l₁)) * cuntzWord s₁ s₂ (false :: l₂) =
-            star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ := by
-          simp only [cuntzWord, star_mul]
+            star (cw (false :: l₁)) * cw (false :: l₂) =
+            star (cw l₁) * cw l₂ := by
+          simp only [cw, List.foldr_cons, Bool.false_eq_true, ↓reduceIte, star_mul]
           calc
-            star (cuntzWord s₁ s₂ l₁) * star s₁ * (s₁ * cuntzWord s₁ s₂ l₂)
-              = star (cuntzWord s₁ s₂ l₁) * (star s₁ * s₁) * cuntzWord s₁ s₂ l₂ := by
+            star (cw l₁) * star s₁ * (s₁ * cw l₂)
+              = star (cw l₁) * (star s₁ * s₁) * cw l₂ := by
                 simp only [mul_assoc]
-            _ = star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ := by rw [h1, mul_one]
+            _ = star (cw l₁) * cw l₂ := by rw [h1, mul_one]
         rw [hstep]
         rcases ih l₂ with ⟨t, ht, hmul⟩ | ⟨t, ht, hmul⟩ | ⟨hnp1, hnp2, hmul⟩
         · exact Or.inl ⟨t, by simp [ht], hmul⟩
@@ -122,29 +135,29 @@ private theorem star_cuntzWord_mul_cuntzWord_exact {s₁ s₂ : A}
             fun h ↦ hnp2 (List.cons_prefix_cons.mp h).2, hmul⟩)
       · right; right
         refine ⟨fun h ↦ by simp at h, fun h ↦ by simp at h, ?_⟩
-        simp only [cuntzWord, star_mul]
+        simp only [cw, List.foldr_cons, Bool.false_eq_true, ↓reduceIte, star_mul]
         calc
-          star (cuntzWord s₁ s₂ l₁) * star s₁ * (s₂ * cuntzWord s₁ s₂ l₂)
-            = star (cuntzWord s₁ s₂ l₁) * (star s₁ * s₂) * cuntzWord s₁ s₂ l₂ := by
+          star (cw l₁) * star s₁ * (s₂ * cw l₂)
+            = star (cw l₁) * (star s₁ * s₂) * cw l₂ := by
               simp only [mul_assoc]
           _ = 0 := by rw [h12, mul_zero, zero_mul]
       · right; right
         refine ⟨fun h ↦ by simp at h, fun h ↦ by simp at h, ?_⟩
-        simp only [cuntzWord, star_mul]
+        simp only [cw, List.foldr_cons, Bool.false_eq_true, ↓reduceIte, star_mul]
         calc
-          star (cuntzWord s₁ s₂ l₁) * star s₂ * (s₁ * cuntzWord s₁ s₂ l₂)
-            = star (cuntzWord s₁ s₂ l₁) * (star s₂ * s₁) * cuntzWord s₁ s₂ l₂ := by
+          star (cw l₁) * star s₂ * (s₁ * cw l₂)
+            = star (cw l₁) * (star s₂ * s₁) * cw l₂ := by
               simp only [mul_assoc]
           _ = 0 := by rw [h21, mul_zero, zero_mul]
       · have hstep :
-            star (cuntzWord s₁ s₂ (true :: l₁)) * cuntzWord s₁ s₂ (true :: l₂) =
-            star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ := by
-          simp only [cuntzWord, star_mul]
+            star (cw (true :: l₁)) * cw (true :: l₂) =
+            star (cw l₁) * cw l₂ := by
+          simp only [cw, List.foldr_cons, ↓reduceIte, star_mul]
           calc
-            star (cuntzWord s₁ s₂ l₁) * star s₂ * (s₂ * cuntzWord s₁ s₂ l₂)
-              = star (cuntzWord s₁ s₂ l₁) * (star s₂ * s₂) * cuntzWord s₁ s₂ l₂ := by
+            star (cw l₁) * star s₂ * (s₂ * cw l₂)
+              = star (cw l₁) * (star s₂ * s₂) * cw l₂ := by
                 simp only [mul_assoc]
-            _ = star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ := by rw [h2, mul_one]
+            _ = star (cw l₁) * cw l₂ := by rw [h2, mul_one]
         rw [hstep]
         rcases ih l₂ with ⟨t, ht, hmul⟩ | ⟨t, ht, hmul⟩ | ⟨hnp1, hnp2, hmul⟩
         · exact Or.inl ⟨t, by simp [ht], hmul⟩
@@ -155,10 +168,13 @@ private theorem star_cuntzWord_mul_cuntzWord_exact {s₁ s₂ : A}
 private theorem star_cuntzWord_mul_cuntzWord_eq_of_eq_len {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     {l₁ l₂ : List Bool} (hlen : l₁.length = l₂.length) :
-    star (cuntzWord s₁ s₂ l₁) * cuntzWord s₁ s₂ l₂ = if l₁ = l₂ then 1 else 0 := by
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂ =
+    if l₁ = l₂ then 1 else 0 := by
   by_cases heq : l₁ = l₂
   · subst heq
-    simp [star_cuntzWord_mul_self h1 h2 l₁]
+    simp only [↓reduceIte]
+    exact star_cuntzWord_mul_self h1 h2 l₁
   · simp only [heq, ↓reduceIte]
     rcases star_cuntzWord_mul_cuntzWord_exact h1 h2 hsum l₁ l₂ with
       ⟨t, ht, _⟩ | ⟨t, ht, _⟩ | ⟨_, _, h0⟩
@@ -168,22 +184,28 @@ private theorem star_cuntzWord_mul_cuntzWord_eq_of_eq_len {s₁ s₂ : A}
       exact absurd (by simpa [ht0] using ht) heq
     · exact h0
 
-private def wordN (s₁ s₂ : A) (N : ℕ) (f : Fin N → Bool) : A :=
-  cuntzWord s₁ s₂ (List.ofFn f)
-
 private theorem star_wordN_mul_wordN {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (N : ℕ) (f g : Fin N → Bool) :
-    star (wordN s₁ s₂ N f) * wordN s₁ s₂ N g = if f = g then 1 else 0 := by
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn f)) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn g) =
+    if f = g then 1 else 0 := by
   have hlen : (List.ofFn f).length = (List.ofFn g).length := by simp
   have h := star_cuntzWord_mul_cuntzWord_eq_of_eq_len h1 h2 hsum hlen
-  simpa only [wordN, List.ofFn_inj] using h
+  simpa only [List.ofFn_inj] using h
 
 private theorem sum_wordN_mul_star {s₁ s₂ : A} (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (N : ℕ) :
-    ∑ f : Fin N → Bool, wordN s₁ s₂ N f * star (wordN s₁ s₂ N f) = 1 := by
+    ∑ f : Fin N → Bool,
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn f) *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+          (List.ofFn f)) = 1 := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let wN : ∀ n : ℕ, (Fin n → Bool) → A := fun _ f ↦ cw (List.ofFn f)
+  change ∑ f : Fin N → Bool, wN N f * star (wN N f) = 1
   induction N with
   | zero =>
-    simp [wordN, cuntzWord]
+    simp [wN, cw]
   | succ N ih =>
     let e : (Bool × (Fin N → Bool)) ≃ (Fin (N + 1) → Bool) :=
       { toFun := fun p ↦ Fin.cons p.1 p.2
@@ -193,18 +215,18 @@ private theorem sum_wordN_mul_star {s₁ s₂ : A} (hsum : s₁ * star s₁ + s�
           ext i
           refine Fin.cases ?_ ?_ i <;> simp }
     rw [← Equiv.sum_comp e]
-    simp only [Fintype.sum_prod_type, Fintype.sum_bool, e, Equiv.coe_fn_mk, wordN,
+    simp only [Fintype.sum_prod_type, Fintype.sum_bool, e, Equiv.coe_fn_mk, wN,
       List.ofFn_succ, Fin.cons_zero, Fin.cons_succ]
     have hfalse : ∀ g : Fin N → Bool,
-        cuntzWord s₁ s₂ (false :: List.ofFn g) * star (cuntzWord s₁ s₂ (false :: List.ofFn g)) =
-        s₁ * (wordN s₁ s₂ N g * star (wordN s₁ s₂ N g)) * star s₁ := fun g ↦ by
-      change (s₁ * wordN s₁ s₂ N g) * star (s₁ * wordN s₁ s₂ N g) = _
+        cw (false :: List.ofFn g) * star (cw (false :: List.ofFn g)) =
+        s₁ * (wN N g * star (wN N g)) * star s₁ := fun g ↦ by
+      change (s₁ * wN N g) * star (s₁ * wN N g) = _
       rw [star_mul]
       simp only [mul_assoc]
     have htrue : ∀ g : Fin N → Bool,
-        cuntzWord s₁ s₂ (true :: List.ofFn g) * star (cuntzWord s₁ s₂ (true :: List.ofFn g)) =
-        s₂ * (wordN s₁ s₂ N g * star (wordN s₁ s₂ N g)) * star s₂ := fun g ↦ by
-      change (s₂ * wordN s₁ s₂ N g) * star (s₂ * wordN s₁ s₂ N g) = _
+        cw (true :: List.ofFn g) * star (cw (true :: List.ofFn g)) =
+        s₂ * (wN N g * star (wN N g)) * star s₂ := fun g ↦ by
+      change (s₂ * wN N g) * star (s₂ * wN N g) = _
       rw [star_mul]
       simp only [mul_assoc]
     simp_rw [hfalse, htrue]
@@ -212,71 +234,29 @@ private theorem sum_wordN_mul_star {s₁ s₂ : A} (hsum : s₁ * star s₁ + s�
       mul_one, add_comm]
     exact hsum
 
-private def matHom {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (N : ℕ) : Matrix (Fin N → Bool) (Fin N → Bool) ℂ →⋆ₐ[ℂ] A where
-  toFun M := ∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
-    M i j • (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j))
-  map_one' := by
-    simp only [Matrix.one_apply, ite_smul, one_smul, zero_smul, Finset.sum_ite_eq,
-      Finset.mem_univ, ↓reduceIte]
-    exact sum_wordN_mul_star hsum N
-  map_mul' M K := by
-    have hinner : ∀ (i j k l : Fin N → Bool),
-        M i j • (K k l • ((wordN s₁ s₂ N i * star (wordN s₁ s₂ N j)) *
-          (wordN s₁ s₂ N k * star (wordN s₁ s₂ N l)))) =
-        if j = k then (M i j * K k l) • (wordN s₁ s₂ N i * star (wordN s₁ s₂ N l)) else 0 := by
-      intro i j k l
-      rw [smul_smul]
-      have hmul :
-          (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j)) * (wordN s₁ s₂ N k * star (wordN s₁ s₂ N l)) =
-          wordN s₁ s₂ N i * (star (wordN s₁ s₂ N j) * wordN s₁ s₂ N k) *
-            star (wordN s₁ s₂ N l) := by
-        simp only [mul_assoc]
-      rw [hmul, star_wordN_mul_wordN h1 h2 hsum N j k]
-      split_ifs <;> simp
-    symm
-    rw [Finset.sum_mul]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Finset.sum_mul]
-    simp_rw [Finset.mul_sum, smul_mul_assoc, mul_smul_comm, hinner]
-    trans ∑ j : Fin N → Bool, ∑ l : Fin N → Bool,
-        (M i j * K j l) • (wordN s₁ s₂ N i * star (wordN s₁ s₂ N l))
-    · refine Finset.sum_congr rfl fun j _ ↦ ?_
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun l _ ↦ ?_
-      rw [Finset.sum_ite_eq]
-      exact ite_eq_left_iff.mpr (fun h ↦ absurd (Finset.mem_univ j) h)
-    · rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun l _ ↦ ?_
-      rw [Matrix.mul_apply, Finset.sum_smul]
-  map_zero' := by simp
-  map_add' M K := by
-    simp only [Matrix.add_apply, add_smul, Finset.sum_add_distrib]
-  commutes' c := by
-    simp only [Algebra.algebraMap_eq_smul_one, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul,
-      mul_ite, mul_one, mul_zero, ite_smul, zero_smul, Finset.sum_ite_eq, Finset.mem_univ,
-      ite_true, ← Finset.smul_sum, sum_wordN_mul_star hsum N]
-  map_star' M := by
-    simp only [star_sum, star_smul, star_mul, star_star, Matrix.star_apply]
-    rw [Finset.sum_comm]
-
 private theorem star_wordN_mul_matHom_mul_wordN {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (N : ℕ) (M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ) (a b : Fin N → Bool) :
-    star (wordN s₁ s₂ N a) * matHom h1 h2 hsum N M * wordN s₁ s₂ N b = M a b • (1 : A) := by
-  change star (wordN s₁ s₂ N a) * (∑ i, ∑ j, M i j • (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j))) *
-    wordN s₁ s₂ N b = M a b • (1 : A)
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn a)) *
+      (∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+        M i j • (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i) *
+          star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j)))) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn b) =
+    M a b • (1 : A) := by
+  let wN : (Fin N → Bool) → A :=
+    fun f ↦ List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn f)
+  change star (wN a) * (∑ i, ∑ j, M i j • (wN i * star (wN j))) * wN b = M a b • (1 : A)
   simp only [Finset.mul_sum, Finset.sum_mul, mul_smul_comm, smul_mul_assoc]
   have hterm : ∀ i j : Fin N → Bool,
-      M i j • (star (wordN s₁ s₂ N a) * (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j)) *
-        wordN s₁ s₂ N b) =
+      M i j • (star (wN a) * (wN i * star (wN j)) * wN b) =
       if a = i then (if j = b then M i j • (1 : A) else 0) else 0 := fun i j ↦ by
     have hmul :
-        star (wordN s₁ s₂ N a) * (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j)) * wordN s₁ s₂ N b =
-        (star (wordN s₁ s₂ N a) * wordN s₁ s₂ N i) * (star (wordN s₁ s₂ N j) * wordN s₁ s₂ N b) :=
+        star (wN a) * (wN i * star (wN j)) * wN b =
+        (star (wN a) * wN i) * (star (wN j) * wN b) :=
       by simp only [mul_assoc]
-    rw [hmul, star_wordN_mul_wordN h1 h2 hsum N a i, star_wordN_mul_wordN h1 h2 hsum N j b]
+    have hwn : ∀ f g : Fin N → Bool, star (wN f) * wN g = if f = g then 1 else 0 :=
+      star_wordN_mul_wordN h1 h2 hsum N
+    rw [hmul, hwn a i, hwn j b]
     by_cases hai : a = i <;> by_cases hjb : j = b <;> simp [hai, hjb]
   simp_rw [hterm]
   trans ∑ i : Fin N → Bool, if a = i then M i b • (1 : A) else 0
@@ -284,34 +264,98 @@ private theorem star_wordN_mul_matHom_mul_wordN {s₁ s₂ : A}
     by_cases hai : a = i <;> simp [hai]
   · simp
 
-private theorem matHom_injective [Nontrivial A] {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (N : ℕ) : Function.Injective (matHom h1 h2 hsum N) := by
-  intro M K hMK
-  ext a b
-  have h := congrArg (fun x : A ↦ star (wordN s₁ s₂ N a) * x * wordN s₁ s₂ N b) hMK
-  rw [star_wordN_mul_matHom_mul_wordN, star_wordN_mul_matHom_mul_wordN] at h
-  have hsub : (M a b - K a b) • (1 : A) = 0 := by rw [sub_smul, h, sub_self]
-  exact sub_eq_zero.mp ((smul_eq_zero.mp hsub).resolve_right one_ne_zero)
-
 private theorem matHom_norm [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (N : ℕ) (M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ) :
-    ‖matHom h1 h2 hsum N M‖ = ‖M‖ :=
-  NonUnitalStarAlgHom.norm_map (matHom h1 h2 hsum N) (matHom_injective h1 h2 hsum N) M
+    ‖∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+      M i j • (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i) *
+        star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j)))‖ =
+    ‖M‖ := by
+  let wN : (Fin N → Bool) → A :=
+    fun f ↦ List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn f)
+  let matHom : Matrix (Fin N → Bool) (Fin N → Bool) ℂ →⋆ₐ[ℂ] A :=
+    { toFun := fun K ↦ ∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+        K i j • (wN i * star (wN j))
+      map_one' := by
+        simp only [Matrix.one_apply, ite_smul, one_smul, zero_smul, Finset.sum_ite_eq,
+          Finset.mem_univ, ↓reduceIte]
+        exact sum_wordN_mul_star hsum N
+      map_mul' := fun K L ↦ by
+        have hinner : ∀ (i j k l : Fin N → Bool),
+            K i j • (L k l • ((wN i * star (wN j)) * (wN k * star (wN l)))) =
+            if j = k then (K i j * L k l) • (wN i * star (wN l)) else 0 := by
+          intro i j k l
+          rw [smul_smul]
+          have hmul :
+              (wN i * star (wN j)) * (wN k * star (wN l)) =
+              wN i * (star (wN j) * wN k) * star (wN l) := by
+            simp only [mul_assoc]
+          have hwn : ∀ f g : Fin N → Bool, star (wN f) * wN g = if f = g then 1 else 0 :=
+            star_wordN_mul_wordN h1 h2 hsum N
+          rw [hmul, hwn j k]
+          split_ifs <;> simp
+        symm
+        rw [Finset.sum_mul]
+        refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [Finset.sum_mul]
+        simp_rw [Finset.mul_sum, smul_mul_assoc, mul_smul_comm, hinner]
+        trans ∑ j : Fin N → Bool, ∑ l : Fin N → Bool,
+            (K i j * L j l) • (wN i * star (wN l))
+        · refine Finset.sum_congr rfl fun j _ ↦ ?_
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun l _ ↦ ?_
+          rw [Finset.sum_ite_eq]
+          exact ite_eq_left_iff.mpr (fun h ↦ absurd (Finset.mem_univ j) h)
+        · rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun l _ ↦ ?_
+          rw [Matrix.mul_apply, Finset.sum_smul]
+      map_zero' := by simp
+      map_add' := fun K L ↦ by
+        simp only [Matrix.add_apply, add_smul, Finset.sum_add_distrib]
+      commutes' := fun c ↦ by
+        simp only [Algebra.algebraMap_eq_smul_one, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul,
+          mul_ite, mul_one, mul_zero, ite_smul, zero_smul, Finset.sum_ite_eq, Finset.mem_univ,
+          ite_true, ← Finset.smul_sum]
+        rw [sum_wordN_mul_star hsum N]
+      map_star' := fun K ↦ by
+        simp only [star_sum, star_smul, star_mul, star_star, Matrix.star_apply]
+        rw [Finset.sum_comm] }
+  have hinj : Function.Injective matHom := by
+    intro K L hKL
+    ext a b
+    have h := congrArg (fun x : A ↦ star (wN a) * x * wN b) hKL
+    change star (wN a) * (∑ i, ∑ j, K i j • (wN i * star (wN j))) * wN b =
+      star (wN a) * (∑ i, ∑ j, L i j • (wN i * star (wN j))) * wN b at h
+    have hK : star (wN a) * (∑ i, ∑ j, K i j • (wN i * star (wN j))) * wN b = K a b • (1 : A) :=
+      star_wordN_mul_matHom_mul_wordN h1 h2 hsum N K a b
+    have hL : star (wN a) * (∑ i, ∑ j, L i j • (wN i * star (wN j))) * wN b = L a b • (1 : A) :=
+      star_wordN_mul_matHom_mul_wordN h1 h2 hsum N L a b
+    rw [hK, hL] at h
+    have hsub : (K a b - L a b) • (1 : A) = 0 := by rw [sub_smul, h, sub_self]
+    exact sub_eq_zero.mp ((smul_eq_zero.mp hsub).resolve_right one_ne_zero)
+  exact NonUnitalStarAlgHom.norm_map matHom hinj M
 
 private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (N : ℕ) (M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ) :
     ∃ a b : (Fin N → Bool) → ℂ,
-      let u₁ := ∑ i : Fin N → Bool, a i • wordN s₁ s₂ N i
-      let u₂ := ∑ j : Fin N → Bool, b j • wordN s₁ s₂ N j
+      let u₁ := ∑ i : Fin N → Bool,
+        a i • List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i)
+      let u₂ := ∑ j : Fin N → Bool,
+        b j • List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j)
+      let matM := ∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+        M i j • (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i) *
+          star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j)))
       star u₁ * u₁ = 1 ∧ star u₂ * u₂ = 1 ∧
-      star u₁ * matHom h1 h2 hsum N M * u₂ = (‖matHom h1 h2 hsum N M‖ : ℂ) • 1 := by
+      star u₁ * matM * u₂ = (‖matM‖ : ℂ) • 1 := by
   let ι := Fin N → Bool
+  let wN : ι → A :=
+    fun f ↦ List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn f)
+  let matM : A := ∑ i : ι, ∑ j : ι, M i j • (wN i * star (wN j))
   let T : EuclideanSpace ℂ ι →L[ℂ] EuclideanSpace ℂ ι := Matrix.toEuclideanCLM (𝕜 := ℂ) M
-  have hnormT : ‖T‖ = ‖matHom h1 h2 hsum N M‖ := by
-    rw [matHom_norm h1 h2 hsum N M, Matrix.cstar_norm_def]
+  have hnormM : ‖matM‖ = ‖M‖ := matHom_norm h1 h2 hsum N M
+  have hnormT : ‖T‖ = ‖matM‖ := by
+    rw [hnormM, Matrix.cstar_norm_def]
   have hS_ne : (Metric.sphere (0 : EuclideanSpace ℂ ι) 1).Nonempty := by
     let e0 : EuclideanSpace ℂ ι := EuclideanSpace.single (fun _ ↦ false) 1
     exact ⟨e0, by simp [e0]⟩
@@ -324,36 +368,37 @@ private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
     · refine T.opNorm_le_bound (norm_nonneg _) fun v ↦ ?_
       by_cases hv : v = 0
       · simp [hv]
-      · have hvn : 0 < ‖v‖ := norm_pos_iff.mpr hv
-        let w : EuclideanSpace ℂ ι := (‖v‖⁻¹ : ℝ) • v
+      · have hv_pos : 0 < ‖v‖ := norm_pos_iff.mpr hv
+        let w : EuclideanSpace ℂ ι := ((‖v‖⁻¹ : ℝ) : ℂ) • v
         have hw_mem : w ∈ Metric.sphere (0 : EuclideanSpace ℂ ι) 1 := by
-          simp [w, norm_smul, inv_mul_cancel₀ hvn.ne']
+          simp [w, norm_smul, inv_mul_cancel₀ hv_pos.ne']
         have hle : ‖T w‖ ≤ ‖T bv‖ := hbv_max hw_mem
         have hTw : ‖T w‖ = ‖v‖⁻¹ * ‖T v‖ := by
-          simp [w, norm_smul]
+          simp [w, norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hv_pos.le)]
         rw [hTw] at hle
-        calc
-          ‖T v‖ = ‖v‖ * (‖v‖⁻¹ * ‖T v‖) := by rw [← mul_assoc, mul_inv_cancel₀ hvn.ne', one_mul]
-          _ ≤ ‖v‖ * ‖T bv‖ := mul_le_mul_of_nonneg_left hle hvn.le
-          _ = ‖T bv‖ * ‖v‖ := mul_comm _ _
+        have hmul := mul_le_mul_of_nonneg_left hle hv_pos.le
+        simpa [← mul_assoc, mul_inv_cancel₀ hv_pos.ne', mul_comm] using hmul
     · calc
         ‖T bv‖ ≤ ‖T‖ * ‖bv‖ := T.le_opNorm bv
         _ = ‖T‖ := by rw [hbv_norm, mul_one]
   have hpair : ∀ x y : EuclideanSpace ℂ ι,
-      let u₁ := ∑ i : ι, x.ofLp i • wordN s₁ s₂ N i
-      let u₂ := ∑ j : ι, y.ofLp j • wordN s₁ s₂ N j
+      let u₁ := ∑ i : ι, x.ofLp i • wN i
+      let u₂ := ∑ j : ι, y.ofLp j • wN j
       star u₁ * u₁ = ⟪x, x⟫_ℂ • (1 : A) ∧
       star u₂ * u₂ = ⟪y, y⟫_ℂ • (1 : A) ∧
-      star u₁ * matHom h1 h2 hsum N M * u₂ = ⟪x, T y⟫_ℂ • (1 : A) := by
+      star u₁ * matM * u₂ = ⟪x, T y⟫_ℂ • (1 : A) := by
     intro x y
+    dsimp only
     have hself : ∀ v : EuclideanSpace ℂ ι,
-        star (∑ i : ι, v.ofLp i • wordN s₁ s₂ N i) * (∑ j : ι, v.ofLp j • wordN s₁ s₂ N j) =
-        ⟪v, v⟫_ℂ • (1 : A) := fun v ↦ by
+        star (∑ i : ι, v.ofLp i • wN i) * (∑ j : ι, v.ofLp j • wN j) =
+          ⟪v, v⟫_ℂ • (1 : A) := fun v ↦ by
       simp only [star_sum, star_smul, Finset.sum_mul, Finset.mul_sum]
       have hterm : ∀ i j : ι,
-          (star (v.ofLp i) • star (wordN s₁ s₂ N i)) * (v.ofLp j • wordN s₁ s₂ N j) =
+          (star (v.ofLp i) • star (wN i)) * (v.ofLp j • wN j) =
           if i = j then (star (v.ofLp i) * v.ofLp j) • (1 : A) else 0 := fun i j ↦ by
-        rw [smul_mul_assoc, mul_smul_comm, smul_smul, star_wordN_mul_wordN h1 h2 hsum N i j]
+        have hwn : star (wN i) * wN j = if i = j then 1 else 0 :=
+          star_wordN_mul_wordN h1 h2 hsum N i j
+        rw [smul_mul_assoc, mul_smul_comm, smul_smul, hwn]
         by_cases hij : i = j <;> simp [hij]
       simp_rw [hterm]
       rw [show (∑ j : ι, ∑ i : ι, if i = j then (star (v.ofLp i) * v.ofLp j) • (1 : A) else 0) =
@@ -367,17 +412,16 @@ private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
     refine ⟨hself x, hself y, ?_⟩
     simp only [star_sum, star_smul, Finset.sum_mul, Finset.mul_sum]
     have hterm : ∀ i j : ι,
-        (star (x.ofLp i) • star (wordN s₁ s₂ N i)) * matHom h1 h2 hsum N M *
-          (y.ofLp j • wordN s₁ s₂ N j) =
+        (star (x.ofLp i) • star (wN i)) * matM * (y.ofLp j • wN j) =
         (star (x.ofLp i) * M i j * y.ofLp j) • (1 : A) := fun i j ↦ by
       calc
-        (star (x.ofLp i) • star (wordN s₁ s₂ N i)) * matHom h1 h2 hsum N M *
-            (y.ofLp j • wordN s₁ s₂ N j)
-          = (star (x.ofLp i) * y.ofLp j) •
-              (star (wordN s₁ s₂ N i) * matHom h1 h2 hsum N M * wordN s₁ s₂ N j) := by
+        (star (x.ofLp i) • star (wN i)) * matM * (y.ofLp j • wN j)
+          = (star (x.ofLp i) * y.ofLp j) • (star (wN i) * matM * wN j) := by
             rw [smul_mul_assoc, smul_mul_assoc, mul_smul_comm, smul_smul]
         _ = (star (x.ofLp i) * M i j * y.ofLp j) • (1 : A) := by
-            rw [star_wordN_mul_matHom_mul_wordN, smul_smul]
+            have hmat : star (wN i) * matM * wN j = M i j • (1 : A) :=
+              star_wordN_mul_matHom_mul_wordN h1 h2 hsum N M i j
+            rw [hmat, smul_smul]
             congr 1
             ring
     simp_rw [hterm, ← Finset.sum_smul]
@@ -393,7 +437,7 @@ private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
   · refine ⟨bv.ofLp, bv.ofLp, ?_⟩
     rcases hpair bv bv with ⟨h1', h2', h3'⟩
     have hTbv0 : T bv = 0 := norm_eq_zero.mp h0
-    have hnorm0 : ‖matHom h1 h2 hsum N M‖ = 0 := by rw [← hnormT, hT_eq, h0]
+    have hnorm0 : ‖matM‖ = 0 := by rw [← hnormT, hT_eq, h0]
     have hbb : ⟪bv, bv⟫_ℂ = 1 := by
       rw [inner_self_eq_norm_sq_to_K, hbv_norm]
       simp
@@ -410,7 +454,7 @@ private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
     have hbb : ⟪bv, bv⟫_ℂ = 1 := by
       rw [inner_self_eq_norm_sq_to_K, hbv_norm]
       simp
-    have hab : ⟪av, T bv⟫_ℂ = (‖matHom h1 h2 hsum N M‖ : ℂ) := by
+    have hab : ⟪av, T bv⟫_ℂ = (‖matM‖ : ℂ) := by
       rw [← hnormT, hT_eq]
       simp only [av, inner_smul_left, inner_self_eq_norm_sq_to_K, Complex.coe_algebraMap,
         Complex.ofReal_inv]
@@ -422,44 +466,40 @@ private theorem exists_isometry_norm_attain [Nontrivial A] {s₁ s₂ : A}
     rw [hab] at h3'
     exact h3'
 
-private def killerList (M : ℕ) : List Bool :=
-  false :: (List.replicate M true ++ [false])
-
-private theorem killerList_length (M : ℕ) : (killerList M).length = M + 2 := by
-  simp [killerList]
-
-private theorem killerList_getElem_mid (M i : ℕ) (h1 : 1 ≤ i) (h2 : i ≤ M)
-    (hi : i < (killerList M).length) :
-    (killerList M)[i] = true := by
-  cases i with
-  | zero => omega
-  | succ k =>
-    have hk : k < M := by omega
-    simp only [killerList, List.getElem_cons_succ]
-    rw [List.getElem_append_left (by simp [hk]), List.getElem_replicate]
-
-private theorem killerList_getElem_last (M : ℕ) (hi : M + 1 < (killerList M).length) :
-    (killerList M)[M + 1] = false := by
-  simp only [killerList, List.getElem_cons_succ]
-  rw [List.getElem_append_right (by simp)]
-  simp
-
 private theorem killer_cancels_offdiag {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     {M : ℕ} {l₁ l₂ : List Bool} (hl₁ : l₁.length ≤ M) (hl₂ : l₂.length ≤ M)
     (hne : l₁.length ≠ l₂.length) :
-    star (cuntzWord s₁ s₂ (killerList M)) *
-      (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-      cuntzWord s₁ s₂ (killerList M) = 0 := by
-  let K := killerList M
-  have hKlen : K.length = M + 2 := killerList_length M
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+        (false :: (List.replicate M true ++ [false]))) *
+      (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂)) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+        (false :: (List.replicate M true ++ [false])) = 0 := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let K : List Bool := false :: (List.replicate M true ++ [false])
+  change star (cw K) * (cw l₁ * star (cw l₂)) * cw K = 0
+  have hKlen : K.length = M + 2 := by simp [K]
+  have hKmid : ∀ (i : ℕ), 1 ≤ i → i ≤ M → (hi : i < K.length) → K[i] = true := by
+    intro i h1i h2i hi
+    cases i with
+    | zero => omega
+    | succ k =>
+      have hk : k < M := by omega
+      simp only [K, List.getElem_cons_succ]
+      rw [List.getElem_append_left (by simp [hk]), List.getElem_replicate]
+  have hKlast : ∀ (hi : M + 1 < K.length), K[M + 1] = false := by
+    intro hi
+    simp only [K, List.getElem_cons_succ]
+    rw [List.getElem_append_right (by simp)]
+    simp
   have hreassoc :
-      star (cuntzWord s₁ s₂ K) * (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-        cuntzWord s₁ s₂ K =
-      (star (cuntzWord s₁ s₂ K) * cuntzWord s₁ s₂ l₁) *
-        (star (cuntzWord s₁ s₂ l₂) * cuntzWord s₁ s₂ K) := by
+      star (cw K) * (cw l₁ * star (cw l₂)) * cw K =
+      (star (cw K) * cw l₁) * (star (cw l₂) * cw K) := by
     simp only [mul_assoc]
   rw [hreassoc]
+  dsimp only [cw]
   rcases star_cuntzWord_mul_cuntzWord_exact h1 h2 hsum K l₁ with
     ⟨t, ht, _⟩ | ⟨t₁, ht₁, hleft⟩ | ⟨_, _, h0⟩
   · have := congrArg List.length ht; simp [hKlen] at this; omega
@@ -484,11 +524,11 @@ private theorem killer_cancels_offdiag {s₁ s₂ : A}
         have hidx2 : b + j = M + 1 := by omega
         have hidx2_lt : M + 1 < K.length := by rw [hKlen]; omega
         have htrue : K[a + j]'hidx1 = true :=
-          killerList_getElem_mid M (a + j) (by omega) (by omega) hidx1
+          hKmid (a + j) (by omega) (by omega) hidx1
         have hfalse : K[b + j]'(by omega) = false := by
           have heq : K[b + j]'(by omega) = K[M + 1]'hidx2_lt := by simp [hidx2]
           rw [heq]
-          exact killerList_getElem_last M hidx2_lt
+          exact hKlast hidx2_lt
         rw [htrue, hfalse] at hget
         exact Bool.noConfusion hget
       have ht₁_eq : t₁ = K.drop l₁.length := by
@@ -528,22 +568,32 @@ private theorem star_wordN_mul_offdiag_mul_wordN {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     {N : ℕ} (i j : Fin N → Bool) {l₁ l₂ : List Bool}
     (hl₁ : l₁.length ≤ N) (hl₂ : l₂.length ≤ N) (hne : l₁.length ≠ l₂.length) :
-    star (wordN s₁ s₂ N i) * (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-      wordN s₁ s₂ N j = 0 ∨
+    star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i)) *
+      (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂)) *
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j) = 0 ∨
     ∃ m₁ m₂ : List Bool, m₁.length ≤ N ∧ m₂.length ≤ N ∧ m₁.length ≠ m₂.length ∧
-      star (wordN s₁ s₂ N i) * (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-        wordN s₁ s₂ N j = cuntzWord s₁ s₂ m₁ * star (cuntzWord s₁ s₂ m₂) := by
+      star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i)) *
+        (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+          star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂)) *
+        List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j) =
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₂) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
   let a := List.ofFn i
   let b := List.ofFn j
+  change star (cw a) * (cw l₁ * star (cw l₂)) * cw b = 0 ∨
+    ∃ m₁ m₂ : List Bool, m₁.length ≤ N ∧ m₂.length ≤ N ∧ m₁.length ≠ m₂.length ∧
+      star (cw a) * (cw l₁ * star (cw l₂)) * cw b = cw m₁ * star (cw m₂)
   have ha : a.length = N := by simp [a]
   have hb : b.length = N := by simp [b]
   have hre :
-      star (wordN s₁ s₂ N i) * (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-        wordN s₁ s₂ N j =
-      (star (cuntzWord s₁ s₂ a) * cuntzWord s₁ s₂ l₁) *
-        (star (cuntzWord s₁ s₂ l₂) * cuntzWord s₁ s₂ b) := by
-    simp only [wordN, a, b, mul_assoc]
+      star (cw a) * (cw l₁ * star (cw l₂)) * cw b =
+      (star (cw a) * cw l₁) * (star (cw l₂) * cw b) := by
+    simp only [mul_assoc]
   rw [hre]
+  dsimp only [cw]
   rcases star_cuntzWord_mul_cuntzWord_exact h1 h2 hsum a l₁ with
     ⟨u, hu, hL⟩ | ⟨u, hu, hL⟩ | ⟨_, _, h0⟩
   · have hu0 : u = [] := by
@@ -551,7 +601,8 @@ private theorem star_wordN_mul_offdiag_mul_wordN {s₁ s₂ : A}
       exact List.eq_nil_of_length_eq_zero (by omega)
     have hl1N : l₁.length = N := by
       have := congrArg List.length hu; simp [ha, hu0] at this; omega
-    rw [hL, hu0, cuntzWord, one_mul]
+    rw [hL, hu0]
+    simp only [List.foldr_nil, one_mul]
     rcases star_cuntzWord_mul_cuntzWord_exact h1 h2 hsum l₂ b with
       ⟨v, hv, hR⟩ | ⟨v, hv, hR⟩ | ⟨_, _, h0⟩
     · have hvlen : v.length = N - l₂.length := by
@@ -560,7 +611,7 @@ private theorem star_wordN_mul_offdiag_mul_wordN {s₁ s₂ : A}
       right
       refine ⟨v, [], by omega, by simp, by simpa using hvne, ?_⟩
       rw [hR]
-      simp [cuntzWord]
+      simp
     · have hv0 : v = [] := by
         have := congrArg List.length hv; simp [hb] at this
         exact List.eq_nil_of_length_eq_zero (by omega)
@@ -583,14 +634,14 @@ private theorem star_wordN_mul_offdiag_mul_wordN {s₁ s₂ : A}
         right
         refine ⟨r, [], by omega, by simp, by simpa using hrne, ?_⟩
         rw [hprod]
-        simp [cuntzWord]
+        simp
       · have hrl : u.length = v.length + r.length := by
           have := congrArg List.length hr; simpa using this
         have hrne : 0 ≠ r.length := by omega
         right
         refine ⟨[], r, by simp, by omega, by simpa using hrne, ?_⟩
         rw [hprod]
-        simp [cuntzWord]
+        simp
       · exact Or.inl h0
     · have hv0 : v = [] := by
         have := congrArg List.length hv; simp [hb] at this
@@ -602,15 +653,22 @@ private theorem star_wordN_mul_offdiag_mul_wordN {s₁ s₂ : A}
       right
       refine ⟨[], u, by simp, by omega, by simp; omega, ?_⟩
       rw [hL, hR, hv0]
-      simp [cuntzWord]
+      simp
     · exact Or.inl (by rw [h0, mul_zero])
   · exact Or.inl (by rw [h0, zero_mul])
 
 private theorem diag_word_eq_matHom {s₁ s₂ : A}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
+    (_h1 : star s₁ * s₁ = 1) (_h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     {N : ℕ} {l₁ l₂ : List Bool} (heq : l₁.length = l₂.length) (hle : l₁.length ≤ N) :
     ∃ M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ,
-      cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂) = matHom h1 h2 hsum N M := by
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂) =
+      ∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+        M i j • (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn i) *
+          star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) (List.ofFn j))) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let wN : ∀ n : ℕ, (Fin n → Bool) → A := fun _ f ↦ cw (List.ofFn f)
   let d := N - l₁.length
   have hd : l₁.length + d = N := Nat.add_sub_cancel' hle
   have hd2 : l₂.length + d = N := by omega
@@ -623,102 +681,116 @@ private theorem diag_word_eq_matHom {s₁ s₂ : A}
   let M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ :=
     ∑ g : Fin d → Bool, Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ)
   refine ⟨M, ?_⟩
+  change cw l₁ * star (cw l₂) = ∑ i, ∑ j, M i j • (wN N i * star (wN N j))
   calc
-    cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)
-      = cuntzWord s₁ s₂ l₁ * (∑ g : Fin d → Bool, wordN s₁ s₂ d g * star (wordN s₁ s₂ d g)) *
-          star (cuntzWord s₁ s₂ l₂) := by rw [sum_wordN_mul_star hsum d, mul_one]
-    _ = ∑ g : Fin d → Bool,
-          cuntzWord s₁ s₂ (l₁ ++ List.ofFn g) * star (cuntzWord s₁ s₂ (l₂ ++ List.ofFn g)) := by
-        simp only [Finset.mul_sum, Finset.sum_mul, wordN, cuntzWord_append, star_mul, mul_assoc]
-    _ = ∑ g : Fin d → Bool,
-          wordN s₁ s₂ N (mkIdx l₁ hd g) * star (wordN s₁ s₂ N (mkIdx l₂ hd2 g)) := by
-        refine Finset.sum_congr rfl fun g _ ↦ ?_
-        simp only [wordN, hmkIdx]
-    _ = ∑ g : Fin d → Bool, matHom h1 h2 hsum N
-          (Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ)) := by
-        refine Finset.sum_congr rfl fun g _ ↦ ?_
-        change wordN s₁ s₂ N (mkIdx l₁ hd g) * star (wordN s₁ s₂ N (mkIdx l₂ hd2 g)) =
-          ∑ i, ∑ j, Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ) i j •
-            (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j))
-        have hsingle : ∀ i j : Fin N → Bool,
-            Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ) i j •
-              (wordN s₁ s₂ N i * star (wordN s₁ s₂ N j)) =
-            if mkIdx l₁ hd g = i then
-              (if mkIdx l₂ hd2 g = j then wordN s₁ s₂ N i * star (wordN s₁ s₂ N j) else 0)
-            else 0 := fun i j ↦ by
-          by_cases h1' : mkIdx l₁ hd g = i <;> by_cases h2' : mkIdx l₂ hd2 g = j <;>
-            simp [h1', h2']
-        simp_rw [hsingle]
-        trans (∑ i : Fin N → Bool,
-            if mkIdx l₁ hd g = i then
-              wordN s₁ s₂ N i * star (wordN s₁ s₂ N (mkIdx l₂ hd2 g))
-            else 0)
-        · symm
-          simp
-        · symm
+    cw l₁ * star (cw l₂)
+      = cw l₁ * (∑ g : Fin d → Bool, wN d g * star (wN d g)) * star (cw l₂) := by
+          have hsum_d : ∑ g : Fin d → Bool, wN d g * star (wN d g) = 1 :=
+            sum_wordN_mul_star hsum d
+          rw [hsum_d, mul_one]
+    _ = ∑ g : Fin d → Bool, cw (l₁ ++ List.ofFn g) * star (cw (l₂ ++ List.ofFn g)) := by
+          simp only [Finset.mul_sum, Finset.sum_mul, wN, cw, cuntzWord_append, star_mul, mul_assoc]
+    _ = ∑ g : Fin d → Bool, wN N (mkIdx l₁ hd g) * star (wN N (mkIdx l₂ hd2 g)) := by
+          refine Finset.sum_congr rfl fun g _ ↦ ?_
+          simp only [wN, hmkIdx]
+    _ = ∑ g : Fin d → Bool, ∑ i : Fin N → Bool, ∑ j : Fin N → Bool,
+          Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ) i j •
+            (wN N i * star (wN N j)) := by
+          refine Finset.sum_congr rfl fun g _ ↦ ?_
+          have hsingle : ∀ i j : Fin N → Bool,
+              Matrix.single (mkIdx l₁ hd g) (mkIdx l₂ hd2 g) (1 : ℂ) i j •
+                (wN N i * star (wN N j)) =
+              if mkIdx l₁ hd g = i then
+                (if mkIdx l₂ hd2 g = j then wN N i * star (wN N j) else 0)
+              else 0 := fun i j ↦ by
+            by_cases h1' : mkIdx l₁ hd g = i <;> by_cases h2' : mkIdx l₂ hd2 g = j <;>
+              simp [h1', h2']
+          simp_rw [hsingle]
+          trans (∑ i : Fin N → Bool,
+              if mkIdx l₁ hd g = i then wN N i * star (wN N (mkIdx l₂ hd2 g)) else 0)
+          · symm
+            simp
+          · symm
+            refine Finset.sum_congr rfl fun i _ ↦ ?_
+            by_cases h1' : mkIdx l₁ hd g = i <;> simp [h1']
+    _ = ∑ i : Fin N → Bool, ∑ j : Fin N → Bool, M i j • (wN N i * star (wN N j)) := by
+          rw [Finset.sum_comm]
           refine Finset.sum_congr rfl fun i _ ↦ ?_
-          by_cases h1' : mkIdx l₁ hd g = i <;> simp [h1']
-    _ = matHom h1 h2 hsum N M := by
-        rw [← map_sum]
-
-private noncomputable def evalFinsupp (s₁ s₂ : A) :
-    ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
-  Finsupp.linearCombination ℂ fun p ↦ cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)
-
-private noncomputable def evalDiagFinsupp (s₁ s₂ : A) :
-    ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
-  Finsupp.linearCombination ℂ fun p ↦
-    if p.1.length = p.2.length then cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2) else 0
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun j _ ↦ ?_
+          rw [← Finset.sum_smul]; congr 1; simp [M]
 
 private theorem exists_isometry_killer_eval [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (c : (List Bool × List Bool) →₀ ℂ) :
     ∃ v₁ v₂ : A, ‖v₁‖ ≤ 1 ∧ ‖v₂‖ ≤ 1 ∧
-      v₁ * evalFinsupp s₁ s₂ c * v₂ = (‖evalDiagFinsupp s₁ s₂ c‖ : ℂ) • (1 : A) := by
+      v₁ * (Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+          List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+            star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)) c) * v₂ =
+      (‖Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+          if p.1.length = p.2.length then
+            List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+              star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)
+          else 0) c‖ : ℂ) • (1 : A) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
+  let evalD : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦
+      if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0
+  change ∃ v₁ v₂ : A, ‖v₁‖ ≤ 1 ∧ ‖v₂‖ ≤ 1 ∧
+    v₁ * evalF c * v₂ = (‖evalD c‖ : ℂ) • (1 : A)
   let N : ℕ := c.support.sup fun p ↦ max p.1.length p.2.length
+  let wN : (Fin N → Bool) → A := fun f ↦ cw (List.ofFn f)
+  let matEval : Matrix (Fin N → Bool) (Fin N → Bool) ℂ → A :=
+    fun M ↦ ∑ i : Fin N → Bool, ∑ j : Fin N → Bool, M i j • (wN i * star (wN j))
   have hleN : ∀ p ∈ c.support, p.1.length ≤ N ∧ p.2.length ≤ N := fun p hp ↦ by
     have hsup : max p.1.length p.2.length ≤ N :=
       Finset.le_sup (f := fun q ↦ max q.1.length q.2.length) hp
     exact ⟨le_trans (le_max_left _ _) hsup, le_trans (le_max_right _ _) hsup⟩
-  have hdiag_mat : ∃ M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ,
-      evalDiagFinsupp s₁ s₂ c = matHom h1 h2 hsum N M := by
+  have hdiag_mat : ∃ M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ, evalD c = matEval M := by
     have hterm : ∀ p ∈ c.support, ∃ M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ,
-        c p • (if p.1.length = p.2.length then cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)
-          else 0) = matHom h1 h2 hsum N M := fun p hp ↦ by
-      by_cases heq : p.1.length = p.2.length
-      · obtain ⟨M, hM⟩ := diag_word_eq_matHom h1 h2 hsum heq (hleN p hp).1
-        exact ⟨c p • M, by simp [heq, hM, map_smul]⟩
-      · exact ⟨0, by simp [heq]⟩
+        c p • (if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0) = matEval M :=
+      fun p hp ↦ by
+        by_cases heq : p.1.length = p.2.length
+        · obtain ⟨M, hM⟩ := diag_word_eq_matHom h1 h2 hsum heq (hleN p hp).1
+          exact ⟨c p • M, by
+            simp only [heq, ↓reduceIte, matEval, wN, cw, hM, Matrix.smul_apply, smul_eq_mul,
+              Finset.smul_sum, smul_smul]⟩
+        · exact ⟨0, by simp [heq, matEval]⟩
     have hsum_mat : ∀ s : Finset (List Bool × List Bool), s ⊆ c.support →
         ∃ M : Matrix (Fin N → Bool) (Fin N → Bool) ℂ,
-          ∑ p ∈ s, c p • (if p.1.length = p.2.length then
-            cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2) else 0) = matHom h1 h2 hsum N M := by
+          ∑ p ∈ s, c p • (if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0) =
+            matEval M := by
       intro s
       classical
       induction s using Finset.induction_on with
-      | empty => intro _; exact ⟨0, by simp⟩
+      | empty => intro _; exact ⟨0, by simp [matEval]⟩
       | @insert p s hps ih =>
         intro hsub
         obtain ⟨M₁, hM₁⟩ := hterm p (hsub (Finset.mem_insert_self p s))
         obtain ⟨M₂, hM₂⟩ := ih (Finset.Subset.trans (Finset.subset_insert p s) hsub)
-        exact ⟨M₁ + M₂, by rw [Finset.sum_insert hps, map_add, hM₁, hM₂]⟩
+        exact ⟨M₁ + M₂, by
+          rw [Finset.sum_insert hps, hM₁, hM₂]
+          simp only [matEval, Matrix.add_apply, add_smul, Finset.sum_add_distrib]⟩
     obtain ⟨M, hM⟩ := hsum_mat c.support Finset.Subset.rfl
-    exact ⟨M, by simpa [evalDiagFinsupp, Finsupp.linearCombination_apply, Finsupp.sum] using hM⟩
+    exact ⟨M, by simpa [evalD, Finsupp.linearCombination_apply, Finsupp.sum] using hM⟩
   obtain ⟨M, hM⟩ := hdiag_mat
   obtain ⟨av, bv, hu₁, hu₂, hattain⟩ := exists_isometry_norm_attain h1 h2 hsum N M
-  let u₁ : A := ∑ i : Fin N → Bool, av i • wordN s₁ s₂ N i
-  let u₂ : A := ∑ j : Fin N → Bool, bv j • wordN s₁ s₂ N j
-  let w : A := cuntzWord s₁ s₂ (killerList N)
-  have hw_isom : star w * w = 1 := star_cuntzWord_mul_self h1 h2 (killerList N)
+  let u₁ : A := ∑ i : Fin N → Bool, av i • wN i
+  let u₂ : A := ∑ j : Fin N → Bool, bv j • wN j
+  let w : A := cw (false :: (List.replicate N true ++ [false]))
+  have hw_isom : star w * w = 1 :=
+    star_cuntzWord_mul_self h1 h2 (false :: (List.replicate N true ++ [false]))
   have hnorm_isom : ∀ v : A, star v * v = 1 → ‖v‖ ≤ 1 := fun v hv ↦ by
     have hsq : ‖v‖ * ‖v‖ = 1 := by rw [← CStarRing.norm_star_mul_self, hv, norm_one]
     nlinarith [norm_nonneg v]
-  have hoff_kill :
-      star w * (star u₁ * (evalFinsupp s₁ s₂ c - evalDiagFinsupp s₁ s₂ c) * u₂) * w = 0 := by
-    have hdiff : evalFinsupp s₁ s₂ c - evalDiagFinsupp s₁ s₂ c =
+  have hoff_kill : star w * (star u₁ * (evalF c - evalD c) * u₂) * w = 0 := by
+    have hdiff : evalF c - evalD c =
         ∑ p ∈ c.support, if p.1.length = p.2.length then 0
-          else c p • (cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)) := by
-      simp only [evalFinsupp, evalDiagFinsupp, Finsupp.linearCombination_apply, Finsupp.sum,
+          else c p • (cw p.1 * star (cw p.2)) := by
+      simp only [evalF, evalD, Finsupp.linearCombination_apply, Finsupp.sum,
         ← Finset.sum_sub_distrib]
       refine Finset.sum_congr rfl fun p _ ↦ ?_
       split_ifs <;> simp
@@ -728,33 +800,31 @@ private theorem exists_isometry_killer_eval [Nontrivial A] {s₁ s₂ : A}
     by_cases heq : p.1.length = p.2.length
     · simp [heq]
     · simp only [heq, ↓reduceIte, mul_smul_comm, smul_mul_assoc]
-      suffices h0 : star w * (star u₁ * (cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)) * u₂) *
-          w = 0 by
+      suffices h0 : star w * (star u₁ * (cw p.1 * star (cw p.2)) * u₂) * w = 0 by
         rw [h0, smul_zero]
       simp only [u₁, u₂, star_sum, star_smul, Finset.sum_mul, Finset.mul_sum]
       refine Finset.sum_eq_zero fun j _ ↦ Finset.sum_eq_zero fun i _ ↦ ?_
       have hre :
-          star w * ((star (av i) • star (wordN s₁ s₂ N i)) *
-            (cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)) * (bv j • wordN s₁ s₂ N j)) * w =
-          (star (av i) * bv j) • (star w * (star (wordN s₁ s₂ N i) *
-            (cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)) * wordN s₁ s₂ N j) * w) := by
+          star w * ((star (av i) • star (wN i)) * (cw p.1 * star (cw p.2)) * (bv j • wN j)) * w =
+          (star (av i) * bv j) •
+            (star w * (star (wN i) * (cw p.1 * star (cw p.2)) * wN j) * w) := by
         simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
         rw [mul_comm]
       rw [hre]
+      dsimp only [w, wN, cw]
       rcases star_wordN_mul_offdiag_mul_wordN h1 h2 hsum i j (hleN p hp).1 (hleN p hp).2 heq with
         hzero | ⟨m₁, m₂, hm₁, hm₂, hmne, hword⟩
       · rw [hzero, mul_zero, zero_mul, smul_zero]
       · rw [hword, killer_cancels_offdiag h1 h2 hsum hm₁ hm₂ hmne, smul_zero]
-  have hfull : (star w * star u₁) * evalFinsupp s₁ s₂ c * (u₂ * w) =
-      (‖evalDiagFinsupp s₁ s₂ c‖ : ℂ) • (1 : A) := by
-    have hre : (star w * star u₁) * evalFinsupp s₁ s₂ c * (u₂ * w) =
-        star w * (star u₁ * evalFinsupp s₁ s₂ c * u₂) * w := by simp only [mul_assoc]
+  have hfull : (star w * star u₁) * evalF c * (u₂ * w) = (‖evalD c‖ : ℂ) • (1 : A) := by
+    have hre : (star w * star u₁) * evalF c * (u₂ * w) =
+        star w * (star u₁ * evalF c * u₂) * w := by simp only [mul_assoc]
     rw [hre]
-    have hsplit : evalFinsupp s₁ s₂ c =
-        evalDiagFinsupp s₁ s₂ c + (evalFinsupp s₁ s₂ c - evalDiagFinsupp s₁ s₂ c) := by abel
+    have hsplit : evalF c = evalD c + (evalF c - evalD c) := by abel
     conv_lhs => rw [hsplit]
-    rw [mul_add, add_mul, mul_add, add_mul, hoff_kill, add_zero, hM, hattain]
-    rw [mul_smul_comm, smul_mul_assoc, mul_one, hw_isom]
+    rw [mul_add, add_mul, mul_add, add_mul, hoff_kill, add_zero, hM]
+    dsimp only [u₁, u₂, matEval, wN, cw]
+    rw [hattain, mul_smul_comm, smul_mul_assoc, mul_one, hw_isom]
   have hv₁ : ‖star w * star u₁‖ ≤ 1 := by
     calc
       ‖star w * star u₁‖ ≤ ‖star w‖ * ‖star u₁‖ := norm_mul_le _ _
@@ -771,35 +841,59 @@ private theorem exists_isometry_killer_eval [Nontrivial A] {s₁ s₂ : A}
 private theorem evalFinsupp_norm_diag_le [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (c : (List Bool × List Bool) →₀ ℂ) :
-    ‖evalDiagFinsupp s₁ s₂ c‖ ≤ ‖evalFinsupp s₁ s₂ c‖ := by
+    ‖Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+        if p.1.length = p.2.length then
+          List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+            star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)
+        else 0) c‖ ≤
+    ‖Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+        List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+          star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)) c‖ := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
+  let evalD : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦
+      if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0
+  change ‖evalD c‖ ≤ ‖evalF c‖
   obtain ⟨v₁, v₂, hv₁, hv₂, hfull⟩ := exists_isometry_killer_eval h1 h2 hsum c
-  have hnorm_eq : ‖v₁ * evalFinsupp s₁ s₂ c * v₂‖ = ‖evalDiagFinsupp s₁ s₂ c‖ := by
+  change v₁ * evalF c * v₂ = (‖evalD c‖ : ℂ) • (1 : A) at hfull
+  have hnorm_eq : ‖v₁ * evalF c * v₂‖ = ‖evalD c‖ := by
     rw [hfull, norm_smul, norm_one, mul_one, Complex.norm_real,
       Real.norm_of_nonneg (norm_nonneg _)]
   rw [← hnorm_eq]
   calc
-    ‖v₁ * evalFinsupp s₁ s₂ c * v₂‖
-      ≤ ‖v₁‖ * ‖evalFinsupp s₁ s₂ c‖ * ‖v₂‖ :=
+    ‖v₁ * evalF c * v₂‖
+      ≤ ‖v₁‖ * ‖evalF c‖ * ‖v₂‖ :=
         (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _))
-    _ ≤ 1 * ‖evalFinsupp s₁ s₂ c‖ * 1 := by gcongr
-    _ = ‖evalFinsupp s₁ s₂ c‖ := by ring
+    _ ≤ 1 * ‖evalF c‖ * 1 := by gcongr
+    _ = ‖evalF c‖ := by ring
 
 private theorem exists_word_mul_word {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (l₁ l₂ m₁ m₂ : List Bool) :
-    (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-      (cuntzWord s₁ s₂ m₁ * star (cuntzWord s₁ s₂ m₂)) = 0 ∨
+    (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂)) *
+      (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₁ *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₂)) = 0 ∨
     ∃ u v : List Bool,
-      (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-        (cuntzWord s₁ s₂ m₁ * star (cuntzWord s₁ s₂ m₂)) =
-      cuntzWord s₁ s₂ u * star (cuntzWord s₁ s₂ v) := by
+      (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₁ *
+          star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) l₂)) *
+        (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₁ *
+          star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) m₂)) =
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) u *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) v) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  change (cw l₁ * star (cw l₂)) * (cw m₁ * star (cw m₂)) = 0 ∨
+    ∃ u v : List Bool, (cw l₁ * star (cw l₂)) * (cw m₁ * star (cw m₂)) = cw u * star (cw v)
   have hre :
-      (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) *
-        (cuntzWord s₁ s₂ m₁ * star (cuntzWord s₁ s₂ m₂)) =
-      cuntzWord s₁ s₂ l₁ * (star (cuntzWord s₁ s₂ l₂) * cuntzWord s₁ s₂ m₁) *
-        star (cuntzWord s₁ s₂ m₂) := by
+      (cw l₁ * star (cw l₂)) * (cw m₁ * star (cw m₂)) =
+      cw l₁ * (star (cw l₂) * cw m₁) * star (cw m₂) := by
     simp only [mul_assoc]
   rw [hre]
+  dsimp only [cw]
   rcases star_cuntzWord_mul_cuntzWord_exact h1 h2 hsum l₂ m₁ with
     ⟨t, _, hmid⟩ | ⟨t, _, hmid⟩ | ⟨_, _, h0⟩
   · right
@@ -814,47 +908,54 @@ private theorem exists_word_mul_word {s₁ s₂ : A}
 private theorem denseRange_evalFinsupp {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S) :
-    DenseRange (evalFinsupp s₁ s₂) := by
-  let R : Submodule ℂ A := LinearMap.range (evalFinsupp s₁ s₂)
+    DenseRange (Finsupp.linearCombination ℂ fun p : List Bool × List Bool ↦
+      List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+        star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
+  change DenseRange evalF
+  let R : Submodule ℂ A := LinearMap.range evalF
   let S₀ : StarSubalgebra ℂ A :=
-    { carrier := Set.range (evalFinsupp s₁ s₂)
+    { carrier := Set.range evalF
       mul_mem' := by
         rintro _ _ ⟨c₁, rfl⟩ ⟨c₂, rfl⟩
         have hbasis : ∀ p q : List Bool × List Bool,
-            (cuntzWord s₁ s₂ p.1 * star (cuntzWord s₁ s₂ p.2)) *
-              (cuntzWord s₁ s₂ q.1 * star (cuntzWord s₁ s₂ q.2)) ∈ R := fun p q ↦ by
+            (cw p.1 * star (cw p.2)) * (cw q.1 * star (cw q.2)) ∈ R := fun p q ↦ by
+          dsimp only [cw]
           rcases exists_word_mul_word h1 h2 hsum p.1 p.2 q.1 q.2 with h0 | ⟨u, v, huv⟩
           · rw [h0]; exact R.zero_mem
           · rw [huv]
             refine ⟨Finsupp.single (u, v) 1, ?_⟩
-            simp [evalFinsupp]
-        have hmem : evalFinsupp s₁ s₂ c₁ * evalFinsupp s₁ s₂ c₂ ∈ R := by
-          simp only [evalFinsupp, Finsupp.linearCombination_apply, Finsupp.sum, Finset.sum_mul,
+            simp only [evalF, Finsupp.linearCombination_single, one_smul]; rfl
+        have hmem : evalF c₁ * evalF c₂ ∈ R := by
+          simp only [evalF, Finsupp.linearCombination_apply, Finsupp.sum, Finset.sum_mul,
             Finset.mul_sum]
           refine Submodule.sum_mem R fun q _ ↦ Submodule.sum_mem R fun p _ ↦ ?_
           rw [smul_mul_assoc, mul_smul_comm]
           exact R.smul_mem _ (R.smul_mem _ (hbasis p q))
         exact hmem
-      one_mem' := ⟨Finsupp.single ([], []) 1, by simp [evalFinsupp, cuntzWord]⟩
+      one_mem' := ⟨Finsupp.single ([], []) 1, by simp [evalF, cw]⟩
       add_mem' := by
         rintro _ _ ⟨c₁, rfl⟩ ⟨c₂, rfl⟩
         exact ⟨c₁ + c₂, map_add _ _ _⟩
       zero_mem' := ⟨0, map_zero _⟩
       algebraMap_mem' := fun c ↦
         ⟨Finsupp.single ([], []) c,
-          by simp [evalFinsupp, cuntzWord, Algebra.algebraMap_eq_smul_one]⟩
+          by simp [evalF, cw, Algebra.algebraMap_eq_smul_one]⟩
       star_mem' := by
         rintro _ ⟨c, rfl⟩
-        have hmem : star (evalFinsupp s₁ s₂ c) ∈ R := by
-          simp only [evalFinsupp, Finsupp.linearCombination_apply, Finsupp.sum, star_sum, star_smul,
+        have hmem : star (evalF c) ∈ R := by
+          simp only [evalF, Finsupp.linearCombination_apply, Finsupp.sum, star_sum, star_smul,
             star_mul, star_star]
           refine Submodule.sum_mem R fun p _ ↦ ?_
-          exact ⟨Finsupp.single (p.2, p.1) (star (c p)), by simp [evalFinsupp]⟩
+          exact ⟨Finsupp.single (p.2, p.1) (star (c p)), by simp [evalF]⟩
         exact hmem }
   have hs₁ : s₁ ∈ S₀.topologicalClosure :=
-    S₀.le_topologicalClosure ⟨Finsupp.single ([false], []) 1, by simp [evalFinsupp, cuntzWord]⟩
+    S₀.le_topologicalClosure ⟨Finsupp.single ([false], []) 1, by simp [evalF, cw]⟩
   have hs₂ : s₂ ∈ S₀.topologicalClosure :=
-    S₀.le_topologicalClosure ⟨Finsupp.single ([true], []) 1, by simp [evalFinsupp, cuntzWord]⟩
+    S₀.le_topologicalClosure ⟨Finsupp.single ([true], []) 1, by simp [evalF, cw]⟩
   have hall := hgen S₀.topologicalClosure S₀.isClosed_topologicalClosure hs₁ hs₂
   intro x
   exact hall x
@@ -864,12 +965,27 @@ private theorem exists_degreeZero_expectation [Nontrivial A] {s₁ s₂ : A}
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S) :
     ∃ E : A →L[ℂ] A,
       (∀ x : A, ‖E x‖ ≤ ‖x‖) ∧
-      (∀ c : (List Bool × List Bool) →₀ ℂ, E (evalFinsupp s₁ s₂ c) = evalDiagFinsupp s₁ s₂ c) := by
-  have hdense := denseRange_evalFinsupp h1 h2 hsum hgen
+      (∀ c : (List Bool × List Bool) →₀ ℂ,
+        E (Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+            List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+              star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)) c) =
+        Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+            if p.1.length = p.2.length then
+              List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+                star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)
+            else 0) c) := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
+  let evalD : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦
+      if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0
+  have hdense : DenseRange evalF := denseRange_evalFinsupp h1 h2 hsum hgen
   have hbound : ∀ c : (List Bool × List Bool) →₀ ℂ,
-      ‖evalDiagFinsupp s₁ s₂ c‖ ≤ 1 * ‖evalFinsupp s₁ s₂ c‖ := fun c ↦ by
-    simpa using evalFinsupp_norm_diag_le h1 h2 hsum c
-  refine ⟨(evalDiagFinsupp s₁ s₂).extendOfNorm (evalFinsupp s₁ s₂), ?_, ?_⟩
+      ‖evalD c‖ ≤ 1 * ‖evalF c‖ := fun c ↦ by
+    rw [one_mul]; exact evalFinsupp_norm_diag_le h1 h2 hsum c
+  refine ⟨evalD.extendOfNorm evalF, ?_, ?_⟩
   · intro x
     simpa using LinearMap.norm_extendOfNorm_apply_le hdense 1 hbound x
   · intro c
@@ -915,44 +1031,38 @@ private theorem exists_state_apply_eq_norm [PartialOrder A] [StarOrderedRing A] 
     ContinuousLinearMap.monotone_iff_opNorm_eq_map_one.mpr (by rw [hnorm_eq, hφ1]; norm_num)
   exact ⟨φ, hmono, hφ1, hφa⟩
 
-private theorem integral_circle_exp_int (k : ℤ) :
-    (∫ t in (-Real.pi)..Real.pi, (Complex.exp (t * Complex.I)) ^ k) =
-      if k = 0 then (2 * Real.pi : ℂ) else 0 := by
-  by_cases hk : k = 0
-  · subst hk
-    simp only [zpow_zero, intervalIntegral.integral_const, Complex.real_smul, mul_one, ↓reduceIte]
-    push_cast
-    ring
-  · simp only [hk, ↓reduceIte]
-    have hfun : (fun t : ℝ ↦ (Complex.exp (t * Complex.I)) ^ k) =
-        fun t : ℝ ↦ Complex.exp ((k * Complex.I) * (t : ℂ)) := by
-      funext t
-      rw [← Complex.exp_int_mul]
-      congr 1
-      ring
-    rw [hfun, integral_exp_mul_complex (mul_ne_zero (Int.cast_ne_zero.mpr hk) Complex.I_ne_zero)]
-    have htop : Complex.exp ((k * Complex.I) * (Real.pi : ℂ)) =
-        Complex.exp ((k * Complex.I) * ((-Real.pi : ℝ) : ℂ)) := by
-      have hdiff : (k * Complex.I) * (Real.pi : ℂ) =
-          (k * Complex.I) * ((-Real.pi : ℝ) : ℂ) + (k : ℂ) * (2 * Real.pi * Complex.I) := by
-        push_cast; ring
-      rw [hdiff, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-    rw [htop, sub_self, zero_div]
-
 private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S) :
     ∃ E : A →L[ℂ] A,
       (∀ x : A, ‖E x‖ ≤ ‖x‖) ∧
-      (∀ c : (List Bool × List Bool) →₀ ℂ, E (evalFinsupp s₁ s₂ c) = evalDiagFinsupp s₁ s₂ c) ∧
+      (∀ c : (List Bool × List Bool) →₀ ℂ,
+        E (Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+            List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+              star (List.foldr (fun b acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)) c) =
+        Finsupp.linearCombination ℂ (fun p : List Bool × List Bool ↦
+            if p.1.length = p.2.length then
+              List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.1 *
+                star (List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A) p.2)
+            else 0) c) ∧
       (∀ a : A, E (star a * a) = 0 → a = 0) := by
+  let wA : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalFA : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ wA p.1 * star (wA p.2)
+  let evalDA : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦
+      if p.1.length = p.2.length then wA p.1 * star (wA p.2) else 0
   obtain ⟨E, hEnorm, hEeval⟩ := exists_degreeZero_expectation h1 h2 hsum hgen
+  change ∀ c, E (evalFA c) = evalDA c at hEeval
   let : PartialOrder A := CStarAlgebra.spectralOrder A
   have : StarOrderedRing A := CStarAlgebra.spectralOrderedRing A
   let s₁T : C(Circle, A) :=
     ⟨fun z ↦ (z : ℂ) • s₁, (continuous_subtype_val.smul continuous_const)⟩
   let s₂T : C(Circle, A) :=
     ⟨fun z ↦ (z : ℂ) • s₂, (continuous_subtype_val.smul continuous_const)⟩
+  let wT : List Bool → C(Circle, A) :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂T else s₁T) * acc) (1 : C(Circle, A))
   have hcircle_mul : ∀ z : Circle, star (z : ℂ) * (z : ℂ) = 1 := fun z ↦ by
     rw [Complex.star_def, Complex.conj_mul', Circle.norm_coe]
     simp
@@ -1011,28 +1121,49 @@ private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂
           ≤ (2 * Real.pi)⁻¹ * (‖f‖ * (2 * Real.pi)) :=
             mul_le_mul_of_nonneg_left hle (inv_nonneg.mpr hpi_pos.le)
         _ = ‖f‖ := by field_simp [hpi_pos.ne']
+  have hcircle_int : ∀ k : ℤ,
+      (∫ t in (-Real.pi)..Real.pi, (Complex.exp (t * Complex.I)) ^ k) =
+        if k = 0 then (2 * Real.pi : ℂ) else 0 := fun k ↦ by
+    by_cases hk : k = 0
+    · subst hk
+      simp only [zpow_zero, intervalIntegral.integral_const, Complex.real_smul, mul_one, ↓reduceIte]
+      push_cast
+      ring
+    · simp only [hk, ↓reduceIte]
+      have hfun : (fun t : ℝ ↦ (Complex.exp (t * Complex.I)) ^ k) =
+          fun t : ℝ ↦ Complex.exp ((k * Complex.I) * (t : ℂ)) := by
+        funext t
+        rw [← Complex.exp_int_mul]
+        congr 1
+        ring
+      rw [hfun, integral_exp_mul_complex (mul_ne_zero (Int.cast_ne_zero.mpr hk) Complex.I_ne_zero)]
+      have htop : Complex.exp ((k * Complex.I) * (Real.pi : ℂ)) =
+          Complex.exp ((k * Complex.I) * ((-Real.pi : ℝ) : ℂ)) := by
+        have hdiff : (k * Complex.I) * (Real.pi : ℂ) =
+            (k * Complex.I) * ((-Real.pi : ℝ) : ℂ) + (k : ℂ) * (2 * Real.pi * Complex.I) := by
+          push_cast; ring
+        rw [hdiff, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+      rw [htop, sub_self, zero_div]
   have hword_T : ∀ (l : List Bool) (z : Circle),
-      cuntzWord s₁T s₂T l z = (z : ℂ) ^ l.length • cuntzWord s₁ s₂ l := by
+      wT l z = (z : ℂ) ^ l.length • wA l := by
     intro l z
     induction l with
-    | nil => simp [cuntzWord]
+    | nil => simp [wT, wA]
     | cons b l ih =>
       cases b
-      · change ((z : ℂ) • s₁) * cuntzWord s₁T s₂T l z =
-          (z : ℂ) ^ (l.length + 1) • (s₁ * cuntzWord s₁ s₂ l)
+      · change ((z : ℂ) • s₁) * wT l z = (z : ℂ) ^ (l.length + 1) • (s₁ * wA l)
         rw [ih, smul_mul_assoc, mul_smul_comm, smul_smul, pow_succ']
-      · change ((z : ℂ) • s₂) * cuntzWord s₁T s₂T l z =
-          (z : ℂ) ^ (l.length + 1) • (s₂ * cuntzWord s₁ s₂ l)
+      · change ((z : ℂ) • s₂) * wT l z = (z : ℂ) ^ (l.length + 1) • (s₂ * wA l)
         rw [ih, smul_mul_assoc, mul_smul_comm, smul_smul, pow_succ']
   have havg_word : ∀ l₁ l₂ : List Bool,
-      avgCLM (cuntzWord s₁T s₂T l₁ * star (cuntzWord s₁T s₂T l₂)) =
-        if l₁.length = l₂.length then cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂) else 0 := by
+      avgCLM (wT l₁ * star (wT l₂)) =
+        if l₁.length = l₂.length then wA l₁ * star (wA l₂) else 0 := by
     intro l₁ l₂
-    have hfun : (fun t : ℝ ↦ (cuntzWord s₁T s₂T l₁ * star (cuntzWord s₁T s₂T l₂)) (Circle.exp t)) =
+    have hfun : (fun t : ℝ ↦ (wT l₁ * star (wT l₂)) (Circle.exp t)) =
         fun t : ℝ ↦ ((Complex.exp (t * Complex.I)) ^ ((l₁.length : ℤ) - (l₂.length : ℤ))) •
-          (cuntzWord s₁ s₂ l₁ * star (cuntzWord s₁ s₂ l₂)) := by
+          (wA l₁ * star (wA l₂)) := by
       funext t
-      change (cuntzWord s₁T s₂T l₁ (Circle.exp t)) * star (cuntzWord s₁T s₂T l₂ (Circle.exp t)) = _
+      change (wT l₁ (Circle.exp t)) * star (wT l₂ (Circle.exp t)) = _
       rw [hword_T, hword_T, star_smul, smul_mul_assoc, mul_smul_comm, smul_smul, Circle.coe_exp]
       congr 1
       have hconj : star (Complex.exp (t * Complex.I) ^ l₂.length) =
@@ -1042,9 +1173,8 @@ private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂
           zpow_neg, zpow_natCast, inv_pow]
       rw [hconj, ← zpow_natCast, ← zpow_add₀ (Complex.exp_ne_zero _), sub_eq_add_neg]
     change ((2 * Real.pi : ℝ)⁻¹ : ℂ) •
-      (∫ t in (-Real.pi)..Real.pi,
-        (cuntzWord s₁T s₂T l₁ * star (cuntzWord s₁T s₂T l₂)) (Circle.exp t)) = _
-    rw [hfun, intervalIntegral.integral_smul_const, integral_circle_exp_int]
+      (∫ t in (-Real.pi)..Real.pi, (wT l₁ * star (wT l₂)) (Circle.exp t)) = _
+    rw [hfun, intervalIntegral.integral_smul_const, hcircle_int]
     by_cases heq : l₁.length = l₂.length
     · simp only [heq, sub_self, ↓reduceIte, smul_smul]
       have hcancel : ((2 * Real.pi : ℝ) : ℂ)⁻¹ * (2 * (Real.pi : ℂ)) = 1 := by
@@ -1060,6 +1190,12 @@ private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂
   let s₂A : Atilde :=
     ⟨s₂T, StarSubalgebra.le_topologicalClosure _
       (StarAlgebra.subset_adjoin ℂ ({s₁T, s₂T} : Set C(Circle, A)) (by simp))⟩
+  let wAt : List Bool → Atilde :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂A else s₁A) * acc) (1 : Atilde)
+  let evalFAt : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] Atilde :=
+    Finsupp.linearCombination ℂ fun p ↦ wAt p.1 * star (wAt p.2)
+  let evalFT : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] C(Circle, A) :=
+    Finsupp.linearCombination ℂ fun p ↦ wT p.1 * star (wT p.2)
   have hgenA : ∀ S : StarSubalgebra ℂ Atilde, IsClosed (S : Set Atilde) →
       s₁A ∈ S → s₂A ∈ S → ∀ x : Atilde, x ∈ S := by
     intro S hS hs1 hs2 x
@@ -1076,17 +1212,19 @@ private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂
     have hcl : Atilde ≤ S' := StarSubalgebra.topologicalClosure_minimal hadj hS'_closed
     rcases hcl x.2 with ⟨y, hyS, hyval⟩
     exact (Subtype.ext hyval : y = x) ▸ hyS
-  have hdenseA : DenseRange (evalFinsupp s₁A s₂A) :=
+  have hdenseA : DenseRange evalFAt :=
     denseRange_evalFinsupp (Subtype.ext h1T) (Subtype.ext h2T) (Subtype.ext hsumT) hgenA
-  have hwordA_val : ∀ l : List Bool, (cuntzWord s₁A s₂A l).1 = cuntzWord s₁T s₂T l := by
+  have hwordA_val : ∀ l : List Bool, (wAt l).1 = wT l := by
     intro l
     induction l with
     | nil => rfl
     | cons b l ih =>
-      cases b <;> simp [cuntzWord, ih, s₁A, s₂A]
-  have hevOne_wordA : ∀ l : List Bool, evOne (cuntzWord s₁A s₂A l) = cuntzWord s₁ s₂ l := by
+      cases b
+      · change s₁T * (wAt l).1 = s₁T * wT l; rw [ih]
+      · change s₂T * (wAt l).1 = s₂T * wT l; rw [ih]
+  have hevOne_wordA : ∀ l : List Bool, evOne (wAt l) = wA l := by
     intro l
-    change (cuntzWord s₁A s₂A l).1 1 = cuntzWord s₁ s₂ l
+    change (wAt l).1 1 = wA l
     rw [hwordA_val, hword_T]
     simp
   have havg_eq_E : ∀ f : Atilde, avgCLM f.1 = E (evOne f) := by
@@ -1095,17 +1233,17 @@ private theorem exists_faithful_degreeZero_expectation [Nontrivial A] {s₁ s₂
     refine hdenseA.induction ?_
       (isClosed_eq (avgCLM.continuous.comp continuous_subtype_val) (E.continuous.comp hcont_ev))
     rintro _ ⟨c, rfl⟩
-    have hval : (evalFinsupp s₁A s₂A c).1 = evalFinsupp s₁T s₂T c := by
-      change Atilde.subtype (evalFinsupp s₁A s₂A c) = evalFinsupp s₁T s₂T c
-      simp only [evalFinsupp, Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul,
+    have hval : (evalFAt c).1 = evalFT c := by
+      change Atilde.subtype (evalFAt c) = evalFT c
+      simp only [evalFAt, evalFT, Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul,
         map_mul, map_star]
       refine Finset.sum_congr rfl fun p _ ↦ ?_
       simp [hwordA_val]
-    have hev : evOne (evalFinsupp s₁A s₂A c) = evalFinsupp s₁ s₂ c := by
-      simp only [evalFinsupp, Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul,
+    have hev : evOne (evalFAt c) = evalFA c := by
+      simp only [evalFAt, evalFA, Finsupp.linearCombination_apply, Finsupp.sum, map_sum, map_smul,
         map_mul, map_star, hevOne_wordA]
     rw [hval, hev, hEeval]
-    simp only [evalFinsupp, evalDiagFinsupp, Finsupp.linearCombination_apply, Finsupp.sum,
+    simp only [evalFT, evalDA, Finsupp.linearCombination_apply, Finsupp.sum,
       map_sum, map_smul, havg_word]
   have havg_faithful : ∀ f : C(Circle, A), avgCLM (star f * f) = 0 → f = 0 := by
     intro f hf0
@@ -1203,33 +1341,41 @@ theorem cuntz_exists_mul_eq_one_of_ne_zero {A : Type*} [CStarAlgebra A] [Nontriv
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S)
     {a : A} (ha0 : a ≠ 0) :
     ∃ x y : A, x * a * y = 1 := by
+  let cw : List Bool → A :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
+  let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
+  let evalD : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
+    Finsupp.linearCombination ℂ fun p ↦
+      if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0
   obtain ⟨E, hEnorm, hEeval, hEfaith⟩ := exists_faithful_degreeZero_expectation h1 h2 hsum hgen
+  change ∀ c, E (evalF c) = evalD c at hEeval
   let b : A := star a * a
   have hEb_ne : E b ≠ 0 := fun h0 ↦ ha0 (hEfaith a h0)
   have hδ : 0 < ‖E b‖ := norm_pos_iff.mpr hEb_ne
-  have hdense := denseRange_evalFinsupp h1 h2 hsum hgen
+  have hdense : DenseRange evalF := denseRange_evalFinsupp h1 h2 hsum hgen
   obtain ⟨_, ⟨c, rfl⟩, hdist⟩ :=
     Metric.mem_closure_iff.mp (hdense b) (‖E b‖ / 4) (by linarith)
-  have hbp : ‖b - evalFinsupp s₁ s₂ c‖ < ‖E b‖ / 4 := by
+  have hbp : ‖b - evalF c‖ < ‖E b‖ / 4 := by
     simpa [dist_eq_norm] using hdist
-  have hEp_gt : 3 * ‖E b‖ / 4 < ‖evalDiagFinsupp s₁ s₂ c‖ := by
-    have hdiff : ‖E b - evalDiagFinsupp s₁ s₂ c‖ < ‖E b‖ / 4 := by
+  have hEp_gt : 3 * ‖E b‖ / 4 < ‖evalD c‖ := by
+    have hdiff : ‖E b - evalD c‖ < ‖E b‖ / 4 := by
       rw [← hEeval c, ← map_sub]
       exact (hEnorm _).trans_lt hbp
-    have htri : ‖E b‖ ≤ ‖E b - evalDiagFinsupp s₁ s₂ c‖ + ‖evalDiagFinsupp s₁ s₂ c‖ := by
-      simpa [sub_add_cancel] using
-        norm_add_le (E b - evalDiagFinsupp s₁ s₂ c) (evalDiagFinsupp s₁ s₂ c)
+    have htri : ‖E b‖ ≤ ‖E b - evalD c‖ + ‖evalD c‖ := by
+      simpa [sub_add_cancel] using norm_add_le (E b - evalD c) (evalD c)
     linarith
-  have hEp_pos : 0 < ‖evalDiagFinsupp s₁ s₂ c‖ := by linarith
+  have hEp_pos : 0 < ‖evalD c‖ := by linarith
   obtain ⟨v₁, v₂, hv₁, hv₂, hp_eval⟩ := exists_isometry_killer_eval h1 h2 hsum c
-  let r : ℝ := ‖evalDiagFinsupp s₁ s₂ c‖
+  change v₁ * evalF c * v₂ = (‖evalD c‖ : ℂ) • (1 : A) at hp_eval
+  let r : ℝ := ‖evalD c‖
   let v : A := ((r⁻¹ : ℝ) : ℂ) • (v₁ * b * v₂)
-  have hv_sub : 1 - v = ((r⁻¹ : ℝ) : ℂ) • (v₁ * (evalFinsupp s₁ s₂ c - b) * v₂) := by
+  have hv_sub : 1 - v = ((r⁻¹ : ℝ) : ℂ) • (v₁ * (evalF c - b) * v₂) := by
     have hr_cancel : ((r⁻¹ : ℝ) : ℂ) * (r : ℂ) = 1 := by
       have hne : (r : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hEp_pos.ne'
       rw [Complex.ofReal_inv]
       exact inv_mul_cancel₀ hne
-    have h1eq : (1 : A) = ((r⁻¹ : ℝ) : ℂ) • (v₁ * evalFinsupp s₁ s₂ c * v₂) := by
+    have h1eq : (1 : A) = ((r⁻¹ : ℝ) : ℂ) • (v₁ * evalF c * v₂) := by
       rw [hp_eval, smul_smul, hr_cancel, one_smul]
     conv_lhs => rw [h1eq]
     rw [← smul_sub]
@@ -1237,19 +1383,19 @@ theorem cuntz_exists_mul_eq_one_of_ne_zero {A : Type*} [CStarAlgebra A] [Nontriv
     simp only [sub_mul, mul_sub]
   have hnorm_sub : ‖1 - v‖ < 1 := by
     rw [hv_sub, norm_smul, Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hEp_pos.le)]
-    have hconj : ‖v₁ * (evalFinsupp s₁ s₂ c - b) * v₂‖ ≤ ‖evalFinsupp s₁ s₂ c - b‖ := by
+    have hconj : ‖v₁ * (evalF c - b) * v₂‖ ≤ ‖evalF c - b‖ := by
       calc
-        ‖v₁ * (evalFinsupp s₁ s₂ c - b) * v₂‖
-          ≤ ‖v₁‖ * ‖evalFinsupp s₁ s₂ c - b‖ * ‖v₂‖ :=
+        ‖v₁ * (evalF c - b) * v₂‖
+          ≤ ‖v₁‖ * ‖evalF c - b‖ * ‖v₂‖ :=
             (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _))
-        _ ≤ 1 * ‖evalFinsupp s₁ s₂ c - b‖ * 1 := by gcongr
-        _ = ‖evalFinsupp s₁ s₂ c - b‖ := by ring
-    have hlt_r : ‖evalFinsupp s₁ s₂ c - b‖ < r := by
+        _ ≤ 1 * ‖evalF c - b‖ * 1 := by gcongr
+        _ = ‖evalF c - b‖ := by ring
+    have hlt_r : ‖evalF c - b‖ < r := by
       rw [norm_sub_rev]
       linarith
     calc
-      r⁻¹ * ‖v₁ * (evalFinsupp s₁ s₂ c - b) * v₂‖
-        ≤ r⁻¹ * ‖evalFinsupp s₁ s₂ c - b‖ :=
+      r⁻¹ * ‖v₁ * (evalF c - b) * v₂‖
+        ≤ r⁻¹ * ‖evalF c - b‖ :=
           mul_le_mul_of_nonneg_left hconj (inv_nonneg.mpr hEp_pos.le)
       _ < r⁻¹ * r := mul_lt_mul_of_pos_left hlt_r (inv_pos.mpr hEp_pos)
       _ = 1 := inv_mul_cancel₀ hEp_pos.ne'
@@ -1522,7 +1668,7 @@ theorem existsUnique_cuntz_starAlgEquiv {A B : Type*} [CStarAlgebra A] [CStarAlg
   ext x
   exact hgenA EqS hEq_closed hs1_eq hs2_eq x
 
-/-- The generator swap `flipAut` and the generator sign reversal `signAut` exist uniquely, are
+/-- The generator swap `flipAut` and the generator sign reversal `signAut` exist, are
 involutive, and commute. -/
 theorem exists_cuntz_klein4_auts {A : Type*} [CStarAlgebra A] [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)

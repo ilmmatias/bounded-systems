@@ -8,25 +8,17 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.Normed.Algebra.Exponential
 
 /-!
-This module defines GNS spectral operators, spectral thermodynamics, resolvent-dressed states, the
-diagonal Christensen–Ivan spectral triple, and the full-GNS `θ`-summable `(N, G)` spectral triple
-for any `BoundedSystem`:
+This module defines GNS spectral operators, spectral thermodynamics, resolvent-dressed states, and
+the GNS spectral-gap triple for a `BoundedSystem`:
 
-- GNS commutator `gnsComm`, spectral dimension `spectralDim`, and modular KMS inverse temperature
-  `modularBeta` obeying `spectralDim * modularBeta = log ‖s₁ + s₂‖²`, `*-automorphism` invariance,
-  `selfConsistentRG` conservation, monotone shifts under branch-weight changes, and three-step
-  `scaleShift` dimensional flow (`exists_scaleShift_spectral_dim_flow_witness`).
+- GNS commutator `gnsComm`, modular inverse temperature `modularBeta`, and spectral dimension
+  `spectralDim` obeying `spectralDim * modularBeta = log (ω (T 1)).re`, `*-automorphism` covariance,
+  monotone shifts under projection weight changes, and spectral-dimension flow
+  (`exists_scale_endomorphism_spectral_dim_flow_witness`).
 - GNS vector states (`gnsVectorState`) and normalized resolvent-dressed states (`resolventState`)
   obeying unitary and `gnsIntertwiner` automorphism covariance.
-- Diagonal Christensen–Ivan Haar-wavelet spectral triple witnesses on the commutative Cantor
-  subspace `H_diag ⊂ ω.GNS` (`exists_christensen_ivan_spectral_triple_witness`,
-  `exists_christensen_ivan_spectral_dimension_witness`).
-- Full-GNS `θ`-summable `(N, G)` spectral triple on
-  `V_n = span {π_ω(s_u s_v*) Ω : |u|, |v| ≤ n} = ⊕_{|k| ≤ n} (V_n ∩ H_k)` subsuming the UHF core
-  as its `k = 0` sector (`Q₀₀, Q₁₀, Q₂₀`) alongside charged sectors `k = ±1` (`Q₁₁, Q₁m₁`), with
-  injective non-surjective compact resolvent `R_D = (1 + N² + G²)^{-1/2}`, bounded directional
-  commutators with `s₁, s₂, s₁*, s₂*`, and trace-class heat kernels `e^(-‖s‖(N² + G²))`
-  (`exists_full_gns_theta_summable_spectral_triple_witness`).
+- GNS spectral-gap triple (`exists_gns_spectral_gap_triple_witness`) on an asymmetric RG-fixed state
+  `ω` with self-adjoint injective resolvent `R_D` and bounded directional commutators.
 -/
 
 @[expose] public section
@@ -47,150 +39,76 @@ noncomputable def gnsComm (ω : B.Alg →ₚ[ℂ] ℂ) (T : ω.GNS →L[ℂ] ω.
     ω.GNS →L[ℂ] ω.GNS :=
   T.comp (ω.gnsStarAlgHom a) - (ω.gnsStarAlgHom a).comp T
 
-theorem gnsStarAlgHom_mul_apply {ω : B.Alg →ₚ[ℂ] ℂ} (a b : B.Alg) (v : ω.GNS) :
-    ω.gnsStarAlgHom a (ω.gnsStarAlgHom b v) = ω.gnsStarAlgHom (a * b) v := by
-  rw [map_mul]; rfl
-
-theorem gns_inner_selfAdjoint_eq {ω : B.Alg →ₚ[ℂ] ℂ} {a b : B.Alg} (ha : IsSelfAdjoint a) :
-    ⟪ω.gnsStarAlgHom a (gnsCyclicVector ω), ω.gnsStarAlgHom b (gnsCyclicVector ω)⟫_ℂ =
-      ω (a * b) := by
-  rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
-    ← map_star, ha.star_eq, B.gnsStarAlgHom_mul_apply]
-  exact gns_expectation ω (a * b)
-
-/-- Christensen–Ivan spectral dimension `log ‖s₁ + s₂‖² / log (w₂ / w₁)` of a Cuntz pair `(s₁, s₂)`
-in state `ω`, where `wᵢ = (ω (sᵢ * star sᵢ)).re`. On the diagonal Haar-wavelet filtration
-(`rank Q_{n+1} = 2^n`, slice norm `(w₁ / w₂)^n`), this is the abscissa of convergence for
-`p`-summability of `R_D`. -/
-noncomputable def spectralDim (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
-  Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) /
-    Real.log ((ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re)
-
-/-- `spectralDim` is invariant under every `*-algebra` automorphism `Φ`. -/
-theorem spectralDim_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) :
-    B.spectralDim s₁ s₂ (pullbackPosMap Φ.toStarAlgHom ω) = B.spectralDim (Φ s₁) (Φ s₂) ω := by
-  simp only [spectralDim, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply, map_mul,
-    map_star, ← map_add, StarAlgEquiv.norm_map]
-
-/-- Any asymmetric Cuntz pair (`0 < w₁ < w₂`) has positive spectral dimension. -/
-theorem spectralDim_pos {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hw1 : 0 < (ω (s₁ * star s₁)).re)
-    (hw12 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re) :
-    0 < B.spectralDim s₁ s₂ ω := by
-  have h12 : star s₁ * s₂ = 0 := by
-    have hP1 : IsProjection (s₁ * star s₁) :=
-      ⟨by rw [mul_assoc, ← mul_assoc (star s₁) s₁, h1, one_mul],
-       by change star (s₁ * star s₁) = _; rw [star_mul, star_star]⟩
-    have hmul : (s₁ * star s₁) * (s₂ * star s₂) = 0 := by
-      have h : (s₁ * star s₁) * (s₁ * star s₁ + s₂ * star s₂) = s₁ * star s₁ := by
-        rw [hsum, mul_one]
-      rw [mul_add, hP1.1] at h
-      exact add_left_cancel (by rw [add_zero]; exact h)
-    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
-          rw [h1, h2, one_mul, mul_one]
-      _ = star s₁ * ((s₁ * star s₁) * (s₂ * star s₂)) * s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [hmul, mul_zero, zero_mul]
-  have h21 : star s₂ * s₁ = 0 := by
-    have h := congrArg star h12
-    simpa [star_mul, star_star] using h
-  have hnorm2 : ‖s₁ + s₂‖ * ‖s₁ + s₂‖ = 2 := by
-    have hstar : star (s₁ + s₂) * (s₁ + s₂) = (2 : ℂ) • (1 : B.Alg) := by
-      rw [star_add, add_mul, mul_add, mul_add, h1, h12, h21, h2, add_zero, zero_add, two_smul]
-    rw [← CStarRing.norm_star_mul_self, hstar, norm_smul, norm_one, mul_one]
-    norm_num
-  have hnum : 0 < Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) := by
-    rw [hnorm2]; exact Real.log_pos one_lt_two
-  have hden : 0 < Real.log ((ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re) :=
-    Real.log_pos ((one_lt_div hw1).mpr hw12)
-  exact div_pos hnum hden
-
 end GNSOperators
 
 section SpectralThermodynamics
 
-/-- Modular KMS inverse temperature `log (w₂ / w₁)` of a Cuntz pair `(s₁, s₂)` in state `ω`, where
-`wᵢ = (ω (sᵢ * star sᵢ)).re`. -/
-noncomputable def modularBeta (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
-  Real.log ((ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re)
+/-- Modular KMS inverse temperature `log ((ω (1 - P)).re / (ω P).re)` of a projection `P` in state
+`ω`. -/
+noncomputable def modularBeta (P : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
+  Real.log ((ω (1 - P)).re / (ω P).re)
 
-/-- `modularBeta` is invariant under every `*-algebra` automorphism `Φ`. -/
-theorem modularBeta_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) :
-    B.modularBeta s₁ s₂ (pullbackPosMap Φ.toStarAlgHom ω) = B.modularBeta (Φ s₁) (Φ s₂) ω := by
-  simp only [modularBeta, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply, map_mul, map_star]
+/-- `modularBeta` is covariant under `*-algebra` automorphisms `Φ`. -/
+theorem modularBeta_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) :
+    B.modularBeta P (pullbackPosMap Φ.toStarAlgHom ω) = B.modularBeta (Φ P) ω := by
+  simp only [modularBeta, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply, map_sub, map_one]
 
-/-- Any asymmetric branch weighting (`0 < w₁ < w₂`) has positive modular inverse temperature. -/
-theorem modularBeta_pos {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (hw1 : 0 < (ω (s₁ * star s₁)).re)
-    (hw12 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re) :
-    0 < B.modularBeta s₁ s₂ ω :=
-  Real.log_pos ((one_lt_div hw1).mpr hw12)
+/-- An asymmetric projection weighting `0 < (ω P).re < (ω (1 - P)).re` has positive modular inverse
+temperature. -/
+theorem modularBeta_pos {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (hP : 0 < (ω P).re) (hlt : (ω P).re < (ω (1 - P)).re) :
+    0 < B.modularBeta P ω :=
+  Real.log_pos ((one_lt_div hP).mpr hlt)
 
-/-- Product identity `spectralDim * modularBeta = log ‖s₁ + s₂‖²` relating spectral dimension and
-modular inverse temperature. -/
-theorem spectralDim_mul_modularBeta {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (hw1 : 0 < (ω (s₁ * star s₁)).re)
-    (hw12 : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re) :
-    B.spectralDim s₁ s₂ ω * B.modularBeta s₁ s₂ ω = Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) := by
-  have hβ : B.modularBeta s₁ s₂ ω ≠ 0 := (B.modularBeta_pos hw1 hw12).ne'
-  rw [spectralDim, ← modularBeta, div_mul_cancel₀ _ hβ]
-
-/-- Shifting weight toward the lighter branch (`w₁ < w₁' < w₂' < w₂`) lowers `modularBeta`. -/
-theorem modularBeta_strictAnti_of_weight_lt {s₁ s₂ : B.Alg} {ω ω' : B.Alg →ₚ[ℂ] ℂ}
-    (hsum : s₁ * star s₁ + s₂ * star s₂ = 1) (hω1 : ω 1 = 1) (hω'1 : ω' 1 = 1)
-    (hw1 : 0 < (ω (s₁ * star s₁)).re)
-    (hlt : (ω (s₁ * star s₁)).re < (ω' (s₁ * star s₁)).re)
-    (hord : (ω' (s₁ * star s₁)).re < (ω' (s₂ * star s₂)).re) :
-    B.modularBeta s₁ s₂ ω' < B.modularBeta s₁ s₂ ω := by
-  have hsum_re : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), φ 1 = 1 →
-      (φ (s₁ * star s₁)).re + (φ (s₂ * star s₂)).re = 1 := fun φ hφ1 ↦ by
-    have h : φ (s₁ * star s₁) + φ (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hφ1]
+/-- Shifting weight toward `P` lowers `modularBeta`. -/
+theorem modularBeta_strictAnti_of_weight_lt {P : B.Alg} {ω φ : B.Alg →ₚ[ℂ] ℂ}
+    (hω : ω 1 = 1) (hφ : φ 1 = 1) (hP : 0 < (ω P).re)
+    (hlt : (ω P).re < (φ P).re) (hord : (φ P).re < (φ (1 - P)).re) :
+    B.modularBeta P φ < B.modularBeta P ω := by
+  have hsum_re : ∀ (ψ : B.Alg →ₚ[ℂ] ℂ), ψ 1 = 1 →
+      (ψ P).re + (ψ (1 - P)).re = 1 := fun ψ hψ ↦ by
+    have h : ψ P + ψ (1 - P) = 1 := by rw [← map_add, add_sub_cancel, hψ]
     simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re h
-  have hw'1 : 0 < (ω' (s₁ * star s₁)).re := lt_trans hw1 hlt
-  have hw'2 : 0 < (ω' (s₂ * star s₂)).re := lt_trans hw'1 hord
-  have h2lt : (ω' (s₂ * star s₂)).re < (ω (s₂ * star s₂)).re := by
-    linarith [hsum_re ω hω1, hsum_re ω' hω'1]
-  have hrat : (ω' (s₂ * star s₂)).re / (ω' (s₁ * star s₁)).re <
-      (ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re := by
-    rw [div_lt_div_iff₀ hw'1 hw1]
+  have hφP : 0 < (φ P).re := lt_trans hP hlt
+  have hφQ : 0 < (φ (1 - P)).re := lt_trans hφP hord
+  have hQlt : (φ (1 - P)).re < (ω (1 - P)).re := by
+    linarith [hsum_re ω hω, hsum_re φ hφ]
+  have hrat : (φ (1 - P)).re / (φ P).re < (ω (1 - P)).re / (ω P).re := by
+    rw [div_lt_div_iff₀ hφP hP]
     nlinarith
-  exact Real.log_lt_log (div_pos hw'2 hw'1) hrat
+  exact Real.log_lt_log (div_pos hφQ hφP) hrat
 
-/-- Shifting weight toward the lighter branch (`w₁ < w₁' < w₂' < w₂`) increases `spectralDim`. -/
-theorem spectralDim_strictMono_of_weight_lt {s₁ s₂ : B.Alg} {ω ω' : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hω1 : ω 1 = 1) (hω'1 : ω' 1 = 1)
-    (hw1 : 0 < (ω (s₁ * star s₁)).re)
-    (hlt : (ω (s₁ * star s₁)).re < (ω' (s₁ * star s₁)).re)
-    (hord : (ω' (s₁ * star s₁)).re < (ω' (s₂ * star s₂)).re) :
-    B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ω' := by
-  have hβlt := B.modularBeta_strictAnti_of_weight_lt hsum hω1 hω'1 hw1 hlt hord
-  have hw'1 : 0 < (ω' (s₁ * star s₁)).re := lt_trans hw1 hlt
-  have hβ'_pos : 0 < B.modularBeta s₁ s₂ ω' := B.modularBeta_pos hw'1 hord
-  have hβ_pos : 0 < B.modularBeta s₁ s₂ ω := lt_trans hβ'_pos hβlt
-  have hnum_pos : 0 < Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) := by
-    have hd_pos : 0 < B.spectralDim s₁ s₂ ω' := B.spectralDim_pos h1 h2 hsum hw'1 hord
-    rw [← B.spectralDim_mul_modularBeta hw'1 hord]
-    exact mul_pos hd_pos hβ'_pos
-  change Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) / B.modularBeta s₁ s₂ ω <
-    Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) / B.modularBeta s₁ s₂ ω'
-  exact div_lt_div_of_pos_left hnum_pos hβ'_pos hβlt
+/-- Spectral dimension `Real.log (ω (T 1)).re / modularBeta P ω` determined by a transfer operator
+`T`, projection `P`, and state `ω`. -/
+noncomputable def spectralDim (T : B.Alg →L[ℂ] B.Alg) (P : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
+  Real.log (ω (T 1)).re / B.modularBeta P ω
 
-/-- Self-consistent RG coarse-graining preserves `modularBeta`. -/
-theorem modularBeta_selfConsistentRG {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hψ1 : ψ 1 = 1) :
-    B.modularBeta s₁ s₂ (B.selfConsistentRG s₁ s₂ ψ) = B.modularBeta s₁ s₂ ψ := by
-  simp only [modularBeta, B.selfConsistentRG_branch_left h1 h2 hsum hψ1,
-    B.selfConsistentRG_branch_right h1 h2 hsum hψ1]
+/-- An asymmetric projection weighting with `1 < (ω (T 1)).re` has positive spectral dimension. -/
+theorem spectralDim_pos {T : B.Alg →L[ℂ] B.Alg} {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (hT : 1 < (ω (T 1)).re) (hP : 0 < (ω P).re) (hlt : (ω P).re < (ω (1 - P)).re) :
+    0 < B.spectralDim T P ω :=
+  div_pos (Real.log_pos hT) (B.modularBeta_pos hP hlt)
 
-/-- Self-consistent RG coarse-graining preserves `spectralDim`. -/
-theorem spectralDim_selfConsistentRG {s₁ s₂ : B.Alg} {ψ : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hψ1 : ψ 1 = 1) :
-    B.spectralDim s₁ s₂ (B.selfConsistentRG s₁ s₂ ψ) = B.spectralDim s₁ s₂ ψ := by
-  simp only [spectralDim, B.selfConsistentRG_branch_left h1 h2 hsum hψ1,
-    B.selfConsistentRG_branch_right h1 h2 hsum hψ1]
+/-- Product identity `spectralDim * modularBeta = log (ω (T 1)).re`. -/
+theorem spectralDim_mul_modularBeta {T : B.Alg →L[ℂ] B.Alg} {P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
+    (hP : 0 < (ω P).re) (hlt : (ω P).re < (ω (1 - P)).re) :
+    B.spectralDim T P ω * B.modularBeta P ω = Real.log (ω (T 1)).re := by
+  have hβ : B.modularBeta P ω ≠ 0 := (B.modularBeta_pos hP hlt).ne'
+  rw [spectralDim, div_mul_cancel₀ _ hβ]
+
+/-- Shifting weight toward `P` at fixed transfer weight `(φ (T 1)).re = (ω (T 1)).re` increases
+`spectralDim`. -/
+theorem spectralDim_strictMono_of_weight_lt {T : B.Alg →L[ℂ] B.Alg} {P : B.Alg}
+    {ω φ : B.Alg →ₚ[ℂ] ℂ} (hT : 1 < (ω (T 1)).re) (hTeq : (φ (T 1)).re = (ω (T 1)).re)
+    (hω : ω 1 = 1) (hφ : φ 1 = 1)
+    (hP : 0 < (ω P).re) (hlt : (ω P).re < (φ P).re) (hord : (φ P).re < (φ (1 - P)).re) :
+    B.spectralDim T P ω < B.spectralDim T P φ := by
+  have hβlt := B.modularBeta_strictAnti_of_weight_lt hω hφ hP hlt hord
+  have hφP : 0 < (φ P).re := lt_trans hP hlt
+  have hβφ_pos : 0 < B.modularBeta P φ := B.modularBeta_pos hφP hord
+  unfold spectralDim
+  rw [hTeq]
+  exact div_lt_div_of_pos_left (Real.log_pos hT) hβφ_pos hβlt
 
 /-- GNS vector functional `a ↦ ⟪v, π_ω(a) v⟫_ℂ` associated with a vector `v : ω.GNS`. -/
 noncomputable def gnsVectorState (ω : B.Alg →ₚ[ℂ] ℂ) (v : ω.GNS) : B.Alg →ₚ[ℂ] ℂ where
@@ -219,25 +137,16 @@ noncomputable def gnsVectorState (ω : B.Alg →ₚ[ℂ] ℂ) (v : ω.GNS) : B.A
       rw [map_add, add_apply, inner_add_right]
       exact add_nonneg ha hb
 
-@[simp]
-theorem gnsVectorState_apply (ω : B.Alg →ₚ[ℂ] ℂ) (v : ω.GNS) (a : B.Alg) :
-    B.gnsVectorState ω v a = ⟪v, ω.gnsStarAlgHom a v⟫_ℂ :=
-  rfl
-
 theorem gnsVectorState_one (ω : B.Alg →ₚ[ℂ] ℂ) (v : ω.GNS) :
-    B.gnsVectorState ω v 1 = ⟪v, v⟫_ℂ := by
-  rw [gnsVectorState_apply, map_one, one_apply_eq_self]
+    Real.sqrt (B.gnsVectorState ω v 1).re = ‖v‖ := by
+  change Real.sqrt (⟪v, ω.gnsStarAlgHom 1 v⟫_ℂ).re = ‖v‖
+  rw [map_one, one_apply_eq_self, inner_self_eq_norm_sq_to_K, pow_two]
+  simp [Real.sqrt_mul_self (norm_nonneg v)]
 
 theorem gnsVectorState_cyclicVector (ω : B.Alg →ₚ[ℂ] ℂ) :
     B.gnsVectorState ω (gnsCyclicVector ω) = ω := by
   ext a
   exact gns_expectation ω a
-
-/-- Unitary gauge covariance of GNS vector states on a fixed GNS space. -/
-theorem gnsVectorState_unitary_apply (ω : B.Alg →ₚ[ℂ] ℂ) (u : B.Alg) (v : ω.GNS) (a : B.Alg) :
-    B.gnsVectorState ω (ω.gnsStarAlgHom u v) a = B.gnsVectorState ω v (star u * a * u) := by
-  simp only [gnsVectorState_apply, map_mul, map_star, mul_apply_eq_comp]
-  rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint]
 
 /-- Automorphism covariance of GNS vector states under `gnsIntertwiner`. -/
 theorem gnsVectorState_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
@@ -245,68 +154,64 @@ theorem gnsVectorState_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω : B.Alg →ₚ[
     B.gnsVectorState (pullbackPosMap Φ.toStarAlgHom ω) v =
       pullbackPosMap Φ.toStarAlgHom (B.gnsVectorState ω (gnsIntertwiner Φ ω v)) := by
   ext a
-  simp only [gnsVectorState_apply, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply]
-  rw [← gnsIntertwiner_intertwines Φ ω a v, LinearIsometryEquiv.inner_map_map]
+  change ⟪v, (pullbackPosMap Φ.toStarAlgHom ω).gnsStarAlgHom a v⟫_ℂ =
+    ⟪gnsIntertwiner Φ ω v, ω.gnsStarAlgHom (Φ a) (gnsIntertwiner Φ ω v)⟫_ℂ
+  have h := congrArg (fun T ↦ T v) (gnsIntertwiner_intertwines Φ ω a)
+  change gnsIntertwiner Φ ω ((pullbackPosMap Φ.toStarAlgHom ω).gnsStarAlgHom a v) =
+    ω.gnsStarAlgHom (Φ a) (gnsIntertwiner Φ ω v) at h
+  rw [← h, LinearIsometryEquiv.inner_map_map]
 
-/-- Normalized resolvent-dressed state `a ↦ (⟪R Ω_ω, R Ω_ω⟫_ℂ)⁻¹ * ⟪R Ω_ω, π_ω(a) (R Ω_ω)⟫_ℂ`
+/-- Normalized resolvent-dressed state `a ↦ ⟪‖R Ω_ω‖⁻¹ • R Ω_ω, π_ω(a) (‖R Ω_ω‖⁻¹ • R Ω_ω)⟫_ℂ`
 induced by a bounded resolvent `R : ω.GNS →L[ℂ] ω.GNS`. -/
-noncomputable def resolventState (ω : B.Alg →ₚ[ℂ] ℂ) (R : ω.GNS →L[ℂ] ω.GNS) : B.Alg →ₚ[ℂ] ℂ where
-  toLinearMap :=
-    { toFun := fun a ↦
-        (⟪R (gnsCyclicVector ω), R (gnsCyclicVector ω)⟫_ℂ)⁻¹ *
-          ⟪R (gnsCyclicVector ω), ω.gnsStarAlgHom a (R (gnsCyclicVector ω))⟫_ℂ
-      map_add' := fun a b ↦ by
-        rw [map_add, add_apply, inner_add_right, mul_add]
-      map_smul' := fun c a ↦ by
-        simp only [RingHom.id_apply, map_smul, smul_apply, inner_smul_right, smul_eq_mul]
-        ring }
-  monotone' := by
-    intro x y hxy
-    let v : ω.GNS := R (gnsCyclicVector ω)
-    have hle : B.gnsVectorState ω v x ≤ B.gnsVectorState ω v y :=
-      (B.gnsVectorState ω v).monotone hxy
-    have hdiff : (0 : ℂ) ≤ B.gnsVectorState ω v y - B.gnsVectorState ω v x := sub_nonneg.mpr hle
-    have hnn_norm : (0 : ℝ) ≤ (‖v‖ ^ 2)⁻¹ := inv_nonneg.mpr (sq_nonneg ‖v‖)
-    have hinv_eq : (⟪v, v⟫_ℂ)⁻¹ = (((‖v‖ ^ 2)⁻¹ : ℝ) : ℂ) := by
-      rw [inner_self_eq_norm_sq_to_K]; push_cast; rfl
-    change (⟪v, v⟫_ℂ)⁻¹ * B.gnsVectorState ω v x ≤ (⟪v, v⟫_ℂ)⁻¹ * B.gnsVectorState ω v y
-    rw [← sub_nonneg, ← mul_sub, hinv_eq, Complex.le_def]
-    rw [Complex.le_def] at hdiff
-    refine ⟨?_, ?_⟩
-    · rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
-      exact mul_nonneg hnn_norm hdiff.1
-    · rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero, ← hdiff.2,
-        Complex.zero_im, mul_zero]
+noncomputable def resolventState (ω : B.Alg →ₚ[ℂ] ℂ) (R : ω.GNS →L[ℂ] ω.GNS) : B.Alg →ₚ[ℂ] ℂ :=
+  B.gnsVectorState ω (((‖R (gnsCyclicVector ω)‖ : ℝ) : ℂ)⁻¹ • R (gnsCyclicVector ω))
 
-/-- Evaluating `resolventState ω (ω.gnsStarAlgHom r)` on any element `a : B.Alg`. -/
-theorem resolventState_gnsStarAlgHom_apply (ω : B.Alg →ₚ[ℂ] ℂ) (r a : B.Alg) :
-    B.resolventState ω (ω.gnsStarAlgHom r) a =
-      (ω (star r * r))⁻¹ * ω (star r * a * r) := by
-  change (⟪ω.gnsStarAlgHom r (gnsCyclicVector ω), ω.gnsStarAlgHom r (gnsCyclicVector ω)⟫_ℂ)⁻¹ *
-      ⟪ω.gnsStarAlgHom r (gnsCyclicVector ω),
-        ω.gnsStarAlgHom a (ω.gnsStarAlgHom r (gnsCyclicVector ω))⟫_ℂ = _
-  have hden : ⟪ω.gnsStarAlgHom r (gnsCyclicVector ω),
-      ω.gnsStarAlgHom r (gnsCyclicVector ω)⟫_ℂ = ω (star r * r) := by
-    rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
-      ← map_star, B.gnsStarAlgHom_mul_apply, gns_expectation]
-  have hnum : ⟪ω.gnsStarAlgHom r (gnsCyclicVector ω),
-      ω.gnsStarAlgHom a (ω.gnsStarAlgHom r (gnsCyclicVector ω))⟫_ℂ = ω (star r * a * r) := by
-    rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
-      ← map_star, B.gnsStarAlgHom_mul_apply, B.gnsStarAlgHom_mul_apply, gns_expectation]
-  rw [hden, hnum]
-
-/-- The unperturbed identity resolvent recovers `ω` (`resolventState ω (π_ω 1) = ω`). -/
-theorem resolventState_gnsStarAlgHom_one {ω : B.Alg →ₚ[ℂ] ℂ} (hω1 : ω 1 = 1) :
+/-- The identity resolvent recovers `ω`. -/
+theorem resolventState_gnsStarAlgHom_one {ω : B.Alg →ₚ[ℂ] ℂ} (hω : ω 1 = 1) :
     B.resolventState ω (ω.gnsStarAlgHom 1) = ω := by
   ext a
-  rw [B.resolventState_gnsStarAlgHom_apply, star_one, one_mul, one_mul, mul_one, hω1, inv_one,
-    one_mul]
+  let v : ω.GNS := ω.gnsStarAlgHom 1 (gnsCyclicVector ω)
+  have h1 : B.resolventState ω (ω.gnsStarAlgHom 1) a =
+      (⟪v, v⟫_ℂ)⁻¹ * ⟪v, ω.gnsStarAlgHom a v⟫_ℂ := by
+    change ⟪((‖v‖ : ℝ) : ℂ)⁻¹ • v, ω.gnsStarAlgHom a (((‖v‖ : ℝ) : ℂ)⁻¹ • v)⟫_ℂ = _
+    rw [map_smul, inner_smul_left, inner_smul_right, map_inv₀, Complex.conj_ofReal,
+      ← mul_assoc, ← mul_inv, ← sq, inner_self_eq_norm_sq_to_K]
+    norm_cast
+  have hden : ⟪v, v⟫_ℂ = 1 := by
+    dsimp only [v]
+    rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+      ← map_star]
+    change ⟪gnsCyclicVector ω,
+      (ω.gnsStarAlgHom (star 1) * ω.gnsStarAlgHom 1) (gnsCyclicVector ω)⟫_ℂ = 1
+    rw [← map_mul, star_one, mul_one, gns_expectation, hω]
+  have hnum : ⟪v, ω.gnsStarAlgHom a v⟫_ℂ = ω a := by
+    dsimp only [v]
+    rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+      ← map_star]
+    change ⟪gnsCyclicVector ω,
+      (ω.gnsStarAlgHom (star 1) * ω.gnsStarAlgHom a * ω.gnsStarAlgHom 1)
+        (gnsCyclicVector ω)⟫_ℂ = ω a
+    rw [← map_mul, ← map_mul, star_one, one_mul, mul_one, gns_expectation]
+  rw [h1, hden, inv_one, one_mul, hnum]
 
-/-- Any isometry `star u * u = 1` produces a normalized resolvent state. -/
+/-- An isometry `star u * u = 1` produces a normalized resolvent state. -/
 theorem resolventState_gnsStarAlgHom_isometry_one {ω : B.Alg →ₚ[ℂ] ℂ} {u : B.Alg}
-    (hω1 : ω 1 = 1) (hu : star u * u = 1) :
+    (hω : ω 1 = 1) (hu : star u * u = 1) :
     B.resolventState ω (ω.gnsStarAlgHom u) 1 = 1 := by
-  rw [B.resolventState_gnsStarAlgHom_apply, mul_one, hu, hω1, inv_one, mul_one]
+  let v : ω.GNS := ω.gnsStarAlgHom u (gnsCyclicVector ω)
+  have hden : ⟪v, v⟫_ℂ = 1 := by
+    dsimp only [v]
+    rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+      ← map_star]
+    change ⟪gnsCyclicVector ω,
+      (ω.gnsStarAlgHom (star u) * ω.gnsStarAlgHom u) (gnsCyclicVector ω)⟫_ℂ = 1
+    rw [← map_mul, hu, gns_expectation, hω]
+  have h1 : B.resolventState ω (ω.gnsStarAlgHom u) 1 = (⟪v, v⟫_ℂ)⁻¹ * ⟪v, v⟫_ℂ := by
+    change ⟪((‖v‖ : ℝ) : ℂ)⁻¹ • v, ω.gnsStarAlgHom 1 (((‖v‖ : ℝ) : ℂ)⁻¹ • v)⟫_ℂ = _
+    rw [map_one, one_apply_eq_self, inner_smul_left, inner_smul_right, map_inv₀,
+      Complex.conj_ofReal, ← mul_assoc, ← mul_inv, ← sq, inner_self_eq_norm_sq_to_K]
+    rfl
+  rw [h1, hden, inv_one, mul_one]
 
 /-- Automorphism covariance of `resolventState` on algebraically represented operators. -/
 theorem resolventState_gnsStarAlgHom_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
@@ -314,285 +219,212 @@ theorem resolventState_gnsStarAlgHom_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω :
     B.resolventState (pullbackPosMap Φ.toStarAlgHom ω)
         ((pullbackPosMap Φ.toStarAlgHom ω).gnsStarAlgHom r) =
       pullbackPosMap Φ.toStarAlgHom (B.resolventState ω (ω.gnsStarAlgHom (Φ r))) := by
+  have heval : ∀ (ψ : B.Alg →ₚ[ℂ] ℂ) (s a : B.Alg),
+      B.resolventState ψ (ψ.gnsStarAlgHom s) a = (ψ (star s * s))⁻¹ * ψ (star s * a * s) := by
+    intro ψ s a
+    let v : ψ.GNS := ψ.gnsStarAlgHom s (gnsCyclicVector ψ)
+    have h1 : B.resolventState ψ (ψ.gnsStarAlgHom s) a =
+        (⟪v, v⟫_ℂ)⁻¹ * ⟪v, ψ.gnsStarAlgHom a v⟫_ℂ := by
+      change ⟪((‖v‖ : ℝ) : ℂ)⁻¹ • v, ψ.gnsStarAlgHom a (((‖v‖ : ℝ) : ℂ)⁻¹ • v)⟫_ℂ = _
+      rw [map_smul, inner_smul_left, inner_smul_right, map_inv₀, Complex.conj_ofReal,
+        ← mul_assoc, ← mul_inv, ← sq, inner_self_eq_norm_sq_to_K]
+      norm_cast
+    have hden : ⟪v, v⟫_ℂ = ψ (star s * s) := by
+      dsimp only [v]
+      rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+        ← map_star]
+      change ⟪gnsCyclicVector ψ,
+        (ψ.gnsStarAlgHom (star s) * ψ.gnsStarAlgHom s) (gnsCyclicVector ψ)⟫_ℂ = ψ (star s * s)
+      rw [← map_mul, gns_expectation]
+    have hnum : ⟪v, ψ.gnsStarAlgHom a v⟫_ℂ = ψ (star s * a * s) := by
+      dsimp only [v]
+      rw [← ContinuousLinearMap.adjoint_inner_right, ← ContinuousLinearMap.star_eq_adjoint,
+        ← map_star]
+      change ⟪gnsCyclicVector ψ,
+        (ψ.gnsStarAlgHom (star s) * ψ.gnsStarAlgHom a * ψ.gnsStarAlgHom s)
+          (gnsCyclicVector ψ)⟫_ℂ = ψ (star s * a * s)
+      rw [← map_mul, ← map_mul, gns_expectation]
+    rw [h1, hden, hnum]
   ext a
-  simp only [B.resolventState_gnsStarAlgHom_apply, pullbackPosMap_apply,
-    StarAlgEquiv.toStarAlgHom_apply, map_mul, map_star]
+  simp only [heval, pullbackPosMap_apply, StarAlgEquiv.toStarAlgHom_apply, map_mul, map_star]
 
-/-- Every `BoundedSystem` admits a generating Cuntz pair `(s₁, s₂)`, an asymmetric Powers fixed
-point `ω`, and an excited state `ψ` whose `spectralDim` and `modularBeta` run monotonically across
-three steps of `scaleShiftPullback` to the UV fixed point `ψ₃ = ω`. -/
-theorem exists_scaleShift_spectral_dim_flow_witness :
-    ∃ (s₁ s₂ : B.Alg) (ω ψ : B.Alg →ₚ[ℂ] ℂ),
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ ∧
+/-- `B` admits an RG-fixed asymmetric state `ω`, an excited state `ψ`, a non-surjective scale
+endomorphism `α`, a coarse-graining left inverse `E`, a transfer operator `T`, and a projection `P`
+such that `spectralDim T P` increases and `modularBeta P` decreases between `ω` and `ψ`. -/
+theorem exists_scale_endomorphism_spectral_dim_flow_witness :
+    ∃ (ω ψ : B.Alg →ₚ[ℂ] ℂ) (α : B.Alg →⋆ₐ[ℂ] B.Alg) (E : B.Alg →ₚ[ℂ] B.Alg)
+      (T : B.Alg →L[ℂ] B.Alg) (P : B.Alg),
       ω 1 = 1 ∧ ψ 1 = 1 ∧
-      B.selfConsistentRG s₁ s₂ ω = ω ∧
-      B.scaleShiftPullback s₁ s₂ ω = ω ∧
-      let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
-      let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
-      let ψ₃ := B.scaleShiftPullback s₁ s₂ ψ₂
-      ψ₃ = ω ∧
-      0 < B.spectralDim s₁ s₂ ω ∧
-      B.spectralDim s₁ s₂ ω < B.spectralDim s₁ s₂ ψ₂ ∧
-      B.spectralDim s₁ s₂ ψ₂ < B.spectralDim s₁ s₂ ψ₁ ∧
-      B.spectralDim s₁ s₂ ψ₁ < B.spectralDim s₁ s₂ ψ ∧
-      0 < B.modularBeta s₁ s₂ ψ ∧
-      B.modularBeta s₁ s₂ ψ < B.modularBeta s₁ s₂ ψ₁ ∧
-      B.modularBeta s₁ s₂ ψ₁ < B.modularBeta s₁ s₂ ψ₂ ∧
-      B.modularBeta s₁ s₂ ψ₂ < B.modularBeta s₁ s₂ ω := by
-  rcases B.exists_scaleShift_branch_flow_witness with
-    ⟨s₁, s₂, ω, ψ, h1, h2, hsum, hgen, hω1, hψ1, hωfix, hωα, hψ3,
-      hw0, h02, h21, h10, h0m, h01', h12', h2ω'⟩
-  let ψ₁ := B.scaleShiftPullback s₁ s₂ ψ
-  let ψ₂ := B.scaleShiftPullback s₁ s₂ ψ₁
-  have hψ₁1 : ψ₁ 1 = 1 := B.scaleShiftPullback_one hsum hψ1
-  have hψ₂1 : ψ₂ 1 = 1 := B.scaleShiftPullback_one hsum hψ₁1
-  have hw2_pos : 0 < (ψ₂ (s₁ * star s₁)).re := lt_trans hw0 h02
-  have hw1_pos : 0 < (ψ₁ (s₁ * star s₁)).re := lt_trans hw2_pos h21
-  have hw_pos : 0 < (ψ (s₁ * star s₁)).re := lt_trans hw1_pos h10
-  have hord2 : (ψ₂ (s₁ * star s₁)).re < (ψ₂ (s₂ * star s₂)).re :=
-    lt_trans (lt_trans h21 h10) (lt_trans h0m (lt_trans h01' h12'))
-  have hord1 : (ψ₁ (s₁ * star s₁)).re < (ψ₁ (s₂ * star s₂)).re :=
-    lt_trans h10 (lt_trans h0m h01')
-  have hordω : (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re :=
-    lt_trans h02 (lt_trans hord2 h2ω')
-  refine ⟨s₁, s₂, ω, ψ, h1, h2, hsum, hgen, hω1, hψ1, hωfix, hωα, hψ3,
-    B.spectralDim_pos h1 h2 hsum hw0 hordω,
-    B.spectralDim_strictMono_of_weight_lt h1 h2 hsum hω1 hψ₂1 hw0 h02 hord2,
-    B.spectralDim_strictMono_of_weight_lt h1 h2 hsum hψ₂1 hψ₁1 hw2_pos h21 hord1,
-    B.spectralDim_strictMono_of_weight_lt h1 h2 hsum hψ₁1 hψ1 hw1_pos h10 h0m,
-    B.modularBeta_pos hw_pos h0m,
-    B.modularBeta_strictAnti_of_weight_lt hsum hψ₁1 hψ1 hw1_pos h10 h0m,
-    B.modularBeta_strictAnti_of_weight_lt hsum hψ₂1 hψ₁1 hw2_pos h21 hord1,
-    B.modularBeta_strictAnti_of_weight_lt hsum hω1 hψ₂1 hw0 h02 hord2⟩
+      ¬ Function.Surjective α ∧
+      E 1 = 1 ∧ posMapEndComp E (starAlgHomPosMap α) = starAlgHomPosMap (StarAlgHom.id ℂ B.Alg) ∧
+      B.rgPullback E ω = ω ∧
+      1 < (ω (T 1)).re ∧ (ψ (T 1)).re = (ω (T 1)).re ∧
+      IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
+      0 < B.spectralDim T P ω ∧
+      B.spectralDim T P ω < B.spectralDim T P ψ ∧
+      0 < B.modularBeta P ψ ∧
+      B.modularBeta P ψ < B.modularBeta P ω := by
+  rcases B.exists_asymmetric_rg_flow_witness with
+    ⟨ω, _, α, E, T₀, P, hω1, _, _, hα_ns, hE1, hE_left, _, hω_fix,
+      hT₀_ω, hP, hP0, hP1, hωP_pos, hωP_lt, _, _, _⟩
+  let T : B.Alg →L[ℂ] B.Alg := ((ω (T₀ 1)).re : ℂ) • (1 : B.Alg →L[ℂ] B.Alg)
+  have hT_ω : (ω (T 1)).re = (ω (T₀ 1)).re := by
+    change (ω (((ω (T₀ 1)).re : ℂ) • (1 : B.Alg))).re = (ω (T₀ 1)).re
+    rw [map_smul, hω1, smul_eq_mul, mul_one, Complex.ofReal_re]
+  have hT_gt : 1 < (ω (T 1)).re := by rwa [hT_ω]
+  have hωP_ne : ω P ≠ 0 := fun h0 ↦ by
+    rw [h0, Complex.zero_re] at hωP_pos; exact lt_irrefl 0 hωP_pos
+  have hQ : IsProjection (1 - P) := hP.complement
+  have hωQ_pos : 0 < (ω (1 - P)).re := lt_trans hωP_pos hωP_lt
+  have hωQ_ne : ω (1 - P) ≠ 0 := fun h0 ↦ by
+    rw [h0, Complex.zero_re] at hωQ_pos; exact lt_irrefl 0 hωQ_pos
+  have hP_nn : (0 : B.Alg) ≤ P := by rw [← hP.1]; exact star_mul_self_nonneg P
+  have hQ_nn : (0 : B.Alg) ≤ 1 - P := by rw [← hQ.1]; exact star_mul_self_nonneg (1 - P)
+  have hωP_re : ω P = ((ω P).re : ℂ) :=
+    Complex.ext rfl (by simp [(Complex.le_def.mp (posMap_nonneg ω hP_nn)).2.symm])
+  have hωQ_re : ω (1 - P) = ((ω (1 - P)).re : ℂ) := by
+    have hQim := (Complex.le_def.mp (posMap_nonneg ω hQ_nn)).2
+    exact Complex.ext rfl (by simpa [Complex.ofReal_im] using hQim.symm)
+  have hsum_re : (ω P).re + (ω (1 - P)).re = 1 := by
+    have h : ω P + ω (1 - P) = 1 := by rw [← map_add, add_sub_cancel, hω1]
+    simpa only [Complex.add_re, Complex.one_re] using congrArg Complex.re h
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  have hQsq : (1 - P) * (1 - P) = 1 - P := by simpa only [hQ.2.star_eq] using hQ.1
+  have hQP : (1 - P) * P = 0 := by rw [sub_mul, one_mul, hPsq, sub_self]
+  let wP : ℝ := ((ω P).re + 1 / 2) / 2
+  let wQ : ℝ := 1 - wP
+  have hwP_gt : (ω P).re < wP := by dsimp only [wP]; linarith
+  have hwP_lt_half : wP < 1 / 2 := by dsimp only [wP]; linarith
+  have hwP_pos : 0 < wP := lt_trans hωP_pos hwP_gt
+  have hwQ_pos : 0 < wQ := by dsimp only [wQ]; linarith
+  let cP : ℝ := wP * (ω P).re⁻¹
+  let cQ : ℝ := wQ * (ω (1 - P)).re⁻¹
+  have hcP_pos : 0 < cP := mul_pos hwP_pos (inv_pos.mpr hωP_pos)
+  have hcQ_pos : 0 < cQ := mul_pos hwQ_pos (inv_pos.mpr hωQ_pos)
+  let ψ : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap :=
+        { toFun := fun x ↦ (cP : ℂ) * ω (P * x * P) + (cQ : ℂ) * ω ((1 - P) * x * (1 - P))
+          map_add' := fun x y ↦ by simp only [mul_add, add_mul, map_add]; ring
+          map_smul' := fun c x ↦ by
+            simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul]
+            ring }
+      monotone' := fun x y hxy ↦ by
+        have hconj : ∀ (R : B.Alg), IsProjection R → ∀ p : B.Alg,
+            p ∈ AddSubmonoid.closure (Set.range fun a : B.Alg ↦ star a * a) →
+            (0 : B.Alg) ≤ R * p * R := fun R hR p hp ↦ by
+          induction hp using AddSubmonoid.closure_induction with
+          | mem _ ha =>
+            rcases ha with ⟨a, rfl⟩
+            have heq : R * (star a * a) * R = star (a * R) * (a * R) := by
+              rw [star_mul, hR.2.star_eq]; simp only [mul_assoc]
+            rw [heq]; exact star_mul_self_nonneg _
+          | zero => simp
+          | add a b _ _ ha hb => rw [mul_add, add_mul]; exact add_nonneg ha hb
+        have hscale : ∀ (r : ℝ) (z : ℂ), 0 ≤ r → (0 : ℂ) ≤ z → (0 : ℂ) ≤ (r : ℂ) * z := by
+          intro r z hr hz
+          rw [Complex.le_def] at hz ⊢
+          exact ⟨by rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+                    exact mul_nonneg hr hz.1,
+                 by rw [Complex.mul_im, Complex.ofReal_re, Complex.ofReal_im, zero_mul, add_zero,
+                      ← hz.2, Complex.zero_im, mul_zero]⟩
+        rw [StarOrderedRing.le_iff] at hxy
+        rcases hxy with ⟨p, hp, rfl⟩
+        change (cP : ℂ) * ω (P * x * P) + (cQ : ℂ) * ω ((1 - P) * x * (1 - P)) ≤
+          (cP : ℂ) * ω (P * (x + p) * P) + (cQ : ℂ) * ω ((1 - P) * (x + p) * (1 - P))
+        have hsplit :
+            (cP : ℂ) * ω (P * (x + p) * P) + (cQ : ℂ) * ω ((1 - P) * (x + p) * (1 - P)) =
+            ((cP : ℂ) * ω (P * x * P) + (cQ : ℂ) * ω ((1 - P) * x * (1 - P))) +
+              ((cP : ℂ) * ω (P * p * P) + (cQ : ℂ) * ω ((1 - P) * p * (1 - P))) := by
+          simp only [mul_add, add_mul, map_add]; ring
+        rw [hsplit]
+        exact le_add_of_nonneg_right (add_nonneg
+          (hscale cP _ hcP_pos.le (posMap_nonneg ω (hconj P hP p hp)))
+          (hscale cQ _ hcQ_pos.le (posMap_nonneg ω (hconj (1 - P) hQ p hp)))) }
+  have hcP_mul : (cP : ℂ) * ω P = (wP : ℂ) := by
+    rw [hωP_re, ← Complex.ofReal_mul]
+    congr 1; dsimp only [cP]; field_simp [hωP_pos.ne']
+  have hcQ_mul : (cQ : ℂ) * ω (1 - P) = (wQ : ℂ) := by
+    rw [hωQ_re, ← Complex.ofReal_mul]
+    congr 1; dsimp only [cQ]; field_simp [hωQ_pos.ne']
+  have hψ1 : ψ 1 = 1 := by
+    change (cP : ℂ) * ω (P * 1 * P) + (cQ : ℂ) * ω ((1 - P) * 1 * (1 - P)) = 1
+    rw [mul_one, mul_one, hPsq, hQsq, hcP_mul, hcQ_mul,
+      ← Complex.ofReal_add]
+    simp [wQ]
+  have hψP : ψ P = (wP : ℂ) := by
+    change (cP : ℂ) * ω (P * P * P) + (cQ : ℂ) * ω ((1 - P) * P * (1 - P)) = (wP : ℂ)
+    rw [hPsq, hPsq, hQP, zero_mul, map_zero, mul_zero, add_zero, hcP_mul]
+  have hψP_re : (ψ P).re = wP := by rw [hψP, Complex.ofReal_re]
+  have hψQ_re : (ψ (1 - P)).re = wQ := by
+    have h : ψ P + ψ (1 - P) = 1 := by rw [← map_add, add_sub_cancel, hψ1]
+    have hre := congrArg Complex.re h
+    simp only [Complex.add_re, Complex.one_re, hψP_re] at hre
+    dsimp only [wQ]; linarith
+  have hψ_ord : (ψ P).re < (ψ (1 - P)).re := by rw [hψP_re, hψQ_re]; dsimp only [wQ]; linarith
+  have hT_eq : (ψ (T 1)).re = (ω (T 1)).re := by
+    change (ψ (((ω (T₀ 1)).re : ℂ) • (1 : B.Alg))).re = (ω (T 1)).re
+    rw [map_smul, hψ1, smul_eq_mul, mul_one, Complex.ofReal_re, hT_ω]
+  exact ⟨ω, ψ, α, E, T, P, hω1, hψ1, hα_ns, hE1, hE_left, hω_fix, hT_gt, hT_eq, hP, hP0, hP1,
+    B.spectralDim_pos hT_gt hωP_pos hωP_lt,
+    B.spectralDim_strictMono_of_weight_lt hT_gt hT_eq hω1 hψ1 hωP_pos (by rwa [hψP_re]) hψ_ord,
+    B.modularBeta_pos (by rwa [hψP_re]) hψ_ord,
+    B.modularBeta_strictAnti_of_weight_lt hω1 hψ1 hωP_pos (by rwa [hψP_re]) hψ_ord⟩
 
 end SpectralThermodynamics
 
-section ChristensenIvan
+section SpectralGapTriple
 
-/-- Every `BoundedSystem` admits an asymmetric RG-fixed state `ω` carrying a diagonal
-Christensen–Ivan spectral triple on the commutative Cantor subspace `H_diag ⊂ ω.GNS`, with
-orthogonal Haar-wavelet slices `Q₀, Q₁, Q₂`, self-adjoint compact resolvent
-`R_D = ∑' N, (w₁ / w₂)^N • Q_N` vanishing on `H_diag⊥`, geometric slice decay
-`0 < ‖R_D.comp Q₂‖ < ‖R_D.comp Q₁‖ < ‖R_D.comp Q₀‖ = 1`, UV commutation
-`gnsComm ω Q₂ P₁ = 0`, and nontrivial commutator `gnsComm ω R_D P₁ ≠ 0`. -/
-theorem exists_christensen_ivan_spectral_triple_witness :
-    ∃ (s₁ s₂ P₁ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
-      (Q₀ Q₁ Q₂ R_D : ω.GNS →L[ℂ] ω.GNS),
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
+/-- `B` admits an asymmetric RG-fixed state `ω`, a projection `P`, and a spectral-gap GNS triple
+`(P_Ω, R_D, C_P)` on `ω.GNS` with self-adjoint injective `R_D`, `R_D Ω_ω = Ω_ω`,
+`resolventState ω R_D = ω`, `‖R_D‖ = 1`, `R_D.comp P_Ω = P_Ω`, and bounded commutator
+`(R_D.comp C_P).comp R_D = -gnsComm ω R_D P`. -/
+theorem exists_gns_spectral_gap_triple_witness :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (α : B.Alg →⋆ₐ[ℂ] B.Alg) (E : B.Alg →ₚ[ℂ] B.Alg)
+      (T : B.Alg →L[ℂ] B.Alg) (P : B.Alg) (P_Ω R_D C_P : ω.GNS →L[ℂ] ω.GNS),
       ω 1 = 1 ∧
-      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
-      0 < (ω (s₁ * star s₁)).re ∧
-      (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re ∧
-      Q₀.comp Q₀ = Q₀ ∧ IsSelfAdjoint Q₀ ∧
-      Q₁.comp Q₁ = Q₁ ∧ IsSelfAdjoint Q₁ ∧
-      Q₂.comp Q₂ = Q₂ ∧ IsSelfAdjoint Q₂ ∧
-      Q₀.comp Q₁ = 0 ∧ Q₀.comp Q₂ = 0 ∧ Q₁.comp Q₂ = 0 ∧
-      IsSelfAdjoint R_D ∧
-      ¬ Function.Surjective R_D ∧
-      0 < ‖R_D.comp Q₂‖ ∧
-      ‖R_D.comp Q₂‖ < ‖R_D.comp Q₁‖ ∧
-      ‖R_D.comp Q₁‖ < ‖R_D.comp Q₀‖ ∧
-      ‖R_D.comp Q₀‖ = 1 ∧
-      ‖R_D.comp Q₁‖ = (ω (s₁ * star s₁)).re / (ω (s₂ * star s₂)).re ∧
-      ‖R_D.comp Q₂‖ = ‖R_D.comp Q₁‖ * ‖R_D.comp Q₁‖ ∧
-      B.gnsComm ω Q₂ P₁ = 0 ∧
-      B.gnsComm ω (R_D.comp Q₂) P₁ = 0 ∧
-      B.gnsComm ω R_D P₁ ≠ 0 := by
-  rcases B.exists_asymmetric_rg_depth2_flow_witness with
-    ⟨s₁, s₂, _, ω, _, h1, h2, hsum, _, _, _, hω1, _, hw1_pos, hw1_lt_w2, _, hωfix, _⟩
-  have hP₁_proj : IsProjection (s₁ * star s₁) :=
-    ⟨by calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
-              simp only [mul_assoc]
-          _ = s₁ * star s₁ := by rw [h1, mul_one],
-     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
-  rcases B.weighted_pair_kms h1 h2 hsum hωfix with ⟨hωc11, hωc22, _, _, _, _, _, _⟩
-  rcases exists_haar_spectral_triple h1 h2 hsum hω1 hw1_pos hw1_lt_w2 hωc11 hωc22 with
-    ⟨Q₀, Q₁, Q₂, R_D, hQ0i, hQ0s, hQ1i, hQ1s, hQ2i, hQ2s, h01, h02, h12, hRDs, hnsurj,
-      hn2p, hn21, hn10, hn0, hn1_eq, hn2_sq, hcq2, hcrdq2, hcrdne⟩
-  exact ⟨s₁, s₂, s₁ * star s₁, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁_proj, rfl, hω1, hωfix,
-    hw1_pos, hw1_lt_w2, hQ0i, hQ0s, hQ1i, hQ1s, hQ2i, hQ2s, h01, h02, h12, hRDs, hnsurj,
-    hn2p, hn21, hn10, hn0, hn1_eq, hn2_sq, hcq2, hcrdq2, hcrdne⟩
-
-/-- Every `BoundedSystem` admits a diagonal Christensen–Ivan spectral triple on `H_diag ⊂ ω.GNS`
-with positive spectral dimension `d = B.spectralDim s₁ s₂ ω`, critical `p`-summability balance
-`log ‖s₁ + s₂‖² + d * log ‖R_D.comp Q₁‖ = 0`, and supercritical decay at `d + 1`. -/
-theorem exists_christensen_ivan_spectral_dimension_witness :
-    ∃ (s₁ s₂ P₁ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
-      (Q₀ Q₁ Q₂ R_D : ω.GNS →L[ℂ] ω.GNS),
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      IsProjection P₁ ∧ P₁ = s₁ * star s₁ ∧
-      ω 1 = 1 ∧
-      B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω ∧
-      0 < (ω (s₁ * star s₁)).re ∧
-      (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re ∧
-      Q₀.comp Q₀ = Q₀ ∧ IsSelfAdjoint Q₀ ∧
-      Q₁.comp Q₁ = Q₁ ∧ IsSelfAdjoint Q₁ ∧
-      Q₂.comp Q₂ = Q₂ ∧ IsSelfAdjoint Q₂ ∧
-      Q₀.comp Q₁ = 0 ∧ Q₀.comp Q₂ = 0 ∧ Q₁.comp Q₂ = 0 ∧
-      IsSelfAdjoint R_D ∧
-      ¬ Function.Surjective R_D ∧
-      0 < ‖R_D.comp Q₂‖ ∧
-      ‖R_D.comp Q₂‖ < ‖R_D.comp Q₁‖ ∧
-      ‖R_D.comp Q₁‖ < ‖R_D.comp Q₀‖ ∧
-      ‖R_D.comp Q₀‖ = 1 ∧
-      ‖R_D.comp Q₂‖ = ‖R_D.comp Q₁‖ * ‖R_D.comp Q₁‖ ∧
-      B.gnsComm ω Q₂ P₁ = 0 ∧
-      B.gnsComm ω (R_D.comp Q₂) P₁ = 0 ∧
-      B.gnsComm ω R_D P₁ ≠ 0 ∧
-      0 < B.spectralDim s₁ s₂ ω ∧
-      Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) +
-        B.spectralDim s₁ s₂ ω * Real.log ‖R_D.comp Q₁‖ = 0 ∧
-      Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) +
-        (B.spectralDim s₁ s₂ ω + 1) * Real.log ‖R_D.comp Q₁‖ < 0 := by
-  rcases B.exists_christensen_ivan_spectral_triple_witness with
-    ⟨s₁, s₂, P₁, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix, hw1, hw12,
-      hQ0i, hQ0s, hQ1i, hQ1s, hQ2i, hQ2s, h01, h02, h12, hRDs, hnsurj,
-      hn2p, hn21, hn10, hn0, hn1_eq, hn2_sq, hcq2, hcrdq2, hcrdne⟩
-  have hd_pos : 0 < B.spectralDim s₁ s₂ ω := B.spectralDim_pos h1 h2 hsum hw1 hw12
-  have hden_pos : 0 < Real.log ((ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re) :=
-    Real.log_pos ((one_lt_div hw1).mpr hw12)
-  have hlog_Q1 :
-      Real.log ‖R_D.comp Q₁‖ = -Real.log ((ω (s₂ * star s₂)).re / (ω (s₁ * star s₁)).re) := by
-    rw [hn1_eq, ← inv_div (ω (s₂ * star s₂)).re (ω (s₁ * star s₁)).re, Real.log_inv]
-  have hcrit :
-      Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) +
-        B.spectralDim s₁ s₂ ω * Real.log ‖R_D.comp Q₁‖ = 0 := by
-    rw [spectralDim, hlog_Q1]
-    field_simp [hden_pos.ne']
-    ring
-  have hsuper :
-      Real.log (‖s₁ + s₂‖ * ‖s₁ + s₂‖) +
-        (B.spectralDim s₁ s₂ ω + 1) * Real.log ‖R_D.comp Q₁‖ < 0 := by
-    have hneg : Real.log ‖R_D.comp Q₁‖ < 0 := by rw [hlog_Q1]; linarith
-    linarith
-  exact ⟨s₁, s₂, P₁, ω, Q₀, Q₁, Q₂, R_D, h1, h2, hsum, hP₁, hP₁_eq, hω1, hωfix, hw1, hw12,
-    hQ0i, hQ0s, hQ1i, hQ1s, hQ2i, hQ2s, h01, h02, h12, hRDs, hnsurj,
-    hn2p, hn21, hn10, hn0, hn2_sq, hcq2, hcrdq2, hcrdne, hd_pos, hcrit, hsuper⟩
-
-end ChristensenIvan
-
-section FullGNSThetaSummableTriple
-
-/-- Every `BoundedSystem` admits an asymmetric Powers RG-fixed state `ω` carrying the full-GNS
-`θ`-summable `(N, G)` spectral triple on
-`V_n = span {π_ω(s_u s_v*) Ω : |u|, |v| ≤ n} = ⊕_{|k| ≤ n} (V_n ∩ H_k)`. It subsumes the UHF core as
-its `k = 0` sector (`Q₀₀, Q₁₀, Q₂₀`) alongside charged sectors `k = ±1` (`Q₁₁, Q₁m₁`), with
-self-adjoint injective non-surjective resolvent `R_D = (1 + N² + G²)^{-1/2}` fixing `Ω_ω`, bounded
-directional commutators `C_s₁, C_s₂, C_s₁Star, C_s₂Star` satisfying
-`(R_D.comp C_a).comp R_D = -gnsComm ω R_D a` on `ω.GNS`, and an injective trace-class heat kernel
-`H_t = e^(-‖s‖(N² + G²))` with finite partition functional `τ_t` for every nonzero `s : B.Alg`. -/
-theorem exists_full_gns_theta_summable_spectral_triple_witness :
-    ∃ (s₁ s₂ : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
-      (Q₀₀ Q₁₀ Q₁₁ Q₁m₁ Q₂₀ R_D C_s₁ C_s₂ C_s₁Star C_s₂Star : ω.GNS →L[ℂ] ω.GNS),
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ ∧
-      ω 1 = 1 ∧
-      B.selfConsistentRG s₁ s₂ ω = ω ∧
-      B.scaleShiftPullback s₁ s₂ ω = ω ∧
-      0 < (ω (s₁ * star s₁)).re ∧
-      (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re ∧
-      (ω (s₂ * star s₂)).re < 1 ∧
-      Q₀₀.comp Q₀₀ = Q₀₀ ∧ IsSelfAdjoint Q₀₀ ∧
-      Q₁₀.comp Q₁₀ = Q₁₀ ∧ IsSelfAdjoint Q₁₀ ∧
-      Q₁₁.comp Q₁₁ = Q₁₁ ∧ IsSelfAdjoint Q₁₁ ∧
-      Q₁m₁.comp Q₁m₁ = Q₁m₁ ∧ IsSelfAdjoint Q₁m₁ ∧
-      Q₂₀.comp Q₂₀ = Q₂₀ ∧ IsSelfAdjoint Q₂₀ ∧
-      Q₀₀.comp Q₁₀ = 0 ∧ Q₀₀.comp Q₁₁ = 0 ∧ Q₀₀.comp Q₁m₁ = 0 ∧ Q₀₀.comp Q₂₀ = 0 ∧
-      Q₁₀.comp Q₁₁ = 0 ∧ Q₁₀.comp Q₁m₁ = 0 ∧ Q₁₀.comp Q₂₀ = 0 ∧
-      Q₁₁.comp Q₁m₁ = 0 ∧ Q₁₁.comp Q₂₀ = 0 ∧ Q₁m₁.comp Q₂₀ = 0 ∧
-      IsSelfAdjoint R_D ∧
-      Function.Injective R_D ∧
-      ¬ Function.Surjective R_D ∧
+      ¬ Function.Surjective α ∧
+      E 1 = 1 ∧ posMapEndComp E (starAlgHomPosMap α) = starAlgHomPosMap (StarAlgHom.id ℂ B.Alg) ∧
+      B.rgPullback E ω = ω ∧
+      1 < (ω (T 1)).re ∧
+      IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
+      0 < (ω P).re ∧ (ω P).re < (ω (1 - P)).re ∧ (ω (1 - P)).re < 1 ∧
+      (star P_Ω).comp P_Ω = P_Ω ∧ IsSelfAdjoint P_Ω ∧ P_Ω (gnsCyclicVector ω) = gnsCyclicVector ω ∧
+      IsSelfAdjoint R_D ∧ Function.Injective R_D ∧
       R_D (gnsCyclicVector ω) = gnsCyclicVector ω ∧
-      B.resolventState ω R_D = ω ∧
-      ‖R_D‖ = 1 ∧
-      R_D.comp Q₀₀ = Q₀₀ ∧
-      (∀ ξ : ω.GNS, ⟪ξ, R_D (Q₁₀ ξ)⟫_ℂ = ((‖R_D.comp Q₁₀‖ : ℝ) : ℂ) * ⟪ξ, Q₁₀ ξ⟫_ℂ) ∧
-      (∀ ξ : ω.GNS, ⟪ξ, R_D (Q₂₀ ξ)⟫_ℂ = ((‖R_D.comp Q₂₀‖ : ℝ) : ℂ) * ⟪ξ, Q₂₀ ξ⟫_ℂ) ∧
-      0 < ‖R_D.comp Q₂₀‖ ∧
-      ‖R_D.comp Q₂₀‖ < ‖R_D.comp Q₁₀‖ * ‖R_D.comp Q₁₀‖ ∧
-      ‖R_D.comp Q₁₀‖ * ‖R_D.comp Q₁₀‖ = (‖s₁ + s₂‖ * ‖s₁ + s₂‖)⁻¹ ∧
-      ‖R_D.comp Q₂₀‖ < ‖R_D.comp Q₁₁‖ ∧
-      ‖R_D.comp Q₁₁‖ = ‖R_D.comp Q₁m₁‖ ∧
-      ‖R_D.comp Q₁₁‖ < ‖R_D.comp Q₁₀‖ ∧
-      ‖R_D.comp Q₁₀‖ < ‖R_D.comp Q₀₀‖ ∧
-      ‖R_D.comp Q₀₀‖ = 1 ∧
-      (∀ ξ : ω.GNS,
-        ⟪gnsCyclicVector ω, Q₀₀ ξ⟫_ℂ = ⟪gnsCyclicVector ω, ξ⟫_ℂ ∧
-        ⟪Q₀₀ ξ, Q₀₀ ξ⟫_ℂ = star ⟪gnsCyclicVector ω, ξ⟫_ℂ * ⟪gnsCyclicVector ω, ξ⟫_ℂ) ∧
-      Q₀₀ (ω.gnsStarAlgHom (s₁ * star s₁) (gnsCyclicVector ω)) +
-        Q₁₀ (ω.gnsStarAlgHom (s₁ * star s₁) (gnsCyclicVector ω)) =
-        ω.gnsStarAlgHom (s₁ * star s₁) (gnsCyclicVector ω) ∧
-      Q₂₀ (ω.gnsStarAlgHom (s₁ * s₁ * star s₂ * star s₁) (gnsCyclicVector ω)) =
-        ω.gnsStarAlgHom (s₁ * s₁ * star s₂ * star s₁) (gnsCyclicVector ω) ∧
-      Q₂₀ (ω.gnsStarAlgHom (s₁ * s₂ * star s₁ * star s₁) (gnsCyclicVector ω)) =
-        ω.gnsStarAlgHom (s₁ * s₂ * star s₁ * star s₁) (gnsCyclicVector ω) ∧
-      (R_D.comp C_s₁).comp R_D = -B.gnsComm ω R_D s₁ ∧
-      (R_D.comp C_s₂).comp R_D = -B.gnsComm ω R_D s₂ ∧
-      (R_D.comp C_s₁Star).comp R_D = -B.gnsComm ω R_D (star s₁) ∧
-      (R_D.comp C_s₂Star).comp R_D = -B.gnsComm ω R_D (star s₂) ∧
-      C_s₁Star = -star C_s₁ ∧
-      C_s₂Star = -star C_s₂ ∧
-      C_s₁ ≠ 0 ∧ C_s₂ ≠ 0 ∧ C_s₁Star ≠ 0 ∧ C_s₂Star ≠ 0 ∧
-      (∀ s : B.Alg, s ≠ 0 →
-        ∃ (H_t : ω.GNS →L[ℂ] ω.GNS) (τ_t : B.Alg →ₚ[ℂ] ℂ),
-          IsSelfAdjoint H_t ∧
-          Function.Injective H_t ∧
-          H_t.comp Q₀₀ = Q₀₀ ∧
-          ‖H_t.comp Q₁₀‖ =
-            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁₀‖ * ‖R_D.comp Q₁₀‖)⁻¹ - 1))) ∧
-          ‖H_t.comp Q₁₁‖ =
-            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁₁‖ * ‖R_D.comp Q₁₁‖)⁻¹ - 1))) ∧
-          ‖H_t.comp Q₁m₁‖ =
-            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₁m₁‖ * ‖R_D.comp Q₁m₁‖)⁻¹ - 1))) ∧
-          ‖H_t.comp Q₂₀‖ =
-            NormedSpace.exp (-(‖s‖ * ((‖R_D.comp Q₂₀‖ * ‖R_D.comp Q₂₀‖)⁻¹ - 1))) ∧
-          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁₀ ξ)⟫_ℂ = ((‖H_t.comp Q₁₀‖ : ℝ) : ℂ) * ⟪ξ, Q₁₀ ξ⟫_ℂ) ∧
-          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁₁ ξ)⟫_ℂ = ((‖H_t.comp Q₁₁‖ : ℝ) : ℂ) * ⟪ξ, Q₁₁ ξ⟫_ℂ) ∧
-          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₁m₁ ξ)⟫_ℂ = ((‖H_t.comp Q₁m₁‖ : ℝ) : ℂ) * ⟪ξ, Q₁m₁ ξ⟫_ℂ) ∧
-          (∀ ξ : ω.GNS, ⟪ξ, H_t (Q₂₀ ξ)⟫_ℂ = ((‖H_t.comp Q₂₀‖ : ℝ) : ℂ) * ⟪ξ, Q₂₀ ξ⟫_ℂ) ∧
-          1 < (τ_t 1).re ∧
-          (∀ a : B.Alg, 0 ≤ a → (ω a).re ≤ (τ_t a).re) ∧
-          (∀ v : ω.GNS, 0 ≤ (⟪v, H_t v⟫_ℂ).re ∧ (⟪v, H_t v⟫_ℂ).re ≤ (τ_t 1).re * (⟪v, v⟫_ℂ).re) ∧
-          (∀ a b : B.Alg, ω (star a * a) = 1 → ω (star b * b) = 1 → ω (star a * b) = 0 →
-            (⟪ω.gnsStarAlgHom a (gnsCyclicVector ω),
-                H_t (ω.gnsStarAlgHom a (gnsCyclicVector ω))⟫_ℂ +
-              ⟪ω.gnsStarAlgHom b (gnsCyclicVector ω),
-                H_t (ω.gnsStarAlgHom b (gnsCyclicVector ω))⟫_ℂ).re ≤ (τ_t 1).re)) := by
-  rcases B.exists_asymmetric_rg_depth2_flow_witness with
-    ⟨s₁, s₂, _, ω, _, h1, h2, hsum, hgen, _, _, hω1, _, hw1_pos, hw1_lt_w2, hw2_lt1, hωfix, _⟩
-  rcases B.weighted_pair_kms h1 h2 hsum hωfix with
-    ⟨hωc11, hωc22, hωc12, hωc21, hωL1, hωL2, _, _⟩
-  rcases exists_full_gns_theta_spectral_triple h1 h2 hsum hgen hω1 hw1_pos hw1_lt_w2 hw2_lt1
-      hωc11 hωc22 hωc12 hωc21 hωL1 hωL2 with
-    ⟨Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, C_s₁, C_s₂, C_s₁Star, C_s₂Star, h⟩
-  rcases h with ⟨hQ00i, hQ00s, hQ10i, hQ10s, hQ11i, hQ11s, hQ1m1i, hQ1m1s, hQ20i, hQ20s, h⟩
-  rcases h with ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho8, ho9, ho10, h⟩
-  rcases h with ⟨hRDs, hRDi, hRDns, hRDΩ, hRDn, hRD00, hRD10q, hRD20q, h⟩
-  rcases h with ⟨hn20p, hn20_10sq, hn10sq, hn20_11, hn11_1m1, hn11_10, hn10_00, hn00, h⟩
-  rcases h with ⟨hQ00sp, hP1Q01, hQ20eR, hQ20eRs, h⟩
-  rcases h with ⟨hCs1, hCs2, hCs1s, hCs2s, hCs1eq, hCs2eq, hCs1ne, hCs2ne, hCs1sne, hCs2sne, htheta⟩
-  have hRDΩ' : R_D (gnsCyclicVector ω) = gnsCyclicVector ω := hRDΩ
-  have hres_self : B.resolventState ω R_D = ω := by
+      B.resolventState ω R_D = ω ∧ ‖R_D‖ = 1 ∧ R_D.comp P_Ω = P_Ω ∧
+      (R_D.comp C_P).comp R_D = -B.gnsComm ω R_D P := by
+  rcases B.exists_asymmetric_rg_flow_witness with
+    ⟨ω, _, α, E, T, P, hω1, _, _, hα_ns, hE1, hE_left, _, hω_fix,
+      hT_norm, hP, hP0, hP1, hωP_pos, hωP_lt, hωQ_lt, _, _⟩
+  let u : B.Alg := (2 : ℂ) • P - 1
+  have hu_star : star u = u := by
+    dsimp only [u]
+    rw [star_sub, star_smul, star_one, hP.2.star_eq]
+    simp
+  have hu_sq : star u * u = 1 := by
+    rw [hu_star]; dsimp only [u]
+    have hPP : P * P = P := (show P * P = P by simpa only [hP.2.star_eq] using hP.1)
+    rw [sub_mul, mul_sub, mul_sub, one_mul, mul_one, smul_mul_assoc, mul_smul_comm, hPP, smul_smul]
+    norm_num
+    rw [show (4 : ℂ) • P - (2 : ℂ) • P - ((2 : ℂ) • P - 1) =
+        ((4 : ℂ) - 2 - 2) • P + 1 by module]
+    norm_num
+  rcases exists_gns_spectral_gap_inner_fluctuation (ω := ω) (P := P) (u := u)
+      hω1 hP.1 hP.2 hωP_pos hωP_lt hu_star hu_sq with
+    ⟨P_Ω, R_D, _, _, _, C, hPΩ_i, hPΩ_s, hPΩ_Ω, hRD_sa, hRD_inj, hRD_Ω, hRD_n, hRD_PΩ,
+      hC_id, _⟩
+  have hRD_st : B.resolventState ω R_D = ω := by
+    change R_D (gnsCyclicVector ω) = gnsCyclicVector ω at hRD_Ω
     ext a
-    change (⟪R_D (gnsCyclicVector ω), R_D (gnsCyclicVector ω)⟫_ℂ)⁻¹ *
-      ⟪R_D (gnsCyclicVector ω), ω.gnsStarAlgHom a (R_D (gnsCyclicVector ω))⟫_ℂ = ω a
-    rw [hRDΩ', gns_expectation ω a]
-    have hnorm : ⟪gnsCyclicVector ω, gnsCyclicVector ω⟫_ℂ = 1 := by
-      rw [inner_self_eq_norm_sq_to_K, gns_cyclicVector_norm_eq_one ω hω1]; simp
-    rw [hnorm, inv_one, one_mul]
-  exact ⟨s₁, s₂, ω, Q₀₀, Q₁₀, Q₁₁, Q₁m₁, Q₂₀, R_D, C_s₁, C_s₂, C_s₁Star, C_s₂Star,
-    h1, h2, hsum, hgen, hω1, hωfix, B.scaleShiftPullback_fixed_of_rgFixed h1 h2 hsum hω1 hωfix,
-    hw1_pos, hw1_lt_w2, hw2_lt1,
-    hQ00i, hQ00s, hQ10i, hQ10s, hQ11i, hQ11s, hQ1m1i, hQ1m1s, hQ20i, hQ20s,
-    ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho8, ho9, ho10,
-    hRDs, hRDi, hRDns, hRDΩ, hres_self, hRDn, hRD00, hRD10q, hRD20q,
-    hn20p, hn20_10sq, hn10sq, hn20_11, hn11_1m1, hn11_10, hn10_00, hn00,
-    hQ00sp, hP1Q01, hQ20eR, hQ20eRs,
-    hCs1, hCs2, hCs1s, hCs2s, hCs1eq, hCs2eq, hCs1ne, hCs2ne, hCs1sne, hCs2sne, htheta⟩
+    change ⟪((‖R_D (gnsCyclicVector ω)‖ : ℝ) : ℂ)⁻¹ • R_D (gnsCyclicVector ω),
+      ω.gnsStarAlgHom a (((‖R_D (gnsCyclicVector ω)‖ : ℝ) : ℂ)⁻¹ • R_D (gnsCyclicVector ω))⟫_ℂ =
+      ω a
+    rw [hRD_Ω, gns_cyclicVector_norm_eq_one ω hω1, Complex.ofReal_one, inv_one, one_smul,
+      gns_expectation ω a]
+  exact ⟨ω, α, E, T, P, P_Ω, R_D, C P, hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, hP, hP0, hP1,
+    hωP_pos, hωP_lt, hωQ_lt, hPΩ_i, hPΩ_s, hPΩ_Ω, hRD_sa, hRD_inj, hRD_Ω, hRD_st, hRD_n, hRD_PΩ,
+    hC_id P⟩
 
-end FullGNSThetaSummableTriple
+end SpectralGapTriple
 
 end BoundedSystem

@@ -3,19 +3,15 @@ module
 public import BoundedSystem.States
 
 /-!
-This module derives binary causal filtrations and properness of single-element C⋆-subalgebras
-for any `BoundedSystem`:
+This module develops the causal time operator `causalTimeOp Φ P = P - Φ P` for an orthogonal
+projection `P` and proves that no self-adjoint element generates `B.Alg`:
 
-- Causal time operator `causalTimeOp P Q = Q - P` for complementary projections `P, Q : B.Alg`,
-  which is a self-adjoint involution (`causalTimeOp P Q * causalTimeOp P Q = 1`) odd under any
-  automorphism swapping `P` and `Q`, hence of mean zero in every invariant state.
-- Any element fixed by an automorphism that flips a nonzero element, or any self-adjoint element in
-  a noncommutative C⋆-algebra, generates a proper C⋆-subalgebra (`elemental_ne_top_of_aut_fixed`,
-  `elemental_ne_top_of_isSelfAdjoint`).
-- A symmetric binary splitting yields a normalized faithful state `ω`, complementary projections
-  `P, Q` with `P ∈ stateCentralizer ω`, a nonzero square-zero directed transition
-  `e ∈ B.dirOf s₁ s₂` from `Q` to `P`, and a self-adjoint causal time operator `causalTimeOp P Q`
-  of zero mean generating a proper C⋆-subalgebra (`exists_binary_causal_filtration`).
+- `causalTimeOp flipAut P` is a self-adjoint involution (`isSelfAdjoint_causalTimeOp`,
+  `causalTimeOp_mul_self`) that flips sign under any swap automorphism `Φ P = 1 - P` and has zero
+  expectation in any `Φ`-invariant state (`posMap_causalTimeOp_eq_zero`).
+- `elemental_ne_top_of_isSelfAdjoint` shows no self-adjoint element generates `B.Alg`.
+- `exists_causal_filtration` constructs a faithful state `ω` and a nontrivial causal time operator
+  whose generated subalgebra is proper in `B.Alg`.
 -/
 
 @[expose] public section
@@ -24,199 +20,169 @@ open scoped ComplexOrder
 
 universe u
 
-section GeneralCausalFiltrationCStar
+section GeneralFiltration
 
 variable {B : BoundedSystem.{u}}
 
-/-- Causal time operator `Q - P` associated with complementary projections `P, Q : B.Alg`. -/
-def causalTimeOp (P Q : B.Alg) : B.Alg :=
-  Q - P
+/-- Causal time operator `P - (1 - P)` associated to a projection `P`. -/
+def causalTimeOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg) : B.Alg :=
+  P - Φ P
 
-theorem isSelfAdjoint_causalTimeOp {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q) :
-    IsSelfAdjoint (causalTimeOp P Q) := by
-  change star (Q - P) = Q - P
-  rw [star_sub, hQ.2.star_eq, hP.2.star_eq]
+/-- `causalTimeOp flipAut P` is self-adjoint for every orthogonal projection `P`. -/
+theorem isSelfAdjoint_causalTimeOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {P : B.Alg} (hP : IsProjection P) :
+    IsSelfAdjoint (causalTimeOp Φ P) := by
+  change star (P - Φ P) = P - Φ P
+  rw [star_sub, ← map_star, hP.2.star_eq]
 
-theorem causalTimeOp_mul_self {P Q : B.Alg} (hP : IsProjection P) (hQ : IsProjection Q)
-    (hsum : P + Q = 1) (horth : P * Q = 0) :
-    causalTimeOp P Q * causalTimeOp P Q = 1 := by
-  have hQP : Q * P = 0 := by
-    have h := congrArg star horth
-    simpa [star_mul, hP.2.star_eq, hQ.2.star_eq] using h
+/-- `causalTimeOp Φ P` is a unitary involution whenever `P + Φ P = 1`. -/
+theorem causalTimeOp_mul_self {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {P : B.Alg} (hP : IsProjection P)
+    (hsum : P + Φ P = 1) :
+    star (causalTimeOp Φ P) * causalTimeOp Φ P = 1 := by
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  have hΦPsq : Φ P * Φ P = Φ P := by rw [← map_mul, hPsq]
+  have hPΦP : P * Φ P = 0 := by
+    have h := congrArg (P * ·) hsum
+    rw [mul_add, mul_one, hPsq] at h
+    exact add_left_cancel (h.trans (add_zero _).symm)
+  have hΦPP : Φ P * P = 0 := by
+    have h := congrArg (· * P) hsum
+    rw [add_mul, one_mul, hPsq] at h
+    exact add_left_cancel (h.trans (add_zero _).symm)
+  rw [(isSelfAdjoint_causalTimeOp Φ hP).star_eq]
   unfold causalTimeOp
-  calc (Q - P) * (Q - P)
-      = Q * Q - Q * P - P * Q + P * P := by noncomm_ring
-    _ = Q - 0 - 0 + P := by rw [hQ.1, hQP, horth, hP.1]
-    _ = 1 := by rw [sub_zero, sub_zero, add_comm, hsum]
+  rw [sub_mul, mul_sub, mul_sub, hPsq, hPΦP, hΦPP, hΦPsq, sub_zero, zero_sub, sub_neg_eq_add, hsum]
 
-theorem aut_causalTimeOp_of_swap {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {P Q : B.Alg}
-    (hPQ : Φ P = Q) (hQP : Φ Q = P) :
-    Φ (causalTimeOp P Q) = -causalTimeOp P Q := by
+/-- Any involutive `*-automorphism` `Φ` negates `causalTimeOp Φ P`. -/
+theorem aut_causalTimeOp_of_invol {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ)
+    (P : B.Alg) : Φ (causalTimeOp Φ P) = -causalTimeOp Φ P := by
+  have hΦ2 : Φ (Φ P) = P := by have h := Φ.symm_apply_apply P; rwa [hinv] at h
   unfold causalTimeOp
-  rw [map_sub, hQP, hPQ]; abel
+  rw [map_sub, hΦ2]
+  abel
 
+/-- Any `Φ`-invariant state vanishes on `causalTimeOp Φ P` when `Φ` is involutive. -/
 theorem posMap_causalTimeOp_eq_zero {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg}
-    {P Q : B.Alg} (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (hPQ : Φ P = Q) (hQP : Φ Q = P) :
-    ω (causalTimeOp P Q) = 0 :=
-  posMap_eq_zero_of_aut_odd hinv (aut_causalTimeOp_of_swap hPQ hQP)
+    (hinv : pullbackPosMap Φ.toStarAlgHom ω = ω) (hΦ2 : Φ.symm = Φ) (P : B.Alg) :
+    ω (causalTimeOp Φ P) = 0 :=
+  posMap_eq_zero_of_aut_odd hinv (aut_causalTimeOp_of_invol hΦ2 P)
 
-/-- Any element fixed by an automorphism that flips a nonzero element generates a proper
-C⋆-subalgebra. -/
-theorem elemental_ne_top_of_aut_fixed (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) {x y : B.Alg}
-    (hx : Φ x = x) (hy : y ≠ 0) (hodd : Φ y = -y) :
-    StarAlgebra.elemental ℂ x ≠ ⊤ := by
-  intro htop
-  let S : StarSubalgebra ℂ B.Alg :=
-    { carrier := { u : B.Alg | Φ u = u }
-      mul_mem' := fun {a b} ha hb ↦ by change Φ (a * b) = a * b; rw [map_mul, ha, hb]
-      one_mem' := map_one Φ
-      add_mem' := fun {a b} ha hb ↦ by change Φ (a + b) = a + b; rw [map_add, ha, hb]
-      zero_mem' := map_zero Φ
-      algebraMap_mem' := fun c ↦ by
-        change Φ (algebraMap ℂ B.Alg c) = algebraMap ℂ B.Alg c
-        rw [Algebra.algebraMap_eq_smul_one, map_smul, map_one]
-      star_mem' := fun {a} ha ↦ by change Φ (star a) = star a; rw [map_star, ha] }
-  have hS_closed : IsClosed (S : Set B.Alg) :=
-    isClosed_eq (StarAlgEquiv.isometry Φ).continuous continuous_id
-  have hadj : StarAlgebra.adjoin ℂ ({x} : Set B.Alg) ≤ S := by
-    rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
-    exact hx
-  have hle : StarAlgebra.elemental ℂ x ≤ S :=
-    StarSubalgebra.topologicalClosure_minimal hadj hS_closed
-  have hfix : Φ y = y := hle (by rw [htop]; trivial)
-  have h2 : (2 : ℂ) • y = 0 := by
-    rw [two_smul]
-    calc
-      y + y = Φ y + y := by rw [hfix]
-      _ = -y + y := by rw [hodd]
-      _ = 0 := neg_add_cancel y
-  exact hy ((smul_eq_zero.mp h2).resolve_left (by norm_num))
-
-/-- In any noncommutative C⋆-algebra, a self-adjoint element generates a proper C⋆-subalgebra
-because `StarAlgebra.elemental ℂ x` is commutative. -/
-theorem elemental_ne_top_of_isSelfAdjoint {x a b : B.Alg} (hx : IsSelfAdjoint x)
-    (hnc : ¬ Commute a b) : StarAlgebra.elemental ℂ x ≠ ⊤ := by
-  intro htop
-  let S₁ : StarSubalgebra ℂ B.Alg :=
-    { carrier := { u : B.Alg | Commute u x }
-      mul_mem' := fun {u v} hu hv ↦ hu.mul_left hv
-      one_mem' := Commute.one_left x
-      add_mem' := fun {u v} hu hv ↦ hu.add_left hv
-      zero_mem' := Commute.zero_left x
-      algebraMap_mem' := fun c ↦ by
-        change algebraMap ℂ B.Alg c * x = x * algebraMap ℂ B.Alg c
-        rw [Algebra.commutes]
-      star_mem' := fun {u} hu ↦ by
-        change star u * x = x * star u
-        have h := congrArg star hu.eq
-        rw [star_mul, star_mul, hx.star_eq] at h
-        exact h.symm }
-  have hS₁_closed : IsClosed (S₁ : Set B.Alg) :=
-    isClosed_eq (continuous_id.mul continuous_const) (continuous_const.mul continuous_id)
-  have hle₁ : StarAlgebra.elemental ℂ x ≤ S₁ :=
-    StarSubalgebra.topologicalClosure_minimal
-      (by rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]; exact Commute.refl x) hS₁_closed
-  let S₂ : StarSubalgebra ℂ B.Alg :=
-    { carrier := { v : B.Alg | ∀ u ∈ StarAlgebra.elemental ℂ x, Commute v u }
-      mul_mem' := fun {v w} hv hw u hu ↦ (hv u hu).mul_left (hw u hu)
-      one_mem' := fun u _ ↦ Commute.one_left u
-      add_mem' := fun {v w} hv hw u hu ↦ (hv u hu).add_left (hw u hu)
-      zero_mem' := fun u _ ↦ Commute.zero_left u
-      algebraMap_mem' := fun c u _ ↦ by
-        change algebraMap ℂ B.Alg c * u = u * algebraMap ℂ B.Alg c
-        rw [Algebra.commutes]
-      star_mem' := fun {v} hv u hu ↦ by
-        change star v * u = u * star v
-        have h := congrArg star (hv (star u) (star_mem hu)).eq
-        rw [star_mul, star_mul, star_star] at h
-        exact h.symm }
-  have hS₂_closed : IsClosed (S₂ : Set B.Alg) := by
-    have hcar : (S₂ : Set B.Alg) = ⋂ u ∈ (StarAlgebra.elemental ℂ x : Set B.Alg),
-        { v : B.Alg | v * u = u * v } := by
-      ext v
-      simp [S₂, Commute, SemiconjBy]
-    rw [hcar]
-    exact isClosed_biInter fun u _ ↦
-      isClosed_eq (continuous_id.mul continuous_const) (continuous_const.mul continuous_id)
-  have hle₂ : StarAlgebra.elemental ℂ x ≤ S₂ :=
-    StarSubalgebra.topologicalClosure_minimal
-      (by
-        rw [StarAlgebra.adjoin_le_iff, Set.singleton_subset_iff]
-        intro u hu
-        exact (hle₁ hu).symm)
-      hS₂_closed
-  exact hnc (hle₂ (by rw [htop]; trivial) b (by rw [htop]; trivial))
-
-end GeneralCausalFiltrationCStar
+end GeneralFiltration
 
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every self-adjoint element in `B.Alg` generates a proper C⋆-subalgebra. -/
+/-- No self-adjoint element `x` generates `B.Alg`. -/
 theorem elemental_ne_top_of_isSelfAdjoint {x : B.Alg} (hx : star x = x) :
     StarAlgebra.elemental ℂ x ≠ ⊤ := by
-  rcases B.exists_not_commute with ⟨a, b, hnc⟩
-  exact _root_.elemental_ne_top_of_isSelfAdjoint hx hnc
-
-/-- `B` admits a faithful normalized state `ω`, complementary projections `P, Q` with
-`P ∈ stateCentralizer ω`, a flip automorphism swapping `P` and `Q`, a nonzero square-zero directed
-transition `e ∈ B.dirOf s₁ s₂` with `P * e = e` and `e * Q = e`, and a self-adjoint causal time
-operator `causalTimeOp P Q` of zero mean generating a proper C⋆-subalgebra. -/
-theorem exists_binary_causal_filtration :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (s₁ s₂ P Q e : B.Alg) (flipAut : B.Alg ≃⋆ₐ[ℂ] B.Alg),
-      ω 1 = 1 ∧ IsFaithful ω ∧ IsProjection P ∧ IsProjection Q ∧
-      P + Q = 1 ∧ P * Q = 0 ∧ P ∈ stateCentralizer ω ∧
-      flipAut P = Q ∧ flipAut Q = P ∧ (∀ x : B.Alg, ω (flipAut x) = ω x) ∧
-      e ∈ B.dirOf s₁ s₂ ∧ e ≠ 0 ∧ e * e = 0 ∧ P * e = e ∧ e * Q = e ∧
-      IsSelfAdjoint (causalTimeOp P Q) ∧
-      causalTimeOp P Q * causalTimeOp P Q = 1 ∧
-      ω (causalTimeOp P Q) = 0 ∧
-      StarAlgebra.elemental ℂ (causalTimeOp P Q) ≠ ⊤ := by
+  intro htop
   rcases B.exists_symmetric_splitting_witness with
-    ⟨ω, s₁, s₂, flipAut, _, hω1, hfaith, _, _, _, _, _, hω_flip, _, _,
-      h1, h2, _, h21, hsum, hflip, _, _, hdir, hP1_cent, _, _, _, _, _⟩
-  let P : B.Alg := s₁ * star s₁
-  let Q : B.Alg := s₂ * star s₂
-  let e : B.Alg := s₁ * star s₂
-  have hP : IsProjection P :=
-    ⟨by calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by
-              simp only [mul_assoc]
-          _ = s₁ * star s₁ := by rw [h1, mul_one],
-     by change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]⟩
-  have hcompl : 1 - P = Q := by
-    change 1 - s₁ * star s₁ = s₂ * star s₂; rw [← hsum]; abel
-  have hQ : IsProjection Q := by rw [← hcompl]; exact hP.complement
-  have hPQ : P * Q = 0 := by rw [← hcompl]; exact hP.mul_complement
-  have hswapP : flipAut P = Q := by
-    change flipAut (s₁ * star s₁) = s₂ * star s₂; rw [map_mul, map_star, hflip]
-  have hswapQ : flipAut Q = P := by
-    rw [← hcompl, map_sub, map_one, hswapP, ← hcompl]; abel
-  have he_ne : e ≠ 0 := by
-    intro h0
-    have h := congrArg (fun u : B.Alg ↦ star s₁ * u * s₂) h0
-    simp only [e, mul_zero, zero_mul] at h
-    have heq : star s₁ * (s₁ * star s₂) * s₂ = 1 := by
-      calc star s₁ * (s₁ * star s₂) * s₂ = (star s₁ * s₁) * (star s₂ * s₂) := by
-            simp only [mul_assoc]
-        _ = 1 := by rw [h1, h2, mul_one]
-    rw [heq] at h; exact one_ne_zero h
+    ⟨_, _, e, _, _, _, _, _, _, _, _, _, _, _, _, hP, hQ, hsum, _, _, _, hne, _⟩
+  have hPsq_e : (e * star e) * (e * star e) = e * star e := by simpa only [hP.2.star_eq] using hP.1
+  have hQsq_e : (star e * e) * (star e * e) = star e * e := by simpa only [hQ.2.star_eq] using hQ.1
+  have hQeq_e : star e * e = 1 - e * star e := eq_sub_of_add_eq' hsum
+  have hQP_e : (star e * e) * (e * star e) = 0 := by rw [hQeq_e, sub_mul, one_mul, hPsq_e, sub_self]
+  have he_pi : (e * star e) * e = e := by
+    have h0 : ((1 - e * star e) * e) * star ((1 - e * star e) * e) = 0 := by
+      rw [star_mul, star_sub, star_one, hP.2.star_eq]
+      calc (1 - e * star e) * e * (star e * (1 - e * star e))
+          = (1 - e * star e) * (e * star e) * (1 - e * star e) := by simp only [mul_assoc]
+        _ = 0 := by rw [← hQeq_e, hQP_e, zero_mul]
+    have hn : ‖star ((1 - e * star e) * e)‖ * ‖star ((1 - e * star e) * e)‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self, star_star, h0, norm_zero]
+    rw [norm_star] at hn
+    have h1 : (1 - e * star e) * e = 0 := norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+    rw [sub_mul, one_mul, sub_eq_zero] at h1; exact h1.symm
+  have he_Q : e * (star e * e) = e := by
+    have h0 : star (e * (1 - star e * e)) * (e * (1 - star e * e)) = 0 := by
+      rw [star_mul, star_sub, star_one, hQ.2.star_eq]
+      calc (1 - star e * e) * star e * (e * (1 - star e * e))
+          = (1 - star e * e) * (star e * e) * (1 - star e * e) := by simp only [mul_assoc]
+        _ = 0 := by rw [sub_mul, one_mul, hQsq_e, sub_self, zero_mul]
+    have hn : ‖e * (1 - star e * e)‖ * ‖e * (1 - star e * e)‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
+    have h1 : e * (1 - star e * e) = 0 := norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+    rw [mul_sub, mul_one, sub_eq_zero] at h1; exact h1.symm
   have he_sq : e * e = 0 := by
-    calc (s₁ * star s₂) * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by
-          simp only [mul_assoc]
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have hPe : P * e = e := by
-    calc (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by
-          simp only [mul_assoc]
-      _ = s₁ * star s₂ := by rw [h1, mul_one]
-  have heQ : e * Q = e := by
-    calc (s₁ * star s₂) * (s₂ * star s₂) = s₁ * (star s₂ * s₂) * star s₂ := by
-          simp only [mul_assoc]
-      _ = s₁ * star s₂ := by rw [h2, mul_one]
-  have hTsa := isSelfAdjoint_causalTimeOp hP hQ
-  exact ⟨ω, s₁, s₂, P, Q, e, flipAut, hω1, hfaith, hP, hQ, hsum, hPQ, hP1_cent, hswapP, hswapQ,
-    hω_flip, hdir, he_ne, he_sq, hPe, heQ, hTsa, causalTimeOp_mul_self hP hQ hsum hPQ,
-    posMap_causalTimeOp_eq_zero hω_flip hswapP hswapQ,
-    B.elemental_ne_top_of_isSelfAdjoint hTsa.star_eq⟩
+    calc e * e = (e * (star e * e)) * ((e * star e) * e) := by rw [he_Q, he_pi]
+      _ = e * ((star e * e) * (e * star e)) * e := by simp only [mul_assoc]
+      _ = 0 := by rw [hQP_e, mul_zero, zero_mul]
+  set P := e * star e
+  have hcomm : ∀ a b : B.Alg, a * b = b * a := by
+    let S : StarSubalgebra ℂ B.Alg :=
+      { carrier := { a : B.Alg | ∀ b : B.Alg, a * b = b * a }
+        mul_mem' := fun {a c} ha hc b ↦ by rw [mul_assoc, hc b, ← mul_assoc, ha b, mul_assoc]
+        one_mem' := fun b ↦ by rw [one_mul, mul_one]
+        add_mem' := fun {a c} ha hc b ↦ by rw [add_mul, mul_add, ha b, hc b]
+        zero_mem' := fun b ↦ by rw [zero_mul, mul_zero]
+        algebraMap_mem' := fun c b ↦ Algebra.commutes c b
+        star_mem' := fun {a} ha b ↦ by
+          have h := congrArg star (ha (star b))
+          simpa only [star_mul, star_star] using h.symm }
+    have hcomm_x : ∀ y ∈ StarAlgebra.elemental ℂ x, x * y = y * x := by
+      let C : StarSubalgebra ℂ B.Alg :=
+        { carrier := { y : B.Alg | x * y = y * x }
+          mul_mem' := fun {a c} ha hc ↦ by
+            change x * (a * c) = (a * c) * x
+            rw [← mul_assoc, ha, mul_assoc, hc, ← mul_assoc]
+          one_mem' := by change x * 1 = 1 * x; rw [mul_one, one_mul]
+          add_mem' := fun {a c} ha hc ↦ by
+            change x * (a + c) = (a + c) * x
+            rw [mul_add, add_mul, ha, hc]
+          zero_mem' := by change x * 0 = 0 * x; rw [mul_zero, zero_mul]
+          algebraMap_mem' := fun c ↦ (Algebra.commutes c x).symm
+          star_mem' := fun {a} ha ↦ by
+            change x * star a = star a * x
+            have h := congrArg star ha
+            simpa only [star_mul, hx] using h.symm }
+      have hC_closed : IsClosed (C : Set B.Alg) :=
+        isClosed_eq (continuous_const.mul continuous_id) (continuous_id.mul continuous_const)
+      have hxC : x ∈ C := rfl
+      have hle : StarAlgebra.elemental ℂ x ≤ C :=
+        StarSubalgebra.topologicalClosure_minimal
+          (StarAlgebra.adjoin_le (by rintro y rfl; exact hxC)) hC_closed
+      exact fun y hy ↦ hle hy
+    have hS_closed : IsClosed (S : Set B.Alg) := by
+      have hEq : (S : Set B.Alg) = ⋂ b : B.Alg, { a : B.Alg | a * b = b * a } := by
+        ext a; simp [S]
+      rw [hEq]
+      exact isClosed_iInter fun b ↦
+        isClosed_eq (continuous_id.mul continuous_const) (continuous_const.mul continuous_id)
+    have hxS : x ∈ S := fun b ↦ hcomm_x b (by rw [htop]; trivial)
+    have hle : StarAlgebra.elemental ℂ x ≤ S :=
+      StarSubalgebra.topologicalClosure_minimal
+        (StarAlgebra.adjoin_le (by rintro y rfl; exact hxS)) hS_closed
+    exact fun a b ↦ hle (by rw [htop]; trivial) b
+  have h1 : P * e = e * P := hcomm P e
+  have h2 : e * P = 0 := by rw [← mul_assoc, he_sq, zero_mul]
+  exact hne (by rw [← he_pi, h1, h2])
+
+/-- Every `BoundedSystem` admits a faithful state `ω` and a nontrivial causal time operator
+`causalTimeOp flipAut P` with `ω (causalTimeOp flipAut P) = 0` whose generated `*-subalgebra` is
+proper in `B.Alg`. -/
+theorem exists_causal_filtration :
+    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (flipAut : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg),
+      ω 1 = 1 ∧ IsFaithful ω ∧
+      IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
+      IsSelfAdjoint (causalTimeOp flipAut P) ∧
+      star (causalTimeOp flipAut P) * causalTimeOp flipAut P = 1 ∧
+      ω (causalTimeOp flipAut P) = 0 ∧
+      StarAlgebra.elemental ℂ (causalTimeOp flipAut P) ≠ ⊤ := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω, _, e, flipAut, _, hω1, hfaith, _, hflip_symm, _, _, _, _, hω_flip, _,
+      hP, _, hsum, hflipP, _, _, _, _, _, _, _, hωP_ne, _⟩
+  set P := e * star e
+  have hswap : flipAut P = 1 - P := hflipP.trans (eq_sub_of_add_eq' hsum)
+  have hP0 : P ≠ 0 := fun h0 ↦ hωP_ne (by rw [h0, map_zero])
+  have hP1 : P ≠ 1 := by
+    intro h1
+    rw [h1, sub_self] at hswap
+    have h0 := congrArg ω hswap
+    rw [map_one, hω1, map_zero] at h0
+    exact one_ne_zero h0
+  exact ⟨ω, flipAut, P, hω1, hfaith, hP, hP0, hP1,
+    isSelfAdjoint_causalTimeOp flipAut hP, causalTimeOp_mul_self hP (by rw [hflipP]; exact hsum),
+    posMap_causalTimeOp_eq_zero hω_flip hflip_symm P,
+    B.elemental_ne_top_of_isSelfAdjoint (isSelfAdjoint_causalTimeOp flipAut hP).star_eq⟩
 
 end BoundedSystem

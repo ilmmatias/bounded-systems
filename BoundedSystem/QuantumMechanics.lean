@@ -1,40 +1,26 @@
 module
 
+public import BoundedSystem.DoobSchur
 public import BoundedSystem.QuantumUncertainty
 
 /-!
-This module develops C⋆-algebraic quantum mechanics for any `BoundedSystem`:
+This module derives C⋆-algebraic quantum mechanics for a `BoundedSystem`:
 
-- Positive-cone kinematics (`isSelfAdjoint_of_nonneg`, `star_mul_nonneg_of_nonneg`,
-  `proj_mul_nonneg_of_nonneg`) and GNS orbit map `gnsOrbitMap ω` with dense range.
-- Density states `IsDensityState ω ρ` (`ρ ∈ stateCentralizer ω ∧ 0 ≤ ρ ∧ ω ρ = 1`), normalized
-  positive expectation functionals `densityPosMap ω`, the Born rule
-  `bornProb ω ρ P = (ω (ρ * P)).re ∈ [0, 1]` with additivity and complementation, centralizer
-  Lüders update `ludersUpdate ω P ρ`, projective pinching `projPinch`, and Robertson–Heisenberg
-  uncertainty in density states (`density_robertson_heisenberg_uncertainty`).
-- General non-centralizer C⋆-algebraic Lüders state
-  `ludersState ω P hP hpos : B.Alg →ₚ[ℂ] ℂ` (`a ↦ (ω P)⁻¹ * ω (P * a * P)`) for any projection
-  `P` with `0 < (ω P).re`, with normalization (`ludersState_one`), repeatability and idempotence
-  (`ludersState_self`, `ludersState_complement`, `ludersState_idem`), Bayes sequential composition
-  on commuting projections (`posMap_mul_eq_mul_ludersState_of_commute`,
-  `ludersState_comp_of_commute`), non-disturbance on the commutant of `P`
-  (`ludersState_nondisturb_of_commute`), `*-automorphism` covariance (`ludersState_aut`),
-  agreement with `densityPosMap ω (ludersUpdate ω P 1)` on `stateCentralizer ω`
-  (`ludersState_eq_densityPosMap_ludersUpdate`), and parameter-free ergodic post-measurement
-  relaxation (`ludersState_ergodic_relaxation`).
-- Asymmetric Powers `III_λ` non-centralizer quantum mechanics witness
-  (`exists_asymmetric_powers_quantum_mechanics_witness`) exhibiting a faithful non-tracial RG-fixed
-  state `ω` with KMS skew-commutation, a projection `P ∉ stateCentralizer ω`, non-centralizer
-  Lüders collapse, measurement disturbance, Bayes sequential composition on a commuting projection,
-  unitary flip dynamics, Robertson–Heisenberg uncertainty saturation in the post-measurement state,
-  departure from the RG fixed point, and ergodic relaxation back to `ω` under
-  `weightedCoarseMap s₁ s₂ ω`.
+- `gnsOrbitMap ω` embeds `B.Alg` densely into the GNS Hilbert space `ω.GNS`.
+- `IsDensityState ω ρ` characterizes centralizer density elements `ρ : B.Alg`.
+- `bornProb ω P = (ω P).re` defines the Born probability of a projection `P` in any state `ω`,
+  satisfying bounds in `[0, 1]`, complementation, and invariance under `ω`-preserving
+  `*-endomorphisms`.
+- `ludersState ω P hP hpos` constructs the Lüders post-measurement state for any projection `P` with
+  `0 < (ω P).re`, proving normalization, repeatability, complement vanishing, idempotence, and
+  automorphism covariance.
+- `exists_asymmetric_powers_quantum_mechanics_witness` constructs a faithful asymmetric state,
+  non-centralizer projection, Lüders collapse, measurement disturbance, and uncertainty saturation.
 -/
 
 @[expose] public section
 
 open scoped ComplexOrder InnerProductSpace
-open NormedSpace
 
 universe u
 
@@ -42,50 +28,18 @@ section GeneralQuantumMechanics
 
 variable {B : BoundedSystem.{u}}
 
-/-- Every positive element `0 ≤ x` in `A` is self-adjoint. -/
+/-- A positive element in a C⋆-algebra is self-adjoint. -/
 theorem isSelfAdjoint_of_nonneg {x : B.Alg} (hx : 0 ≤ x) : IsSelfAdjoint x := by
-  rw [StarOrderedRing.nonneg_iff] at hx
-  induction hx using AddSubmonoid.closure_induction with
-  | mem u hu =>
-    rcases hu with ⟨s, rfl⟩
-    change star (star s * s) = star s * s
-    rw [star_mul, star_star]
-  | zero => exact IsSelfAdjoint.zero B.Alg
-  | add u v _ _ ihu ihv => exact ihu.add ihv
+  rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hx
+  rcases hx with ⟨y, rfl⟩
+  exact IsSelfAdjoint.star_mul_self y
 
-/-- Congruence invariance of the positive cone (`0 ≤ ρ → 0 ≤ star a * ρ * a`). -/
-theorem star_mul_nonneg_of_nonneg (a : B.Alg) {ρ : B.Alg} (hρ : 0 ≤ ρ) :
-    0 ≤ star a * ρ * a := by
-  rw [StarOrderedRing.nonneg_iff] at hρ ⊢
-  induction hρ using AddSubmonoid.closure_induction with
-  | mem u hu =>
-    rcases hu with ⟨s, rfl⟩
-    have heq : star a * (star s * s) * a = star (s * a) * (s * a) := by
-      rw [star_mul]
-      simp only [mul_assoc]
-    rw [heq]
-    exact AddSubmonoid.subset_closure ⟨s * a, rfl⟩
-  | zero =>
-    rw [mul_zero, zero_mul]
-    exact AddSubmonoid.zero_mem _
-  | add u v _ _ ihu ihv =>
-    have hdistrib : star a * (u + v) * a = star a * u * a + star a * v * a := by
-      rw [mul_add, add_mul]
-    rw [hdistrib]
-    exact AddSubmonoid.add_mem _ ihu ihv
-
-/-- Compression of any positive element `0 ≤ ρ` by an orthogonal projection `P` is positive. -/
-theorem proj_mul_nonneg_of_nonneg {P ρ : B.Alg} (hP : IsProjection P) (hρ : 0 ≤ ρ) :
-    0 ≤ P * ρ * P := by
-  simpa [hP.2.star_eq] using star_mul_nonneg_of_nonneg P hρ
-
-/-- Linear orbit map `a ↦ π_ω(a) Ω_ω` into the GNS Hilbert space `ω.GNS`. -/
+/-- GNS orbit map `a ↦ π_ω(a) Ω_ω` from `B.Alg` into the GNS Hilbert space `ω.GNS`. -/
 noncomputable def gnsOrbitMap (ω : B.Alg →ₚ[ℂ] ℂ) : B.Alg →ₗ[ℂ] ω.GNS where
   toFun a := ω.gnsStarAlgHom a (gnsCyclicVector ω)
   map_add' a b := by rw [map_add, add_apply]
   map_smul' c a := by rw [map_smul, smul_apply, RingHom.id_apply]
 
-@[simp]
 theorem gnsOrbitMap_apply (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
     gnsOrbitMap ω a = ω.gnsStarAlgHom a (gnsCyclicVector ω) :=
   rfl
@@ -93,8 +47,8 @@ theorem gnsOrbitMap_apply (ω : B.Alg →ₚ[ℂ] ℂ) (a : B.Alg) :
 theorem gnsOrbitMap_denseRange (ω : B.Alg →ₚ[ℂ] ℂ) : DenseRange (gnsOrbitMap ω) :=
   gns_cyclicVector_denseRange ω
 
-/-- A quantum density state relative to `ω : A →ₚ[ℂ] ℂ` is a positive element
-`ρ ∈ stateCentralizer ω` normalized by `ω ρ = 1`. -/
+/-- A density state element `ρ` relative to `ω` lies in `stateCentralizer ω`, is positive, and
+satisfies `ω ρ = 1`. -/
 def IsDensityState (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : Prop :=
   ρ ∈ stateCentralizer ω ∧ 0 ≤ ρ ∧ ω ρ = 1
 
@@ -102,7 +56,8 @@ theorem IsDensityState.mem_centralizer {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg}
     ρ ∈ stateCentralizer ω :=
   hρ.1
 
-theorem IsDensityState.nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) : 0 ≤ ρ :=
+theorem IsDensityState.nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
+    0 ≤ ρ :=
   hρ.2.1
 
 theorem IsDensityState.posMap_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
@@ -111,459 +66,151 @@ theorem IsDensityState.posMap_eq_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (
 
 theorem IsDensityState.isSelfAdjoint {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     IsSelfAdjoint ρ :=
-  isSelfAdjoint_of_nonneg hρ.2.1
+  isSelfAdjoint_of_nonneg hρ.nonneg
 
 theorem IsDensityState.ne_zero {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
     ρ ≠ 0 := by
-  intro h0
-  have h1 := hρ.2.2
-  rw [h0, map_zero] at h1
+  intro h
+  have h1 := hρ.posMap_eq_one
+  rw [h, map_zero] at h1
   exact zero_ne_one h1
 
-/-- The reference density `1 : A` is a density state for every normalized state `ω`. -/
-theorem isDensityState_one {ω : B.Alg →ₚ[ℂ] ℂ} (h1 : ω 1 = 1) : IsDensityState ω 1 :=
-  ⟨one_mem (stateCentralizer ω), zero_le_one, h1⟩
+theorem isDensityState_one {ω : B.Alg →ₚ[ℂ] ℂ} (hOne : ω 1 = 1) : IsDensityState ω 1 :=
+  ⟨one_mem _, by
+    have h1 : (1 : B.Alg) = star (1 : B.Alg) * 1 := by simp
+    rw [h1]
+    exact star_mul_self_nonneg 1, hOne⟩
 
-/-- Quantum expectation value `⟨x⟩_ρ = ω (ρ * x)` relative to `ω`. -/
-def expectation (ω : B.Alg →ₚ[ℂ] ℂ) (ρ x : B.Alg) : ℂ :=
-  ω (ρ * x)
+/-- Born probability `(ω P).re` of a projection `P` in a state `ω`. -/
+noncomputable def bornProb (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) : ℝ :=
+  (ω P).re
 
-@[simp]
-theorem expectation_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
-    expectation ω ρ 1 = 1 := by
-  rw [expectation, mul_one, hρ.2.2]
+theorem bornProb_zero (ω : B.Alg →ₚ[ℂ] ℂ) : bornProb ω 0 = 0 := by
+  unfold bornProb
+  rw [map_zero, Complex.zero_re]
 
-/-- Bundled positive linear functional `x ↦ expectation ω ρ x` induced by any positive density
-`ρ ∈ stateCentralizer ω`. -/
-noncomputable def densityPosMap (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) (hρ_cent : ρ ∈ stateCentralizer ω)
-    (hρ : 0 ≤ ρ) : B.Alg →ₚ[ℂ] ℂ where
-  toLinearMap :=
-    { toFun := expectation ω ρ
-      map_add' := fun x y ↦ by simp only [expectation, mul_add, map_add]
-      map_smul' := fun c x ↦ by simp only [expectation, mul_smul_comm, map_smul, RingHom.id_apply] }
-  monotone' := by
-    intro x y hxy
-    rw [StarOrderedRing.le_iff] at hxy
-    rcases hxy with ⟨p, hp, rfl⟩
-    change ω (ρ * x) ≤ ω (ρ * (x + p))
-    rw [mul_add, map_add]
-    have hfp : (0 : ℂ) ≤ ω (ρ * p) := by
-      induction hp using AddSubmonoid.closure_induction with
-      | mem _ hs =>
-        rcases hs with ⟨s, rfl⟩
-        exact posMap_nonneg_mul_star_mul_self_of_mem_stateCentralizer hρ_cent hρ s
-      | zero => rw [mul_zero, map_zero]
-      | add _ _ _ _ ha hb => rw [mul_add, map_add]; exact add_nonneg ha hb
-    exact le_add_of_nonneg_right hfp
+theorem bornProb_one {ω : B.Alg →ₚ[ℂ] ℂ} (hOne : ω 1 = 1) : bornProb ω 1 = 1 := by
+  unfold bornProb
+  rw [hOne, Complex.one_re]
 
-@[simp]
-theorem densityPosMap_apply (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) (hρ_cent : ρ ∈ stateCentralizer ω)
-    (hρ : 0 ≤ ρ) (x : B.Alg) :
-    densityPosMap ω ρ hρ_cent hρ x = expectation ω ρ x :=
-  rfl
+theorem bornProb_nonneg (ω : B.Alg →ₚ[ℂ] ℂ) {P : B.Alg} (hP : IsProjection P) :
+    0 ≤ bornProb ω P := by
+  unfold bornProb
+  have hnn : (0 : B.Alg) ≤ P := by rw [← hP.1]; exact star_mul_self_nonneg P
+  exact (Complex.le_def.mp (posMap_nonneg ω hnn)).1
 
-/-- Expectations of self-adjoint elements in any positive centralizer density are real. -/
-theorem expectation_im_eq_zero_of_isSelfAdjoint {ω : B.Alg →ₚ[ℂ] ℂ} {ρ x : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hx : IsSelfAdjoint x) :
-    (expectation ω ρ x).im = 0 := by
-  have hst := posMap_star (densityPosMap ω ρ hρ_cent hρ) x
-  rw [densityPosMap_apply, hx.star_eq, densityPosMap_apply, Complex.star_def] at hst
-  have him := congrArg Complex.im hst
-  simp only [Complex.conj_im] at him
+theorem bornProb_complement {ω : B.Alg →ₚ[ℂ] ℂ} (hOne : ω 1 = 1) (P : B.Alg) :
+    bornProb ω P + bornProb ω (1 - P) = 1 := by
+  unfold bornProb
+  rw [← Complex.add_re, ← map_add, add_sub_cancel, hOne, Complex.one_re]
+
+theorem bornProb_le_one {ω : B.Alg →ₚ[ℂ] ℂ} (hOne : ω 1 = 1) {P : B.Alg} (hP : IsProjection P) :
+    bornProb ω P ≤ 1 := by
+  have hcomp := bornProb_complement hOne P
+  have hnn := bornProb_nonneg ω hP.complement
   linarith
 
-/-- Born-rule probability `p_ρ(P) = Re (ω (ρ * P))` of outcome `P` in state `ρ`. -/
-noncomputable def bornProb (ω : B.Alg →ₚ[ℂ] ℂ) (ρ P : B.Alg) : ℝ :=
-  (ω (ρ * P)).re
-
-theorem posMap_mul_proj_eq_compressed {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (ρ : B.Alg) :
-    ω (ρ * P) = ω (P * ρ * P) := by
-  calc
-    ω (ρ * P) = ω (ρ * (P * P)) := by rw [hP.1]
-    _ = ω ((ρ * P) * P) := by rw [mul_assoc]
-    _ = ω (P * ρ * P) := by rw [← hP_cent (ρ * P), mul_assoc]
-
-theorem posMap_mul_proj_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
-    (0 : ℂ) ≤ ω (ρ * P) := by
-  have hmul : P = star P * P := by rw [hP.2.star_eq, hP.1]
-  rw [hmul]
-  exact posMap_nonneg_mul_star_mul_self_of_mem_stateCentralizer hρ_cent hρ P
-
-theorem posMap_mul_proj_eq_bornProb {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
-    ω (ρ * P) = (bornProb ω ρ P : ℂ) := by
-  have hnn := posMap_mul_proj_nonneg hρ_cent hρ hP
-  have him : (ω (ρ * P)).im = 0 := (Complex.le_def.mp hnn).2.symm
-  exact Complex.ext rfl him
-
-@[simp]
-theorem bornProb_zero (ω : B.Alg →ₚ[ℂ] ℂ) (ρ : B.Alg) : bornProb ω ρ 0 = 0 := by
-  simp [bornProb]
-
-@[simp]
-theorem bornProb_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ : B.Alg} (hρ : IsDensityState ω ρ) :
-    bornProb ω ρ 1 = 1 := by
-  simp [bornProb, hρ.2.2]
-
-theorem bornProb_nonneg {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ) (hP : IsProjection P) :
-    0 ≤ bornProb ω ρ P :=
-  (Complex.le_def.mp (posMap_mul_proj_nonneg hρ_cent hρ hP)).1
-
-theorem bornProb_complement {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hρ : IsDensityState ω ρ) :
-    bornProb ω ρ (1 - P) = 1 - bornProb ω ρ P := by
-  unfold bornProb
-  rw [mul_sub, mul_one, map_sub, hρ.2.2, Complex.sub_re, Complex.one_re]
-
-theorem bornProb_le_one {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hρ : IsDensityState ω ρ) (hP :
-    IsProjection P) :
-    bornProb ω ρ P ≤ 1 := by
-  have hc := bornProb_nonneg hρ.1 hρ.2.1 hP.complement
-  rw [bornProb_complement hρ] at hc
-  linarith
-
-/-- Finite additivity of Born probabilities on projections. -/
-theorem bornProb_add {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P Q : B.Alg} :
-    bornProb ω ρ (P + Q) = bornProb ω ρ P + bornProb ω ρ Q := by
-  unfold bornProb
-  rw [mul_add, map_add, Complex.add_re]
-
-/-- Normalized Lüders post-measurement state `(bornProb ω ρ P)⁻¹ • (P * ρ * P)`. -/
-noncomputable def ludersUpdate (ω : B.Alg →ₚ[ℂ] ℂ) (P ρ : B.Alg) : B.Alg :=
-  (ω (ρ * P))⁻¹ • (P * ρ * P)
-
-/-- Whenever `0 < bornProb ω ρ P` for `P, ρ ∈ stateCentralizer ω`, `ludersUpdate ω P ρ` is a valid
-normalized density state. -/
-theorem isDensityState_ludersUpdate {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
-    IsDensityState ω (ludersUpdate ω P ρ) := by
-  have hp_eq : ω (ρ * P) = (bornProb ω ρ P : ℂ) := posMap_mul_proj_eq_bornProb hρ_cent hρ hP
-  have hp_ne : ω (ρ * P) ≠ 0 := by
-    rw [hp_eq]
-    exact Complex.ofReal_ne_zero.mpr hpos.ne'
-  refine ⟨?_, ?_, ?_⟩
-  · unfold ludersUpdate
-    exact SMulMemClass.smul_mem _ (mul_mem (mul_mem hP_cent hρ_cent) hP_cent)
-  · unfold ludersUpdate
-    let r : ℝ := √(bornProb ω ρ P)⁻¹
-    have hr : r * r = (bornProb ω ρ P)⁻¹ := Real.mul_self_sqrt (inv_nonneg.mpr hpos.le)
-    rw [hp_eq, ← Complex.ofReal_inv, ← hr, Complex.ofReal_mul]
-    have hsmul : ((r : ℂ) * (r : ℂ)) • (P * ρ * P) =
-        star ((r : ℂ) • P) * ρ * ((r : ℂ) • P) := by
-      rw [star_smul, hP.2.star_eq, Complex.star_def, Complex.conj_ofReal, smul_mul_assoc,
-        mul_smul_comm, smul_mul_assoc, smul_smul, mul_assoc]
-    rw [hsmul]
-    exact star_mul_nonneg_of_nonneg ((r : ℂ) • P) hρ
-  · unfold ludersUpdate
-    rw [map_smul, ← posMap_mul_proj_eq_compressed hP_cent hP ρ, smul_eq_mul, inv_mul_cancel₀ hp_ne]
-
-/-- Measuring `P` after obtaining `P` yields probability `1`. -/
-theorem bornProb_ludersUpdate_self {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
-    bornProb ω (ludersUpdate ω P ρ) P = 1 := by
-  have hp_ne : ω (ρ * P) ≠ 0 := by
-    rw [posMap_mul_proj_eq_bornProb hρ_cent hρ hP]
-    exact Complex.ofReal_ne_zero.mpr hpos.ne'
-  unfold bornProb ludersUpdate
-  rw [smul_mul_assoc, mul_assoc, hP.1, map_smul, ← posMap_mul_proj_eq_compressed hP_cent hP ρ,
-    smul_eq_mul, inv_mul_cancel₀ hp_ne, Complex.one_re]
-
-/-- Measuring the orthogonal complement `1 - P` after obtaining `P` yields `0`. -/
-theorem bornProb_ludersUpdate_complement {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg} (hP : IsProjection P) :
-    bornProb ω (ludersUpdate ω P ρ) (1 - P) = 0 := by
-  unfold bornProb ludersUpdate
-  rw [smul_mul_assoc, mul_assoc, hP.mul_complement, mul_zero, smul_zero, map_zero, Complex.zero_re]
-
-/-- Idempotence of selective Lüders state collapse. -/
-theorem ludersUpdate_idem {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
-    ludersUpdate ω P (ludersUpdate ω P ρ) = ludersUpdate ω P ρ := by
-  have h1 : ω (ludersUpdate ω P ρ * P) = 1 := by
-    have hd := isDensityState_ludersUpdate hρ_cent hρ hP_cent hP hpos
-    rw [posMap_mul_proj_eq_bornProb hd.1 hd.2.1 hP,
-      bornProb_ludersUpdate_self hρ_cent hρ hP_cent hP hpos, Complex.ofReal_one]
-  conv_lhs => rw [ludersUpdate]
-  rw [h1, inv_one, one_smul]
-  unfold ludersUpdate
-  rw [mul_smul_comm, smul_mul_assoc]
-  congr 1
-  calc
-    P * (P * ρ * P) * P = (P * P) * ρ * (P * P) := by simp only [mul_assoc]
-    _ = P * ρ * P := by rw [hP.1]
-
-/-- Sequential Born / Bayes rule for compatible (commuting) centralizer projections. -/
-theorem bornProb_mul_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P Q : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hQ : IsProjection Q)
-    (hcomm : Commute P Q) (hpos : 0 < bornProb ω ρ P) :
-    bornProb ω ρ (P * Q) = bornProb ω ρ P * bornProb ω (ludersUpdate ω P ρ) Q := by
-  have hPQ : IsProjection (P * Q) := hP.mul_of_commute hQ hcomm
-  have hp_eq := posMap_mul_proj_eq_bornProb hρ_cent hρ hP
-  have hp_ne : ω (ρ * P) ≠ 0 := by
-    rw [hp_eq]
-    exact Complex.ofReal_ne_zero.mpr hpos.ne'
-  have htr_prod : ω (ρ * (P * Q)) = ω (P * ρ * P * Q) := by
-    calc
-      ω (ρ * (P * Q)) = ω (ρ * ((P * P) * Q)) := by rw [hP.1]
-      _ = ω (ρ * (P * (Q * P))) := by rw [mul_assoc P P Q, hcomm.eq]
-      _ = ω ((ρ * P * Q) * P) := by simp only [mul_assoc]
-      _ = ω (P * ρ * P * Q) := by
-          rw [← hP_cent (ρ * P * Q)]
-          simp only [mul_assoc]
-  have hC : (bornProb ω ρ (P * Q) : ℂ) =
-      (bornProb ω ρ P : ℂ) * (bornProb ω (ludersUpdate ω P ρ) Q : ℂ) := by
-    have hd := isDensityState_ludersUpdate hρ_cent hρ hP_cent hP hpos
-    rw [← posMap_mul_proj_eq_bornProb hρ_cent hρ hPQ, ← hp_eq,
-      ← posMap_mul_proj_eq_bornProb hd.1 hd.2.1 hQ, ludersUpdate, smul_mul_assoc, map_smul,
-      smul_eq_mul, mul_inv_cancel_left₀ hp_ne, htr_prod]
-  exact Complex.ofReal_injective (by simpa [Complex.ofReal_mul] using hC)
-
-/-- Weighted Lüders identity `(bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ = P * ρ * P` whenever
-`0 < bornProb ω ρ P`. -/
-theorem bornProb_smul_ludersUpdate {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP : IsProjection P) (hpos : 0 < bornProb ω ρ P) :
-    (bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ = P * ρ * P := by
-  have hp_eq := posMap_mul_proj_eq_bornProb hρ_cent hρ hP
-  have hp_ne : ω (ρ * P) ≠ 0 := by
-    rw [hp_eq]
-    exact Complex.ofReal_ne_zero.mpr hpos.ne'
-  unfold ludersUpdate
-  rw [← hp_eq, smul_smul, mul_inv_cancel₀ hp_ne, one_smul]
-
-/-- Equivalence between the Born-weighted complementary Lüders ensemble and `projPinch P Q ρ`. -/
-theorem sum_ludersUpdate_eq_projPinch {ω : B.Alg →ₚ[ℂ] ℂ} {ρ P Q : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hP : IsProjection P) (hQ : IsProjection Q)
-    (hpos : 0 < bornProb ω ρ P) (hposc : 0 < bornProb ω ρ Q) :
-    (bornProb ω ρ P : ℂ) • ludersUpdate ω P ρ +
-      (bornProb ω ρ Q : ℂ) • ludersUpdate ω Q ρ =
-    projPinch P Q ρ := by
-  rw [bornProb_smul_ludersUpdate hρ_cent hρ hP hpos,
-    bornProb_smul_ludersUpdate hρ_cent hρ hQ hposc]
-  rfl
-
-/-- Projective pinching preserves density states whenever `P ∈ stateCentralizer ω`. -/
-theorem isDensityState_projPinch {ω : B.Alg →ₚ[ℂ] ℂ} {P Q ρ : B.Alg}
-    (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1)
-    (hP_cent : P ∈ stateCentralizer ω) (hρ : IsDensityState ω ρ) :
-    IsDensityState ω (projPinch P Q ρ) := by
-  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
-  have hQ_cent : Q ∈ stateCentralizer ω := by rw [hQeq]; exact sub_mem (one_mem _) hP_cent
-  refine ⟨?_, ?_, ?_⟩
-  · unfold projPinch
-    exact add_mem (mul_mem (mul_mem hP_cent hρ.1) hP_cent)
-      (mul_mem (mul_mem hQ_cent hρ.1) hQ_cent)
-  · have h0 : projPinchPosMap hP hQ 0 = 0 := projPinch_zero P Q
-    rw [← projPinchPosMap_apply hP hQ, ← h0]
-    exact (projPinchPosMap hP hQ).monotone hρ.2.1
-  · rw [posMap_projPinch hP hQ hsum hP_cent, hρ.2.2]
-
-theorem density_robertson_heisenberg_uncertainty {ω : B.Alg →ₚ[ℂ] ℂ} {ρ x y : B.Alg}
-    (hρ_cent : ρ ∈ stateCentralizer ω) (hρ : 0 ≤ ρ)
-    (hx : IsSelfAdjoint x) (hy : IsSelfAdjoint y) :
-    let dx : B.Alg := x - expectation ω ρ x • (1 : B.Alg)
-    let dy : B.Alg := y - expectation ω ρ y • (1 : B.Alg)
-    expectation ω ρ (adOp x y) =
-        expectation ω ρ (dx * dy) - star (expectation ω ρ (dx * dy)) ∧
-    ‖expectation ω ρ (adOp x y)‖ ≤ ‖expectation ω ρ (dx * dy)‖ + ‖expectation ω ρ (dy * dx)‖ ∧
-    ‖expectation ω ρ (dx * dy)‖ * ‖expectation ω ρ (dy * dx)‖ ≤
-      stateVariance (densityPosMap ω ρ hρ_cent hρ) x *
-        stateVariance (densityPosMap ω ρ hρ_cent hρ) y ∧
-    (expectation ω ρ (dx * dy)).im * (expectation ω ρ (dx * dy)).im ≤
-      stateVariance (densityPosMap ω ρ hρ_cent hρ) x *
-        stateVariance (densityPosMap ω ρ hρ_cent hρ) y :=
-  robertson_heisenberg_uncertainty (densityPosMap ω ρ hρ_cent hρ) hx hy
-
-/-- Any `ω`-preserving unital `*-endomorphism` `Φ` preserves `bornProb ω` and `stateVariance ω`. -/
+/-- Any `ω`-preserving unital `*-endomorphism` `Φ` preserves `bornProb ω`. -/
 theorem bornProb_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
-    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (ρ P : B.Alg) :
-    bornProb ω (Φ ρ) (Φ P) = bornProb ω ρ P := by
+    (hΦ : pullbackPosMap Φ ω = ω) (P : B.Alg) :
+    bornProb ω (Φ P) = bornProb ω P := by
+  have h : ω (Φ P) = ω P := congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ P) hΦ
   unfold bornProb
-  rw [← map_mul, hinv]
+  rw [h]
 
+/-- Any `ω`-preserving unital `*-endomorphism` `Φ` preserves `stateVariance ω`. -/
 theorem stateVariance_starAlgHom_of_invariant {ω : B.Alg →ₚ[ℂ] ℂ} {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
-    (hinv : ∀ x : B.Alg, ω (Φ x) = ω x) (x : B.Alg) :
+    (hΦ : pullbackPosMap Φ ω = ω) (x : B.Alg) :
     stateVariance ω (Φ x) = stateVariance ω x := by
-  have h1 : Φ (x - ω x • (1 : B.Alg)) = Φ x - ω (Φ x) • (1 : B.Alg) := by
-    rw [map_sub, map_smul, map_one, hinv]
+  have h : ∀ a : B.Alg, ω (Φ a) = ω a := fun a ↦ congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ a) hΦ
+  have hsub : Φ x - ω (Φ x) • (1 : B.Alg) = Φ (x - ω x • (1 : B.Alg)) := by
+    rw [h x, map_sub, map_smul, map_one]
   unfold stateVariance
-  rw [← h1, ← map_star, ← map_mul, hinv]
+  rw [hsub, ← map_star, ← map_mul, h]
 
-/-- Any unital `*-endomorphism` maps orthogonal projections to orthogonal projections. -/
+/-- Unital `*-homomorphisms` preserve projections. -/
 theorem IsProjection.map (φ : B.Alg →⋆ₐ[ℂ] B.Alg) {P : B.Alg} (hP : IsProjection P) :
     IsProjection (φ P) :=
-  ⟨by rw [← map_mul, hP.1], by change star (φ P) = φ P; rw [← map_star, hP.2.star_eq]⟩
+  ⟨by rw [← map_star, ← map_mul, hP.1], by rw [IsSelfAdjoint, ← map_star, hP.2.star_eq]⟩
 
-/-- General C⋆-algebraic Lüders post-measurement state `a ↦ (ω P)⁻¹ * ω (P * a * P)` induced by
-any projection `P` with `0 < (ω P).re`, without requiring `P ∈ stateCentralizer ω`. -/
+/-- Lüders post-measurement state `a ↦ (ω P)⁻¹ * ω (star P * a * P)` for any state `ω` and
+projection `P` with `0 < (ω P).re`. -/
 noncomputable def ludersState (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) (hP : IsProjection P)
     (hpos : 0 < (ω P).re) : B.Alg →ₚ[ℂ] ℂ where
   toLinearMap :=
-    { toFun := fun a ↦ (ω P)⁻¹ * ω (P * a * P)
+    { toFun := fun a ↦ (ω P)⁻¹ * ω (star P * a * P)
       map_add' := fun a b ↦ by rw [mul_add, add_mul, map_add, mul_add]
       map_smul' := fun c a ↦ by
-        simp only [mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul, RingHom.id_apply]
+        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul]
         ring }
   monotone' := fun x y hxy ↦ by
     have hsub : (0 : B.Alg) ≤ y - x := sub_nonneg.mpr hxy
-    have hcomp : (0 : B.Alg) ≤ P * (y - x) * P := proj_mul_nonneg_of_nonneg hP hsub
-    have hω_sub : (0 : ℂ) ≤ ω (P * (y - x) * P) := posMap_nonneg ω hcomp
-    have hP_nn : (0 : B.Alg) ≤ P := by
-      have h : star P * P = P := by rw [hP.2.star_eq, hP.1]
-      rw [← h]; exact star_mul_self_nonneg P
-    have hωP_nn : (0 : ℂ) ≤ ω P := posMap_nonneg ω hP_nn
-    have hωP_eq : ω P = ((ω P).re : ℂ) :=
-      Complex.ext rfl (by simp [(Complex.le_def.mp hωP_nn).2.symm])
+    rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hsub
+    rcases hsub with ⟨w, hw⟩
+    have hconj : (0 : B.Alg) ≤ star P * (y - x) * P := by
+      have heq : star P * (y - x) * P = star (w * P) * (w * P) := by
+        rw [hw, star_mul]; simp only [mul_assoc]
+      rw [heq]; exact star_mul_self_nonneg _
+    have hnn : (0 : ℂ) ≤ ω (star P * (y - x) * P) := posMap_nonneg ω hconj
+    have hPnn : (0 : ℂ) ≤ ω P := posMap_nonneg ω (by rw [← hP.1]; exact star_mul_self_nonneg P)
+    have hPim : (ω P).im = 0 := (Complex.le_def.mp hPnn).2.symm
+    have hPeq : ω P = ((ω P).re : ℂ) := Complex.ext rfl (by simp [hPim])
     have hinv_nn : (0 : ℂ) ≤ (ω P)⁻¹ := by
-      rw [hωP_eq, ← Complex.ofReal_inv, Complex.le_def]
+      rw [hPeq, ← Complex.ofReal_inv, Complex.le_def]
       exact ⟨inv_nonneg.mpr hpos.le, rfl⟩
-    have hmul_nn : (0 : ℂ) ≤ (ω P)⁻¹ * ω (P * (y - x) * P) := mul_nonneg hinv_nn hω_sub
-    have heq : (ω P)⁻¹ * ω (P * y * P) - (ω P)⁻¹ * ω (P * x * P) =
-        (ω P)⁻¹ * ω (P * (y - x) * P) := by
+    have hd : (ω P)⁻¹ * ω (star P * y * P) - (ω P)⁻¹ * ω (star P * x * P) =
+        (ω P)⁻¹ * ω (star P * (y - x) * P) := by
       rw [mul_sub, sub_mul, map_sub, mul_sub]
-    change (ω P)⁻¹ * ω (P * x * P) ≤ (ω P)⁻¹ * ω (P * y * P)
-    exact sub_nonneg.mp (by rw [heq]; exact hmul_nn)
+    change (ω P)⁻¹ * ω (star P * x * P) ≤ (ω P)⁻¹ * ω (star P * y * P)
+    exact sub_nonneg.mp (by rw [hd]; exact mul_nonneg hinv_nn hnn)
 
-@[simp]
-theorem ludersState_apply (ω : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg) (hP : IsProjection P)
-    (hpos : 0 < (ω P).re) (a : B.Alg) :
-    ludersState ω P hP hpos a = (ω P)⁻¹ * ω (P * a * P) :=
-  rfl
-
-/-- Normalization of `ludersState ω P hP hpos` for any projection `P` with `0 < (ω P).re`. -/
-@[simp]
+/-- `ludersState ω P hP hpos` is normalized (`1 ↦ 1`). -/
 theorem ludersState_one {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg} (hP : IsProjection P)
     (hpos : 0 < (ω P).re) :
     ludersState ω P hP hpos 1 = 1 := by
-  have hne : ω P ≠ 0 := fun h0 ↦ hpos.ne' (by rw [h0, Complex.zero_re])
-  rw [ludersState_apply, mul_one, hP.1, inv_mul_cancel₀ hne]
+  have hne : ω P ≠ 0 := fun h0 ↦ by rw [h0, Complex.zero_re] at hpos; exact lt_irrefl 0 hpos
+  change (ω P)⁻¹ * ω (star P * 1 * P) = 1
+  rw [mul_one, hP.1, inv_mul_cancel₀ hne]
 
-/-- Repeatability of non-centralizer Lüders measurement (`ludersState ω P hP hpos P = 1`). -/
-@[simp]
+/-- Repeatability of Lüders collapse (`ludersState ω P hP hpos P = 1`). -/
 theorem ludersState_self {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg} (hP : IsProjection P)
     (hpos : 0 < (ω P).re) :
     ludersState ω P hP hpos P = 1 := by
-  have hne : ω P ≠ 0 := fun h0 ↦ hpos.ne' (by rw [h0, Complex.zero_re])
-  rw [ludersState_apply, hP.1, hP.1, inv_mul_cancel₀ hne]
+  have hne : ω P ≠ 0 := fun h0 ↦ by rw [h0, Complex.zero_re] at hpos; exact lt_irrefl 0 hpos
+  change (ω P)⁻¹ * ω (star P * P * P) = 1
+  rw [hP.1, show P * P = P by simpa only [hP.2.star_eq] using hP.1, inv_mul_cancel₀ hne]
 
-/-- Measuring the orthogonal complement `1 - P` after obtaining `P` yields `0`. -/
-@[simp]
+/-- Complementary outcome vanishes after Lüders collapse. -/
 theorem ludersState_complement {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg} (hP : IsProjection P)
     (hpos : 0 < (ω P).re) :
     ludersState ω P hP hpos (1 - P) = 0 := by
-  rw [ludersState_apply, hP.mul_complement, zero_mul, map_zero, mul_zero]
+  rw [map_sub, ludersState_one hP hpos, ludersState_self hP hpos, sub_self]
 
-/-- Idempotence of non-centralizer Lüders state collapse. -/
+/-- Idempotence of Lüders collapse on the same projection `P`. -/
 theorem ludersState_idem {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg} (hP : IsProjection P)
     (hpos : 0 < (ω P).re) (hpos' : 0 < (ludersState ω P hP hpos P).re) :
     ludersState (ludersState ω P hP hpos) P hP hpos' = ludersState ω P hP hpos := by
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
   ext a
-  rw [ludersState_apply, ludersState_self, inv_one, one_mul, ludersState_apply, ludersState_apply]
-  congr 2
-  calc P * (P * a * P) * P = (P * P) * a * (P * P) := by simp only [mul_assoc]
-    _ = P * a * P := by rw [hP.1]
+  change (ludersState ω P hP hpos P)⁻¹ * ludersState ω P hP hpos (star P * a * P) =
+    (ω P)⁻¹ * ω (star P * a * P)
+  rw [ludersState_self hP hpos, inv_one, one_mul]
+  change (ω P)⁻¹ * ω (star P * (star P * a * P) * P) = (ω P)⁻¹ * ω (star P * a * P)
+  rw [hP.2.star_eq]
+  have heq : P * (P * a * P) * P = P * a * P := by
+    calc P * (P * a * P) * P = (P * P) * a * (P * P) := by simp only [mul_assoc]
+      _ = P * a * P := by rw [hPsq]
+  rw [heq]
 
-/-- Multiplicative Bayes identity `ω (P * a) = ω P * ludersState ω P hP hpos a` for every element
-`a` commuting with `P`, without assuming `P ∈ stateCentralizer ω`. -/
-theorem posMap_mul_eq_mul_ludersState_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {P a : B.Alg}
-    (hP : IsProjection P) (hpos : 0 < (ω P).re) (hcomm : Commute P a) :
-    ω (P * a) = ω P * ludersState ω P hP hpos a := by
-  have hne : ω P ≠ 0 := fun h0 ↦ hpos.ne' (by rw [h0, Complex.zero_re])
-  have hPaP : P * a * P = P * a := by
-    calc P * a * P = P * (a * P) := by rw [mul_assoc]
-      _ = P * (P * a) := by rw [hcomm.eq]
-      _ = (P * P) * a := by rw [← mul_assoc]
-      _ = P * a := by rw [hP.1]
-  rw [ludersState_apply, hPaP, mul_inv_cancel_left₀ hne]
-
-/-- Real-part Bayes product rule `(ω (P * Q)).re = (ω P).re * (ludersState ω P hP hpos Q).re` on
-any pair of commuting projections `P, Q`. -/
-theorem re_posMap_mul_proj_eq_mul_ludersState_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {P Q : B.Alg}
-    (hP : IsProjection P) (hQ : IsProjection Q) (hcomm : Commute P Q) (hpos : 0 < (ω P).re) :
-    (ω (P * Q)).re = (ω P).re * (ludersState ω P hP hpos Q).re := by
-  have hP_nn : (0 : B.Alg) ≤ P := by
-    have h : star P * P = P := by rw [hP.2.star_eq, hP.1]
-    rw [← h]; exact star_mul_self_nonneg P
-  have hQ_nn : (0 : B.Alg) ≤ Q := by
-    have h : star Q * Q = Q := by rw [hQ.2.star_eq, hQ.1]
-    rw [← h]; exact star_mul_self_nonneg Q
-  have hωP_im : (ω P).im = 0 := (Complex.le_def.mp (posMap_nonneg ω hP_nn)).2.symm
-  have hψQ_im : (ludersState ω P hP hpos Q).im = 0 :=
-    (Complex.le_def.mp (posMap_nonneg (ludersState ω P hP hpos) hQ_nn)).2.symm
-  rw [posMap_mul_eq_mul_ludersState_of_commute hP hpos hcomm, Complex.mul_re, hωP_im, hψQ_im,
-    mul_zero, sub_zero]
-
-/-- Sequential Bayes composition of non-centralizer Lüders states on commuting projections
-`P, Q`. -/
-theorem ludersState_comp_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {P Q : B.Alg}
-    (hP : IsProjection P) (hQ : IsProjection Q) (hcomm : Commute P Q)
-    (hposP : 0 < (ω P).re) (hposQ : 0 < (ludersState ω P hP hposP Q).re)
-    (hposPQ : 0 < (ω (P * Q)).re) :
-    ludersState (ludersState ω P hP hposP) Q hQ hposQ =
-      ludersState ω (P * Q) (hP.mul_of_commute hQ hcomm) hposPQ := by
-  have hωP_ne : ω P ≠ 0 := fun h0 ↦ hposP.ne' (by rw [h0, Complex.zero_re])
-  have hPQP : P * Q * P = P * Q := by
-    calc P * Q * P = P * (Q * P) := by rw [mul_assoc]
-      _ = P * (P * Q) := by rw [hcomm.eq]
-      _ = (P * P) * Q := by rw [← mul_assoc]
-      _ = P * Q := by rw [hP.1]
-  ext a
-  rw [ludersState_apply, ludersState_apply, ludersState_apply, ludersState_apply, hPQP]
-  have hQaQ : P * (Q * a * Q) * P = (P * Q) * a * (P * Q) := by
-    calc P * (Q * a * Q) * P = (P * Q) * a * (Q * P) := by simp only [mul_assoc]
-      _ = (P * Q) * a * (P * Q) := by rw [hcomm.eq]
-  rw [hQaQ, mul_inv, inv_inv, mul_comm (ω P) (ω (P * Q))⁻¹, mul_assoc (ω (P * Q))⁻¹,
-    ← mul_assoc (ω P) (ω P)⁻¹, mul_inv_cancel₀ hωP_ne, one_mul]
-
-/-- Non-disturbance on the commutant of `P` for the non-selective Lüders ensemble
-`ω P * ludersState ω P hP hposP a + ω Q * ludersState ω Q hQ hposQ a = ω a`. -/
-theorem ludersState_nondisturb_of_commute {ω : B.Alg →ₚ[ℂ] ℂ} {P Q a : B.Alg}
-    (hP : IsProjection P) (hQ : IsProjection Q) (hsum : P + Q = 1)
-    (hposP : 0 < (ω P).re) (hposQ : 0 < (ω Q).re) (hcomm : Commute P a) :
-    ω P * ludersState ω P hP hposP a + ω Q * ludersState ω Q hQ hposQ a = ω a := by
-  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
-  have hcommQ : Commute Q a := by rw [hQeq]; exact (Commute.one_left a).sub_left hcomm
-  rw [← posMap_mul_eq_mul_ludersState_of_commute hP hposP hcomm,
-    ← posMap_mul_eq_mul_ludersState_of_commute hQ hposQ hcommQ,
-    ← map_add, ← add_mul, hsum, one_mul]
-
-/-- `ludersState` is covariant under every `*-algebra` automorphism `Φ`. -/
+/-- Automorphism covariance of `ludersState`. -/
 theorem ludersState_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ) {P : B.Alg}
-    (hP : IsProjection P) (hpos : 0 < (ω (Φ P)).re) :
+    (hP : IsProjection P) (hpos : 0 < (pullbackPosMap Φ.toStarAlgHom ω P).re) :
     ludersState (pullbackPosMap Φ.toStarAlgHom ω) P hP hpos =
       pullbackPosMap Φ.toStarAlgHom (ludersState ω (Φ P) (hP.map Φ.toStarAlgHom) hpos) := by
   ext a
-  change (ω (Φ P))⁻¹ * ω (Φ (P * a * P)) = (ω (Φ P))⁻¹ * ω (Φ P * Φ a * Φ P)
-  rw [map_mul Φ, map_mul Φ]
-
-/-- Whenever `P ∈ stateCentralizer ω` satisfies `0 < (ω P).re`, `ludersUpdate ω P 1` is a density
-state. -/
-theorem isDensityState_ludersUpdate_one {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
-    (hP_cent : P ∈ stateCentralizer ω) (hP : IsProjection P) (hpos : 0 < (ω P).re) :
-    IsDensityState ω (ludersUpdate ω P 1) :=
-  isDensityState_ludersUpdate (one_mem (stateCentralizer ω)) zero_le_one
-    hP_cent hP (by simpa only [bornProb, one_mul] using hpos)
-
-/-- Whenever `P ∈ stateCentralizer ω`, `ludersState ω P hP hpos` agrees with the centralizer
-density functional `densityPosMap ω (ludersUpdate ω P 1)`. -/
-theorem ludersState_eq_densityPosMap_ludersUpdate {ω : B.Alg →ₚ[ℂ] ℂ} {P : B.Alg}
-    (hP : IsProjection P) (hP_cent : P ∈ stateCentralizer ω) (hpos : 0 < (ω P).re) :
-    ludersState ω P hP hpos =
-      densityPosMap ω (ludersUpdate ω P 1)
-        (isDensityState_ludersUpdate_one hP_cent hP hpos).1
-        (isDensityState_ludersUpdate_one hP_cent hP hpos).2.1 := by
-  ext a
-  rw [ludersState_apply, densityPosMap_apply, expectation, ludersUpdate, one_mul, mul_one,
-    smul_mul_assoc, map_smul, smul_eq_mul, hP.1]
-  congr 1
-  calc ω (P * a * P) = ω (P * (P * a)) := (hP_cent (P * a)).symm
-    _ = ω (P * a) := by rw [← mul_assoc, hP.1]
+  change (ω (Φ P))⁻¹ * ω (Φ (star P * a * P)) =
+    (ω (Φ P))⁻¹ * ω (star (Φ P) * Φ a * Φ P)
+  rw [map_mul Φ, map_mul Φ, map_star Φ]
 
 end GeneralQuantumMechanics
 
@@ -571,688 +218,635 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-private theorem isFaithful_of_weighted_rg_fixed {s₁ s₂ : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
-    (hω1 : ω 1 = 1)
-    (hw1_pos : 0 < (ω (s₁ * star s₁)).re) (hw2_pos : 0 < (ω (s₂ * star s₂)).re)
-    (hfix : B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω) :
-    IsFaithful ω := by
-  have hkms := B.weighted_pair_kms h1 h2 hsum hfix
-  have hc11 : ∀ y : B.Alg, ω (s₁ * y * star s₁) = ω (s₁ * star s₁) * ω y := hkms.1
-  have hc22 : ∀ y : B.Alg, ω (s₂ * y * star s₂) = ω (s₂ * star s₂) * ω y := hkms.2.1
-  have hP1_cent : s₁ * star s₁ ∈ stateCentralizer ω := fun y ↦ by
-    calc ω (s₁ * star s₁ * y) = ω (s₁ * (star s₁ * y)) := by rw [mul_assoc]
-      _ = ω (s₁ * star s₁) * ω (star s₁ * y * s₁) := hkms.2.2.2.2.1 (star s₁ * y)
-      _ = ω (s₁ * star s₁) * ω (star s₁ * (y * s₁)) := by rw [mul_assoc]
-      _ = ω ((y * s₁) * star s₁) := hkms.2.2.2.2.2.2.1 (y * s₁)
-      _ = ω (y * (s₁ * star s₁)) := by rw [mul_assoc]
-  have hP2_cent : s₂ * star s₂ ∈ stateCentralizer ω := fun y ↦ by
-    calc ω (s₂ * star s₂ * y) = ω (s₂ * (star s₂ * y)) := by rw [mul_assoc]
-      _ = ω (s₂ * star s₂) * ω (star s₂ * y * s₂) := hkms.2.2.2.2.2.1 (star s₂ * y)
-      _ = ω (s₂ * star s₂) * ω (star s₂ * (y * s₂)) := by rw [mul_assoc]
-      _ = ω ((y * s₂) * star s₂) := hkms.2.2.2.2.2.2.2 (y * s₂)
-      _ = ω (y * (s₂ * star s₂)) := by rw [mul_assoc]
-  let I : Set B.Alg := { a : B.Alg | ω (star a * a) = 0 }
-  have hI_zero : (0 : B.Alg) ∈ I := by change ω (star 0 * 0) = 0; simp
-  have hI_smul : ∀ (c : ℂ) (a : B.Alg), a ∈ I → c • a ∈ I := fun c a ha ↦ by
-    change ω (star (c • a) * (c • a)) = 0
-    rw [star_smul, smul_mul_smul_comm, map_smul, ha, smul_zero]
-  have hI_add : ∀ a b : B.Alg, a ∈ I → b ∈ I → a + b ∈ I := fun a b ha hb ↦ by
-    change ω (star (a + b) * (a + b)) = 0
-    have hcs1 : ω (star a * b) = 0 := by
-      have hle := PositiveLinearMap.cauchy_schwarz_star_mul ω a b
-      rw [ha, norm_zero, Real.sqrt_zero, zero_mul] at hle
-      exact norm_eq_zero.mp (le_antisymm hle (norm_nonneg _))
-    have hcs2 : ω (star b * a) = 0 := by
-      have hle := PositiveLinearMap.cauchy_schwarz_star_mul ω b a
-      rw [hb, norm_zero, Real.sqrt_zero, zero_mul] at hle
-      exact norm_eq_zero.mp (le_antisymm hle (norm_nonneg _))
-    rw [star_add, add_mul, mul_add, mul_add, map_add, map_add, map_add, ha, hb, hcs1, hcs2,
-      add_zero, add_zero]
-  have hI_left : ∀ a b : B.Alg, a ∈ I → b * a ∈ I := fun a b ha ↦ by
-    change ω (star (b * a) * (b * a)) = 0
-    have heq : star (b * a) * (b * a) = star (star b * (b * a)) * a := by
-      simp only [star_mul, star_star, mul_assoc]
-    rw [heq]
-    have hle := PositiveLinearMap.cauchy_schwarz_star_mul ω (star b * (b * a)) a
-    rw [ha, norm_zero, Real.sqrt_zero, mul_zero] at hle
-    exact norm_eq_zero.mp (le_antisymm hle (norm_nonneg _))
-  have hI_right_iso : ∀ (s : B.Alg), star s * s = 1 → 0 < (ω (s * star s)).re →
-      s * star s ∈ stateCentralizer ω →
-      (∀ y : B.Alg, ω (s * y * star s) = ω (s * star s) * ω y) →
-      ∀ a : B.Alg, a ∈ I → a * s ∈ I ∧ a * star s ∈ I := fun s hs hw_pos hP_cent hcc a ha ↦ by
-    have hw_ne : ω (s * star s) ≠ 0 := fun h0 ↦ hw_pos.ne' (by rw [h0, Complex.zero_re])
-    refine ⟨?_, ?_⟩
-    · change ω (star (a * s) * (a * s)) = 0
-      have hmul : ω (s * star s) * ω (star (a * s) * (a * s)) =
-          ω (star (a * (s * star s)) * a) := by
-        rw [← hcc]
-        have heq1 : s * (star (a * s) * (a * s)) * star s =
-            ((s * star s) * star a * a) * (s * star s) := by
-          rw [star_mul]; simp only [mul_assoc]
-        have hP_idem : (s * star s) * (s * star s) = s * star s := by
-          calc s * star s * (s * star s) = s * (star s * s) * star s := by simp only [mul_assoc]
-            _ = s * star s := by rw [hs, mul_one]
-        rw [heq1, ← hP_cent]
-        congr 1
-        calc (s * star s) * ((s * star s) * star a * a)
-            = ((s * star s) * (s * star s)) * star a * a := by simp only [mul_assoc]
-          _ = (s * star s) * star a * a := by rw [hP_idem]
-          _ = star (a * (s * star s)) * a := by rw [star_mul, star_mul, star_star]
-      have hcs : ω (star (a * (s * star s)) * a) = 0 := by
-        have hle := PositiveLinearMap.cauchy_schwarz_star_mul ω (a * (s * star s)) a
-        rw [ha, norm_zero, Real.sqrt_zero, mul_zero] at hle
-        exact norm_eq_zero.mp (le_antisymm hle (norm_nonneg _))
-      rw [hcs] at hmul
-      exact (mul_eq_zero.mp hmul).resolve_left hw_ne
-    · change ω (star (a * star s) * (a * star s)) = 0
-      have heq : star (a * star s) * (a * star s) = s * (star a * a) * star s := by
-        rw [star_mul, star_star]; simp only [mul_assoc]
-      rw [heq, hcc, ha, mul_zero]
-  have hcont : Continuous ω := posMap_continuous ω
-  let S : StarSubalgebra ℂ B.Alg :=
-    { carrier := { b : B.Alg | ∀ a : B.Alg, a ∈ I → a * b ∈ I ∧ a * star b ∈ I }
-      mul_mem' := fun {b₁ b₂} hb₁ hb₂ a ha ↦ by
-        refine ⟨?_, ?_⟩
-        · rw [← mul_assoc]; exact (hb₂ (a * b₁) (hb₁ a ha).1).1
-        · rw [star_mul, ← mul_assoc]; exact (hb₁ (a * star b₂) (hb₂ a ha).2).2
-      one_mem' := fun a ha ↦ ⟨by simpa using ha, by simpa using ha⟩
-      add_mem' := fun {b₁ b₂} hb₁ hb₂ a ha ↦ by
-        refine ⟨?_, ?_⟩
-        · rw [mul_add]; exact hI_add _ _ (hb₁ a ha).1 (hb₂ a ha).1
-        · rw [star_add, mul_add]; exact hI_add _ _ (hb₁ a ha).2 (hb₂ a ha).2
-      zero_mem' := fun a _ ↦ by simp [hI_zero]
-      algebraMap_mem' := fun c a ha ↦ by
-        simp only [Algebra.algebraMap_eq_smul_one, mul_smul_comm, mul_one, star_smul, star_one]
-        exact ⟨hI_smul c a ha, hI_smul (star c) a ha⟩
-      star_mem' := fun {b} hb a ha ↦ by
-        simpa [star_star] using ⟨(hb a ha).2, (hb a ha).1⟩ }
-  have hS_closed : IsClosed (S : Set B.Alg) := by
-    have hI_closed : IsClosed I :=
-      isClosed_eq (hcont.comp (continuous_star.mul continuous_id)) continuous_const
-    have heq : (S : Set B.Alg) =
-        ⋂ a : B.Alg, ⋂ (_ : a ∈ I),
-          ((fun b : B.Alg ↦ a * b) ⁻¹' I) ∩ ((fun b : B.Alg ↦ a * star b) ⁻¹' I) := by
-      ext b; simp [S]
-    rw [heq]
-    refine isClosed_iInter fun a ↦ isClosed_iInter fun _ ↦ IsClosed.inter ?_ ?_
-    · exact hI_closed.preimage (continuous_const.mul continuous_id)
-    · exact hI_closed.preimage (continuous_const.mul continuous_star)
-  have hs₁_S : s₁ ∈ S := hI_right_iso s₁ h1 hw1_pos hP1_cent hc11
-  have hs₂_S : s₂ ∈ S := hI_right_iso s₂ h2 hw2_pos hP2_cent hc22
-  have hgen' : ∀ T : StarSubalgebra ℂ B.Alg,
-      IsClosed (T : Set B.Alg) → s₁ ∈ T → s₂ ∈ T → ∀ x : B.Alg, x ∈ T := fun T hT h1T h2T x ↦ by
-    have hsub : (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) : Set B.Alg) ⊆ (T : Set B.Alg) :=
-      StarAlgebra.adjoin_le (Set.pair_subset h1T h2T)
-    have hcl := closure_minimal hsub hT
-    have hx : x ∈ closure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg) : Set B.Alg) := by
-      change x ∈ StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg))
-      rw [hgen]; trivial
-    exact hcl hx
-  have hI_right : ∀ a b : B.Alg, a ∈ I → a * b ∈ I := fun a b ha ↦
-    (hgen' S hS_closed hs₁_S hs₂_S b a ha).1
-  have hsimple := cuntz_simple h1 h2 hsum hgen' I
-    (fun a b ha ↦ ⟨hI_right a b ha, hI_left a b ha⟩)
-  have h1not : (1 : B.Alg) ∉ I := by change ω (star 1 * 1) ≠ 0; simp [hω1]
-  exact hsimple.resolve_right fun hall ↦ h1not (hall 1)
-
-/-- Parameter-free ergodic post-measurement relaxation of any Lüders state `ludersState ω P hP hpos`
-back to an RG-fixed state `ω` under `weightedCoarseMap s₁ s₂ ω`, without requiring
-`P ∈ stateCentralizer ω`. -/
-theorem ludersState_ergodic_relaxation {s₁ s₂ P : B.Alg} {ω : B.Alg →ₚ[ℂ] ℂ}
-    (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1) (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hgen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤)
-    (hω1 : ω 1 = 1)
-    (hw1_pos : 0 < (ω (s₁ * star s₁)).re) (hw2_pos : 0 < (ω (s₂ * star s₂)).re)
-    (hfix : B.rgPullback (B.weightedCoarseMap s₁ s₂ ω) ω = ω)
-    (hP : IsProjection P) (hpos : 0 < (ω P).re) :
-    let Φ := B.weightedCoarseMap s₁ s₂ ω
-    let ψ := ludersState ω P hP hpos
-    (∀ x : B.Alg, ∀ S : Set B.Alg, IsClosed S →
-      (∀ y : B.Alg, y ∈ B.rgOrbit Φ x → y ∈ S) → ω x • (1 : B.Alg) ∈ S) ∧
-    (∀ x : B.Alg, ∀ ε : B.Alg, ε ≠ 0 →
-      ∃ y : B.Alg, y ∈ B.rgOrbit Φ x ∧
-        ‖y - ω x • (1 : B.Alg)‖ < ‖ε‖ ∧ ‖ψ y - ω x‖ < ‖ε‖) := by
-  intro Φ ψ
-  have hcl : ∀ x : B.Alg, ∀ S : Set B.Alg, IsClosed S →
-      (∀ y : B.Alg, y ∈ B.rgOrbit Φ x → y ∈ S) → ω x • (1 : B.Alg) ∈ S := fun x S hS hsub ↦
-    B.weighted_rg_fixed_point_mem_closure_orbit h1 h2 hsum hgen hω1 hw1_pos hw2_pos hfix x S hS
-      (fun y hy ↦ hsub y hy)
-  refine ⟨hcl, fun x ε hε ↦ ?_⟩
-  have hε_pos : 0 < ‖ε‖ := norm_pos_iff.mpr hε
-  have hex : ∃ y : B.Alg, y ∈ B.rgOrbit Φ x ∧ ‖y - ω x • (1 : B.Alg)‖ < ‖ε‖ := by
-    by_contra hno
-    push Not at hno
-    let S : Set B.Alg := { y : B.Alg | ‖ε‖ ≤ ‖y - ω x • (1 : B.Alg)‖ }
-    have hS_closed : IsClosed S :=
-      isClosed_le continuous_const (continuous_norm.comp (continuous_id.sub continuous_const))
-    have hmem : ω x • (1 : B.Alg) ∈ S := hcl x S hS_closed hno
-    change ‖ε‖ ≤ ‖ω x • (1 : B.Alg) - ω x • (1 : B.Alg)‖ at hmem
-    rw [sub_self, norm_zero] at hmem
-    linarith only [hε_pos, hmem]
-  rcases hex with ⟨y, hy_mem, hy_lt⟩
-  have hψ_le : ‖ψ y - ω x‖ ≤ ‖y - ω x • (1 : B.Alg)‖ := by
-    have hsub : ψ (y - ω x • (1 : B.Alg)) = ψ y - ω x := by
-      rw [map_sub, map_smul, ludersState_one hP hpos, smul_eq_mul, mul_one]
-    rw [← hsub]
-    exact norm_posMap_le_of_state (ludersState_one hP hpos) (y - ω x • (1 : B.Alg))
-  exact ⟨y, hy_mem, hy_lt, lt_of_le_of_lt hψ_le hy_lt⟩
-
-/-- Every `BoundedSystem` admits a faithful asymmetric Powers `III_λ` RG-fixed state `ω` on a
-generating Cuntz pair `(s₁, s₂)` with non-traciality and KMS skew-commutation, together with a
-non-centralizer projection `P ∉ stateCentralizer ω` and complement `Q = 1 - P`, a commuting
-projection `R`, and self-adjoint elements `X, Y, Z` exhibiting non-centralizer Lüders collapse,
-measurement disturbance, Bayes sequential composition and non-disturbance on `R`, unitary flip
-dynamics via `Z ∈ stateCentralizer ω`, Robertson–Heisenberg uncertainty saturation in the
-post-measurement state `ludersState ω P hP hposP`, departure from the RG fixed point, and
-parameter-free ergodic post-measurement relaxation back to `ω` under `weightedCoarseMap s₁ s₂ ω`. -/
+/-- `B` admits a faithful non-tracial state `ω`, a projection `P ∉ stateCentralizer ω` with
+complement `Q = 1 - P`, an asymmetric centralizer projection `A`, and self-adjoint elements
+`X, Y, Z` exhibiting Lüders collapse, measurement disturbance, unitary flip dynamics via
+`Z ∈ stateCentralizer ω`, and Robertson–Heisenberg uncertainty saturation in the post-measurement
+state `ludersState ω P hP hposP`. -/
 theorem exists_asymmetric_powers_quantum_mechanics_witness :
-    ∃ (s₁ s₂ P Q R X Y Z : B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
-      (hP : IsProjection P) (hposP : 0 < (ω P).re)
-      (hQ : IsProjection Q) (hposQ : 0 < (ω Q).re)
-      (hR : IsProjection R) (hcommPR : Commute P R)
-      (hposPP : 0 < (ludersState ω P hP hposP P).re)
-      (hposR_after : 0 < (ludersState ω P hP hposP R).re)
-      (hposPR : 0 < (ω (P * R)).re),
-      let Φ := B.weightedCoarseMap s₁ s₂ ω
-      let ψ_P := ludersState ω P hP hposP
-      let ψ_Q := ludersState ω Q hQ hposQ
-      star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 ∧
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ ({s₁, s₂} : Set B.Alg)) = ⊤ ∧
+    ∃ (A : B.Alg) (flipAut Φ Ψ conjZ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ω : B.Alg →ₚ[ℂ] ℂ)
+      (hP : IsProjection (Φ A)) (hposP : 0 < (ω (Φ A)).re)
+      (hQ : IsProjection (1 - Φ A)) (hposQ : 0 < (ω (1 - Φ A)).re)
+      (hposPP : 0 < (ludersState ω (Φ A) hP hposP (Φ A)).re),
+      let ψ_P := ludersState ω (Φ A) hP hposP
+      let ψ_Q := ludersState ω (1 - Φ A) hQ hposQ
       ω 1 = 1 ∧ IsFaithful ω ∧
-      0 < (ω (s₁ * star s₁)).re ∧
-      (ω (s₁ * star s₁)).re < (ω (s₂ * star s₂)).re ∧
-      (ω (s₂ * star s₂)).re < 1 ∧
-      B.rgPullback Φ ω = ω ∧
-      P + Q = 1 ∧ P * Q = 0 ∧ (ω P).re < 1 ∧
-      P ∉ stateCentralizer ω ∧
-      s₁ * star s₂ ∉ stateCentralizer ω ∧
-      ω (P * (s₂ * star s₁)) ≠ ω ((s₂ * star s₁) * P) ∧
-      ω ((s₁ * star s₂) * (s₂ * star s₁)) ≠ ω ((s₂ * star s₁) * (s₁ * star s₂)) ∧
-      (∀ y : B.Alg,
-        ω (s₂ * star s₂) * ω ((s₁ * star s₂) * y) =
-          ω (s₁ * star s₁) * ω (y * (s₁ * star s₂))) ∧
-      ψ_P 1 = 1 ∧ ψ_P P = 1 ∧ ψ_P Q = 0 ∧
-      ψ_Q 1 = 1 ∧ ψ_Q Q = 1 ∧ ψ_Q P = 0 ∧
-      ludersState ψ_P P hP hposPP = ψ_P ∧
+      IsProjection A ∧ flipAut A = 1 - A ∧ 0 < (ω A).re ∧
+      (ω A).re < (ω (1 - A)).re ∧ (ω (1 - A)).re < 1 ∧
+      Φ A + (1 - Φ A) = 1 ∧ (ω (Φ A)).re < 1 ∧
+      Φ A ∉ stateCentralizer ω ∧
+      ψ_P 1 = 1 ∧ ψ_P (Φ A) = 1 ∧ ψ_P (1 - Φ A) = 0 ∧
+      ψ_Q 1 = 1 ∧ ψ_Q (1 - Φ A) = 1 ∧ ψ_Q (Φ A) = 0 ∧
+      ludersState ψ_P (Φ A) hP hposPP = ψ_P ∧
       ψ_P ≠ ω ∧
-      ψ_P (s₁ * star s₁) ≠ ω (s₁ * star s₁) ∧
-      (ω (s₁ * star s₁)).re < (ψ_P (s₁ * star s₁)).re ∧
-      IsSelfAdjoint X ∧ ω X = 0 ∧ ψ_P X = 1 ∧ ψ_P X ≠ ω X ∧
-      projPinch (s₁ * star s₁) (s₂ * star s₂) X = 0 ∧
-      projPinch (s₁ * star s₁) (s₂ * star s₂) X ≠ X ∧
-      hsDistSq ω X (projPinch (s₁ * star s₁) (s₂ * star s₂) X) = 1 ∧
-      projPinch P Q (s₁ * star s₁) ≠ s₁ * star s₁ ∧
-      0 < (ω R).re ∧ (ω R).re < 1 ∧
-      ω (P * R) = ω P * ψ_P R ∧
-      ψ_P R = ω R ∧
-      ludersState ψ_P R hR hposR_after =
-        ludersState ω (P * R) (hP.mul_of_commute hR hcommPR) hposPR ∧
-      ω P * ψ_P R + ω Q * ψ_Q R = ω R ∧
-      IsSelfAdjoint Z ∧ Z ∈ stateCentralizer ω ∧ star Z * Z = 1 ∧ Z * star Z = 1 ∧
-      Z * P * star Z = Q ∧ ψ_P (Z * P * star Z) = 0 ∧ innerDeriv Z P ≠ 0 ∧
-      IsSelfAdjoint Y ∧
-      (ψ_P (Y * Z)).im * (ψ_P (Y * Z)).im = stateVariance ψ_P Y * stateVariance ψ_P Z ∧
-      ψ_P (Y * Z - Z * Y) ≠ 0 ∧
-      B.rgPullback Φ ψ_P ≠ ψ_P ∧
-      B.rgPullback Φ ψ_P ≠ ω ∧
-      (∀ x : B.Alg, ∀ S : Set B.Alg, IsClosed S →
-        (∀ y : B.Alg, y ∈ B.rgOrbit Φ x → y ∈ S) → ω x • (1 : B.Alg) ∈ S) ∧
-      (∀ x : B.Alg, ∀ ε : B.Alg, ε ≠ 0 →
-        ∃ y : B.Alg, y ∈ B.rgOrbit Φ x ∧
-          ‖y - ω x • (1 : B.Alg)‖ < ‖ε‖ ∧ ‖ψ_P y - ω x‖ < ‖ε‖) := by
-  rcases B.exists_asymmetric_rg_depth2_flow_witness with
-    ⟨s₁, s₂, _, ω, _, h1, h2, hsum, hgen, _, _, hω1, _, hw1_pos, hw1_lt_w2, hw2_lt1, hfix, _⟩
-  have hw2_pos : 0 < (ω (s₂ * star s₂)).re := lt_trans hw1_pos hw1_lt_w2
-  have hfaith : IsFaithful ω :=
-    B.isFaithful_of_weighted_rg_fixed h1 h2 hsum hgen hω1 hw1_pos hw2_pos hfix
-  have hkms := B.weighted_pair_kms h1 h2 hsum hfix
-  let P₁ : B.Alg := s₁ * star s₁
-  let P₂ : B.Alg := s₂ * star s₂
-  let e : B.Alg := s₁ * star s₂
+      ψ_P A ≠ ω A ∧
+      (ω A).re < (ψ_P A).re ∧
+      IsSelfAdjoint (Φ A - Φ (flipAut A)) ∧
+      ω (Φ A - Φ (flipAut A)) = 0 ∧
+      ψ_P (Φ A - Φ (flipAut A)) = 1 ∧
+      ψ_P (Φ A - Φ (flipAut A)) ≠ ω (Φ A - Φ (flipAut A)) ∧
+      IsSelfAdjoint (A - flipAut A) ∧
+      A - flipAut A ∈ stateCentralizer ω ∧
+      conjZ (Φ A) = 1 - Φ A ∧
+      ψ_P (conjZ (Φ A)) = 0 ∧
+      innerDeriv (A - flipAut A) (Φ A) ≠ 0 ∧
+      IsSelfAdjoint (Ψ (A - flipAut A)) ∧
+      |(ψ_P (Ψ (A - flipAut A) * (A - flipAut A))).im| =
+        Real.sqrt (stateVariance ψ_P (Ψ (A - flipAut A)) *
+          stateVariance ψ_P (A - flipAut A)) ∧
+      ψ_P (Ψ (A - flipAut A) * (A - flipAut A) -
+        (A - flipAut A) * Ψ (A - flipAut A)) ≠ 0 := by
+  rcases B.exists_symmetric_splitting_witness with
+    ⟨ω₀, _, e, flipAut, _, hω01, hfaith0, _, _, _, _, _, _, _, _,
+      hA, hC, hsumAC, hflipA, _, _, _, hcA, hcC, _, hω0AC, _, hω0e⟩
+  have hAsq_e : (e * star e) * (e * star e) = e * star e := by simpa only [hA.2.star_eq] using hA.1
+  have hCsq_e : (star e * e) * (star e * e) = star e * e := by simpa only [hC.2.star_eq] using hC.1
+  have hCeq_e : star e * e = 1 - e * star e := eq_sub_of_add_eq' hsumAC
+  have hCA_e : (star e * e) * (e * star e) = 0 := by rw [hCeq_e, sub_mul, one_mul, hAsq_e, sub_self]
+  have he_pi : (e * star e) * e = e := by
+    have h0 : ((1 - e * star e) * e) * star ((1 - e * star e) * e) = 0 := by
+      rw [star_mul, star_sub, star_one, hA.2.star_eq]
+      calc (1 - e * star e) * e * (star e * (1 - e * star e))
+          = (1 - e * star e) * (e * star e) * (1 - e * star e) := by simp only [mul_assoc]
+        _ = 0 := by rw [← hCeq_e, hCA_e, zero_mul]
+    have hn : ‖star ((1 - e * star e) * e)‖ * ‖star ((1 - e * star e) * e)‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self, star_star, h0, norm_zero]
+    rw [norm_star] at hn
+    have h1 : (1 - e * star e) * e = 0 := norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+    rw [sub_mul, one_mul, sub_eq_zero] at h1; exact h1.symm
+  have he_C : e * (star e * e) = e := by
+    have h0 : star (e * (1 - star e * e)) * (e * (1 - star e * e)) = 0 := by
+      rw [star_mul, star_sub, star_one, hC.2.star_eq]
+      calc (1 - star e * e) * star e * (e * (1 - star e * e))
+          = (1 - star e * e) * (star e * e) * (1 - star e * e) := by simp only [mul_assoc]
+        _ = 0 := by rw [sub_mul, one_mul, hCsq_e, sub_self, zero_mul]
+    have hn : ‖e * (1 - star e * e)‖ * ‖e * (1 - star e * e)‖ = 0 := by
+      rw [← CStarRing.norm_star_mul_self, h0, norm_zero]
+    have h1 : e * (1 - star e * e) = 0 := norm_eq_zero.mp (mul_self_eq_zero.mp hn)
+    rw [mul_sub, mul_one, sub_eq_zero] at h1; exact h1.symm
+  have he_sq : e * e = 0 := by
+    calc e * e = (e * (star e * e)) * ((e * star e) * e) := by rw [he_C, he_pi]
+      _ = e * ((star e * e) * (e * star e)) * e := by simp only [mul_assoc]
+      _ = 0 := by rw [hCA_e, mul_zero, zero_mul]
+  set A := e * star e
+  set C := star e * e
+  have hes : e * star e = A := rfl
+  have hse : star e * e = C := rfl
+  have hAC : A * C = 0 := by
+    calc (e * star e) * (star e * e) = e * (star (e * e)) * e := by
+          rw [star_mul]; simp only [mul_assoc]
+      _ = 0 := by rw [he_sq, star_zero, mul_zero, zero_mul]
+  have hCA : C * A = 0 := by
+    calc (star e * e) * (e * star e) = star e * (e * e) * star e := by simp only [mul_assoc]
+      _ = 0 := by rw [he_sq, mul_zero, zero_mul]
+  have hAe : A * e = e := he_pi
+  have heC : e * C = e := by
+    have heA : e * A = 0 := by rw [← mul_assoc, he_sq, zero_mul]
+    calc e * C = e * (A + C) := by rw [mul_add, heA, zero_add]
+      _ = e := by rw [hsumAC, mul_one]
+  have hAsq : A * A = A := by simpa only [hA.2.star_eq] using hA.1
+  have hCsq : C * C = C := by simpa only [hC.2.star_eq] using hC.1
+  have hCeq : C = 1 - A := eq_sub_of_add_eq' hsumAC
+  have hω0A : ω₀ A = (2 : ℂ)⁻¹ := by
+    have hs : ω₀ A + ω₀ C = 1 := by rw [← map_add, hsumAC, hω01]
+    rw [← hω0AC] at hs
+    have h2 : (2 : ℂ) * ω₀ A = 1 := by rw [two_mul]; exact hs
+    have h := congrArg ((2 : ℂ)⁻¹ * ·) h2
+    rwa [← mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_mul, mul_one] at h
+  have hω0C : ω₀ C = (2 : ℂ)⁻¹ := hω0AC.symm.trans hω0A
+  let ω : B.Alg →ₚ[ℂ] ℂ :=
+    { toLinearMap :=
+        { toFun := fun x ↦ ((2 : ℂ)⁻¹) * ω₀ (A * x * A) + ((3 : ℂ) / 2) * ω₀ (C * x * C)
+          map_add' := fun x y ↦ by simp only [mul_add, add_mul, map_add]; ring
+          map_smul' := fun c x ↦ by
+            simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, map_smul, smul_eq_mul]
+            ring }
+      monotone' := fun x y hxy ↦ by
+        have hsub : (0 : B.Alg) ≤ y - x := sub_nonneg.mpr hxy
+        have hAnn : (0 : ℂ) ≤ ω₀ (A * (y - x) * A) := by
+          rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hsub
+          rcases hsub with ⟨w, hw⟩
+          have heq : A * (y - x) * A = star (w * A) * (w * A) := by
+            rw [hw, star_mul, hA.2.star_eq]; simp only [mul_assoc]
+          rw [heq]; exact posMap_nonneg ω₀ (star_mul_self_nonneg _)
+        have hCnn : (0 : ℂ) ≤ ω₀ (C * (y - x) * C) := by
+          rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hsub
+          rcases hsub with ⟨w, hw⟩
+          have heq : C * (y - x) * C = star (w * C) * (w * C) := by
+            rw [hw, star_mul, hC.2.star_eq]; simp only [mul_assoc]
+          rw [heq]; exact posMap_nonneg ω₀ (star_mul_self_nonneg _)
+        have hc1 : (0 : ℂ) ≤ (2 : ℂ)⁻¹ := by
+          rw [show ((2 : ℂ)⁻¹) = (((2 : ℝ)⁻¹ : ℝ) : ℂ) by norm_num, Complex.le_def]
+          exact ⟨by norm_num, rfl⟩
+        have hc2 : (0 : ℂ) ≤ (3 : ℂ) / 2 := by
+          rw [show ((3 : ℂ) / 2) = (((3 : ℝ) / 2 : ℝ) : ℂ) by norm_num, Complex.le_def]
+          exact ⟨by norm_num, rfl⟩
+        have hd : (((2 : ℂ)⁻¹) * ω₀ (A * y * A) + ((3 : ℂ) / 2) * ω₀ (C * y * C)) -
+            (((2 : ℂ)⁻¹) * ω₀ (A * x * A) + ((3 : ℂ) / 2) * ω₀ (C * x * C)) =
+            ((2 : ℂ)⁻¹) * ω₀ (A * (y - x) * A) + ((3 : ℂ) / 2) * ω₀ (C * (y - x) * C) := by
+          simp only [mul_sub, sub_mul, map_sub]; ring
+        change ((2 : ℂ)⁻¹) * ω₀ (A * x * A) + ((3 : ℂ) / 2) * ω₀ (C * x * C) ≤
+          ((2 : ℂ)⁻¹) * ω₀ (A * y * A) + ((3 : ℂ) / 2) * ω₀ (C * y * C)
+        exact sub_nonneg.mp (by
+          rw [hd]; exact add_nonneg (mul_nonneg hc1 hAnn) (mul_nonneg hc2 hCnn)) }
+  have hω1 : ω 1 = 1 := by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * 1 * A) + ((3 : ℂ) / 2) * ω₀ (C * 1 * C) = 1
+    rw [mul_one, mul_one, hAsq, hCsq, hω0A, hω0C]
+    norm_num
+  have hfaith : IsFaithful ω := fun x hx ↦ by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * (star x * x) * A) +
+      ((3 : ℂ) / 2) * ω₀ (C * (star x * x) * C) = 0 at hx
+    have hAx : A * (star x * x) * A = star (x * A) * (x * A) := by
+      rw [star_mul, hA.2.star_eq]; simp only [mul_assoc]
+    have hCx : C * (star x * x) * C = star (x * C) * (x * C) := by
+      rw [star_mul, hC.2.star_eq]; simp only [mul_assoc]
+    rw [hAx, hCx] at hx
+    have h1nn := Complex.le_def.mp (posMap_nonneg ω₀ (star_mul_self_nonneg (x * A)))
+    have h2nn := Complex.le_def.mp (posMap_nonneg ω₀ (star_mul_self_nonneg (x * C)))
+    have hre := congrArg Complex.re hx
+    simp only [Complex.add_re, Complex.mul_re, Complex.zero_re,
+      show ((2 : ℂ)⁻¹).re = 1 / 2 by norm_num, show ((2 : ℂ)⁻¹).im = 0 by norm_num,
+      show ((3 : ℂ) / 2).re = 3 / 2 by norm_num, show ((3 : ℂ) / 2).im = 0 by norm_num,
+      zero_mul, sub_zero] at hre
+    have h1ge : 0 ≤ (ω₀ (star (x * A) * (x * A))).re := by simpa using h1nn.1
+    have h2ge : 0 ≤ (ω₀ (star (x * C) * (x * C))).re := by simpa using h2nn.1
+    have h1re : (ω₀ (star (x * A) * (x * A))).re = 0 := by linarith
+    have h2re : (ω₀ (star (x * C) * (x * C))).re = 0 := by linarith
+    have h1z : ω₀ (star (x * A) * (x * A)) = 0 := Complex.ext h1re h1nn.2.symm
+    have h2z : ω₀ (star (x * C) * (x * C)) = 0 := Complex.ext h2re h2nn.2.symm
+    have hxA : x * A = 0 := hfaith0 (x * A) h1z
+    have hxC : x * C = 0 := hfaith0 (x * C) h2z
+    calc x = x * (A + C) := by rw [hsumAC, mul_one]
+      _ = x * A + x * C := mul_add x A C
+      _ = 0 := by rw [hxA, hxC, add_zero]
+  have hωA : ω A = (4 : ℂ)⁻¹ := by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * A * A) + ((3 : ℂ) / 2) * ω₀ (C * A * C) = (4 : ℂ)⁻¹
+    rw [hAsq, hAsq, hCA, zero_mul, map_zero, mul_zero, add_zero, hω0A]
+    norm_num
+  have hωC : ω C = (3 : ℂ) / 4 := by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * C * A) + ((3 : ℂ) / 2) * ω₀ (C * C * C) = (3 : ℂ) / 4
+    rw [hAC, zero_mul, map_zero, mul_zero, zero_add, hCsq, hCsq, hω0C]
+    norm_num
+  have hωA_re : (ω A).re = 1 / 4 := by rw [hωA]; norm_num
+  have hωQ_re : (ω (1 - A)).re = 3 / 4 := by rw [← hCeq, hωC]; norm_num
+  have hCe : C * e = 0 := by
+    calc C * e = C * (A * e) := by rw [hAe]
+      _ = (C * A) * e := by rw [← mul_assoc]
+      _ = 0 := by rw [hCA, zero_mul]
+  have hAeA : A * e * A = 0 := by
+    calc A * e * A = A * (e * C) * A := by rw [heC]
+      _ = (A * e) * (C * A) := by simp only [mul_assoc]
+      _ = 0 := by rw [hCA, mul_zero]
+  have hAesA : A * star e * A = 0 := by
+    have h := congrArg star hAeA
+    simpa [star_mul, hA.2.star_eq, mul_assoc] using h
+  have hCeC : C * e * C = 0 := by rw [hCe, zero_mul]
+  have hCesC : C * star e * C = 0 := by
+    have h := congrArg star hCeC
+    simpa [star_mul, hC.2.star_eq, mul_assoc] using h
+  have hωe : ω e = 0 := by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * e * A) + ((3 : ℂ) / 2) * ω₀ (C * e * C) = 0
+    rw [hAeA, hCeC, map_zero, mul_zero, mul_zero, add_zero]
+  have hωes : ω (star e) = 0 := by
+    change ((2 : ℂ)⁻¹) * ω₀ (A * star e * A) + ((3 : ℂ) / 2) * ω₀ (C * star e * C) = 0
+    rw [hAesA, hCesC, map_zero, mul_zero, mul_zero, add_zero]
+  have he2 : e * e = 0 := by
+    calc e * e = (e * C) * (A * e) := by rw [heC, hAe]
+      _ = e * (C * A) * e := by simp only [mul_assoc]
+      _ = 0 := by rw [hCA, mul_zero, zero_mul]
+  have hes2 : star e * star e = 0 := by
+    have h := congrArg star he2
+    simpa [star_mul] using h
   let X : B.Alg := e + star e
   let Y : B.Alg := Complex.I • (star e - e)
-  let Z : B.Alg := P₁ - P₂
+  let Z : B.Alg := A - C
   let P : B.Alg := ((2 : ℂ)⁻¹) • (1 + X)
   let Q : B.Alg := 1 - P
-  let R : B.Alg := scaleShift s₁ s₂ P₁
-  let Φ := B.weightedCoarseMap s₁ s₂ ω
-  have hP1_idem : P₁ * P₁ = P₁ := by
-    calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
-      _ = s₁ * star s₁ := by rw [h1, mul_one]
-  have hP2_idem : P₂ * P₂ = P₂ := by
-    calc (s₂ * star s₂) * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
-      _ = s₂ * star s₂ := by rw [h2, mul_one]
-  have hP1_sa : IsSelfAdjoint P₁ := by
-    change star (s₁ * star s₁) = s₁ * star s₁; rw [star_mul, star_star]
-  have hP2_sa : IsSelfAdjoint P₂ := by
-    change star (s₂ * star s₂) = s₂ * star s₂; rw [star_mul, star_star]
-  have hP1P2 : P₁ * P₂ = 0 := by
-    have h : P₁ * (P₁ + P₂) = P₁ := by dsimp only [P₁, P₂]; rw [hsum, mul_one]
-    rw [mul_add, hP1_idem] at h
-    exact add_left_cancel (h.trans (add_zero _).symm)
-  have hP2P1 : P₂ * P₁ = 0 := by
-    have h := congrArg star hP1P2
-    rwa [star_mul, hP1_sa.star_eq, hP2_sa.star_eq, star_zero] at h
-  have h12 : star s₁ * s₂ = 0 := by
-    calc star s₁ * s₂ = (star s₁ * s₁) * (star s₁ * s₂) * (star s₂ * s₂) := by
-          rw [h1, h2, one_mul, mul_one]
-      _ = star s₁ * (P₁ * P₂) * s₂ := by dsimp only [P₁, P₂]; simp only [mul_assoc]
-      _ = 0 := by rw [hP1P2, mul_zero, zero_mul]
-  have h21 : star s₂ * s₁ = 0 := by
-    have h := congrArg star h12; simpa [star_mul, star_star] using h
-  have he_star_eq : star e = s₂ * star s₁ := by dsimp only [e]; rw [star_mul, star_star]
-  have hee : e * e = 0 := by
-    calc (s₁ * star s₂) * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have hss : star e * star e = 0 := by rw [← star_mul, hee, star_zero]
-  have hes : e * star e = P₁ := by
-    rw [he_star_eq]
-    calc (s₁ * star s₂) * (s₂ * star s₁) = s₁ * (star s₂ * s₂) * star s₁ := by simp only [mul_assoc]
-      _ = s₁ * star s₁ := by rw [h2, mul_one]
-  have hse : star e * e = P₂ := by
-    rw [he_star_eq]
-    calc (s₂ * star s₁) * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = s₂ * star s₂ := by rw [h1, mul_one]
-  have hP1e : P₁ * e = e := by
-    calc (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = s₁ * star s₂ := by rw [h1, mul_one]
-  have heP2 : e * P₂ = e := by
-    calc (s₁ * star s₂) * (s₂ * star s₂) = s₁ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
-      _ = s₁ * star s₂ := by rw [h2, mul_one]
-  have hP2e : P₂ * e = 0 := by
-    calc (s₂ * star s₂) * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by simp only [mul_assoc]
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have heP1 : e * P₁ = 0 := by
-    calc (s₁ * star s₂) * (s₁ * star s₁) = s₁ * (star s₂ * s₁) * star s₁ := by simp only [mul_assoc]
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have hP2se : P₂ * star e = star e := by
-    have h := congrArg star heP2; rwa [star_mul, hP2_sa.star_eq] at h
-  have hseP1 : star e * P₁ = star e := by
-    have h := congrArg star hP1e; rwa [star_mul, hP1_sa.star_eq] at h
-  have hP1se : P₁ * star e = 0 := by
-    have h := congrArg star heP1; rwa [star_mul, hP1_sa.star_eq, star_zero] at h
-  have hseP2 : star e * P₂ = 0 := by
-    have h := congrArg star hP2e; rwa [star_mul, hP2_sa.star_eq, star_zero] at h
-  have hX_sa : IsSelfAdjoint X := by
-    change star (e + star e) = e + star e; rw [star_add, star_star, add_comm]
-  have hX_sq : X * X = 1 := by
-    dsimp only [X]
-    rw [add_mul, mul_add, mul_add, hee, hss, hes, hse, zero_add, add_zero, hsum]
+  have hX_sa : IsSelfAdjoint X := isSelfAdjoint_symGenOf e
   have hY_sa : IsSelfAdjoint Y := by
     change star (Complex.I • (star e - e)) = Complex.I • (star e - e)
     rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
       neg_sub]
-  have hY_sq : Y * Y = 1 := by
-    dsimp only [Y]
-    rw [smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul, sub_mul, mul_sub, mul_sub, hss, hse,
-      hes, hee, zero_sub, sub_zero, neg_sub, sub_neg_eq_add]
-    exact hsum
-  have hZ_sa : IsSelfAdjoint Z := by
-    change star (P₁ - P₂) = P₁ - P₂; rw [star_sub, hP1_sa.star_eq, hP2_sa.star_eq]
-  have hZ_sq : Z * Z = 1 := by
+  have hZ_sa : IsSelfAdjoint Z := hA.2.sub hC.2
+  have hXsq : X * X = 1 := by
+    change (e + star e) * (e + star e) = 1
+    rw [add_mul, mul_add, mul_add, he2, hes2, hes, hse, zero_add, add_zero, hsumAC]
+  have hYsq : Y * Y = 1 := by
+    change (Complex.I • (star e - e)) * (Complex.I • (star e - e)) = 1
+    rw [smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul, sub_mul, mul_sub, mul_sub, hes2, he2,
+      hse, hes, zero_sub, sub_zero]
+    calc -(-C - A) = A + C := by abel
+      _ = 1 := hsumAC
+  have hZsq : Z * Z = 1 := by
     dsimp only [Z]
-    rw [sub_mul, mul_sub, mul_sub, hP1_idem, hP1P2, hP2P1, hP2_idem, sub_zero, zero_sub,
-      sub_neg_eq_add]
-    exact hsum
-  have hZ_u1 : star Z * Z = 1 := by rw [hZ_sa.star_eq, hZ_sq]
-  have hZ_u2 : Z * star Z = 1 := by rw [hZ_sa.star_eq, hZ_sq]
-  have hYZ : Y * Z = Complex.I • X := by
-    dsimp only [Y, Z, X]
-    rw [smul_mul_assoc, sub_mul, mul_sub, mul_sub, hseP1, hseP2, heP1, heP2, sub_zero, zero_sub,
-      sub_neg_eq_add, add_comm]
-  have hZY : Z * Y = -(Complex.I • X) := by
-    dsimp only [Y, Z, X]
-    rw [mul_smul_comm, sub_mul, mul_sub, mul_sub, hP1se, hP1e, hP2se, hP2e, zero_sub, sub_zero,
-      ← smul_neg, neg_add_rev, sub_eq_add_neg, add_comm]
-  have hYZ_anti : Y * Z + Z * Y = 0 := by rw [hYZ, hZY, add_neg_cancel]
-  have hXY : X * Y = Complex.I • Z := by
-    dsimp only [X, Y, Z]
-    rw [mul_smul_comm, add_mul, mul_sub, mul_sub, hes, hee, hss, hse, sub_zero, zero_sub,
-      ← sub_eq_add_neg]
-  have hYX : Y * X = -(Complex.I • Z) := by
-    dsimp only [X, Y, Z]
-    rw [smul_mul_assoc, sub_mul, mul_add, mul_add, hss, hse, hee, hes, zero_add, add_zero,
-      ← smul_neg, neg_sub]
-  have hXY_anti : X * Y + Y * X = 0 := by rw [hXY, hYX, add_neg_cancel]
-  have hXZ : X * Z = star e - e := by
-    dsimp only [X, Z]
-    rw [add_mul, mul_sub, mul_sub, heP1, heP2, hseP1, hseP2, zero_sub, sub_zero, add_comm,
-      sub_eq_add_neg]
-  have hZX : Z * X = e - star e := by
-    dsimp only [X, Z]
-    rw [sub_mul, mul_add, mul_add, hP1e, hP1se, hP2e, hP2se, add_zero, zero_add]
-  have hXZ_anti : X * Z + Z * X = 0 := by rw [hXZ, hZX]; abel
-  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
-  have h2s : star (2 : ℂ)⁻¹ = (2 : ℂ)⁻¹ := by
-    rw [Complex.star_def, ← Complex.ofReal_ofNat, ← Complex.ofReal_inv, Complex.conj_ofReal]
-  have hP : IsProjection P :=
-    ⟨by
-      dsimp only [P]
-      rw [smul_mul_smul_comm]
-      have h : ((1 : B.Alg) + X) * ((1 : B.Alg) + X) = (2 : ℂ) • ((1 : B.Alg) + X) := by
-        simp only [add_mul, mul_add, mul_one, one_mul, hX_sq, two_smul]; abel
-      rw [h, smul_smul, mul_assoc, inv_mul_cancel₀ h2ne, mul_one],
-     by
-      change star (((2 : ℂ)⁻¹) • ((1 : B.Alg) + X)) = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + X)
-      rw [star_smul, h2s, star_add, star_one, hX_sa.star_eq]⟩
+    rw [sub_mul, mul_sub, mul_sub, hAsq, hCsq, hAC, hCA,
+      sub_zero, zero_sub, sub_neg_eq_add, hsumAC]
+  have hP_sa : IsSelfAdjoint P := by
+    change star (((2 : ℂ)⁻¹) • (1 + X)) = ((2 : ℂ)⁻¹) • (1 + X)
+    rw [star_smul, star_add, star_one, hX_sa.star_eq]
+    simp
+  have hP_idem : P * P = P := by
+    have hsq1 : (1 + X) * (1 + X) = (2 : ℂ) • (1 + X) := by
+      calc (1 + X) * (1 + X) = 1 + X + (X + X * X) := by noncomm_ring
+        _ = (1 + X) + (1 + X) := by rw [hXsq]; abel
+        _ = (2 : ℂ) • (1 + X) := (two_smul ℂ _).symm
+    change ((2 : ℂ)⁻¹ • (1 + X)) * ((2 : ℂ)⁻¹ • (1 + X)) = (2 : ℂ)⁻¹ • (1 + X)
+    rw [smul_mul_smul_comm, hsq1, smul_smul]; norm_num
+  have hP : IsProjection P := ⟨by rw [hP_sa.star_eq]; exact hP_idem, hP_sa⟩
   have hQ : IsProjection Q := hP.complement
-  have hPQ_sum : P + Q = 1 := add_sub_cancel _ _
-  have hPQ_zero : P * Q = 0 := hP.mul_complement
-  have hQ_eq : Q = ((2 : ℂ)⁻¹) • ((1 : B.Alg) - X) := by
-    have hsum2 : P + ((2 : ℂ)⁻¹) • ((1 : B.Alg) - X) = 1 := by
-      dsimp only [P]
-      rw [← smul_add]
-      have h11 : ((1 : B.Alg) + X) + ((1 : B.Alg) - X) = (2 : ℂ) • (1 : B.Alg) := by
-        rw [two_smul]; abel
-      rw [h11, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
-    exact (eq_sub_of_add_eq' hsum2).symm
-  have hωe : ω e = 0 := by simpa only [e, mul_one] using hkms.2.2.1 1
-  have hωse : ω (star e) = 0 := by rw [posMap_star, hωe, star_zero]
-  have hωX : ω X = 0 := by dsimp only [X]; rw [map_add, hωe, hωse, add_zero]
+  have hPQ_sum : P + Q = 1 := add_sub_cancel P 1
+  have hPQ_mul : P * Q = 0 := by rw [show Q = 1 - P from rfl, mul_sub, mul_one, hP_idem, sub_self]
+  have hωX : ω X = 0 := by change ω (e + star e) = 0; rw [map_add, hωe, hωes, add_zero]
   have hωP : ω P = (2 : ℂ)⁻¹ := by
-    dsimp only [P]; rw [map_smul, map_add, hω1, hωX, add_zero, smul_eq_mul, mul_one]
+    change ω (((2 : ℂ)⁻¹) • (1 + X)) = (2 : ℂ)⁻¹
+    rw [map_smul, map_add, hω1, hωX, add_zero, smul_eq_mul, mul_one]
   have hωQ : ω Q = (2 : ℂ)⁻¹ := by
-    dsimp only [Q]; rw [map_sub, hω1, hωP]; norm_num
-  have hωP_re : (ω P).re = 2⁻¹ := by rw [hωP]; norm_num
-  have hposP : 0 < (ω P).re := by rw [hωP_re]; norm_num
-  have hωP_lt1 : (ω P).re < 1 := by rw [hωP_re]; norm_num
+    change ω (1 - P) = (2 : ℂ)⁻¹
+    rw [map_sub, hω1, hωP]; norm_num
+  have hposP : 0 < (ω P).re := by rw [hωP]; norm_num
   have hposQ : 0 < (ω Q).re := by rw [hωQ]; norm_num
-  have hω_P_se : ω (P * (s₂ * star s₁)) = (2 : ℂ)⁻¹ * ω P₁ := by
-    rw [← he_star_eq]
-    have hmul : P * star e = ((2 : ℂ)⁻¹) • (star e + P₁) := by
+  have hP_not_cent : P ∉ stateCentralizer ω := fun hcent ↦ by
+    have h := hcent (star e)
+    have hlhs : ω (P * star e) = (8 : ℂ)⁻¹ := by
       dsimp only [P, X]
-      rw [smul_mul_assoc, add_mul, one_mul, add_mul, hes, hss, add_zero]
-    rw [hmul, map_smul, map_add, hωse, zero_add, smul_eq_mul]
-  have hω_se_P : ω ((s₂ * star s₁) * P) = (2 : ℂ)⁻¹ * ω P₂ := by
-    rw [← he_star_eq]
-    have hmul : star e * P = ((2 : ℂ)⁻¹) • (star e + P₂) := by
+      rw [smul_mul_assoc, add_mul, one_mul, add_mul, hes, hes2, add_zero, map_smul, map_add,
+        hωes, hωA, zero_add, smul_eq_mul]
+      norm_num
+    have hrhs : ω (star e * P) = (3 : ℂ) / 8 := by
       dsimp only [P, X]
-      rw [mul_smul_comm, mul_add, mul_one, mul_add, hse, hss, add_zero]
-    rw [hmul, map_smul, map_add, hωse, zero_add, smul_eq_mul]
-  have hnt_P : ω (P * (s₂ * star s₁)) ≠ ω ((s₂ * star s₁) * P) := by
-    intro heq
-    rw [hω_P_se, hω_se_P] at heq
-    have h12_eq : ω P₁ = ω P₂ := mul_left_cancel₀ (inv_ne_zero h2ne) heq
-    have hre := congrArg Complex.re h12_eq
-    exact hw1_lt_w2.ne hre
-  have hP_not_cent : P ∉ stateCentralizer ω := fun hc ↦ hnt_P (hc (s₂ * star s₁))
-  have hnt_e : ω ((s₁ * star s₂) * (s₂ * star s₁)) ≠ ω ((s₂ * star s₁) * (s₁ * star s₂)) := by
-    intro heq
-    have h1' : (s₁ * star s₂) * (s₂ * star s₁) = P₁ := by rw [← he_star_eq]; exact hes
-    have h2' : (s₂ * star s₁) * (s₁ * star s₂) = P₂ := by rw [← he_star_eq]; exact hse
-    rw [h1', h2'] at heq
-    exact hw1_lt_w2.ne (congrArg Complex.re heq)
-  have he_not_cent : s₁ * star s₂ ∉ stateCentralizer ω := fun hc ↦ hnt_e (hc (s₂ * star s₁))
-  have hkms_skew : ∀ y : B.Alg,
-      ω (s₂ * star s₂) * ω ((s₁ * star s₂) * y) = ω (s₁ * star s₁) * ω (y * (s₁ * star s₂)) :=
-    B.weighted_kms_offdiag_skew h1 h2 hsum hfix
-  let ψ_P := ludersState ω P hP hposP
-  let ψ_Q := ludersState ω Q hQ hposQ
-  have hψP_1 : ψ_P 1 = 1 := ludersState_one hP hposP
-  have hψP_P : ψ_P P = 1 := ludersState_self hP hposP
-  have hψP_Q : ψ_P Q = 0 := ludersState_complement hP hposP
-  have hψQ_1 : ψ_Q 1 = 1 := ludersState_one hQ hposQ
-  have hψQ_Q : ψ_Q Q = 1 := ludersState_self hQ hposQ
-  have hψQ_P : ψ_Q P = 0 := by
-    have h := ludersState_complement hQ hposQ
-    simpa only [Q, sub_sub_cancel] using h
-  have hposPP : 0 < (ψ_P P).re := by rw [hψP_P, Complex.one_re]; exact zero_lt_one
-  have hidem : ludersState ψ_P P hP hposPP = ψ_P := ludersState_idem hP hposP hposPP
-  have hPXP : P * X * P = P := by
+      rw [mul_smul_comm, mul_add, mul_one, mul_add, hse, hes2, add_zero, map_smul, map_add,
+        hωes, hωC, zero_add, smul_eq_mul]
+      norm_num
+    rw [hlhs, hrhs] at h
+    norm_num at h
+  have hZ_cent : Z ∈ stateCentralizer ω := fun y ↦ by
+    have hA_cent : A ∈ stateCentralizer ω := fun z ↦ by
+      change ((2 : ℂ)⁻¹) * ω₀ (A * (A * z) * A) + ((3 : ℂ) / 2) * ω₀ (C * (A * z) * C) =
+        ((2 : ℂ)⁻¹) * ω₀ (A * (z * A) * A) + ((3 : ℂ) / 2) * ω₀ (C * (z * A) * C)
+      have h1 : A * (A * z) * A = A * z * A := by
+        rw [← mul_assoc A A z, hAsq]
+      have h2 : A * (z * A) * A = A * z * A := by
+        calc A * (z * A) * A = A * z * (A * A) := by simp only [mul_assoc]
+          _ = A * z * A := by rw [hAsq]
+      have h3 : C * (A * z) * C = 0 := by rw [← mul_assoc C A z, hCA, zero_mul, zero_mul]
+      have h4 : C * (z * A) * C = 0 := by
+        calc C * (z * A) * C = C * z * (A * C) := by simp only [mul_assoc]
+          _ = 0 := by rw [hAC, mul_zero]
+      rw [h1, h2, h3, h4]
+    have hC_cent : C ∈ stateCentralizer ω := by rw [hCeq]; exact sub_mem (one_mem _) hA_cent
+    exact sub_mem hA_cent hC_cent y
+  have hAes : A * star e = 0 := by
+    have h := congrArg star hCe
+    simpa [star_mul, hA.2.star_eq, hC.2.star_eq] using by
+      calc A * star e = A * star (e * C) := by rw [heC]
+        _ = (A * C) * star e := by rw [star_mul, hC.2.star_eq, ← mul_assoc]
+        _ = 0 := by rw [hAC, zero_mul]
+  have hCes : C * star e = star e := by
+    have h := congrArg star heC
+    rwa [star_mul, hC.2.star_eq] at h
+  have hZX : Z * X = -X * Z := by
+    have h1 : Z * X = e - star e := by
+      dsimp only [Z, X]
+      rw [sub_mul, mul_add, mul_add, hAe, hAes, hCe, hCes, add_zero, zero_add]
+    have h2 : X * Z = star e - e := by
+      have h := congrArg star h1
+      rw [star_mul, hX_sa.star_eq, hZ_sa.star_eq, star_sub, star_star] at h
+      exact h
+    rw [h1, neg_mul, h2]; abel
+  have hZPZ : Z * P * star Z = Q := by
+    rw [hZ_sa.star_eq]
+    dsimp only [P, Q]
+    rw [mul_smul_comm, smul_mul_assoc, mul_add, mul_one, add_mul, hZsq,
+      hZX, neg_mul, neg_mul, mul_assoc, hZsq, mul_one]
+    have hQ1 : (1 : B.Alg) - ((2 : ℂ)⁻¹) • (1 + X) = ((2 : ℂ)⁻¹) • (1 + -X) := by
+      have h1' : (1 : B.Alg) = ((2 : ℂ)⁻¹) • (1 : B.Alg) + ((2 : ℂ)⁻¹) • (1 : B.Alg) := by
+        rw [← add_smul]; norm_num
+      calc (1 : B.Alg) - ((2 : ℂ)⁻¹) • (1 + X)
+          = (((2 : ℂ)⁻¹) • (1 : B.Alg) + ((2 : ℂ)⁻¹) • (1 : B.Alg)) -
+              (((2 : ℂ)⁻¹) • (1 : B.Alg) + ((2 : ℂ)⁻¹) • X) := by
+            rw [← h1', smul_add]
+        _ = ((2 : ℂ)⁻¹) • (1 : B.Alg) + ((2 : ℂ)⁻¹) • (-X) := by rw [smul_neg]; abel
+        _ = ((2 : ℂ)⁻¹) • (1 + -X) := (smul_add _ _ _).symm
+    rw [hQ1]
+  have hXP : P * X * P = P := by
     have hPX : P * X = P := by
       dsimp only [P]
-      rw [smul_mul_assoc, add_mul, one_mul, hX_sq, add_comm]
-    rw [hPX, hP.1]
-  have hψP_X : ψ_P X = 1 := by
-    change (ω P)⁻¹ * ω (P * X * P) = 1
-    rw [hPXP, hωP, inv_mul_cancel₀ (inv_ne_zero h2ne)]
-  have hψP_X_ne : ψ_P X ≠ ω X := by rw [hψP_X, hωX]; exact one_ne_zero
-  have hψP_ne_ω : ψ_P ≠ ω := fun h ↦ hψP_X_ne (congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ X) h)
-  have h1pX_1mX : ((1 : B.Alg) + X) * ((1 : B.Alg) - X) = 0 := by
-    calc ((1 : B.Alg) + X) * ((1 : B.Alg) - X)
-        = (1 : B.Alg) * ((1 : B.Alg) - X) + X * ((1 : B.Alg) - X) := add_mul 1 X _
-      _ = ((1 : B.Alg) - X) + (X - X * X) := by rw [one_mul, mul_sub X 1 X, mul_one]
-      _ = 0 := by rw [hX_sq]; abel
+      rw [smul_mul_assoc, add_mul, one_mul, hXsq, add_comm]
+    rw [hPX, hP_idem]
+  have hψP_X : ludersState ω P hP hposP X = 1 := by
+    change (ω P)⁻¹ * ω (star P * X * P) = 1
+    rw [hP.2.star_eq, hXP, inv_mul_cancel₀ (by rw [hωP]; norm_num)]
+  have hPAP : P * A * P = ((2 : ℂ)⁻¹) • P := by
+    have heA : e * A = 0 := by
+      calc e * A = (e * C) * A := by rw [heC]
+        _ = e * (C * A) := by rw [mul_assoc]
+        _ = 0 := by rw [hCA, mul_zero]
+    have hesA : star e * A = star e := by
+      have h' := congrArg star hAe; rwa [star_mul, hA.2.star_eq] at h'
+    have hXA : X * A = star e := by dsimp only [X]; rw [add_mul, heA, hesA, zero_add]
+    have hAX : A * X = e := by
+      have h' := congrArg star hXA
+      rwa [star_mul, hA.2.star_eq, hX_sa.star_eq, star_star] at h'
+    have hXAX : X * A * X = C := by
+      rw [hXA]; dsimp only [X]; rw [mul_add, hse, hes2, add_zero]
+    calc P * A * P = ((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹) • ((1 + X) * A * (1 + X)) := by
+          dsimp only [P]; rw [smul_mul_assoc, mul_smul_comm, smul_mul_assoc, smul_smul]
+      _ = ((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹) • (A + e + (star e + C)) := by
+          have hmid : (1 + X) * A * (1 + X) = A + e + (star e + C) := by
+            calc (1 + X) * A * (1 + X) = A + A * X + (X * A + X * A * X) := by noncomm_ring
+              _ = A + e + (star e + C) := by rw [hAX, hXAX, hXA]
+          rw [hmid]
+      _ = ((2 : ℂ)⁻¹) • P := by
+          dsimp only [P]
+          rw [show A + e + (star e + C) = (1 : B.Alg) + X by
+            dsimp only [X]; rw [← hsumAC]; abel, ← smul_smul]
+  have hψP_A : ludersState ω P hP hposP A = (2 : ℂ)⁻¹ := by
+    change (ω P)⁻¹ * ω (star P * _ * P) = _; rw [ hP.2.star_eq, hPAP]
+    have hsm : ω (((2 : ℂ)⁻¹) • P) = (2 : ℂ)⁻¹ * ω P := map_smul ω ((2 : ℂ)⁻¹) P
+    rw [hsm, hωP]; norm_num
+  have hψP_ne : ludersState ω P hP hposP ≠ ω := fun heq ↦ by
+    have h := congrArg (fun f : B.Alg →ₚ[ℂ] ℂ ↦ f X) heq
+    rw [hψP_X, hωX] at h
+    exact one_ne_zero h
+  have hψP_A_ne : ludersState ω P hP hposP A ≠ ω A := by
+    rw [hψP_A, hωA]; norm_num
+  have hψP_A_gt : (ω A).re < (ludersState ω P hP hposP A).re := by
+    rw [hωA_re, hψP_A]; norm_num
+  have hpinch_ne : star P * A * P + star Q * A * Q ≠ A := fun heq ↦ by
+    rw [hP.2.star_eq, hQ.2.star_eq] at heq
+    have hZA : Z * A = A := by dsimp only [Z]; rw [sub_mul, hAsq, hCA, sub_zero]
+    have hAZ : A * Z = A := by dsimp only [Z]; rw [mul_sub, hAsq, hAC, sub_zero]
+    have hZPZ' : Z * P * Z = Q := by rwa [hZ_sa.star_eq] at hZPZ
+    have hQAQ : Q * A * Q = ((2 : ℂ)⁻¹) • Q := by
+      calc Q * A * Q = (Z * P * Z) * A * (Z * P * Z) := by rw [hZPZ']
+        _ = Z * P * (Z * A) * (Z * P * Z) := by simp only [mul_assoc]
+        _ = Z * P * (A * Z) * P * Z := by rw [hZA]; simp only [mul_assoc]
+        _ = Z * (P * A * P) * Z := by rw [hAZ]; simp only [mul_assoc]
+        _ = ((2 : ℂ)⁻¹) • (Z * P * Z) := by rw [hPAP, mul_smul_comm, smul_mul_assoc]
+        _ = ((2 : ℂ)⁻¹) • Q := by rw [hZPZ']
+    have hpinch_val : P * A * P + Q * A * Q = ((2 : ℂ)⁻¹) • (1 : B.Alg) := by
+      rw [hPAP, hQAQ, ← smul_add, hPQ_sum]
+    rw [hpinch_val] at heq
+    have hω_eq := congrArg ω heq
+    rw [map_smul, hω1, hωA, smul_eq_mul, mul_one] at hω_eq
+    norm_num at hω_eq
+  have hinner_ne : innerDeriv Z P ≠ 0 := fun h0 ↦ by
+    change Complex.I • (Z * P - P * Z) = 0 at h0
+    have hcomm : Z * P = P * Z :=
+      sub_eq_zero.mp ((smul_eq_zero.mp h0).resolve_left Complex.I_ne_zero)
+    have hPQ_eq : P = Q := by
+      rw [← hZPZ, hZ_sa.star_eq, hcomm, mul_assoc, hZsq, mul_one]
+    have hP0 : P = 0 := by
+      have h := hPQ_mul; rw [← hPQ_eq, hP_idem] at h; exact h
+    rw [hP0, map_zero] at hωP
+    norm_num at hωP
+  have hYZ : Y * Z = Complex.I • X := by
+    have heA : e * A = 0 := by
+      calc e * A = (e * C) * A := by rw [heC]
+        _ = e * (C * A) := by rw [mul_assoc]
+        _ = 0 := by rw [hCA, mul_zero]
+    have hesA : star e * A = star e := by
+      have h' := congrArg star hAe; rwa [star_mul, hA.2.star_eq] at h'
+    have hesC : star e * C = 0 := by
+      have h' := congrArg star hCe; simpa [star_mul, hC.2.star_eq] using h'
+    dsimp only [Y, Z, X]
+    rw [smul_mul_assoc, sub_mul, mul_sub, mul_sub, hesA, hesC, heA, heC, sub_zero, zero_sub,
+      sub_neg_eq_add, add_comm]
+  have hZY : Z * Y = (-Complex.I) • X := by
+    have h := congrArg star hYZ
+    rw [star_mul, hY_sa.star_eq, hZ_sa.star_eq, star_smul, hX_sa.star_eq, Complex.star_def,
+      Complex.conj_I] at h
+    exact h
+  have hYZ_anti : Y * Z + Z * Y = 0 := by rw [hYZ, hZY, neg_smul, add_neg_cancel]
   have hPZP : P * Z * P = 0 := by
-    dsimp only [P]
-    rw [smul_mul_assoc, smul_mul_smul_comm]
-    have h0 : ((1 : B.Alg) + X) * Z * ((1 : B.Alg) + X) = 0 := by
-      have h1' : Z * ((1 : B.Alg) + X) = ((1 : B.Alg) - X) * Z := by
-        calc Z * ((1 : B.Alg) + X) = Z + Z * X := by rw [mul_add Z 1 X, mul_one]
-          _ = Z - X * Z := by rw [eq_neg_of_add_eq_zero_right hXZ_anti, ← sub_eq_add_neg]
-          _ = ((1 : B.Alg) - X) * Z := by rw [sub_mul 1 X Z, one_mul]
-      rw [mul_assoc, h1', ← mul_assoc, h1pX_1mX, zero_mul]
-    rw [h0, smul_zero]
-  have hψP_Z : ψ_P Z = 0 := by change (ω P)⁻¹ * ω (P * Z * P) = 0; rw [hPZP, map_zero, mul_zero]
+    have h1 : P * Z = Z * Q := by
+      have h := congrArg (fun x ↦ Z * x) hZPZ
+      rw [hZ_sa.star_eq] at h
+      calc P * Z = (Z * Z) * P * Z := by rw [hZsq, one_mul]
+        _ = Z * (Z * P * Z) := by simp only [mul_assoc]
+        _ = Z * Q := h
+    calc P * Z * P = Z * (Q * P) := by rw [h1, mul_assoc]
+      _ = 0 := by
+        have hQP0 : Q * P = 0 := by
+          rw [show Q = 1 - P from rfl, sub_mul, one_mul, hP_idem, sub_self]
+        rw [hQP0, mul_zero]
   have hPYP : P * Y * P = 0 := by
+    have hXY : X * Y = Complex.I • Z := by
+      dsimp only [X, Y, Z]
+      rw [mul_smul_comm, add_mul, mul_sub, mul_sub, hes, he2, hes2, hse, sub_zero, zero_sub]
+      congr 1; abel
+    have hYX : Y * X = (-Complex.I) • Z := by
+      have h := congrArg star hXY
+      rw [star_mul, hX_sa.star_eq, hY_sa.star_eq, star_smul, hZ_sa.star_eq, Complex.star_def,
+        Complex.conj_I] at h
+      exact h
+    have hYP : Y * P = Q * Y := by
+      dsimp only [P, Q]
+      have hQ_eq : (1 : B.Alg) - ((2 : ℂ)⁻¹) • (1 + X) = ((2 : ℂ)⁻¹) • (1 - X) := by
+        rw [smul_add, smul_sub]
+        have h1' : (1 : B.Alg) = ((2 : ℂ)⁻¹) • (1 : B.Alg) + ((2 : ℂ)⁻¹) • (1 : B.Alg) := by
+          rw [← add_smul]; norm_num
+        calc (1 : B.Alg) - (((2 : ℂ)⁻¹) • 1 + ((2 : ℂ)⁻¹) • X)
+            = (((2 : ℂ)⁻¹) • 1 + ((2 : ℂ)⁻¹) • 1) - (((2 : ℂ)⁻¹) • 1 + ((2 : ℂ)⁻¹) • X) := by
+              rw [← h1']
+          _ = ((2 : ℂ)⁻¹) • 1 - ((2 : ℂ)⁻¹) • X := by abel
+      rw [hQ_eq, mul_smul_comm, mul_add, mul_one, hYX, smul_mul_assoc, sub_mul, one_mul, hXY,
+        neg_smul, sub_eq_add_neg]
+    calc P * Y * P = P * (Q * Y) := by rw [mul_assoc, hYP]
+      _ = (P * Q) * Y := by rw [← mul_assoc]
+      _ = 0 := by rw [hPQ_mul, zero_mul]
+  have hψP_Y : ludersState ω P hP hposP Y = 0 := by
+    change (ω P)⁻¹ * ω (star P * _ * P) = _; rw [ hP.2.star_eq, hPYP, map_zero, mul_zero]
+  have hψP_Z : ludersState ω P hP hposP Z = 0 := by
+    change (ω P)⁻¹ * ω (star P * _ * P) = _; rw [ hP.2.star_eq, hPZP, map_zero, mul_zero]
+  have hsat : |(ludersState ω P hP hposP (Y * Z)).im| =
+      Real.sqrt (stateVariance (ludersState ω P hP hposP) Y *
+        stateVariance (ludersState ω P hP hposP) Z) := by
+    have hvarY : stateVariance (ludersState ω P hP hposP) Y = 1 :=
+      stateVariance_eq_one_of_centered_involution (ludersState_one hP hposP) hY_sa hψP_Y
+        (by rw [hY_sa.star_eq]; exact hYsq)
+    have hvarZ : stateVariance (ludersState ω P hP hposP) Z = 1 :=
+      stateVariance_eq_one_of_centered_involution (ludersState_one hP hposP) hZ_sa hψP_Z
+        (by rw [hZ_sa.star_eq]; exact hZsq)
+    rw [hYZ, map_smul, hψP_X, smul_eq_mul, mul_one, hvarY, hvarZ, mul_one, Real.sqrt_one]
+    simp
+  have hcomm_ne : ludersState ω P hP hposP (Y * Z - Z * Y) ≠ 0 := by
+    rw [hYZ, hZY, map_sub, map_smul, map_smul, hψP_X, smul_eq_mul, smul_eq_mul, mul_one, mul_one,
+      sub_neg_eq_add]
+    have h2I : Complex.I + Complex.I = (2 : ℂ) * Complex.I := by ring
+    rw [h2I]
+    exact mul_ne_zero (by norm_num) Complex.I_ne_zero
+  have hposPP : 0 < (ludersState ω P hP hposP P).re := by rw [ludersState_self]; norm_num
+  have hψP_Q : ludersState ω P hP hposP Q = 0 := ludersState_complement hP hposP
+  have hψQ_P : ludersState ω Q hQ hposQ P = 0 := by
+    have h1 : P = 1 - Q := by dsimp only [Q]; abel
+    rw [h1]; exact ludersState_complement hQ hposQ
+  have hU_sq : (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z)) * (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z)) =
+      1 := by
+    have hXZ_anti : X * Z + Z * X = 0 := by
+      have h1 : A * star e = 0 := by
+        have h := congrArg star (by rw [← mul_assoc, he_sq, zero_mul] : e * A = 0)
+        simpa [star_mul, hA.2.star_eq] using h
+      have h2 : C * star e = star e := by
+        have h := congrArg star heC; rwa [star_mul, hC.2.star_eq] at h
+      have h3 : star e * A = star e := by
+        have h := congrArg star hAe; rwa [star_mul, hA.2.star_eq] at h
+      have h4 : star e * C = 0 := by
+        have h := congrArg star hCe; rwa [star_mul, hC.2.star_eq, star_zero] at h
+      change (e + star e) * (A - C) + (A - C) * (e + star e) = 0
+      rw [add_mul, mul_sub, mul_sub, sub_mul, mul_add, mul_add,
+        hAe, hCe, heC, h1, h2, h3, h4,
+        show e * A = 0 from by rw [← mul_assoc, he_sq, zero_mul]]
+      abel
+    have hsum_sq : (X + Z) * (X + Z) = (2 : ℂ) • (1 : B.Alg) := by
+      rw [add_mul, mul_add X, mul_add Z, hXsq, hZsq, two_smul]
+      calc 1 + X * Z + (Z * X + 1) = (1 + 1) + (X * Z + Z * X) := by abel
+        _ = 1 + 1 := by rw [hXZ_anti, add_zero]
+    rw [smul_mul_smul_comm, hsum_sq, smul_smul]
+    have hsqrt2 : ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * (2 : ℂ) = 1 := by
+      have h2 : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
+        rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]; norm_num
+      have hne : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+        intro h0; rw [h0, zero_mul] at h2; norm_num at h2
+      field_simp [hne]; rw [sq]; exact h2.symm
+    rw [hsqrt2, one_smul]
+  have hU_sa : star (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z)) =
+      ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z) := by
+    rw [star_smul, star_add, hX_sa.star_eq, hZ_sa.star_eq,
+      show star (((Real.sqrt 2 : ℝ) : ℂ)⁻¹) = ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ by
+        simp]
+  let Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg :=
+    innerStarAlgEquiv (by rw [hU_sa]; exact hU_sq) (by rw [hU_sa]; exact hU_sq)
+  have hΦA : Φ A = P := by
+    have hA_eq : A = ((2 : ℂ)⁻¹) • (1 + Z) := by
+      have h1 : (1 : B.Alg) + Z = (2 : ℂ) • A := by
+        rw [← hsumAC, two_smul]; dsimp only [Z]; abel
+      rw [h1, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+    have hΦZ : Φ Z = X := by
+      change (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z)) * Z *
+        star (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (X + Z)) = X
+      rw [hU_sa, smul_mul_assoc, mul_smul_comm, smul_mul_assoc, smul_smul]
+      have hXZ_anti : X * Z + Z * X = 0 := by
+        have h1 : A * star e = 0 := by
+          have h := congrArg star (by rw [← mul_assoc, he_sq, zero_mul] : e * A = 0)
+          simpa [star_mul, hA.2.star_eq] using h
+        have h2 : C * star e = star e := by
+          have h := congrArg star heC; rwa [star_mul, hC.2.star_eq] at h
+        have h3 : star e * A = star e := by
+          have h := congrArg star hAe; rwa [star_mul, hA.2.star_eq] at h
+        have h4 : star e * C = 0 := by
+          have h := congrArg star hCe; rwa [star_mul, hC.2.star_eq, star_zero] at h
+        change (e + star e) * (A - C) + (A - C) * (e + star e) = 0
+        rw [add_mul, mul_sub, mul_sub, sub_mul, mul_add, mul_add,
+          hAe, hCe, heC, h1, h2, h3, h4,
+          show e * A = 0 from by rw [← mul_assoc, he_sq, zero_mul]]
+        abel
+      have hmid : (X + Z) * Z * (X + Z) = (2 : ℂ) • X := by
+        have hXZX : X * Z * X = -Z := by
+          rw [eq_neg_of_add_eq_zero_left hXZ_anti, neg_mul, mul_assoc, hXsq, mul_one]
+        calc (X + Z) * Z * (X + Z) = (X * Z + 1) * (X + Z) := by rw [add_mul, hZsq]
+          _ = (X * Z * X + X * Z * Z) + (1 * X + 1 * Z) := by
+                rw [add_mul, mul_add (X * Z), mul_add 1]
+          _ = (-Z + X) + (X + Z) := by rw [hXZX, mul_assoc, hZsq, mul_one, one_mul, one_mul]
+          _ = (2 : ℂ) • X := by rw [two_smul]; abel
+      rw [hmid, smul_smul]
+      have hsqrt2 : ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * (2 : ℂ) = 1 := by
+        have h2 : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
+          rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]; norm_num
+        have hne : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+          intro h0; rw [h0, zero_mul] at h2; norm_num at h2
+        field_simp [hne]; rw [sq]; exact h2.symm
+      rw [hsqrt2, one_smul]
+    rw [hA_eq, map_smul, map_add, map_one, hΦZ]
+  have hsqrt2 : ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * (2 : ℂ) = 1 := by
+    have h2 : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]; norm_num
+    have hne : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+      intro h0; rw [h0, zero_mul] at h2; norm_num at h2
+    field_simp [hne]; rw [sq]; exact h2.symm
+  let W : B.Alg := ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ • (Z + Y)
+  have hW_sa : star W = W := by
+    dsimp only [W]
+    rw [star_smul, star_add, hZ_sa.star_eq, hY_sa.star_eq,
+      show star (((Real.sqrt 2 : ℝ) : ℂ)⁻¹) = ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ by simp]
+  have hW_sq : W * W = 1 := by
+    dsimp only [W]
+    have hsum_sq : (Z + Y) * (Z + Y) = (2 : ℂ) • (1 : B.Alg) := by
+      rw [add_mul, mul_add Z, mul_add Y, hZsq, hYsq, two_smul]
+      calc 1 + Z * Y + (Y * Z + 1) = (1 + 1) + (Y * Z + Z * Y) := by abel
+        _ = 1 + 1 := by rw [hYZ_anti, add_zero]
+    rw [smul_mul_smul_comm, hsum_sq, smul_smul, hsqrt2, one_smul]
+  let Ψ : B.Alg ≃⋆ₐ[ℂ] B.Alg :=
+    innerStarAlgEquiv (by rw [hW_sa]; exact hW_sq) (by rw [hW_sa]; exact hW_sq)
+  have hΨZ : Ψ Z = Y := by
+    change W * Z * star W = Y
+    rw [hW_sa]; dsimp only [W]
+    rw [smul_mul_assoc, mul_smul_comm, smul_mul_assoc, smul_smul]
+    have hYZY : Y * Z * Y = -Z := by
+      rw [eq_neg_of_add_eq_zero_left hYZ_anti, neg_mul, mul_assoc, hYsq, mul_one]
+    have hmid : (Z + Y) * Z * (Z + Y) = (2 : ℂ) • Y := by
+      calc (Z + Y) * Z * (Z + Y) = (1 + Y * Z) * (Z + Y) := by rw [add_mul, hZsq]
+        _ = (1 * Z + 1 * Y) + (Y * Z * Z + Y * Z * Y) := by
+              rw [add_mul, mul_add 1, mul_add (Y * Z)]
+        _ = (Z + Y) + (Y + -Z) := by rw [one_mul, one_mul, mul_assoc, hZsq, mul_one, hYZY]
+        _ = (2 : ℂ) • Y := by rw [two_smul]; abel
+    rw [hmid, smul_smul, hsqrt2, one_smul]
+  let conjZ : B.Alg ≃⋆ₐ[ℂ] B.Alg :=
+    innerStarAlgEquiv (by rw [hZ_sa.star_eq]; exact hZsq) (by rw [hZ_sa.star_eq]; exact hZsq)
+  have hconjZP : conjZ P = Q := hZPZ
+  have hflipA_eq : flipAut A = 1 - A := by rw [hflipA]; exact hCeq
+  have hZ_eq : A - flipAut A = Z := by dsimp only [Z]; rw [hflipA]
+  have hX_eq : P - (1 - P) = X := by
     dsimp only [P]
-    rw [smul_mul_assoc, smul_mul_smul_comm]
-    have h0 : ((1 : B.Alg) + X) * Y * ((1 : B.Alg) + X) = 0 := by
-      have h1' : Y * ((1 : B.Alg) + X) = ((1 : B.Alg) - X) * Y := by
-        calc Y * ((1 : B.Alg) + X) = Y + Y * X := by rw [mul_add Y 1 X, mul_one]
-          _ = Y - X * Y := by rw [eq_neg_of_add_eq_zero_right hXY_anti, ← sub_eq_add_neg]
-          _ = ((1 : B.Alg) - X) * Y := by rw [sub_mul 1 X Y, one_mul]
-      rw [mul_assoc, h1', ← mul_assoc, h1pX_1mX, zero_mul]
-    rw [h0, smul_zero]
-  have hψP_Y : ψ_P Y = 0 := by change (ω P)⁻¹ * ω (P * Y * P) = 0; rw [hPYP, map_zero, mul_zero]
-  have hP1_eq : P₁ = ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z) := by
-    have h : (1 : B.Alg) + Z = (2 : ℂ) • P₁ := by
-      dsimp only [Z]
-      rw [← hsum, two_smul]; abel
-    rw [h, smul_smul, inv_mul_cancel₀ h2ne, one_smul]
-  have hPP1P : P * P₁ * P = ((2 : ℂ)⁻¹) • P := by
-    calc P * P₁ * P = P * (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) * P := by rw [hP1_eq]
-      _ = ((2 : ℂ)⁻¹) • (P * ((1 : B.Alg) + Z) * P) := by
-        rw [mul_smul_comm (2 : ℂ)⁻¹ P ((1 : B.Alg) + Z), smul_mul_assoc]
-      _ = ((2 : ℂ)⁻¹) • (P * P + P * Z * P) := by rw [mul_add, mul_one, add_mul]
-      _ = ((2 : ℂ)⁻¹) • P := by rw [hP.1, hPZP, add_zero]
-  have hψP_P1 : ψ_P P₁ = (2 : ℂ)⁻¹ := by
-    change (ω P)⁻¹ * ω (P * P₁ * P) = (2 : ℂ)⁻¹
-    rw [hPP1P, hωP, map_smul, hωP, smul_eq_mul, inv_mul_cancel_left₀ (inv_ne_zero h2ne)]
-  have hw1_lt_half : (ω P₁).re < (2 : ℝ)⁻¹ := by
-    have hs : (ω P₁).re + (ω P₂).re = 1 := by
-      have h := congrArg Complex.re (by rw [← map_add, hsum, hω1] : ω P₁ + ω P₂ = 1)
-      simpa only [Complex.add_re, Complex.one_re] using h
-    linarith only [hs, hw1_lt_w2]
-  have hψP_P1_gt : (ω P₁).re < (ψ_P P₁).re := by
-    rw [hψP_P1]; simpa only [Complex.inv_re, Complex.re_ofNat, Complex.normSq_ofNat] using
-      (by linarith only [hw1_lt_half] : (ω P₁).re < (2 : ℝ) / ((2 : ℝ) * (2 : ℝ)))
-  have hψP_P1_ne : ψ_P P₁ ≠ ω P₁ := fun h ↦ hψP_P1_gt.ne (congrArg Complex.re h).symm
-  have hpinch_P1P2_X : projPinch P₁ P₂ X = 0 := by
-    unfold projPinch
-    dsimp only [X]
-    rw [mul_add, add_mul, mul_add, add_mul, hP1e, heP1, hP1se, zero_mul, hP2e, zero_mul, hP2se,
-      hseP2, add_zero, add_zero]
-  have hpinch_P1P2_ne : projPinch P₁ P₂ X ≠ X := by
-    intro h
-    rw [hpinch_P1P2_X] at h
-    have h0 : X * X = 0 := by rw [← h, zero_mul]
-    rw [hX_sq] at h0
-    exact one_ne_zero h0
-  have hpinch_hs : hsDistSq ω X (projPinch P₁ P₂ X) = 1 := by
-    rw [hpinch_P1P2_X, hsDistSq, sub_zero, hX_sa.star_eq, hX_sq, hω1, Complex.one_re]
-  have hQZQ : Q * Z * Q = 0 := by
-    rw [hQ_eq, smul_mul_assoc, smul_mul_smul_comm]
-    have h0 : ((1 : B.Alg) - X) * Z * ((1 : B.Alg) - X) = 0 := by
-      have h1' : Z * ((1 : B.Alg) - X) = ((1 : B.Alg) + X) * Z := by
-        calc Z * ((1 : B.Alg) - X) = Z - Z * X := by rw [mul_sub Z 1 X, mul_one]
-          _ = Z + X * Z := by rw [eq_neg_of_add_eq_zero_right hXZ_anti, sub_neg_eq_add]
-          _ = ((1 : B.Alg) + X) * Z := by rw [add_mul 1 X Z, one_mul]
-      have h2' : ((1 : B.Alg) - X) * ((1 : B.Alg) + X) = 0 := by
-        calc ((1 : B.Alg) - X) * ((1 : B.Alg) + X)
-            = (1 : B.Alg) * ((1 : B.Alg) + X) - X * ((1 : B.Alg) + X) := sub_mul 1 X _
-          _ = ((1 : B.Alg) + X) - (X + X * X) := by rw [one_mul, mul_add X 1 X, mul_one]
-          _ = 0 := by rw [hX_sq]; abel
-      rw [mul_assoc, h1', ← mul_assoc, h2', zero_mul]
-    rw [h0, smul_zero]
-  have hQP1Q : Q * P₁ * Q = ((2 : ℂ)⁻¹) • Q := by
-    calc Q * P₁ * Q = Q * (((2 : ℂ)⁻¹) • ((1 : B.Alg) + Z)) * Q := by rw [hP1_eq]
-      _ = ((2 : ℂ)⁻¹) • (Q * ((1 : B.Alg) + Z) * Q) := by
-        rw [mul_smul_comm (2 : ℂ)⁻¹ Q ((1 : B.Alg) + Z), smul_mul_assoc]
-      _ = ((2 : ℂ)⁻¹) • (Q * Q + Q * Z * Q) := by rw [mul_add, mul_one, add_mul]
-      _ = ((2 : ℂ)⁻¹) • Q := by rw [hQ.1, hQZQ, add_zero]
-  have hpinch_PQ_P1 : projPinch P Q P₁ ≠ P₁ := by
-    intro heq
-    have hval : projPinch P Q P₁ = ((2 : ℂ)⁻¹) • (1 : B.Alg) := by
-      unfold projPinch
-      rw [hPP1P, hQP1Q, ← smul_add, hPQ_sum]
-    rw [hval] at heq
-    have hωeq := congrArg (fun u : B.Alg ↦ (ω u).re) heq
-    rw [map_smul, hω1, smul_eq_mul, mul_one] at hωeq
-    have hhalf : ((2 : ℂ)⁻¹).re = (2 : ℝ)⁻¹ := by norm_num
-    rw [hhalf] at hωeq
-    linarith only [hw1_lt_half, hωeq]
-  have hR : IsProjection R :=
-    ⟨by dsimp only [R]; rw [← scaleShift_mul h1 h2 hsum, hP1_idem],
-     by
-      change star (scaleShift s₁ s₂ P₁) = scaleShift s₁ s₂ P₁
-      rw [← scaleShift_star, hP1_sa.star_eq]⟩
-  have hcomm_mu := scaleShift_commute_matrixUnits h1 h2 hsum P₁
-  have hcommPR : Commute P R := by
-    have hcommX : Commute X R :=
-      hcomm_mu.2.1.add_left (by rw [he_star_eq]; exact hcomm_mu.2.2.1)
-    dsimp only [P]
-    exact ((Commute.one_left R).add_left hcommX).smul_left (2 : ℂ)⁻¹
-  have hωR : ω R = ω P₁ :=
-    congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ P₁)
-      (B.scaleShiftPullback_fixed_of_rgFixed h1 h2 hsum hω1 hfix)
-  have hωR_pos : 0 < (ω R).re := by rw [hωR]; exact hw1_pos
-  have hωR_lt1 : (ω R).re < 1 := by rw [hωR]; exact lt_trans hw1_lt_w2 hw2_lt1
-  have hωPR : ω (P * R) = ω P * ω R := by
-    have heR : e * R = s₁ * P₁ * star s₂ := by
-      dsimp only [e, R, scaleShift]
-      rw [mul_add]
-      have ha : s₁ * star s₂ * (s₁ * P₁ * star s₁) = 0 := by
-        calc s₁ * star s₂ * (s₁ * P₁ * star s₁)
-            = s₁ * (star s₂ * s₁) * P₁ * star s₁ := by simp only [mul_assoc]
-          _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
-      have hb : s₁ * star s₂ * (s₂ * P₁ * star s₂) = s₁ * P₁ * star s₂ := by
-        calc s₁ * star s₂ * (s₂ * P₁ * star s₂)
-            = s₁ * (star s₂ * s₂) * P₁ * star s₂ := by simp only [mul_assoc]
-          _ = s₁ * P₁ * star s₂ := by rw [h2, mul_one]
-      rw [ha, hb, zero_add]
-    have hseR : star e * R = s₂ * P₁ * star s₁ := by
-      rw [he_star_eq]
-      dsimp only [R, scaleShift]
-      rw [mul_add]
-      have ha : s₂ * star s₁ * (s₁ * P₁ * star s₁) = s₂ * P₁ * star s₁ := by
-        calc s₂ * star s₁ * (s₁ * P₁ * star s₁)
-            = s₂ * (star s₁ * s₁) * P₁ * star s₁ := by simp only [mul_assoc]
-          _ = s₂ * P₁ * star s₁ := by rw [h1, mul_one]
-      have hb : s₂ * star s₁ * (s₂ * P₁ * star s₂) = 0 := by
-        calc s₂ * star s₁ * (s₂ * P₁ * star s₂)
-            = s₂ * (star s₁ * s₂) * P₁ * star s₂ := by simp only [mul_assoc]
-          _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
-      rw [ha, hb, add_zero]
-    have hωXR : ω (X * R) = 0 := by
-      dsimp only [X]
-      rw [add_mul, map_add, heR, hseR, hkms.2.2.1 P₁, hkms.2.2.2.1 P₁, add_zero]
-    dsimp only [P]
-    rw [smul_mul_assoc, add_mul, one_mul, map_smul, map_add, hωXR, add_zero, smul_eq_mul, hωP]
-  have hposPR : 0 < (ω (P * R)).re := by
-    have hR_nn : (0 : B.Alg) ≤ R := by
-      have h : star R * R = R := by rw [hR.2.star_eq, hR.1]
-      rw [← h]; exact star_mul_self_nonneg R
-    have hωR_im : (ω R).im = 0 := (Complex.le_def.mp (posMap_nonneg ω hR_nn)).2.symm
-    rw [hωPR, hωP, Complex.mul_re, hωR_im, mul_zero, sub_zero]
-    have hhalf : ((2 : ℂ)⁻¹).re = (2 : ℝ)⁻¹ := by norm_num
-    rw [hhalf]; exact mul_pos (by norm_num) hωR_pos
-  have hbayes_PR : ω (P * R) = ω P * ψ_P R :=
-    posMap_mul_eq_mul_ludersState_of_commute hP hposP hcommPR
-  have hψP_R : ψ_P R = ω R :=
-    mul_left_cancel₀ (by rw [hωP]; exact inv_ne_zero h2ne) (hbayes_PR.symm.trans hωPR)
-  have hposR_after : 0 < (ψ_P R).re := by rw [hψP_R]; exact hωR_pos
-  have hcomp_PR :
-      ludersState ψ_P R hR hposR_after =
-        ludersState ω (P * R) (hP.mul_of_commute hR hcommPR) hposPR :=
-    ludersState_comp_of_commute hP hR hcommPR hposP hposR_after hposPR
-  have hnondist_R : ω P * ψ_P R + ω Q * ψ_Q R = ω R :=
-    ludersState_nondisturb_of_commute hP hQ hPQ_sum hposP hposQ hcommPR
-  have hP1_cent : P₁ ∈ stateCentralizer ω := fun y ↦ by
-    calc ω (s₁ * star s₁ * y) = ω (s₁ * (star s₁ * y)) := by rw [mul_assoc]
-      _ = ω (s₁ * star s₁) * ω (star s₁ * y * s₁) := hkms.2.2.2.2.1 (star s₁ * y)
-      _ = ω (s₁ * star s₁) * ω (star s₁ * (y * s₁)) := by rw [mul_assoc]
-      _ = ω ((y * s₁) * star s₁) := hkms.2.2.2.2.2.2.1 (y * s₁)
-      _ = ω (y * (s₁ * star s₁)) := by rw [mul_assoc]
-  have hP2_cent : P₂ ∈ stateCentralizer ω := fun y ↦ by
-    calc ω (s₂ * star s₂ * y) = ω (s₂ * (star s₂ * y)) := by rw [mul_assoc]
-      _ = ω (s₂ * star s₂) * ω (star s₂ * y * s₂) := hkms.2.2.2.2.2.1 (star s₂ * y)
-      _ = ω (s₂ * star s₂) * ω (star s₂ * (y * s₂)) := by rw [mul_assoc]
-      _ = ω ((y * s₂) * star s₂) := hkms.2.2.2.2.2.2.2 (y * s₂)
-      _ = ω (y * (s₂ * star s₂)) := by rw [mul_assoc]
-  have hZ_cent : Z ∈ stateCentralizer ω := sub_mem hP1_cent hP2_cent
-  have hZPZ : Z * P * star Z = Q := by
-    have hZXZ : Z * X * Z = -X := by
-      have hzx : Z * X = -(X * Z) := eq_neg_of_add_eq_zero_right hXZ_anti
-      rw [hzx, neg_mul, mul_assoc, hZ_sq, mul_one]
-    rw [hZ_sa.star_eq, hQ_eq]
-    dsimp only [P]
-    rw [mul_smul_comm, smul_mul_assoc, mul_add, mul_one, add_mul, hZ_sq, hZXZ, sub_eq_add_neg]
-  have hψP_ZPZ : ψ_P (Z * P * star Z) = 0 := by rw [hZPZ, hψP_Q]
-  have hderiv_ZP : innerDeriv Z P ≠ 0 := by
-    intro h0
-    have hcomm : Z * P = P * Z := (innerDeriv_eq_zero_iff_commute Z P).mp h0
-    have hQP : Q = P := by
-      calc Q = Z * P * star Z := hZPZ.symm
-        _ = P * (Z * star Z) := by rw [hcomm, mul_assoc]
-        _ = P := by rw [hZ_u2, mul_one]
-    have h10 : ψ_P Q = ψ_P P := congrArg ψ_P hQP
-    rw [hψP_Q, hψP_P] at h10
-    exact zero_ne_one h10
-  have hψP_YZ : ψ_P (Y * Z) = Complex.I := by
-    rw [hYZ, map_smul, hψP_X, smul_eq_mul, mul_one]
-  have hsat_YZ : (ψ_P (Y * Z)).im * (ψ_P (Y * Z)).im = stateVariance ψ_P Y * stateVariance ψ_P Z :=
-    robertson_heisenberg_uncertainty_eq_of_anticommute ψ_P hψP_1 hY_sa hZ_sa hψP_Y hψP_Z
-      hY_sq hZ_sq hYZ_anti (by rw [hψP_YZ, Complex.norm_I])
-  have hcomm_YZ_ne : ψ_P (Y * Z - Z * Y) ≠ 0 := by
-    rw [map_sub, hYZ, hZY, map_neg, sub_neg_eq_add, map_smul, hψP_X, smul_eq_mul, mul_one,
-      ← two_mul]
-    exact mul_ne_zero h2ne Complex.I_ne_zero
-  have hΦ_P1 : Φ P₁ = ω P₁ • (1 : B.Alg) := by
-    dsimp only [Φ, P₁]
-    rw [weightedCoarseMap_apply]
-    have ht1 : star s₁ * (s₁ * star s₁) * s₁ = 1 := by
-      calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
-            simp only [mul_assoc]
-        _ = 1 := by rw [h1, mul_one]
-    have ht2 : star s₂ * (s₁ * star s₁) * s₂ = 0 := by
-      calc star s₂ * (s₁ * star s₁) * s₂ = (star s₂ * s₁) * (star s₁ * s₂) := by
-            simp only [mul_assoc]
-        _ = 0 := by rw [h21, zero_mul]
-    rw [ht1, ht2, smul_zero, add_zero]
-  have hpb_ne_ψP : B.rgPullback Φ ψ_P ≠ ψ_P := fun h ↦ by
-    have hv := congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ P₁) h
-    rw [rgPullback_apply, hΦ_P1, map_smul, hψP_1, smul_eq_mul, mul_one] at hv
-    exact hψP_P1_ne hv.symm
-  have hpb_ne_ω : B.rgPullback Φ ψ_P ≠ ω := fun h ↦ by
-    let P₁₁ : B.Alg := s₁ * P₁ * star s₁
-    have hΦ_P11 : Φ P₁₁ = ω P₁ • P₁ := by
-      dsimp only [Φ, P₁₁]
-      rw [weightedCoarseMap_apply]
-      have ht1 : star s₁ * (s₁ * P₁ * star s₁) * s₁ = P₁ := by
-        calc star s₁ * (s₁ * P₁ * star s₁) * s₁ = (star s₁ * s₁) * P₁ * (star s₁ * s₁) := by
-              simp only [mul_assoc]
-          _ = P₁ := by rw [h1, one_mul, mul_one]
-      have ht2 : star s₂ * (s₁ * P₁ * star s₁) * s₂ = 0 := by
-        calc star s₂ * (s₁ * P₁ * star s₁) * s₂ = (star s₂ * s₁) * P₁ * (star s₁ * s₂) := by
-              simp only [mul_assoc]
-          _ = 0 := by rw [h21, zero_mul, zero_mul]
-      rw [ht1, ht2, smul_zero, add_zero]
-    have hv := congrArg (fun φ : B.Alg →ₚ[ℂ] ℂ ↦ φ P₁₁) h
-    rw [rgPullback_apply, hΦ_P11, map_smul, smul_eq_mul, hkms.1 P₁] at hv
-    have hωP1_ne : ω P₁ ≠ 0 := fun h0 ↦ hw1_pos.ne' (by rw [h0, Complex.zero_re])
-    exact hψP_P1_ne (mul_left_cancel₀ hωP1_ne hv)
-  rcases B.ludersState_ergodic_relaxation h1 h2 hsum hgen hω1 hw1_pos hw2_pos hfix hP hposP with
-    ⟨hcl, herg⟩
-  exact ⟨s₁, s₂, P, Q, R, X, Y, Z, ω, hP, hposP, hQ, hposQ, hR, hcommPR, hposPP, hposR_after,
-    hposPR, h1, h2, hsum, hgen, hω1, hfaith, hw1_pos, hw1_lt_w2, hw2_lt1, hfix,
-    hPQ_sum, hPQ_zero, hωP_lt1, hP_not_cent, he_not_cent, hnt_P, hnt_e, hkms_skew,
-    hψP_1, hψP_P, hψP_Q, hψQ_1, hψQ_Q, hψQ_P, hidem, hψP_ne_ω, hψP_P1_ne, hψP_P1_gt,
-    hX_sa, hωX, hψP_X, hψP_X_ne, hpinch_P1P2_X, hpinch_P1P2_ne, hpinch_hs, hpinch_PQ_P1,
-    hωR_pos, hωR_lt1, hbayes_PR, hψP_R, hcomp_PR, hnondist_R,
-    hZ_sa, hZ_cent, hZ_u1, hZ_u2, hZPZ, hψP_ZPZ, hderiv_ZP,
-    hY_sa, hsat_YZ, hcomm_YZ_ne, hpb_ne_ψP, hpb_ne_ω, hcl, herg⟩
+    rw [smul_add]
+    have h1 : (2 : ℂ)⁻¹ • (1 : B.Alg) + (2 : ℂ)⁻¹ • (1 : B.Alg) = 1 := by
+      rw [← add_smul]; norm_num
+    have h2 : (2 : ℂ)⁻¹ • X + (2 : ℂ)⁻¹ • X = X := by
+      rw [← add_smul]; norm_num
+    calc (2 : ℂ)⁻¹ • (1 : B.Alg) + (2 : ℂ)⁻¹ • X -
+        (1 - ((2 : ℂ)⁻¹ • (1 : B.Alg) + (2 : ℂ)⁻¹ • X))
+        = ((2 : ℂ)⁻¹ • (1 : B.Alg) + (2 : ℂ)⁻¹ • (1 : B.Alg)) - 1 +
+            ((2 : ℂ)⁻¹ • X + (2 : ℂ)⁻¹ • X) := by abel
+      _ = X := by rw [h1, h2, sub_self, zero_add]
+  have hP' : IsProjection (Φ A) := by rw [hΦA]; exact hP
+  have hposP' : 0 < (ω (Φ A)).re := by rw [hΦA]; exact hposP
+  have hQ' : IsProjection (1 - Φ A) := by rw [hΦA]; exact hQ
+  have hposQ' : 0 < (ω (1 - Φ A)).re := by rw [hΦA]; exact hposQ
+  have hposPP' : 0 < (ludersState ω (Φ A) hP' hposP' (Φ A)).re := by
+    rw [ludersState_self]; norm_num
+  have hψP_eq : ludersState ω (Φ A) hP' hposP' = ludersState ω P hP hposP := by
+    ext x; simp [ludersState, hΦA]
+  have hψQ_eq : ludersState ω (1 - Φ A) hQ' hposQ' = ludersState ω Q hQ hposQ := by
+    ext x; simp [ludersState, hΦA, Q]
+  have hΦflip : Φ (flipAut A) = 1 - P := by rw [hflipA_eq, map_sub, map_one, hΦA]
+  refine ⟨A, flipAut, Φ, Ψ, conjZ, ω, hP', hposP', hQ', hposQ', hposPP', ?_⟩
+  refine ⟨hω1, hfaith, hA, hflipA_eq, by rw [hωA_re]; norm_num, by rw [hωA_re, hωQ_re]; norm_num,
+    by rw [hωQ_re]; norm_num, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hΦA]; exact hPQ_sum
+  · rw [hΦA, hωP]; norm_num
+  · rw [hΦA]; exact hP_not_cent
+  · rw [hψP_eq]; exact ludersState_one hP hposP
+  · rw [hψP_eq, hΦA]; exact ludersState_self hP hposP
+  · rw [hψP_eq, hΦA]; exact hψP_Q
+  · rw [hψQ_eq]; exact ludersState_one hQ hposQ
+  · rw [hψQ_eq, hΦA]; exact ludersState_self hQ hposQ
+  · rw [hψQ_eq, hΦA]; exact hψQ_P
+  · exact ludersState_idem hP' hposP' hposPP'
+  · rw [hψP_eq]; exact hψP_ne
+  · rw [hψP_eq]; exact hψP_A_ne
+  · rw [hψP_eq]; exact hψP_A_gt
+  · rw [hΦA, hΦflip, hX_eq]; exact hX_sa
+  · rw [hΦA, hΦflip, hX_eq]; exact hωX
+  · rw [hψP_eq, hΦA, hΦflip, hX_eq]; exact hψP_X
+  · rw [hψP_eq, hΦA, hΦflip, hX_eq, hψP_X, hωX]; exact one_ne_zero
+  · rw [hZ_eq]; exact hZ_sa
+  · rw [hZ_eq]; exact hZ_cent
+  · rw [hΦA]; exact hconjZP
+  · rw [hψP_eq, hΦA, hconjZP]; exact hψP_Q
+  · rw [hZ_eq, hΦA]; exact hinner_ne
+  · rw [hZ_eq, hΨZ]; exact hY_sa
+  · rw [hψP_eq, hZ_eq, hΨZ]; exact hsat
+  · rw [hψP_eq, hZ_eq, hΨZ]; exact hcomm_ne
 
 end BoundedSystem

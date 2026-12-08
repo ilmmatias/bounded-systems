@@ -23,6 +23,8 @@ public import BoundedSystem.CausalGrowth
 public import BoundedSystem.Entropy
 public import BoundedSystem.Dissipation
 public import BoundedSystem.Fractional
+public import BoundedSystem.DoobSchur
+public import BoundedSystem.MartinLevy
 public import BoundedSystem.PauliClifford
 public import BoundedSystem.SpectralSymmetry
 public import BoundedSystem.QuantumUncertainty

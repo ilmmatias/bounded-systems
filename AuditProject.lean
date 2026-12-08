@@ -9,9 +9,51 @@ def witnessModules : NameSet :=
   { `BoundedSystem.CuntzModel, `BoundedSystem.AxiomNecessity }
 
 /-- Structural `O₂` C⋆-rigidity and GNS spectral engines (`CuntzRigidity`, `SpectralEngine`). Only
-`Prop`-valued theorems may be exported from here. -/
+listed `Prop`-valued theorems may be exported from here. -/
 def engineModules : NameSet :=
   { `BoundedSystem.CuntzRigidity, `BoundedSystem.SpectralEngine }
+
+/-- Allowlist of public theorems permitted in `engineModules`. -/
+def allowedEngineDecls : NameSet :=
+  { `cuntz_starAlgHom_injective, `cuntz_starAlgHom_norm_map, `existsUnique_cuntz_starAlgEquiv,
+    `cuntz_exists_mul_eq_one_of_ne_zero, `cuntz_simple, `exists_cuntz_klein4_auts,
+    `isFaithful_of_two_fold_kms, `isSelfAdjoint_opNorm_le_of_rayleigh,
+    `gnsStarAlgHom_fluctResolvent_gaugeTransform, `exists_gns_spectral_gap_inner_fluctuation }
+
+/-- Allowlist of impossibility and pure operator/state/subalgebra theorems with 0 element binders
+(`B.Alg`, `PreGNS`, `GNS`). Every other theorem must have 1 element binder. -/
+def allowedZeroElemTheorems : NameSet :=
+  { `algComplement_algCompletion, `algComplement_antitone, `algComplement_image_equiv,
+    `algCompletion_algCompletion, `algCompletion_image_equiv, `algCompletion_mono,
+    `localizedSubalgebra_one, `localizedSubalgebra_zero, `subset_algCompletion,
+    `causalDecay_zero, `lindbladGen_one, `markovDissipator_one,
+    `BoundedSystem.genCarreDuChamp_one, `BoundedSystem.kigamiWalkRatio_eq_resDim,
+    `BoundedSystem.schurHarmonicExt_reduced, `BoundedSystem.effConductance_schurProj_eq,
+    `BoundedSystem.schurHarmonicExt_harmonic, `BoundedSystem.schurHarmonicExt_kept,
+    `BoundedSystem.schurProj_conservative, `causalFlow_zero, `dirResolvent_zero,
+    `exists_scale_endomorphism, `spectralDist_aut_of_intertwine,
+    `BoundedSystem.exists_modular_aut_witness, `BoundedSystem.exists_rg_fixed_state,
+    `exists_posMap_invariant_state, `unitaryEvol_zero, `starAlgHom_injective, `gnsL1Norm_zero,
+    `opAbs_zero, `opSqrt_one, `opSqrt_zero, `BoundedSystem.isEmpty_starAlgHom_complex,
+    `gnsIntertwiner_cyclicVector, `gnsStarAlgHom_injective_of_isFaithful,
+    `gns_cyclicVector_denseRange, `gns_cyclicVector_norm, `gns_cyclicVector_norm_eq_one,
+    `starAlgHom_monotone, `lipNorm_one, `lipNorm_zero, `spectralDist_self, `spectralDist_symm,
+    `spectralDist_triangle, `BoundedSystem.levySubordGen_one,
+    `BoundedSystem.levySubordSemigroup_one, `BoundedSystem.markovResolvent_one,
+    `BoundedSystem.markovResolvent_spec_of_norm_lt, `BoundedSystem.markovSemigroup_one,
+    `BoundedSystem.markovSemigroup_zero, `isProjection_one, `isProjection_zero, `dirPropagator_zero,
+    `bornProb_one, `bornProb_zero, `gnsOrbitMap_denseRange, `isDensityState_one,
+    `BoundedSystem.rgLipNorm_one, `BoundedSystem.rgPullback_comp, `BoundedSystem.rgPullback_one,
+    `BoundedSystem.rgScaleDist_self, `BoundedSystem.rgScaleDist_symm,
+    `BoundedSystem.rgScaleDist_triangle, `BoundedSystem.gnsVectorState_cyclicVector,
+    `BoundedSystem.resolventState_gnsStarAlgHom_one, `BoundedSystem.exists_state,
+    `posMap_continuous, `stateCentralizer_closed, `BoundedSystem.exists_isDirectedSubspace,
+    `BoundedSystem.isDirectedSubspace_acyclic, `BoundedSystem.isDirectedSubspace_generated,
+    `BoundedSystem.isDirectedSubspace_inter_isSelfAdjoint_eq_zero,
+    `BoundedSystem.isDirectedSubspace_inter_star_eq_zero, `BoundedSystem.nontrivial,
+    `BoundedSystem.not_finiteDimensional, `BoundedSystem.not_nonempty_starAlgEquiv_prod,
+    `BoundedSystem.one_not_mem_isDirectedSubspace, `fieldStrength_antisymm,
+    `fieldStrength_eq_zero_iff, `fieldStrength_self }
 
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
@@ -36,25 +78,27 @@ def allowedHypClasses : NameSet :=
   { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne, `Algebra,
     `BoundedOrder, `CStarAlgebra, `CStarRing, `CommCStarAlgebra, `CommSemiring, `CompleteLattice,
     `DFunLike, `DenselyNormedField, `Distrib, `DivInvMonoid, `HAdd, `HMul, `HSMul, `HSub, `Insert,
-    `InvolutiveStar, `IsClosed, `IsSemitopologicalRing, `LE, `LT, `Lattice, `Membership, `Module,
-    `Monoid, `Mul, `MulZeroClass, `Neg, `NegZeroClass, `NonAssocRing, `NonAssocSemiring,
-    `NonUnitalCStarAlgebra, `NonUnitalCommCStarAlgebra, `NonUnitalCommRing,
-    `NonUnitalNonAssocCommRing, `NonUnitalNonAssocSemiring, `NonUnitalNormedRing, `NonUnitalRing,
-    `NonUnitalSeminormedCommRing, `NonUnitalSeminormedRing, `NonUnitalSemiring, `Nontrivial,
-    `NontriviallyNormedField, `Norm, `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace,
-    `OfNat, `One, `OrderTop, `PartialOrder, `Preorder, `PseudoMetricSpace, `Ring, `Semifield,
-    `SemilatticeSup, `SeminormedAddCommGroup, `SeminormedCommRing, `SeminormedRing, `Semiring,
-    `SetLike, `Singleton, `Star, `StarAddMonoid, `StarModule, `StarOrderedRing, `StarRing, `Sub,
-    `SubNegMonoid, `SubNegZeroMonoid, `SubtractionCommMonoid, `Top, `UniformSpace, `Zero }
+    `InvolutiveStar, `IsClosed, `IsSemitopologicalRing, `IsSemitopologicalSemiring, `LE, `LT,
+    `Lattice, `Membership, `Module, `Monoid, `Mul, `MulZeroClass, `Neg, `NegZeroClass,
+    `NonAssocRing, `NonAssocSemiring, `NonUnitalCStarAlgebra, `NonUnitalCommCStarAlgebra,
+    `NonUnitalCommRing, `NonUnitalNonAssocCommRing, `NonUnitalNonAssocRing,
+    `NonUnitalNonAssocSemiring, `NonUnitalNormedRing, `NonUnitalRing, `NonUnitalSeminormedCommRing,
+    `NonUnitalSeminormedRing, `NonUnitalSemiring, `Nontrivial, `NontriviallyNormedField, `Norm,
+    `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace, `OfNat, `One, `OrderTop, `PartialOrder,
+    `Preorder, `PseudoMetricSpace, `Ring, `Semifield, `SemilatticeSup, `SeminormedAddCommGroup,
+    `SeminormedCommRing, `SeminormedRing, `Semiring, `SetLike, `Singleton, `Star, `StarAddMonoid,
+    `StarModule, `StarOrderedRing, `StarRing, `Sub, `SubNegMonoid, `SubNegZeroMonoid,
+    `SubtractionCommMonoid, `Top, `UniformSpace, `Zero }
 
 /-- Constants allowed in theorem hypotheses and predicate bodies. -/
 def allowedHypConstants : NameSet :=
   { `And, `BoundedSystem, `BoundedSystem.Alg, `Commute, `Complex, `Complex.I, `Complex.ofReal,
-    `Complex.re, `ContinuousLinearMap, `ContinuousLinearMap.funLike, `Eq, `Iff, `IsSelfAdjoint,
-    `LinearMap, `LinearMap.instFunLike, `Ne, `Not, `PositiveLinearMap, `PositiveLinearMap.GNS,
-    `PositiveLinearMap.PreGNS, `PositiveLinearMap.instFunLike, `Real, `RingHom.id, `Set,
-    `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.toStarAlgHom, `StarAlgHom,
-    `StarAlgHom.instFunLike, `StarAlgebra.adjoin, `StarSubalgebra,
+    `Complex.re, `ContinuousLinearMap, `ContinuousLinearMap.comp, `ContinuousLinearMap.funLike,
+    `ContinuousLinearMap.toLinearMap, `Eq, `Iff, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike,
+    `Ne, `Not, `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
+    `PositiveLinearMap.instFunLike, `PositiveLinearMap.toLinearMap, `Real, `RingHom.id, `Set,
+    `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom,
+    `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgebra.adjoin, `StarSubalgebra,
     `StarSubalgebra.topologicalClosure, `StrongDual, `Submodule }
 
 /-- Extra typeclasses allowed in data definition bodies and return types. -/
@@ -63,9 +107,10 @@ def allowedDefClassesExtra : NameSet :=
     `ConditionallyCompleteLinearOrder, `ConditionallyCompleteLinearOrderBot,
     `ConditionallyCompletePartialOrder, `ConditionallyCompletePartialOrderSup, `DistribSMul,
     `DivisionRing, `EquivLike, `Field, `HDiv, `Inner, `InnerProductSpace, `Inv, `IsStarNormal,
-    `IsTopologicalDivisionRing, `IsTopologicalRing, `MetricSpace, `MonoidWithZero, `MulOne,
-    `MulOneClass, `MulZeroOneClass, `NonUnitalIsometricContinuousFunctionalCalculus,
-    `NormedAddCommGroup, `NormedDivisionRing, `RCLike, `SMul, `SMulZeroClass, `TopologicalSpace }
+    `IsTopologicalDivisionRing, `IsTopologicalRing, `IsometricContinuousFunctionalCalculus,
+    `MetricSpace, `MonoidWithZero, `MulOne, `MulOneClass, `MulZeroOneClass,
+    `NonUnitalIsometricContinuousFunctionalCalculus, `NormedAddCommGroup, `NormedDivisionRing,
+    `RCLike, `SMul, `SMulZeroClass, `TopologicalSpace }
 
 /-- Extra typeclasses allowed in theorem conclusions and `∃` bodies. -/
 def allowedConclClassesExtra : NameSet :=
@@ -83,17 +128,17 @@ def allowedDefConstants : NameSet :=
     `EquivLike.toFunLike, `Exists, `IsSelfAdjoint, `LinearEquiv, `LinearEquiv.mk,
     `LinearEquiv.toLinearMap, `LinearIsometry, `LinearIsometry.mk,
     `LinearIsometry.toContinuousLinearMap, `LinearIsometryEquiv, `LinearIsometryEquiv.mk,
-    `LinearMap, `LinearMap.comp, `LinearMap.instFunLike, `LinearMap.mk, `LinearMap.mkContinuous,
-    `MonoidHom.mk, `NormedSpace.exp, `OneHom.mk, `PositiveLinearMap, `PositiveLinearMap.GNS,
-    `PositiveLinearMap.PreGNS, `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike,
-    `PositiveLinearMap.mk, `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap,
-    `PositiveLinearMap.toPreGNS, `Real, `Real.log, `Real.sqrt, `Ring.inverse, `RingEquiv.mk,
-    `RingHom.id, `RingHom.mk, `Set, `Set.centralizer, `Set.ofPred, `StarAlgEquiv,
-    `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom,
-    `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgHom.mk, `StarAlgHom.toAlgHom, `StarRingEquiv.mk,
-    `StarSubalgebra, `StarSubalgebra.mk, `StrongDual, `Subalgebra.mk, `Submodule, `Submodule.mk,
-    `Submonoid.mk, `Subsemigroup.mk, `Subsemiring.mk, `UniformSpace.Completion,
-    `UniformSpace.Completion.coe', `cfc, `iSup }
+    `LinearIsometryEquiv.toLinearIsometry, `LinearMap, `LinearMap.comp, `LinearMap.instFunLike,
+    `LinearMap.mk, `LinearMap.mkContinuous, `MonoidHom.mk, `NormedSpace.exp, `OneHom.mk,
+    `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
+    `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
+    `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS, `Real,
+    `Real.log, `Real.sqrt, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `RingHom.mk, `Set,
+    `Set.centralizer, `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk,
+    `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike,
+    `StarAlgHom.mk, `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk,
+    `StrongDual, `Subalgebra.mk, `Submodule, `Submodule.mk, `Submonoid.mk, `Subsemigroup.mk,
+    `Subsemiring.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe', `cfc, `iSup }
 
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
 def allowedConclConstantsExtra : NameSet :=
@@ -101,6 +146,13 @@ def allowedConclConstantsExtra : NameSet :=
     `Function.Surjective, `LinearIsometry.instFunLike, `Monotone, `Or, `Set.image,
     `StarAlgEquiv.refl, `StarAlgEquiv.trans, `StarAlgHom.comp, `StarAlgHom.id,
     `StarAlgebra.elemental, `StarSubalgebra.map, `True, `abs, `spectrum }
+
+/-- Heads where feeding the same argument twice encodes a square / depth-2 step. -/
+def repeatedArgHeads : NameSet :=
+{ `ContinuousLinearMap.comp, `ContinuousLinearMap.compL, `ContinuousLinearMap.compCLM,
+  `LinearMap.comp, `AlgHom.comp, `StarAlgHom.comp, `RingHom.comp, `MonoidHom.comp,
+  `AddMonoidHom.comp, `LinearEquiv.trans, `StarAlgEquiv.trans, `StarRingEquiv.trans,
+  `RingEquiv.trans, `Equiv.trans, `Function.comp, `Inner.inner, `inner, `Matrix.dotProduct }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
   (env.getModuleIdxFor? c).bind fun i => env.header.moduleNames[i.toNat]?
@@ -151,6 +203,97 @@ private def isAlgOf (ty : Expr) (sIds : Array FVarId) : Bool :=
   let ty := ty.consumeMData
   ty.isAppOfArity `BoundedSystem.Alg 1 && ty.appArg!.isFVar &&
     sIds.contains ty.appArg!.fvarId!
+
+private def isElementType (ty : Expr) (sIds : Array FVarId) : Bool :=
+  let ty := ty.consumeMData
+  if isAlgOf ty sIds then true
+  else if (ty.isAppOf `PositiveLinearMap.GNS || ty.isAppOf `PositiveLinearMap.PreGNS) &&
+      ty.getAppArgs.size >= 1 then
+    isAlgOf ty.getAppArgs[0]! sIds
+  else false
+
+private partial def countPropElemBinders (sIds : Array FVarId) (e : Expr) :
+    MetaM (Array Name) := do
+  let e := e.consumeMData
+  if e.isAppOfArity ``And 2 || e.isAppOfArity ``Iff 2 || e.isAppOfArity ``Or 2 then
+    return (← countPropElemBinders sIds (e.getArg! 0)) ++
+           (← countPropElemBinders sIds (e.getArg! 1))
+  else if e.isAppOfArity ``Not 1 then
+    countPropElemBinders sIds (e.getArg! 0)
+  else if e.isAppOfArity ``Exists 2 || e.isAppOfArity ``ExistsUnique 2 then
+    lambdaTelescope (e.getArg! 1) fun fvars body => do
+      let mut acc : Array Name := #[]
+      let mut sIds' := sIds
+      for fv in fvars do
+        let decl ← fv.fvarId!.getDecl
+        let ty ← inferType fv
+        if ty.consumeMData.isAppOf `BoundedSystem then
+          sIds' := sIds'.push fv.fvarId!
+        else if !(← isProp ty) && (← isClass? ty).isNone && isElementType ty sIds' then
+          acc := acc.push decl.userName
+      let tail ← countPropElemBinders sIds' body
+      pure (acc ++ tail)
+  else if let .letE n t v b _ := e then
+    let mut acc : Array Name := #[]
+    if !(← isProp t) && (← isClass? t).isNone && isElementType t sIds then
+      acc := acc.push n
+    let tail ← withLetDecl n t v fun fv => countPropElemBinders sIds (b.instantiate1 fv)
+    pure (acc ++ tail)
+  else if e.isForall then
+    forallTelescope e fun fvars body => do
+      let mut acc : Array Name := #[]
+      let mut sIds' := sIds
+      for fv in fvars do
+        let decl ← fv.fvarId!.getDecl
+        let ty ← inferType fv
+        if ty.consumeMData.isAppOf `BoundedSystem then
+          sIds' := sIds'.push fv.fvarId!
+        else if ← isProp ty then
+          acc := acc ++ (← countPropElemBinders sIds' ty)
+        else if (← isClass? ty).isNone && isElementType ty sIds' then
+          acc := acc.push decl.userName
+      let tail ← countPropElemBinders sIds' body
+      pure (acc ++ tail)
+  else
+    pure #[]
+
+private partial def findAlgNormViolations (sIds : Array FVarId) (e : Expr) :
+    MetaM (Array String) := do
+  let e := e.consumeMData
+  let fn := e.getAppFn
+  let args := e.getAppArgs
+  if (fn.isConstOf ``Norm.norm || fn.isConstOf ``NNNorm.nnnorm ||
+      fn.isConstOf ``Dist.dist || fn.isConstOf ``EDist.edist) &&
+      args.size >= 1 && isAlgOf args[0]! sIds then
+    return #[s!"forbidden norm/dist on B.Alg ({← ppExpr e})"]
+  match e with
+  | .forallE n ty body _ =>
+    let isSys := ty.consumeMData.isAppOf `BoundedSystem
+    let e1 ← findAlgNormViolations sIds ty
+    let e2 ← withLocalDeclD n ty fun fv => do
+      let sIds' := if isSys then sIds.push fv.fvarId! else sIds
+      findAlgNormViolations sIds' (body.instantiate1 fv)
+    pure (e1 ++ e2)
+  | .lam n ty body _ =>
+    let isSys := ty.consumeMData.isAppOf `BoundedSystem
+    let e1 ← findAlgNormViolations sIds ty
+    let e2 ← withLocalDeclD n ty fun fv => do
+      let sIds' := if isSys then sIds.push fv.fvarId! else sIds
+      findAlgNormViolations sIds' (body.instantiate1 fv)
+    pure (e1 ++ e2)
+  | .letE n t v b _ =>
+    let e0 ← findAlgNormViolations sIds t
+    let e1 ← findAlgNormViolations sIds v
+    let e2 ← withLetDecl n t v fun fv => findAlgNormViolations sIds (b.instantiate1 fv)
+    pure (e0 ++ e1 ++ e2)
+  | .app f a =>
+    let e1 ← findAlgNormViolations sIds f
+    let aTy ← inferType a
+    let e2 ← if !(← isProp aTy) && (← isClass? aTy).isNone then
+      findAlgNormViolations sIds a else pure #[]
+    pure (e1 ++ e2)
+  | .proj _ _ s => findAlgNormViolations sIds s
+  | _ => pure #[]
 
 private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
   let ty := ty.consumeMData
@@ -362,6 +505,11 @@ private partial def evalPureNum? (e : Expr) : Option (Bool × String) :=
     (evalPureNum? (e.getArg! 0)).map fun (_, a) => (false, s!"sqrt({a})")
   else if e.isAppOf `NormedSpace.exp && e.getAppArgs.size >= 1 then
     (evalPureNum? e.getAppArgs.back!).map fun (_, a) => (false, s!"exp({a})")
+  else if e.isAppOfArity ``Nat.succ 1 then
+    match evalPureNum? (e.getArg! 0) with
+    | some (true, "0") => some (true, "1")
+    | some (_, s) => some (false, s!"succ({s})")
+    | none => none
   else
     none
 
@@ -370,6 +518,11 @@ private def isZeroAtom (e : Expr) : Bool :=
   e.isAppOfArity ``Zero.zero 2 ||
   (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).consumeMData == .lit (.natVal 0))
 
+private def isOneAtom (e : Expr) : Bool :=
+  let e := e.consumeMData
+  e.isAppOfArity ``One.one 2 ||
+  (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).consumeMData == .lit (.natVal 1))
+
 private def isAlgOpRoot (e : Expr) : Bool :=
   let e := e.consumeMData
   e.isAppOfArity ``HAdd.hAdd 6 || e.isAppOfArity ``Add.add 4 ||
@@ -377,6 +530,32 @@ private def isAlgOpRoot (e : Expr) : Bool :=
   e.isAppOfArity ``Neg.neg 3 ||
   e.isAppOfArity ``HMul.hMul 6 || e.isAppOfArity ``Mul.mul 4 ||
   e.isAppOfArity ``HSMul.hSMul 6 || e.isAppOfArity ``SMul.smul 4
+
+private def closedZeroOne? (e : Expr) : Option Bool :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``Zero.zero 2 then some false
+  else if e.isAppOfArity ``One.one 2 then some true
+  else if e.isAppOfArity ``OfNat.ofNat 3 then
+    match (e.getArg! 1).consumeMData with
+    | .lit (.natVal 0) => some false
+    | .lit (.natVal 1) => some true
+    | _ => none
+  else none
+
+private def isObviouslyFalseHyp (e : Expr) : MetaM Bool := do
+  let e := e.consumeMData
+  if e.isConstOf ``False then return true
+  if e.isAppOfArity ``Ne 3 then
+    if ← isDefEq (e.getArg! 1) (e.getArg! 2) then return true
+  if e.isAppOfArity ``Not 1 then
+    let p := (e.getArg! 0).consumeMData
+    if p.isAppOfArity ``Eq 3 then
+      if ← isDefEq (p.getArg! 1) (p.getArg! 2) then return true
+  if e.isAppOfArity ``Eq 3 then
+    match closedZeroOne? (e.getArg! 1), closedZeroOne? (e.getArg! 2) with
+    | some a, some b => if a != b then return true
+    | _, _ => pure ()
+  return false
 
 /-- Flattens a `Meta.simp`-canonicalized additive expression into signed atomic terms
 `(isPos, term)`. Returns `none` if more than 512 additive terms are generated. -/
@@ -422,6 +601,166 @@ private def findTermMultiplicityViolations (terms : List (Bool × Expr)) :
       | some acc' => tally acc' rest
       | none => tally ((delta, t) :: acc) rest
   (tally [] terms).filter fun (k, _) => k.natAbs >= 2
+
+/-- Ordered factors of one product (respecting non-commutative products).. -/
+private partial def collectMulFactors (e : Expr) : Option (List Expr) :=
+  let e := e.consumeMData
+  if isOneAtom e then some []
+  else if e.isAppOfArity ``HMul.hMul 6 || e.isAppOfArity ``Mul.mul 4 then
+    let (a, b) := if e.isAppOfArity ``HMul.hMul 6 then (e.getArg! 4, e.getArg! 5)
+                  else (e.getArg! 2, e.getArg! 3)
+    match collectMulFactors a, collectMulFactors b with
+    | some la, some lb =>
+      let res := la ++ lb
+      if res.length <= 512 then some res else none
+    | _, _ => none
+  else
+    some [e]
+
+private def findFactorMultiplicityViolations (factors : List Expr) : List (Int × Expr) :=
+  let rec tally (acc : List (Int × Expr)) : List Expr → List (Int × Expr)
+    | [] => acc
+    | t :: rest =>
+      let rec update : List (Int × Expr) → Option (List (Int × Expr))
+        | [] => none
+        | (k, t') :: tl =>
+          if t == t' then some ((k + 1, t') :: tl)
+          else (update tl).map ((k, t') :: ·)
+      match update acc with
+      | some acc' => tally acc' rest
+      | none => tally ((1, t) :: acc) rest
+  (tally [] factors).filter fun (k, _) => k >= 2
+
+/-- Flags a repeated factor inside one ordered product (`x*x`, `x*y*x`). -/
+private partial def findMulFactorViolations
+    (ctx : Simp.Context) (env : Environment) (e : Expr) : MetaM (Array String) := do
+  let e := e.consumeMData
+  let mut errs : Array String := #[]
+  if isAlgOpRoot e then
+    let canon? ← canonicalizeAlgExpr ctx e
+    match canon? with
+    | none => return errs.push "mul canonicalization failed (simp maxSteps exceeded)"
+    | some e' =>
+      match collectSignedAddTerms e' true with
+      | none => return errs.push "mul additive term cap (512) exceeded"
+      | some terms =>
+        let mut seen : List Expr := []
+        for (_, t) in terms do
+          if !seen.any (· == t) then
+            seen := t :: seen
+            match collectMulFactors t with
+            | none =>
+              errs := errs.push "mul factor cap (512) exceeded"
+            | some factors =>
+              for (k, f) in findFactorMultiplicityViolations factors do
+                errs := errs.push s!"mul mult {k} ({← ppExpr f})"
+            match t with
+            | .app fn arg =>
+              errs := errs ++ (← findMulFactorViolations ctx env fn)
+              let argTy ← inferType arg
+              if !(← isProp argTy) && (← isClass? argTy).isNone then
+                errs := errs ++ (← findMulFactorViolations ctx env arg)
+            | _ =>
+              if !isAlgOpRoot t then
+                errs := errs ++ (← findMulFactorViolations ctx env t)
+        return errs
+  match e with
+  | .proj _ _ s =>
+    findMulFactorViolations ctx env s
+  | .lam n ty body _ =>
+    let a ← findMulFactorViolations ctx env ty
+    let b ← withLocalDeclD n ty fun fv => findMulFactorViolations ctx env (body.instantiate1 fv)
+    pure (a ++ b)
+  | .forallE n ty body _ =>
+    let a ← findMulFactorViolations ctx env ty
+    let b ← withLocalDeclD n ty fun fv => findMulFactorViolations ctx env (body.instantiate1 fv)
+    pure (a ++ b)
+  | .app fn arg =>
+    let mut sub ← findMulFactorViolations ctx env fn
+    let argTy ← inferType arg
+    if !(← isProp argTy) && (← isClass? argTy).isNone then
+      sub := sub ++ (← findMulFactorViolations ctx env arg)
+    pure sub
+  | .letE n t v b _ =>
+    let et ← findMulFactorViolations ctx env t
+    let ev ← findMulFactorViolations ctx env v
+    let eb ← withLetDecl n t v fun fv => findMulFactorViolations ctx env (b.instantiate1 fv)
+    pure (et ++ ev ++ eb)
+  | _ => pure errs
+
+/-- Arguments that are actual data (not types, proofs, or instances). -/
+private def dataArgs (e : Expr) : MetaM (Array Expr) := do
+  let mut out : Array Expr := #[]
+  for a in e.getAppArgs do
+    let ty ← inferType a
+    if (← isProp ty) || (← isClass? ty).isSome || ty.isSort || ty.isAppOf ``RingHom then continue
+    out := out.push a.consumeMData
+  return out
+
+private partial def findRepeatedArgViolations (env : Environment) (e : Expr) :
+    MetaM (Array String) := do
+  let e := e.consumeMData
+  let mut errs : Array String := #[]
+  if let .const c _ := e.getAppFn then
+    if repeatedArgHeads.contains c then
+      let args ← dataArgs e
+      for i in [:args.size] do
+        for j in [i+1:args.size] do
+          let a := args[i]!
+          let b := args[j]!
+          let mut same := a == b
+          if !same then
+            same ← withoutModifyingState <| withReducible <| isDefEq a b
+          if same then
+            errs := errs.push s!"self-application {c} ({← ppExpr a})"
+  match e with
+  | .proj _ _ s => return errs ++ (← findRepeatedArgViolations env s)
+  | .lam n ty body _ =>
+      let a ← findRepeatedArgViolations env ty
+      let b ← withLocalDeclD n ty fun fv =>
+        findRepeatedArgViolations env (body.instantiate1 fv)
+      return errs ++ a ++ b
+  | .forallE n ty body _ =>
+      let a ← findRepeatedArgViolations env ty
+      let b ← withLocalDeclD n ty fun fv =>
+        findRepeatedArgViolations env (body.instantiate1 fv)
+      return errs ++ a ++ b
+  | .app fn arg =>
+      let mut sub ← findRepeatedArgViolations env fn
+      let argTy ← inferType arg
+      if !(← isProp argTy) && (← isClass? argTy).isNone then
+        sub := sub ++ (← findRepeatedArgViolations env arg)
+      return errs ++ sub
+  | .letE n t v b _ =>
+      let et ← findRepeatedArgViolations env t
+      let ev ← findRepeatedArgViolations env v
+      let eb ← withLetDecl n t v fun fv =>
+        findRepeatedArgViolations env (b.instantiate1 fv)
+      return errs ++ et ++ ev ++ eb
+  | _ => return errs
+
+private partial def conclHasObs (oIds : Array FVarId) (e : Expr) : MetaM Bool := do
+  let e := e.consumeMData
+  if e.isAppOfArity ``Exists 2 || e.isAppOfArity ``ExistsUnique 2 then
+    lambdaTelescope (e.getArg! 1) fun fvs body => do
+      let mut ids := oIds
+      for fv in fvs do
+        if !(← isProp (← inferType fv)) then ids := ids.push fv.fvarId!
+      conclHasObs ids body
+  else if let .letE n t v b _ := e then
+    withLetDecl n t v fun fv => do
+      let ids := if !(← isProp t) then oIds.push fv.fvarId! else oIds
+      conclHasObs ids (b.instantiate1 fv)
+  else if e.isForall then
+    forallTelescope e fun fvs body => do
+      let mut ids := oIds
+      for fv in fvs do
+        if !(← isProp (← inferType fv)) then ids := ids.push fv.fvarId!
+      conclHasObs ids body
+  else if e.isAppOfArity ``And 2 || e.isAppOfArity ``Or 2 || e.isAppOfArity ``Iff 2 then
+    return (← conclHasObs oIds (e.getArg! 0)) || (← conclHasObs oIds (e.getArg! 1))
+  else
+    return dependsOnAny e oIds
 
 private partial def findDisallowedNumericConsts
     (ctx : Simp.Context) (env : Environment) (e : Expr) : MetaM (Array String) := do
@@ -694,6 +1033,18 @@ private def auditPropType (ctx : Simp.Context) (env : Environment) (modName decl
         if i == 0 then firstOk := true
       else if !(← isProp ty) then
         oIds := oIds.push fv.fvarId!
+    let algNormErrs ← findAlgNormViolations #[] propTy
+    for msg in algNormErrs.toList.eraseDups do
+      eAcc := eAcc.push s!"({modName}) {declName}: {msg}"
+    let elemBinders ← countPropElemBinders #[] propTy
+    if allowedZeroElemTheorems.contains declName then
+      if elemBinders.size != 0 then
+        eAcc := eAcc.push
+          s!"({modName}) {declName}: disallowed binder(s) on 0-element thm {elemBinders.toList}"
+    else if !allowedExternalTypeTheorems.contains declName then
+      if elemBinders.size != 1 then
+        eAcc := eAcc.push
+          s!"({modName}) {declName}: disallowed binder(s) on 1-element thm {elemBinders.toList}"
     for i in [:hypCount] do
       let fv := fvars[i]!
       let decl ← fv.fvarId!.getDecl
@@ -723,6 +1074,9 @@ private def auditPropType (ctx : Simp.Context) (env : Environment) (modName decl
         -- `Prop` hypotheses.
         eAcc := eAcc ++ (← auditNestedBody ctx env modName declName allowedHypClasses
           allowedHypConstants conclClasses conclConsts sIds oIds ty)
+      if (← isObviouslyFalseHyp ty) then
+        eAcc := eAcc.push
+          s!"({modName}) {declName} [{decl.userName}]: contradictory hypothesis {← ppExpr ty}"
     let negErrs ← match negTarget? with
       | some nt =>
         auditNestedBody ctx env modName declName allowedHypClasses allowedHypConstants
@@ -730,6 +1084,12 @@ private def auditPropType (ctx : Simp.Context) (env : Environment) (modName decl
       | none => pure #[]
     let nestErrs ← auditNestedBody ctx env modName declName allowedHypClasses allowedHypConstants
       conclClasses conclConsts sIds oIds body
+    let content := negTarget?.getD body
+    if content.isConstOf ``True then
+      eAcc := eAcc.push s!"({modName}) {declName}: trivial `True` conclusion"
+    if !oIds.isEmpty && !allowedExternalTypeTheorems.contains declName then
+      unless (← conclHasObs oIds content) do
+        eAcc := eAcc.push s!"({modName}) {declName}: conclusion ignores its observable args"
     pure (sIds.size, firstOk, eAcc ++ negErrs ++ nestErrs)
 
 private partial def findDisallowedNumsInProp (ctx : Simp.Context) (env : Environment) (e : Expr) :
@@ -818,17 +1178,31 @@ def auditProject : MetaM Unit := do
       continue
     if witnessModules.contains modName then continue
     if engineModules.contains modName then
-      if (privateToUserName? declName).isNone then
+      if (← findDeclarationRanges? declName).isSome then
+        if !isPrivateName declName && !allowedEngineDecls.contains declName then
+          errs := errs.push
+            s!"({modName}) {declName}: unlisted public declaration in engineModules"
+        if info.type.getUsedConstants.contains `BoundedSystem then
+          errs := errs.push
+            s!"({modName}) {declName}: engineModules declaration references BoundedSystem"
         match info with
         | .thmInfo t =>
           let badNums ← findDisallowedNumsInProp simpCtx env t.type
           unless badNums.isEmpty do
             let nums := badNums.toList.eraseDups
             errs := errs.push
-              s!"({modName}) {declName}: disallowed engine thm num(s) {nums}"
+              s!"({modName}) {declName}: disallowed engine num(s) {nums}"
+          let badMul ← findMulFactorViolations simpCtx env t.type
+          unless badMul.isEmpty do
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed engine mul {badMul.toList.eraseDups}"
+          let badRep ← findRepeatedArgViolations env t.type
+          unless badRep.isEmpty do
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed engine self-apply {badRep.toList.eraseDups}"
         | _ =>
           errs := errs.push
-            s!"({modName}) {declName}: non-theorem public declaration in engineModules"
+            s!"({modName}) {declName}: non-theorem declaration in engineModules"
       continue
     if (← isSystemMember env declName) || (← isCompilerAux env declName) then continue
     match info with
@@ -867,6 +1241,10 @@ def auditProject : MetaM Unit := do
                 oIds := oIds.push fv.fvarId!
               else
                 allValid := false
+            let elemBinders ← countPropElemBinders #[] d.type
+            if elemBinders.size > 1 then
+              hErrs := hErrs.push
+                s!"({modName}) {declName}: disallowed binder(s) on def {elemBinders.toList}"
             for fv in fvars do
               let ty ← inferType fv
               if ← isProp ty then
@@ -922,12 +1300,31 @@ def auditProject : MetaM Unit := do
           let badAll := (badV ++ badR).eraseDups
           unless badAll.isEmpty do
             errs := errs.push s!"({modName}) {declName}: disallowed def const(s) {badAll}"
+        let algNormDefErrs :=
+          (← findAlgNormViolations #[] d.type) ++ (← findAlgNormViolations #[] d.value)
+        for msg in algNormDefErrs.toList.eraseDups do
+          errs := errs.push s!"({modName}) {declName}: {msg}"
         let badDefNums ← findDisallowedNumericConsts simpCtx env d.value
         unless badDefNums.isEmpty do
           errs := errs.push
             s!"({modName}) {declName}: disallowed def num(s) {badDefNums.toList.eraseDups}"
         for msg in defLamErrs do
           errs := errs.push s!"({modName}) {declName}: {msg}"
+        if isDataDef || isPredDef || isTypeDef then
+          let badMul ← findMulFactorViolations simpCtx env d.value
+          unless badMul.isEmpty do
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed def mul {badMul.toList.eraseDups}"
+          let badRep ← findRepeatedArgViolations env d.value
+          unless badRep.isEmpty do
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed def self-apply {badRep.toList.eraseDups}"
+        if isDataDef || isTypeDef then
+          let retNums ← forallTelescope d.type fun _ ret =>
+            findDisallowedNumericConsts simpCtx env ret
+          unless retNums.isEmpty do
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed def return num(s) {retNums.toList.eraseDups}"
     | .thmInfo t =>
       let thmConclClasses :=
         if allowedFiniteImpossibilityTheorems.contains declName then
@@ -943,6 +1340,14 @@ def auditProject : MetaM Unit := do
         errs := errs.push
           s!"({modName}) {declName}: thm must take 1 `BoundedSystem` first (found {sysCount})"
       errs := errs ++ localErrs
+      let badMul ← findMulFactorViolations simpCtx env t.type
+      unless badMul.isEmpty do
+        errs := errs.push
+          s!"({modName}) {declName}: disallowed mul {badMul.toList.eraseDups}"
+      let badRep ← findRepeatedArgViolations env t.type
+      unless badRep.isEmpty do
+        errs := errs.push
+          s!"({modName}) {declName}: disallowed self-apply {badRep.toList.eraseDups}"
     | _ => pure ()
   unless errs.isEmpty do
     let body := String.intercalate "\n" (errs.qsort (· < ·)).toList

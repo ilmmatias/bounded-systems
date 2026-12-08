@@ -17,7 +17,7 @@ This module gives concrete witnesses demonstrating the necessity of the structur
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
   contains the nonzero positive unit `1`, showing why the least-fixed-point minimality clause in
   `dirOf` is necessary for acyclicity.
-- Concrete instantiations of the general theorems on `cuntzModel`.
+- Witness instantiations on `cuntzModel`.
 -/
 
 @[expose] public section
@@ -277,8 +277,10 @@ theorem boundedSystem_nonempty : Nonempty BoundedSystem.{0} :=
 transition. -/
 theorem cuntzModel_witness_properties :
     (¬ FiniteDimensional ℂ cuntzModel.Alg) ∧
-    (∃ x y : cuntzModel.Alg, ¬ Commute x y) ∧
-    (∃ s₁ s₂ e : cuntzModel.Alg, e ∈ cuntzModel.dirOf s₁ s₂ ∧ e ≠ 0 ∧ e * e = 0) :=
+    (∃ x : cuntzModel.Alg, adOp x ≠ 0) ∧
+    (∃ (D : Submodule ℂ cuntzModel.Alg) (e : cuntzModel.Alg),
+      cuntzModel.IsDirectedSubspace D ∧ e ∈ D ∧ e ≠ 0 ∧
+      IsProjection (e * star e) ∧ IsProjection (star e * e) ∧ e * star e + star e * e = 1) :=
   ⟨cuntzModel.not_finiteDimensional, cuntzModel.exists_not_commute,
     cuntzModel.exists_square_zero_in_dir⟩
 
