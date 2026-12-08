@@ -83,6 +83,7 @@ theorem exists_rg_unified_field_witness :
       B.rgPullback E ω = ω ∧
       B.rgPullback E ψ ≠ ψ ∧
       1 < (ω (T 1)).re ∧
+      T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) ∧
       0 < (twoPointFwd ω (leftMulCLM (dirPropagator c)) (c * star c)).re ∧
       (twoPointFwd (B.rgPullback E ψ) (leftMulCLM (dirPropagator c)) (c * star c)).re =
         (twoPointFwd ω (leftMulCLM (dirPropagator c)) (c * star c)).re ∧
@@ -168,11 +169,33 @@ theorem exists_rg_unified_field_witness :
   have hωR_lt_ψR : (ω R).re < (ψ R).re := by rwa [htp_re ω, htp_re ψ] at htp_lt
   have hflow_R : (B.rgPullback E ψ R).re = (ω R).re := by
     rwa [htp_re (B.rgPullback E ψ), htp_re ω] at htp_eq
-  let T : B.Alg →L[ℂ] B.Alg := (2 : ℂ) • (1 : B.Alg →L[ℂ] B.Alg)
-  have hT_ω : 1 < (ω (T 1)).re := by
-    change 1 < (ω ((2 : ℂ) • (1 : B.Alg))).re
-    rw [map_smul, hω1, smul_eq_mul, mul_one]; norm_num
-  exact ⟨E, T, c, ω, ψ, hR, hQ, hsum, hω1, hψ1, hE1, hω_fix, hψ_ne, hT_ω,
+  let pin : B.Alg →L[ℂ] B.Alg :=
+    (leftMulCLM R).comp (rightMulCLM R) + (leftMulCLM (1 - R)).comp (rightMulCLM (1 - R))
+  let T : B.Alg →L[ℂ] B.Alg := (2 : ℂ) • pin
+  have hT1_eq : T 1 = (2 : ℂ) • (1 : B.Alg) := by
+    change (2 : ℂ) • (R * (1 * R) + (1 - R) * (1 * (1 - R))) = _
+    have hQQ' : (1 - R) * (1 - R) = 1 - R := by rw [mul_sub, mul_one, hQR, sub_zero]
+    rw [one_mul, one_mul, hRsq, hQQ', add_sub_cancel]
+  have hT_ω_val : ω (T 1) = (2 : ℂ) := by
+    rw [hT1_eq, map_smul, hω1, smul_eq_mul, mul_one]
+  have hT_ω : 1 < (ω (T 1)).re := by rw [hT_ω_val]; norm_num
+  have hT_nonscalar : T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) := by
+    intro heq
+    have hTc : T c = 0 := by
+      change (2 : ℂ) • (R * (c * R) + (1 - R) * (c * (1 - R))) = 0
+      have hQc : (1 - R) * c = 0 := by
+        rw [sub_mul, one_mul, hPc, sub_self]
+      rw [hcR, mul_zero, ← mul_assoc, hQc, zero_mul, add_zero, smul_zero]
+    have heval := congrArg (fun op : B.Alg →L[ℂ] B.Alg ↦ op c) heq
+    change T c = (ω (T 1)) • c at heval
+    rw [hTc, hT_ω_val] at heval
+    have hc_ne : c ≠ 0 := by
+      intro hc0
+      have hR0 : R = 0 := by dsimp only [R]; rw [hc0, zero_mul]
+      rw [hR0, map_zero, Complex.zero_re] at hωR_pos
+      exact lt_irrefl 0 hωR_pos
+    exact hc_ne ((smul_eq_zero.mp heval.symm).resolve_left (by norm_num))
+  exact ⟨E, T, c, ω, ψ, hR, hQ, hsum, hω1, hψ1, hE1, hω_fix, hψ_ne, hT_ω, hT_nonscalar,
     htp_pos, htp_eq, htp_lt,
     by rw [hym_eq ω]; exact hωR_pos,
     by rw [hym_eq (B.rgPullback E ψ), hym_eq ω]; exact hflow_R,
@@ -221,10 +244,10 @@ theorem exists_doob_schur_uft_witness :
       IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
       ω_fe 1 = 1 ∧
       0 < (ω_fe P).re ∧ (ω_fe P).re < (ω_fe (1 - P)).re ∧ (ω_fe (1 - P)).re < 1 ∧
-      B.modularBeta P ω_fe = 1 ∧
+      0 < B.modularBeta P ω_fe ∧
       (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
-        B.projectionFreeEnergy P ω_fe ≤ B.projectionFreeEnergy P φ ∧
-        (B.projectionFreeEnergy P φ = B.projectionFreeEnergy P ω_fe ↔ φ P = ω_fe P)) ∧
+        B.projectionFreeEnergy ω_fe P ω_fe ≤ B.projectionFreeEnergy ω_fe P φ ∧
+        (B.projectionFreeEnergy ω_fe P φ = B.projectionFreeEnergy ω_fe P ω_fe ↔ φ P = ω_fe P)) ∧
       P_d 1 = 1 ∧ L_d = P_d - 1 ∧ L_d 1 = 0 ∧
       Ring.inverse (1 + P) * (1 + P) = 1 ∧ (1 + P) * Ring.inverse (1 + P) = 1 ∧
       B.doobGen L_d (1 + P) 1 = 0 ∧
@@ -233,7 +256,7 @@ theorem exists_doob_schur_uft_witness :
       0 < (B.diffMetric ω L_d P).re ∧
       B.doobGen L_d (1 + P) ≠ L_d ∧
       B.doobNormSim P_d (1 + P) - 1 ≠ L_d ∧
-      ω 1 = 1 ∧ 1 < (ω (T 1)).re ∧
+      ω 1 = 1 ∧ 1 < (ω (T 1)).re ∧ T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) ∧
       IsSelfAdjoint R_D ∧ Function.Injective R_D ∧
       B.resolventState ω R_D = ω ∧ ‖R_D‖ = 1 ∧
       IsSelfAdjoint A ∧ R_A = B.connesFluctResolvent ω R_D A ∧

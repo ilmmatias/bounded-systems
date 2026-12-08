@@ -343,7 +343,7 @@ theorem exists_full_gns_backreaction_horizon_and_dim_flow_witness :
       B.modularBeta P ψ_A < B.modularBeta P ω := by
   rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
     ⟨ω, ψ_A, α, E, T, P, _, R_D, R_A, _, _, A, M,
-      hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, _, hP, hP0, hP1,
+      hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, _, _, hP, hP0, hP1,
       hωP_pos, _, _, hRD_sa, hRD_inj, _, hRD_st, _, _, _, _, _, _, _, _, _, _,
       hA_sa, hML, hMR, hRA_eq, _, _, _, _, _, hnorm_lt, _, _, hψA_eq, hψA1, hψA_ne,
       hωP_lt_ψAP, hψAP_lt_ψAQ, _, hdim_pos, hdim_lt, hbeta_pos, hbeta_lt⟩
@@ -390,7 +390,7 @@ theorem exists_doob_schur_diffusion_geometry_witness :
     ⟨P, _, ω, ψ_A, P_d, L_d, T, _, _, _, _, _,
       hP, hP0, hP1, _, _, _, _, _, _,
       hPd1, hLd_eq, hLd1, hinvL, hinvR, hdg1, hdn1, hcdc_nn, hdm_pos, hdg_ne, hdn_ne,
-      hω1, hT_norm, _, _, _, _, _, _, _, _, _, _, _, _,
+      hω1, hT_norm, _, _, _, _, _, _, _, _, _, _, _, _, _,
       _, hψ1, hψne, hωP_lt_ψAP, hψAP_lt_ψAQ, hdim0, hdim_lt, hβ_lt⟩
   have hωP_pos : 0 < (ω P).re := by
     by_contra hle

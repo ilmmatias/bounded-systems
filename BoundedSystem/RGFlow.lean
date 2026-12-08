@@ -1163,4 +1163,122 @@ theorem exists_scale_endomorphism_flow_witness :
 
 end RGWitnesses
 
+section ChoquetAndLyapunov
+
+variable (B : BoundedSystem.{u})
+
+/-- Any convex mixture `ω_mix` with relational weight `ρ (T 1) ∈ (0, 1)` of two distinct states
+`ω₁, ω₂` carries a positive degree-zero variance on any element `x` separated by `ω₁` and `ω₂`, and
+remains invariant under `rgPullback E` when `ω₁, ω₂` are `E`-fixed. -/
+theorem choquet_mixture_frozen_mode (E : B.Alg →ₚ[ℂ] B.Alg) (T : B.Alg →L[ℂ] B.Alg)
+    {ρ ω₁ ω₂ ω_mix : B.Alg →ₚ[ℂ] ℂ}
+    (hω₁1 : ω₁ 1 = 1) (hω₂1 : ω₂ 1 = 1)
+    (hfix_mix : B.rgPullback E ω_mix = ω_mix)
+    (hT_real : ρ (T 1) = ((ρ (T 1)).re : ℂ))
+    (hT_pos : 0 < (ρ (T 1)).re) (hT_lt1 : (ρ (T 1)).re < 1)
+    {x : B.Alg}
+    (hmix_x : ω_mix x = ρ (T 1) * ω₁ x + (1 - ρ (T 1)) * ω₂ x)
+    (hmix_xx : ω_mix (star x * x) =
+      ρ (T 1) * ω₁ (star x * x) + (1 - ρ (T 1)) * ω₂ (star x * x))
+    (hsep : ω₁ x ≠ ω₂ x) :
+    B.rgPullback E ω_mix = ω_mix ∧
+      0 < (ω_mix (star x * x) - star (ω_mix x) * ω_mix x).re := by
+  have hcs : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), φ 1 = 1 →
+      (star (φ x) * φ x).re ≤ (φ (star x * x)).re := by
+    intro φ hφ1
+    let y : B.Alg := x - (φ x) • (1 : B.Alg)
+    have hnn : (0 : ℂ) ≤ φ (star y * y) := posMap_nonneg φ (star_mul_self_nonneg y)
+    have hre : 0 ≤ (φ (star y * y)).re := (Complex.nonneg_iff.mp hnn).1
+    have hexp : φ (star y * y) = φ (star x * x) - star (φ x) * φ x := by
+      dsimp only [y]
+      simp only [star_sub, star_smul, star_one, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc,
+        mul_one, one_mul, map_sub, map_smul, hφ1, smul_eq_mul, posMap_star φ x]
+      ring
+    rw [hexp, Complex.sub_re, sub_nonneg] at hre
+    exact hre
+  have hcs1 := hcs ω₁ hω₁1
+  have hcs2 := hcs ω₂ hω₂1
+  set t : ℝ := (ρ (T 1)).re
+  have h1t_pos : 0 < 1 - t := sub_pos.mpr hT_lt1
+  have ht1t_pos : 0 < t * (1 - t) := mul_pos hT_pos h1t_pos
+  have hvar_pos : 0 < (ω_mix (star x * x) - star (ω_mix x) * ω_mix x).re := by
+    let z₁ : ℂ := ω₁ x
+    let z₂ : ℂ := ω₂ x
+    have hdiff_ne : z₁ - z₂ ≠ 0 := sub_ne_zero.mpr hsep
+    have hnorm_pos : 0 < (star (z₁ - z₂) * (z₁ - z₂)).re := by
+      rw [Complex.star_def, Complex.mul_re, Complex.conj_re, Complex.conj_im]
+      have hsq : (z₁ - z₂).re * (z₁ - z₂).re + (z₁ - z₂).im * (z₁ - z₂).im > 0 := by
+        by_contra hle
+        push Not at hle
+        have hre0 : (z₁ - z₂).re = 0 := by
+          nlinarith [sq_nonneg (z₁ - z₂).re, sq_nonneg (z₁ - z₂).im]
+        have him0 : (z₁ - z₂).im = 0 := by
+          nlinarith [sq_nonneg (z₁ - z₂).re, sq_nonneg (z₁ - z₂).im]
+        exact hdiff_ne (Complex.ext hre0 him0)
+      linarith
+    have hid : (t : ℂ) * (star z₁ * z₁) + ((1 - t : ℝ) : ℂ) * (star z₂ * z₂) -
+        star ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂) *
+          ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂) =
+        ((t * (1 - t) : ℝ) : ℂ) * (star (z₁ - z₂) * (z₁ - z₂)) := by
+      simp only [star_add, star_sub, star_mul, Complex.star_def, Complex.conj_ofReal]
+      push_cast; ring
+    have hid_re := congrArg Complex.re hid
+    have h1T : (1 : ℂ) - ρ (T 1) = ((1 - t : ℝ) : ℂ) := by
+      rw [hT_real]; push_cast; rfl
+    have hmid_re : (ω_mix (star x * x)).re =
+        t * (ω₁ (star x * x)).re + (1 - t) * (ω₂ (star x * x)).re := by
+      rw [hmix_xx, h1T, hT_real]
+      simp [Complex.add_re, Complex.mul_re]
+    have hprod_re : (star (ω_mix x) * ω_mix x).re =
+        (star ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂) *
+          ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂)).re := by
+      rw [hmix_x, h1T, hT_real]
+    rw [Complex.sub_re, hmid_re, hprod_re]
+    have hge : t * (star z₁ * z₁).re + (1 - t) * (star z₂ * z₂).re ≤
+        t * (ω₁ (star x * x)).re + (1 - t) * (ω₂ (star x * x)).re := by
+      nlinarith [hT_pos.le, h1t_pos.le]
+    have hR : (((t * (1 - t) : ℝ) : ℂ) * (star (z₁ - z₂) * (z₁ - z₂))).re =
+        (t * (1 - t)) * (star (z₁ - z₂) * (z₁ - z₂)).re := by simp [Complex.mul_re]
+    have hL : ((t : ℂ) * (star z₁ * z₁) + ((1 - t : ℝ) : ℂ) * (star z₂ * z₂) -
+        star ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂) *
+          ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂)).re =
+        t * (star z₁ * z₁).re + (1 - t) * (star z₂ * z₂).re -
+          (star ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂) *
+            ((t : ℂ) * z₁ + ((1 - t : ℝ) : ℂ) * z₂)).re := by
+      simp [Complex.sub_re, Complex.add_re, Complex.mul_re]
+    rw [hL, hR] at hid_re
+    have hpos_prod : 0 < (t * (1 - t)) * (star (z₁ - z₂) * (z₁ - z₂)).re :=
+      mul_pos ht1t_pos hnorm_pos
+    linarith
+  exact ⟨hfix_mix, hvar_pos⟩
+
+/-- Stationary Lyapunov operator `B_op ∘ C_op + C_op ∘ B_op` on bounded linear maps. -/
+noncomputable def lyapunovOp (B_op C_op : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
+  B_op.comp C_op + C_op.comp B_op
+
+/-- Any coarse-graining projection `E` and fluctuating covariance `C` (`E ∘ C = 0`, `C ∘ E = 0`)
+have vanishing kept-block Lyapunov residual `lyapunovOp E C x = 0`. -/
+theorem lyapunovOp_zero_on_ker {E C : B.Alg →L[ℂ] B.Alg}
+    (hEC : E.comp C = 0) (hCE : C.comp E = 0) (x : B.Alg) :
+    B.lyapunovOp E C x = 0 := by
+  unfold lyapunovOp
+  change (E.comp C) x + (C.comp E) x = 0
+  rw [hEC, hCE, zero_apply, add_zero]
+
+/-- `lyapunovOp` is covariant under intertwining `*-algebra` homomorphisms `Φ`. -/
+theorem lyapunovOp_starAlgHom_intertwine (Φ : B.Alg →⋆ₐ[ℂ] B.Alg)
+    {B_op C_op B_op' C_op' : B.Alg →L[ℂ] B.Alg}
+    (hB : B_op'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp B_op)
+    (hC : C_op'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp C_op) (x : B.Alg) :
+    B.lyapunovOp B_op' C_op' (Φ x) = Φ (B.lyapunovOp B_op C_op x) := by
+  have hB' : ∀ y : B.Alg, B_op' (Φ y) = Φ (B_op y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hB
+  have hC' : ∀ y : B.Alg, C_op' (Φ y) = Φ (C_op y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hC
+  unfold lyapunovOp
+  change B_op' (C_op' (Φ x)) + C_op' (B_op' (Φ x)) = Φ (B_op (C_op x) + C_op (B_op x))
+  rw [hC', hB', hB', hC', map_add]
+
+end ChoquetAndLyapunov
+
 end BoundedSystem

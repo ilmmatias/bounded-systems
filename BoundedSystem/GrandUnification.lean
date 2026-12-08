@@ -178,7 +178,7 @@ theorem exists_full_gns_backreaction_mixing_shift_witness :
       B.modularBeta P ψ_A < B.modularBeta P ω := by
   rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
     ⟨ω, ψ_A, α, E, T, P, _, R_D, R_A, _, _, A, M,
-      hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, _, hP, hP0, hP1,
+      hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, _, _, hP, hP0, hP1,
       hωP_pos, hωP_lt, _, hRD_sa, hRD_inj, _, hRD_st, _, _, _, _, _, _, _, _, _, _,
       hA_sa, hML, hMR, hRA_eq, _, _, _, _, _, hnorm_lt, _, _, hψA_eq, hψA1, hψA_ne,
       hωP_lt_ψAP, hψAP_lt_ψAQ, hψAQ_lt_ωQ, hdim_pos, hdim_lt, hbeta_pos, hbeta_lt⟩

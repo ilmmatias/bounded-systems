@@ -140,4 +140,67 @@ theorem exists_nontrivial_projection :
   exact ⟨D, e * star e, flipAut, signAut, hD, hP, hP0, hP1,
     hflip_symm, hsign_symm, hcomm, hflip_dir, hsign_dir, hadd, hsignP⟩
 
+/-- For any projection `P`, the forward corner `x ↦ P * x * (1 - P)` lies in the `+1`-eigenspace of
+`adOp P`. -/
+theorem adOp_proj_fwd_eigen {P : B.Alg} (hP : IsProjection P) :
+    (adOp P).comp ((leftMulCLM P).comp (1 - rightMulCLM P)) =
+      (leftMulCLM P).comp (1 - rightMulCLM P) := by
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  ext x
+  change P * (P * (x - x * P)) - (P * (x - x * P)) * P = P * (x - x * P)
+  have h1 : P * (P * (x - x * P)) = P * (x - x * P) := by rw [← mul_assoc, hPsq]
+  have h2 : (P * (x - x * P)) * P = 0 := by
+    rw [mul_assoc, sub_mul, mul_assoc, hPsq, sub_self, mul_zero]
+  rw [h1, h2, sub_zero]
+
+/-- For any projection `P`, the backward corner `x ↦ (1 - P) * x * P` lies in the `-1`-eigenspace of
+`adOp P`. -/
+theorem adOp_proj_bwd_eigen {P : B.Alg} (hP : IsProjection P) :
+    (adOp P).comp ((1 - leftMulCLM P).comp (rightMulCLM P)) =
+      -((1 - leftMulCLM P).comp (rightMulCLM P)) := by
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  ext x
+  change P * (x * P - P * (x * P)) - (x * P - P * (x * P)) * P = -(x * P - P * (x * P))
+  have h1 : P * (x * P - P * (x * P)) = 0 := by
+    rw [mul_sub, ← mul_assoc P P (x * P), hPsq, sub_self]
+  have h2 : (x * P - P * (x * P)) * P = x * P - P * (x * P) := by
+    rw [sub_mul, mul_assoc x P P, mul_assoc P (x * P) P, mul_assoc x P P, hPsq]
+  rw [h1, h2, zero_sub]
+
+/-- For any projection `P`, the diagonal pinching `x ↦ P * x * P + (1 - P) * x * (1 - P)` lies in
+the kernel of `adOp P`. -/
+theorem adOp_proj_diag_kernel {P : B.Alg} (hP : IsProjection P) :
+    (adOp P).comp
+        ((leftMulCLM P).comp (rightMulCLM P) +
+          (1 - leftMulCLM P).comp (1 - rightMulCLM P)) = 0 := by
+  have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  ext x
+  change P * (P * (x * P) + ((x - x * P) - P * (x - x * P))) -
+      (P * (x * P) + ((x - x * P) - P * (x - x * P))) * P = 0
+  have hL : P * ((x - x * P) - P * (x - x * P)) = 0 := by
+    rw [mul_sub, ← mul_assoc, hPsq, sub_self]
+  have hR : ((x - x * P) - P * (x - x * P)) * P = 0 := by
+    rw [sub_mul, sub_mul, mul_assoc, hPsq, sub_self, zero_sub, mul_assoc, sub_mul, mul_assoc,
+      hPsq, sub_self, mul_zero, neg_zero]
+  rw [mul_add, add_mul, hL, hR, add_zero, add_zero, ← mul_assoc, hPsq, mul_assoc, mul_assoc,
+    hPsq, sub_self]
+
+/-- For any projection `P`, `adOp P` decomposes into the difference of its `+1`- and `-1`-eigenspace
+projections. -/
+theorem adOp_proj_eq_fwd_sub_bwd (P : B.Alg) :
+    adOp P = (leftMulCLM P).comp (1 - rightMulCLM P) -
+      (1 - leftMulCLM P).comp (rightMulCLM P) := by
+  ext x
+  change P * x - x * P = P * (x - x * P) - (x * P - P * (x * P))
+  rw [mul_sub]
+  abel
+
+/-- For any projection `P`, applying `adOp P` to the off-diagonal sum projection
+`x ↦ P * x * (1 - P) + (1 - P) * x * P` recovers `adOp P`. -/
+theorem adOp_proj_offdiag_sum {P : B.Alg} (hP : IsProjection P) :
+    (adOp P).comp ((leftMulCLM P).comp (1 - rightMulCLM P) +
+      (1 - leftMulCLM P).comp (rightMulCLM P)) = adOp P := by
+  rw [ContinuousLinearMap.comp_add, B.adOp_proj_fwd_eigen hP, B.adOp_proj_bwd_eigen hP,
+    ← sub_eq_add_neg, ← B.adOp_proj_eq_fwd_sub_bwd P]
+
 end BoundedSystem

@@ -13,11 +13,12 @@ on `B.Alg` for any `BoundedSystem`:
   `schurHarmonicExt E L Dinv` on bounded linear maps, proving conservation under Kron reduction
   (`schurProj_conservative`) and commutation of Schur decimation with `doobSim`
   (`schurProj_doobSim_comm`, `schurProj_comp_doobSim_comm`).
-- Effective conductance `effConductance`, resistance scaling `resScaleFactor`, Kigami resistance
+- Branch conductance `effConductance`, resistance scaling `resScaleFactor`, Kigami resistance
   dimension `kigamiResDim`, and walk-dimension ratio `kigamiWalkRatio`.
 - Quadratic carré du champ `genCarreDuChamp L x` and diffusion metric `diffMetric ω L x`, with
-  Kadison-Schwarz positivity, derivation invariance, and the witnesses
-  `exists_nondiag_doobNormSim` and `exists_doob_diffMetric_witness`.
+  Kadison-Schwarz positivity, derivation invariance, the second-variation curvature identity for
+  harmonic scores, harmonic whitening, the martingale quadratic-variation isometry, and the
+  witnesses `exists_nondiag_doobNormSim` and `exists_doob_diffMetric_witness`.
 -/
 
 @[expose] public section
@@ -265,12 +266,12 @@ end SchurComplement
 
 section ConductanceAndKigami
 
-/-- Effective branch conductance `-(ω (E (L (E 1)))).re` extracted from `(ω, L, E)`. -/
+/-- Branch conductance `-(ω (E (L (E 1)))).re` extracted from `(ω, L, E)`. -/
 noncomputable def effConductance (ω : B.Alg →ₚ[ℂ] ℂ) (L E : B.Alg →L[ℂ] B.Alg) : ℝ :=
   -(ω (E (L (E 1)))).re
 
-/-- Effective conductance of the Schur-reduced generator on `E` equals the kept-block response of
-`L` on the Schur harmonic extension of `1`. -/
+/-- Conductance of the Schur-reduced generator on `E` equals the kept-block response of `L` on the
+Schur harmonic extension of `1`. -/
 theorem effConductance_schurProj_eq (ω : B.Alg →ₚ[ℂ] ℂ) {E : B.Alg →L[ℂ] B.Alg}
     (hE : E.comp (1 - E) = 0) (L Dinv : B.Alg →L[ℂ] B.Alg) :
     effConductance ω (schurProj E L Dinv) E =
@@ -287,7 +288,7 @@ theorem effConductance_schurProj_eq (ω : B.Alg →ₚ[ℂ] ℂ) {E : B.Alg →L
     E (L (E 1)) - E (L ((1 - E) (Dinv ((1 - E) (L (E 1))))))
   rw [map_sub, hE', hE', hE']
 
-/-- Effective resistance scaling factor extracted from one Schur decimation step. -/
+/-- Resistance scaling factor extracted from one Schur decimation step. -/
 noncomputable def resScaleFactor (ω : B.Alg →ₚ[ℂ] ℂ) (L Dinv E : B.Alg →L[ℂ] B.Alg) : ℝ :=
   effConductance ω L E / effConductance ω (schurProj E L Dinv) E
 
@@ -392,6 +393,67 @@ theorem diffMetric_nonneg_of_kadison_schwarz (ω : B.Alg →ₚ[ℂ] ℂ) {Φ : 
     genCarreDuChamp_nonneg_of_kadison_schwarz hΦstar hKS
   have hωnn : (0 : ℂ) ≤ ω (genCarreDuChamp (Φ - 1) x) := ω.map_nonneg hnn
   exact (Complex.nonneg_iff.mp hωnn).1
+
+/-- For a harmonic element (`L x = 0`, `L (star x) = 0`), the carré du champ reduces to
+`L (star x * x)`. -/
+theorem genCarreDuChamp_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
+    (hx : L x = 0) (hsx : L (star x) = 0) :
+    genCarreDuChamp L x = L (star x * x) := by
+  unfold genCarreDuChamp
+  rw [hx, hsx, mul_zero, zero_mul, sub_zero, sub_zero]
+
+/-- Second-variation curvature equation `-L (-(star x * x)) = genCarreDuChamp L x` for any harmonic
+element (`L x = 0`, `L (star x) = 0`). -/
+theorem curvature_eq_genCarreDuChamp_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
+    (hx : L x = 0) (hsx : L (star x) = 0) :
+    -L (-(star x * x)) = genCarreDuChamp L x := by
+  rw [map_neg, neg_neg, genCarreDuChamp_of_harmonic hx hsx]
+
+/-- For an `ω`-preserving conditional expectation `E` and step operator `Φ`, the step increment
+`Φ x - x` of any adapted `E`-harmonic element (`E x = x`, `E (Φ x) = x`) is orthogonal to `x` in the
+GNS inner product. -/
+theorem harmonic_whitening_orthog (ω : B.Alg →ₚ[ℂ] ℂ) {E Φ : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
+    (hωE : (posMapCLM ω).comp E = posMapCLM ω)
+    (hmod : E (star x * (Φ x - x)) = star x * E (Φ x - x))
+    (hharm : E (Φ x) = x) (hEx : E x = x) :
+    ω (star x * (Φ x - x)) = 0 := by
+  have hωE' : ∀ y : B.Alg, ω (E y) = ω y := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] ℂ ↦ T y) hωE
+  rw [← hωE', hmod, map_sub, hharm, hEx, sub_self, mul_zero, map_zero]
+
+/-- For a `*-endomorphism` step `α` and `ω`-preserving conditional expectation `E`, the expected
+squared increment `ω (star (α x - x) * (α x - x))` of an adapted `E`-martingale element equals the
+carré du champ diffusion metric `diffMetric ω (E ∘ α - 1) x`. -/
+theorem martingale_increment_eq_diffMetric (ω : B.Alg →ₚ[ℂ] ℂ) {E : B.Alg →L[ℂ] B.Alg}
+    (α : B.Alg →⋆ₐ[ℂ] B.Alg) {x : B.Alg}
+    (hωE : (posMapCLM ω).comp E = posMapCLM ω)
+    (hmodL : E (star x * (α x - x)) = star x * E (α x - x))
+    (hmodR : E ((α (star x) - star x) * x) = E (α (star x) - star x) * x)
+    (hharm : E (α x) = x) (hEx : E x = x)
+    (hharmS : E (α (star x)) = star x) (hEsx : E (star x) = star x) :
+    ω (star (α x - x) * (α x - x)) =
+      diffMetric ω (E.comp (starAlgHomCLM α) - 1) x := by
+  have hωE' : ∀ y : B.Alg, ω (E y) = ω y := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] ℂ ↦ T y) hωE
+  have hL0 : ω (star x * (α x - x)) = 0 := by
+    rw [← hωE', hmodL, map_sub, hharm, hEx, sub_self, mul_zero, map_zero]
+  have hR0 : ω ((α (star x) - star x) * x) = 0 := by
+    rw [← hωE', hmodR, map_sub, hharmS, hEsx, sub_self, zero_mul, map_zero]
+  have hid : star (α x - x) * (α x - x) =
+      (α (star x * x) - star x * x) - (α (star x) - star x) * x - star x * (α x - x) := by
+    rw [star_sub, map_mul, map_star]
+    noncomm_ring
+  have hLx : (E.comp (starAlgHomCLM α) - 1) x = 0 := by
+    change E (α x) - x = 0
+    rw [hharm, sub_self]
+  have hLsx : (E.comp (starAlgHomCLM α) - 1) (star x) = 0 := by
+    change E (α (star x)) - star x = 0
+    rw [hharmS, sub_self]
+  rw [hid, map_sub, map_sub, hL0, hR0, sub_zero, sub_zero]
+  unfold diffMetric
+  rw [genCarreDuChamp_of_harmonic hLx hLsx]
+  change ω (α (star x * x) - star x * x) = ω (E (α (star x * x)) - star x * x)
+  rw [map_sub, map_sub, hωE']
 
 end CarreDuChampMetric
 

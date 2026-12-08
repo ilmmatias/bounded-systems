@@ -69,22 +69,144 @@ end InnerFluctuationLaws
 
 section FreeEnergyVariationalPrinciple
 
-/-- Internal Helmholtz free-energy functional `F(φ) = (φ P).re - projectionEntropy φ P` on the state
-space of `B.Alg`. -/
-noncomputable def projectionFreeEnergy (P : B.Alg) (φ : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
-  (φ P).re - projectionEntropy φ P
+/-- Helmholtz free-energy functional `F_ρ(φ) = modularBeta P ρ * (φ P).re - projectionEntropy φ P`
+at the inverse temperature `modularBeta P ρ` of a reference state `ρ`. -/
+noncomputable def projectionFreeEnergy (ρ : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg)
+    (φ : B.Alg →ₚ[ℂ] ℂ) : ℝ :=
+  B.modularBeta P ρ * (φ P).re - projectionEntropy φ P
 
 /-- `projectionFreeEnergy` is covariant under `*-algebra` automorphisms `Φ`. -/
-theorem projectionFreeEnergy_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (P : B.Alg)
+theorem projectionFreeEnergy_aut (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (ρ : B.Alg →ₚ[ℂ] ℂ) (P : B.Alg)
     (φ : B.Alg →ₚ[ℂ] ℂ) :
-    B.projectionFreeEnergy P (pullbackPosMap Φ.toStarAlgHom φ) =
-      B.projectionFreeEnergy (Φ P) φ := by
-  simp only [projectionFreeEnergy, projectionEntropy, pullbackPosMap_apply,
+    B.projectionFreeEnergy (pullbackPosMap Φ.toStarAlgHom ρ) P
+        (pullbackPosMap Φ.toStarAlgHom φ) =
+      B.projectionFreeEnergy ρ (Φ P) φ := by
+  simp only [projectionFreeEnergy, modularBeta_aut, projectionEntropy, pullbackPosMap_apply,
     StarAlgEquiv.toStarAlgHom_apply, map_sub, map_one]
 
-/-- For any nontrivial projection `P`, there exists a state `ω` minimizing `projectionFreeEnergy P`
-over all states `φ` of `B.Alg`, with `modularBeta P ω = 1`, equality iff `φ P = ω P`, and lower free
-energy than every balanced state `φ P = φ (1 - P)`. -/
+/-- For any projection `P` and asymmetric reference state `ρ` (`0 < (ρ P).re < (ρ (1 - P)).re`), `ρ`
+minimizes `projectionFreeEnergy ρ P` over all states `φ` of `B.Alg`, with equality iff `φ P = ρ P`,
+and lower free energy than every balanced state `φ P = φ (1 - P)`. -/
+theorem projectionFreeEnergy_minimizer {P : B.Alg} (hP : IsProjection P)
+    {ρ : B.Alg →ₚ[ℂ] ℂ} (hρ1 : ρ 1 = 1)
+    (hwP_pos : 0 < (ρ P).re) (hwP_lt : (ρ P).re < (ρ (1 - P)).re)
+    (hwQ_lt1 : (ρ (1 - P)).re < 1) :
+    (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
+      B.projectionFreeEnergy ρ P ρ ≤ B.projectionFreeEnergy ρ P φ ∧
+      (B.projectionFreeEnergy ρ P φ = B.projectionFreeEnergy ρ P ρ ↔ φ P = ρ P)) ∧
+    (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 → φ P = φ (1 - P) →
+      B.projectionFreeEnergy ρ P ρ < B.projectionFreeEnergy ρ P φ) := by
+  let Q : B.Alg := 1 - P
+  have hQ : IsProjection Q := hP.complement
+  have hP_nonneg : (0 : B.Alg) ≤ P := by rw [← hP.1]; exact star_mul_self_nonneg P
+  have hQ_nonneg : (0 : B.Alg) ≤ Q := by rw [← hQ.1]; exact star_mul_self_nonneg Q
+  set wP : ℝ := (ρ P).re
+  set wQ : ℝ := (ρ (1 - P)).re
+  have hwQ_pos : 0 < wQ := lt_trans hwP_pos hwP_lt
+  have hw_sum : wP + wQ = 1 := by
+    dsimp only [wP, wQ]
+    rw [map_sub, hρ1, Complex.sub_re, Complex.one_re]; ring
+  have hwP_lt1 : wP < 1 := lt_trans hwP_lt hwQ_lt1
+  have hρP_real : ρ P = (wP : ℂ) := by
+    have hnn := Complex.le_def.mp (posMap_nonneg ρ hP_nonneg)
+    exact Complex.ext rfl (by simp [hnn.2.symm])
+  have hβ_log : B.modularBeta P ρ = Real.log wQ - Real.log wP := by
+    rw [modularBeta, Real.log_div hwQ_pos.ne' hwP_pos.ne']
+  have hstate_wts : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
+      0 ≤ (φ P).re ∧ 0 ≤ 1 - (φ P).re ∧ φ P = ((φ P).re : ℂ) := fun φ hφ1 ↦ by
+    have hPnn := Complex.le_def.mp (posMap_nonneg φ hP_nonneg)
+    have hQnn := Complex.le_def.mp (posMap_nonneg φ hQ_nonneg)
+    change 0 ≤ (φ (1 - P)).re ∧ _ at hQnn
+    rw [map_sub, hφ1, Complex.sub_re, Complex.one_re] at hQnn
+    exact ⟨hPnn.1, hQnn.1, Complex.ext rfl (by simp [hPnn.2.symm])⟩
+  have hF_eval : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), φ 1 = 1 →
+      B.projectionFreeEnergy ρ P φ =
+        B.modularBeta P ρ * (φ P).re + (φ P).re * Real.log (φ P).re +
+          (1 - (φ P).re) * Real.log (1 - (φ P).re) := fun φ hφ1 ↦ by
+    have hQre : (φ (1 - P)).re = 1 - (φ P).re := by
+      rw [map_sub, hφ1, Complex.sub_re, Complex.one_re]
+    dsimp only [projectionFreeEnergy, projectionEntropy]
+    rw [hQre]
+    ring
+  have hF_ρ : B.projectionFreeEnergy ρ P ρ = Real.log wQ := by
+    rw [hF_eval ρ hρ1, show 1 - wP = wQ by linarith only [hw_sum], hβ_log]
+    calc (Real.log wQ - Real.log wP) * wP + wP * Real.log wP + wQ * Real.log wQ
+        = (wP + wQ) * Real.log wQ := by ring
+      _ = Real.log wQ := by rw [hw_sum, one_mul]
+  have hvar : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
+      B.projectionFreeEnergy ρ P ρ ≤ B.projectionFreeEnergy ρ P φ ∧
+      (B.projectionFreeEnergy ρ P φ = B.projectionFreeEnergy ρ P ρ ↔ φ P = ρ P) := by
+    intro φ hφ1
+    rcases hstate_wts φ hφ1 with ⟨hp_nn, hq_nn, hφP_real⟩
+    set p : ℝ := (φ P).re
+    set q : ℝ := 1 - p
+    have hpq_sum : p + q = 1 := by dsimp only [q]; ring
+    have hdiff : B.projectionFreeEnergy ρ P φ - B.projectionFreeEnergy ρ P ρ =
+        p * (Real.log p - Real.log wP) + q * (Real.log q - Real.log wQ) := by
+      rw [hF_eval φ hφ1, hF_ρ, hβ_log]
+      change (Real.log wQ - Real.log wP) * p + p * Real.log p + q * Real.log q - Real.log wQ = _
+      have h1' : (p + q) * Real.log wQ = Real.log wQ := by rw [hpq_sum, one_mul]
+      linarith only [h1']
+    have hstrict : p ≠ wP →
+        B.projectionFreeEnergy ρ P ρ < B.projectionFreeEnergy ρ P φ := fun hne ↦ by
+      rcases eq_or_lt_of_le hp_nn with hp0 | hp_pos
+      · have hq1 : q = 1 := by linarith only [hp0, hpq_sum]
+        have hlt : Real.log wQ < 0 := Real.log_neg hwQ_pos hwQ_lt1
+        rw [← sub_pos, hdiff, ← hp0, hq1, zero_mul, zero_add, one_mul, Real.log_one, zero_sub]
+        linarith only [hlt]
+      · rcases eq_or_lt_of_le hq_nn with hq0 | hq_pos
+        · have hp1 : p = 1 := by linarith only [hq0, hpq_sum]
+          have hlt : Real.log wP < 0 := Real.log_neg hwP_pos hwP_lt1
+          rw [← sub_pos, hdiff, hp1, ← hq0, zero_mul, add_zero, one_mul, Real.log_one, zero_sub]
+          linarith only [hlt]
+        · have h1_lt : Real.log (wP / p) < wP / p - 1 :=
+            Real.log_lt_sub_one_of_pos (div_pos hwP_pos hp_pos) (fun heq ↦
+              hne (((div_eq_one_iff_eq hp_pos.ne').mp heq).symm))
+          have h2_le : Real.log (wQ / q) ≤ wQ / q - 1 :=
+            Real.log_le_sub_one_of_pos (div_pos hwQ_pos hq_pos)
+          have hmP : p * Real.log (wP / p) < wP - p := by
+            have h' := mul_lt_mul_of_pos_left h1_lt hp_pos
+            have heq : p * (wP / p - 1) = wP - p := by field_simp [hp_pos.ne']
+            linarith only [h', heq]
+          have hmQ : q * Real.log (wQ / q) ≤ wQ - q := by
+            have h' := mul_le_mul_of_nonneg_left h2_le hq_pos.le
+            have heq : q * (wQ / q - 1) = wQ - q := by field_simp [hq_pos.ne']
+            linarith only [h', heq]
+          have hrewP : p * (Real.log p - Real.log wP) = -(p * Real.log (wP / p)) := by
+            rw [Real.log_div hwP_pos.ne' hp_pos.ne']; ring
+          have hrewQ : q * (Real.log q - Real.log wQ) = -(q * Real.log (wQ / q)) := by
+            rw [Real.log_div hwQ_pos.ne' hq_pos.ne']; ring
+          rw [← sub_pos, hdiff, hrewP, hrewQ]
+          linarith only [hmP, hmQ, hw_sum, hpq_sum]
+    have hle : B.projectionFreeEnergy ρ P ρ ≤ B.projectionFreeEnergy ρ P φ := by
+      by_cases heq : p = wP
+      · have hq_eq : q = wQ := by linarith only [heq, hpq_sum, hw_sum]
+        have hzero : B.projectionFreeEnergy ρ P φ - B.projectionFreeEnergy ρ P ρ = 0 := by
+          rw [hdiff, heq, hq_eq, sub_self, sub_self, mul_zero, mul_zero, add_zero]
+        linarith only [hzero]
+      · exact (hstrict heq).le
+    refine ⟨hle, ⟨fun hFeq ↦ ?_, fun hP_eq ↦ ?_⟩⟩
+    · have hp_eq : p = wP := by
+        by_contra hne
+        exact (hstrict hne).ne' hFeq
+      rw [hφP_real, hρP_real, hp_eq]
+    · have hp_eq : p = wP := by dsimp only [p, wP]; rw [hP_eq]
+      have hq_eq : q = wQ := by linarith only [hp_eq, hpq_sum, hw_sum]
+      have hzero : B.projectionFreeEnergy ρ P φ - B.projectionFreeEnergy ρ P ρ = 0 := by
+        rw [hdiff, hp_eq, hq_eq, sub_self, sub_self, mul_zero, mul_zero, add_zero]
+      linarith only [hzero]
+  have hsymm : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 → φ P = φ (1 - P) →
+      B.projectionFreeEnergy ρ P ρ < B.projectionFreeEnergy ρ P φ := by
+    intro φ hφ1 hsym
+    have hne : φ P ≠ ρ P := fun heq ↦ by
+      have hre := congrArg Complex.re hsym
+      rw [map_sub, hφ1, Complex.sub_re, Complex.one_re, heq] at hre
+      linarith only [hre, hw_sum, hwP_lt]
+    exact lt_of_le_of_ne (hvar φ hφ1).1 (fun heq ↦ hne ((hvar φ hφ1).2.mp heq.symm))
+  exact ⟨hvar, hsymm⟩
+
+/-- For any nontrivial projection `P`, there exists an asymmetric state `ω` with
+`0 < modularBeta P ω` minimizing `projectionFreeEnergy ω P` over all states `φ` of `B.Alg`. -/
 theorem exists_projectionFreeEnergy_minimizer {P : B.Alg}
     (hP : IsProjection P) (hZero : P ≠ 0) (hOne : P ≠ 1) :
     ∃ ω : B.Alg →ₚ[ℂ] ℂ,
@@ -92,38 +214,25 @@ theorem exists_projectionFreeEnergy_minimizer {P : B.Alg}
       0 < (ω P).re ∧
       (ω P).re < (ω (1 - P)).re ∧
       (ω (1 - P)).re < 1 ∧
-      B.modularBeta P ω = 1 ∧
+      0 < B.modularBeta P ω ∧
       (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
-        B.projectionFreeEnergy P ω ≤ B.projectionFreeEnergy P φ ∧
-        (B.projectionFreeEnergy P φ = B.projectionFreeEnergy P ω ↔ φ P = ω P)) ∧
+        B.projectionFreeEnergy ω P ω ≤ B.projectionFreeEnergy ω P φ ∧
+        (B.projectionFreeEnergy ω P φ = B.projectionFreeEnergy ω P ω ↔ φ P = ω P)) ∧
       (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 → φ P = φ (1 - P) →
-        B.projectionFreeEnergy P ω < B.projectionFreeEnergy P φ) := by
-  have hβ_pos : (0 : ℝ) < 1 := zero_lt_one
-  let β : ℝ := 1
-  let eβ : ℝ := Real.exp β
-  have heβ_gt1 : 1 < eβ := Real.one_lt_exp_iff.mpr hβ_pos
-  have hden_pos : 0 < 1 + eβ := by linarith only [heβ_gt1]
-  let wP : ℝ := (1 + eβ)⁻¹
-  let wQ : ℝ := eβ / (1 + eβ)
-  have hwP_pos : 0 < wP := inv_pos.mpr hden_pos
-  have hwQ_pos : 0 < wQ := div_pos (by linarith only [heβ_gt1]) hden_pos
-  have hw_sum : wP + wQ = 1 := by dsimp only [wP, wQ]; field_simp [hden_pos.ne']
-  have hwP_lt_wQ : wP < wQ := by
-    dsimp only [wP, wQ]; rw [inv_eq_one_div]
-    exact div_lt_div_of_pos_right heβ_gt1 hden_pos
-  have hwQ_lt1 : wQ < 1 := by linarith only [hw_sum, hwP_pos]
-  have hwP_lt1 : wP < 1 := lt_trans hwP_lt_wQ hwQ_lt1
+        B.projectionFreeEnergy ω P ω < B.projectionFreeEnergy ω P φ) := by
+  let wP : ℝ := 1 / 4
+  let wQ : ℝ := 3 / 4
+  have hwP_pos : 0 < wP := by norm_num
+  have hwQ_pos : 0 < wQ := by norm_num
+  have hw_sum : wP + wQ = 1 := by norm_num
+  have hwP_lt_wQ : wP < wQ := by norm_num
+  have hwQ_lt1 : wQ < 1 := by norm_num
   let Q : B.Alg := 1 - P
   have hQ : IsProjection Q := hP.complement
   have hQ0 : Q ≠ 0 := fun h0 ↦ hOne (sub_eq_zero.mp h0).symm
   have hPsq : P * P = P := by simpa only [hP.2.star_eq] using hP.1
   have hQsq : Q * Q = Q := by simpa only [hQ.2.star_eq] using hQ.1
-  have hQP : Q * P = 0 := by
-    dsimp only [Q]; rw [sub_mul, one_mul, hPsq, sub_self]
-  have hP_nonneg : (0 : B.Alg) ≤ P := by
-    rw [← hP.1]; exact star_mul_self_nonneg P
-  have hQ_nonneg : (0 : B.Alg) ≤ Q := by
-    rw [← hQ.1]; exact star_mul_self_nonneg Q
+  have hQP : Q * P = 0 := by dsimp only [Q]; rw [sub_mul, one_mul, hPsq, sub_self]
   rcases B.exists_state with ⟨φb, _, hφb_faith⟩
   have hφb_proj : ∀ R : B.Alg, IsProjection R → R ≠ 0 →
       0 < (φb R).re ∧ φb R = ((φb R).re : ℂ) := fun R hR hR0 ↦ by
@@ -192,117 +301,17 @@ theorem exists_projectionFreeEnergy_minimizer {P : B.Alg}
       ← Complex.ofReal_add, hw_sum, Complex.ofReal_one]
   have hωP : ω P = (wP : ℂ) := by
     change (cP : ℂ) * φb (P * P * P) + (cQ : ℂ) * φb (Q * P * Q) = (wP : ℂ)
-    rw [hPsq, hPsq, hQP, zero_mul, map_zero, mul_zero, add_zero,
-      hcP_mul]
+    rw [hPsq, hPsq, hQP, zero_mul, map_zero, mul_zero, add_zero, hcP_mul]
   have hωQ : ω (1 - P) = (wQ : ℂ) := by
     rw [map_sub, hω1, hωP, ← Complex.ofReal_one, ← Complex.ofReal_sub]
     congr 1; linarith only [hw_sum]
   have hωP_re : (ω P).re = wP := by rw [hωP, Complex.ofReal_re]
   have hωQ_re : (ω (1 - P)).re = wQ := by rw [hωQ, Complex.ofReal_re]
-  have hβ_log : β = Real.log wQ - Real.log wP := by
-    rw [← Real.log_div hwQ_pos.ne' hwP_pos.ne']
-    have hrat : wQ / wP = Real.exp β := by dsimp only [wP, wQ, eβ]; field_simp [hden_pos.ne']
-    rw [hrat, Real.log_exp]
-  have hβ_eq : B.modularBeta P ω = 1 := by
-    rw [modularBeta, hωP_re, hωQ_re, Real.log_div hwQ_pos.ne' hwP_pos.ne']
-    exact hβ_log.symm
-  have hstate_wts : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
-      0 ≤ (φ P).re ∧ 0 ≤ 1 - (φ P).re ∧ φ P = ((φ P).re : ℂ) := fun φ hφ1 ↦ by
-    have hPnn := Complex.le_def.mp (posMap_nonneg φ hP_nonneg)
-    have hQnn := Complex.le_def.mp (posMap_nonneg φ hQ_nonneg)
-    change 0 ≤ (φ (1 - P)).re ∧ _ at hQnn
-    rw [map_sub, hφ1, Complex.sub_re, Complex.one_re] at hQnn
-    exact ⟨hPnn.1, hQnn.1, Complex.ext rfl (by simp [hPnn.2.symm])⟩
-  have hF_eval : ∀ (φ : B.Alg →ₚ[ℂ] ℂ), φ 1 = 1 →
-      B.projectionFreeEnergy P φ =
-        β * (φ P).re + (φ P).re * Real.log (φ P).re +
-          (1 - (φ P).re) * Real.log (1 - (φ P).re) := fun φ hφ1 ↦ by
-    have hQre : (φ (1 - P)).re = 1 - (φ P).re := by
-      rw [map_sub, hφ1, Complex.sub_re, Complex.one_re]
-    dsimp only [projectionFreeEnergy, projectionEntropy, β]
-    rw [hQre]
-    ring
-  have hF_ω : B.projectionFreeEnergy P ω = Real.log wQ := by
-    rw [hF_eval ω hω1, hωP_re, show 1 - wP = wQ by linarith only [hw_sum], hβ_log]
-    calc (Real.log wQ - Real.log wP) * wP + wP * Real.log wP + wQ * Real.log wQ
-        = (wP + wQ) * Real.log wQ := by ring
-      _ = Real.log wQ := by rw [hw_sum, one_mul]
-  have hvar : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
-      B.projectionFreeEnergy P ω ≤ B.projectionFreeEnergy P φ ∧
-      (B.projectionFreeEnergy P φ = B.projectionFreeEnergy P ω ↔ φ P = ω P) := by
-    intro φ hφ1
-    rcases hstate_wts φ hφ1 with ⟨hp_nn, hq_nn, hφP_real⟩
-    set p : ℝ := (φ P).re
-    set q : ℝ := 1 - p
-    have hpq_sum : p + q = 1 := by dsimp only [q]; ring
-    have hdiff : B.projectionFreeEnergy P φ - B.projectionFreeEnergy P ω =
-        p * (Real.log p - Real.log wP) + q * (Real.log q - Real.log wQ) := by
-      rw [hF_eval φ hφ1, hF_ω, hβ_log]
-      change (Real.log wQ - Real.log wP) * p + p * Real.log p + q * Real.log q - Real.log wQ = _
-      have h1' : (p + q) * Real.log wQ = Real.log wQ := by rw [hpq_sum, one_mul]
-      linarith only [h1']
-    have hstrict : p ≠ wP →
-        B.projectionFreeEnergy P ω < B.projectionFreeEnergy P φ := fun hne ↦ by
-      rcases eq_or_lt_of_le hp_nn with hp0 | hp_pos
-      · have hq1 : q = 1 := by linarith only [hp0, hpq_sum]
-        have hlt : Real.log wQ < 0 := Real.log_neg hwQ_pos hwQ_lt1
-        rw [← sub_pos, hdiff, ← hp0, hq1, zero_mul, zero_add, one_mul, Real.log_one, zero_sub]
-        linarith only [hlt]
-      · rcases eq_or_lt_of_le hq_nn with hq0 | hq_pos
-        · have hp1 : p = 1 := by linarith only [hq0, hpq_sum]
-          have hlt : Real.log wP < 0 := Real.log_neg hwP_pos hwP_lt1
-          rw [← sub_pos, hdiff, hp1, ← hq0, zero_mul, add_zero, one_mul, Real.log_one, zero_sub]
-          linarith only [hlt]
-        · have h1_lt : Real.log (wP / p) < wP / p - 1 :=
-            Real.log_lt_sub_one_of_pos (div_pos hwP_pos hp_pos) (fun heq ↦
-              hne (((div_eq_one_iff_eq hp_pos.ne').mp heq).symm))
-          have h2_le : Real.log (wQ / q) ≤ wQ / q - 1 :=
-            Real.log_le_sub_one_of_pos (div_pos hwQ_pos hq_pos)
-          have hmP : p * Real.log (wP / p) < wP - p := by
-            have h' := mul_lt_mul_of_pos_left h1_lt hp_pos
-            have heq : p * (wP / p - 1) = wP - p := by field_simp [hp_pos.ne']
-            linarith only [h', heq]
-          have hmQ : q * Real.log (wQ / q) ≤ wQ - q := by
-            have h' := mul_le_mul_of_nonneg_left h2_le hq_pos.le
-            have heq : q * (wQ / q - 1) = wQ - q := by field_simp [hq_pos.ne']
-            linarith only [h', heq]
-          have hrewP : p * (Real.log p - Real.log wP) = -(p * Real.log (wP / p)) := by
-            rw [Real.log_div hwP_pos.ne' hp_pos.ne']; ring
-          have hrewQ : q * (Real.log q - Real.log wQ) = -(q * Real.log (wQ / q)) := by
-            rw [Real.log_div hwQ_pos.ne' hq_pos.ne']; ring
-          rw [← sub_pos, hdiff, hrewP, hrewQ]
-          linarith only [hmP, hmQ, hw_sum, hpq_sum]
-    have hle : B.projectionFreeEnergy P ω ≤ B.projectionFreeEnergy P φ := by
-      by_cases heq : p = wP
-      · have hq_eq : q = wQ := by linarith only [heq, hpq_sum, hw_sum]
-        have hzero : B.projectionFreeEnergy P φ - B.projectionFreeEnergy P ω = 0 := by
-          rw [hdiff, heq, hq_eq, sub_self, sub_self, mul_zero, mul_zero, add_zero]
-        linarith only [hzero]
-      · exact (hstrict heq).le
-    refine ⟨hle, ⟨fun hFeq ↦ ?_, fun hP_eq ↦ ?_⟩⟩
-    · have hp_eq : p = wP := by
-        by_contra hne
-        exact (hstrict hne).ne' hFeq
-      rw [hφP_real, hωP, hp_eq]
-    · have hp_eq : p = wP := by
-        dsimp only [p]; rw [hP_eq, hωP_re]
-      have hq_eq : q = wQ := by linarith only [hp_eq, hpq_sum, hw_sum]
-      have hzero : B.projectionFreeEnergy P φ - B.projectionFreeEnergy P ω = 0 := by
-        rw [hdiff, hp_eq, hq_eq, sub_self, sub_self, mul_zero, mul_zero, add_zero]
-      linarith only [hzero]
-  have hsymm : ∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 → φ P = φ (1 - P) →
-      B.projectionFreeEnergy P ω < B.projectionFreeEnergy P φ := by
-    intro φ hφ1 hsym
-    have hne : φ P ≠ ω P := fun heq ↦ by
-      have hre := congrArg Complex.re hsym
-      rw [map_sub, hφ1, Complex.sub_re, Complex.one_re, heq, hωP_re] at hre
-      linarith only [hre, hw_sum, hwP_lt_wQ]
-    exact lt_of_le_of_ne (hvar φ hφ1).1 (fun heq ↦ hne ((hvar φ hφ1).2.mp heq.symm))
-  exact ⟨ω, hω1,
-    by rw [hωP_re]; exact hwP_pos,
-    by rw [hωP_re, hωQ_re]; exact hwP_lt_wQ,
-    by rw [hωQ_re]; exact hwQ_lt1,
-    hβ_eq, hvar, hsymm⟩
+  have hωP_pos' : 0 < (ω P).re := by rw [hωP_re]; exact hwP_pos
+  have hωP_lt' : (ω P).re < (ω (1 - P)).re := by rw [hωP_re, hωQ_re]; exact hwP_lt_wQ
+  have hωQ_lt1' : (ω (1 - P)).re < 1 := by rw [hωQ_re]; exact hwQ_lt1
+  rcases B.projectionFreeEnergy_minimizer hP hω1 hωP_pos' hωP_lt' hωQ_lt1' with ⟨hvar, hsymm⟩
+  exact ⟨ω, hω1, hωP_pos', hωP_lt', hωQ_lt1', B.modularBeta_pos hωP_pos' hωP_lt', hvar, hsymm⟩
 
 end FreeEnergyVariationalPrinciple
 
@@ -322,6 +331,7 @@ theorem exists_full_gns_inner_fluctuation_backreaction_witness :
       E 1 = 1 ∧ posMapEndComp E (starAlgHomPosMap α) = starAlgHomPosMap (StarAlgHom.id ℂ B.Alg) ∧
       B.rgPullback E ω = ω ∧
       1 < (ω (T 1)).re ∧ (ψ_A (T 1)).re = (ω (T 1)).re ∧
+      T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) ∧
       IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
       0 < (ω P).re ∧ (ω P).re < (ω (1 - P)).re ∧ (ω (1 - P)).re < 1 ∧
       IsSelfAdjoint R_D ∧
@@ -361,11 +371,50 @@ theorem exists_full_gns_inner_fluctuation_backreaction_witness :
   rcases B.exists_asymmetric_rg_flow_witness with
     ⟨ω, _, α, E, T₀, P, hω1, _, _, hα_ns, hE1, hE_left, _, hω_fix,
       hT₀_ω, hP, hP0, hP1, hωP_pos, hωP_lt, hωQ_lt, _, _⟩
-  let T : B.Alg →L[ℂ] B.Alg := ((ω (T₀ 1)).re : ℂ) • (1 : B.Alg →L[ℂ] B.Alg)
-  have hT_ω : (ω (T 1)).re = (ω (T₀ 1)).re := by
-    change (ω (((ω (T₀ 1)).re : ℂ) • (1 : B.Alg))).re = (ω (T₀ 1)).re
-    rw [map_smul, hω1, smul_eq_mul, mul_one, Complex.ofReal_re]
+  have hPP' : P * P = P := by simpa only [hP.2.star_eq] using hP.1
+  have hPQ' : P * (1 - P) = 0 := by rw [mul_sub, mul_one, hPP', sub_self]
+  have hQP' : (1 - P) * P = 0 := by rw [sub_mul, one_mul, hPP', sub_self]
+  have hQQ' : (1 - P) * (1 - P) = 1 - P := by rw [mul_sub, mul_one, hQP', sub_zero]
+  let pin : B.Alg →L[ℂ] B.Alg :=
+    (leftMulCLM P).comp (rightMulCLM P) + (leftMulCLM (1 - P)).comp (rightMulCLM (1 - P))
+  let T : B.Alg →L[ℂ] B.Alg := ((ω (T₀ 1)).re : ℂ) • pin
+  have hT1_eq : T 1 = ((ω (T₀ 1)).re : ℂ) • (1 : B.Alg) := by
+    change ((ω (T₀ 1)).re : ℂ) • (P * (1 * P) + (1 - P) * (1 * (1 - P))) = _
+    rw [one_mul, one_mul, hPP', hQQ', add_sub_cancel]
+  have hT_ω_val : ω (T 1) = ((ω (T₀ 1)).re : ℂ) := by
+    rw [hT1_eq, map_smul, hω1, smul_eq_mul, mul_one]
+  have hT_ω : (ω (T 1)).re = (ω (T₀ 1)).re := by rw [hT_ω_val, Complex.ofReal_re]
   have hT_norm : 1 < (ω (T 1)).re := by rwa [hT_ω]
+  have hT_nonscalar : T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) := by
+    intro heq
+    have hne : ((ω (T₀ 1)).re : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (by linarith : (ω (T₀ 1)).re ≠ 0)
+    have hcomm : ∀ y : B.Alg, Commute P y := fun y ↦ by
+      have heval := congrArg (fun op : B.Alg →L[ℂ] B.Alg ↦ op y) heq
+      change ((ω (T₀ 1)).re : ℂ) • (P * (y * P) + (1 - P) * (y * (1 - P))) = (ω (T 1)) • y at heval
+      rw [hT_ω_val] at heval
+      have hsub : ((ω (T₀ 1)).re : ℂ) • (P * (y * P) + (1 - P) * (y * (1 - P)) - y) = 0 := by
+        rw [smul_sub, heval, sub_self]
+      have hpin : P * (y * P) + (1 - P) * (y * (1 - P)) = y :=
+        sub_eq_zero.mp ((smul_eq_zero.mp hsub).resolve_left hne)
+      have hL : P * y = P * (y * P) := by
+        calc P * y = P * (P * (y * P) + (1 - P) * (y * (1 - P))) := by rw [hpin]
+          _ = P * (P * (y * P)) + P * ((1 - P) * (y * (1 - P))) := mul_add _ _ _
+          _ = P * (y * P) := by
+            rw [← mul_assoc P P, hPP', ← mul_assoc P (1 - P), hPQ', zero_mul, add_zero]
+      have hR : y * P = P * (y * P) := by
+        calc y * P = (P * (y * P) + (1 - P) * (y * (1 - P))) * P := by rw [hpin]
+          _ = P * (y * P) * P + (1 - P) * (y * (1 - P)) * P := add_mul _ _ _
+          _ = P * (y * P) := by
+            rw [mul_assoc P (y * P) P, mul_assoc y P P, hPP',
+              mul_assoc (1 - P) (y * (1 - P)) P, mul_assoc y (1 - P) P, hQP', mul_zero,
+              mul_zero, add_zero]
+      exact hL.trans hR.symm
+    have had0 : adOp P = 0 := by
+      ext y; change P * y - y * P = 0; exact sub_eq_zero.mpr (hcomm y)
+    rcases B.isProjection_eq_zero_or_one_of_commute hP had0 with rfl | rfl
+    · exact hP0 rfl
+    · exact hP1 rfl
   let u : B.Alg := P - (1 - P)
   have hu_star : star u = u := by
     dsimp only [u]
@@ -398,8 +447,7 @@ theorem exists_full_gns_inner_fluctuation_backreaction_witness :
   change (ψ_A P).re < (ψ_A (1 - P)).re at hψA_p_lt_q
   change (ψ_A (1 - P)).re < (ω (1 - P)).re at hψA_q_lt
   have hT_eq : (ψ_A (T 1)).re = (ω (T 1)).re := by
-    change (ψ_A (((ω (T₀ 1)).re : ℂ) • (1 : B.Alg))).re = (ω (T 1)).re
-    rw [map_smul, hψA1, smul_eq_mul, mul_one, Complex.ofReal_re, hT_ω]
+    rw [hT_ω, hT1_eq, map_smul, hψA1, smul_eq_mul, mul_one, Complex.ofReal_re]
   have hψA_ne : ψ_A ≠ ω := fun heq ↦ by
     have h := congrArg (fun f : B.Alg →ₚ[ℂ] ℂ ↦ (f P).re) heq
     linarith
@@ -411,7 +459,8 @@ theorem exists_full_gns_inner_fluctuation_backreaction_witness :
   have hβ_lt : B.modularBeta P ψ_A < B.modularBeta P ω :=
     B.modularBeta_strictAnti_of_weight_lt hω1 hψA1 hωP_pos hψA_p_gt hψA_p_lt_q
   exact ⟨ω, ψ_A, α, E, T, P, P_Ω, R_D, R_A, ω.gnsStarAlgHom u, C u, A, M,
-    hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, hT_eq, hP, hP0, hP1, hωP_pos, hωP_lt, hωQ_lt,
+    hω1, hα_ns, hE1, hE_left, hω_fix, hT_norm, hT_eq, hT_nonscalar, hP, hP0, hP1,
+    hωP_pos, hωP_lt, hωQ_lt,
     hRD_sa, hRD_inj, hRD_Ω, hRD_state, hRD_norm, hPΩ_i, hPΩ_s, hRD_PΩ,
     by change star (ω.gnsStarAlgHom u) = ω.gnsStarAlgHom u; rw [← map_star, hu_star],
     hU1, hU2, hC_id u, hpg1, hpg2,
@@ -429,10 +478,10 @@ theorem exists_doob_schur_inner_fluctuation_witness :
       IsProjection P ∧ P ≠ 0 ∧ P ≠ 1 ∧
       ω_fe 1 = 1 ∧
       0 < (ω_fe P).re ∧ (ω_fe P).re < (ω_fe (1 - P)).re ∧ (ω_fe (1 - P)).re < 1 ∧
-      B.modularBeta P ω_fe = 1 ∧
+      0 < B.modularBeta P ω_fe ∧
       (∀ φ : B.Alg →ₚ[ℂ] ℂ, φ 1 = 1 →
-        B.projectionFreeEnergy P ω_fe ≤ B.projectionFreeEnergy P φ ∧
-        (B.projectionFreeEnergy P φ = B.projectionFreeEnergy P ω_fe ↔ φ P = ω_fe P)) ∧
+        B.projectionFreeEnergy ω_fe P ω_fe ≤ B.projectionFreeEnergy ω_fe P φ ∧
+        (B.projectionFreeEnergy ω_fe P φ = B.projectionFreeEnergy ω_fe P ω_fe ↔ φ P = ω_fe P)) ∧
       P_d 1 = 1 ∧ L_d = P_d - 1 ∧ L_d 1 = 0 ∧
       Ring.inverse (1 + P) * (1 + P) = 1 ∧ (1 + P) * Ring.inverse (1 + P) = 1 ∧
       doobGen L_d (1 + P) 1 = 0 ∧
@@ -442,6 +491,7 @@ theorem exists_doob_schur_inner_fluctuation_witness :
       doobGen L_d (1 + P) ≠ L_d ∧
       doobNormSim P_d (1 + P) - 1 ≠ L_d ∧
       ω 1 = 1 ∧ 1 < (ω (T 1)).re ∧
+      T ≠ (ω (T 1)) • (1 : B.Alg →L[ℂ] B.Alg) ∧
       IsSelfAdjoint R_D ∧ Function.Injective R_D ∧
       B.resolventState ω R_D = ω ∧ ‖R_D‖ = 1 ∧
       IsSelfAdjoint A ∧ R_A = B.connesFluctResolvent ω R_D A ∧
@@ -458,7 +508,7 @@ theorem exists_doob_schur_inner_fluctuation_witness :
       B.modularBeta P ψ_A < B.modularBeta P ω := by
   rcases B.exists_full_gns_inner_fluctuation_backreaction_witness with
     ⟨ω, ψ_A, _, _, T, P, _, R_D, R_A, U, C_u, A, _,
-      hω1, _, _, _, _, hT_norm, _, hP, hP0, hP1, hωP_pos, hωP_lt, hωQ_lt,
+      hω1, _, _, _, _, hT_norm, _, hT_ns, hP, hP0, hP1, hωP_pos, hωP_lt, hωQ_lt,
       hRD_sa, hRD_inj, _, hRD_st, hRD_n, _, _, _,
       _, _, _, _, _, _,
       hA_sa, _, _, hRA_eq, hRA_sa, hRA_inj, _, _, hAvac, hlt, hg1, hg2,
@@ -606,7 +656,7 @@ theorem exists_doob_schur_inner_fluctuation_witness :
     hP, hP0, hP1, hωfe1, hwP, hwPQ, hwQ, hβfe, hvar,
     hPd1, rfl, hLd1, by rw [hinv_h]; exact hgL, by rw [hinv_h]; exact hgR,
     doobGen_one L_d (1 + P), hdoobNorm1, hcdc_nn, hmetric_pos, hdoobGen_ne, hdoobNorm_ne,
-    hω1, hT_norm, hRD_sa, hRD_inj, hRD_st, hRD_n,
+    hω1, hT_norm, hT_ns, hRD_sa, hRD_inj, hRD_st, hRD_n,
     hA_sa, hRA_eq, hRA_sa, hRA_inj, hAvac, hlt, hg1, hg2,
     hψ_eq, hψ1, hψne, hψp, hψpq, hdim0, hdim_lt, hβ_lt⟩
 

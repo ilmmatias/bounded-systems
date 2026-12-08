@@ -1844,4 +1844,42 @@ theorem exists_state : ∃ ω : B.Alg →ₚ[ℂ] ℂ, ω 1 = 1 ∧ IsFaithful �
   rcases B.exists_faithful_scale_covariant_matrix_factor with ⟨ω, _, _, _, _, _, hω1, hfaith, _⟩
   exact ⟨ω, hω1, hfaith⟩
 
+/-- Every state `ω` on a `BoundedSystem` exhibits directional KMS asymmetry
+`ω (x * star x) ≠ ω (star x * x)` on some element `x : B.Alg`. -/
+theorem exists_kms_directional_asymmetry (ω : B.Alg →ₚ[ℂ] ℂ) (hω1 : ω 1 = 1) :
+    ∃ x : B.Alg, ω (x * star x) ≠ ω (star x * x) := by
+  by_contra h
+  push Not at h
+  have htr : ∀ a b : B.Alg, posMapCLM ω (a * b) = posMapCLM ω (b * a) := by
+    intro a b
+    have hpolL : (4 : ℂ) • (a * b) =
+        (a + star b) * star (a + star b) - (a - star b) * star (a - star b) +
+        Complex.I • ((a + Complex.I • star b) * star (a + Complex.I • star b) -
+          (a - Complex.I • star b) * star (a - Complex.I • star b)) := by
+      simp only [star_add, star_sub, star_smul, star_star, Complex.star_def, Complex.conj_I,
+        add_mul, mul_add, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_smul,
+        smul_add, smul_sub, mul_neg, Complex.I_mul_I]
+      module
+    have hpolR : (4 : ℂ) • (b * a) =
+        star (a + star b) * (a + star b) - star (a - star b) * (a - star b) +
+        Complex.I • (star (a + Complex.I • star b) * (a + Complex.I • star b) -
+          star (a - Complex.I • star b) * (a - Complex.I • star b)) := by
+      simp only [star_add, star_sub, star_smul, star_star, Complex.star_def, Complex.conj_I,
+        add_mul, mul_add, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_smul,
+        smul_add, smul_sub, mul_neg, Complex.I_mul_I]
+      module
+    have h4 : (4 : ℂ) * ω (a * b) = (4 : ℂ) * ω (b * a) := by
+      have hL := congrArg (fun z : B.Alg ↦ ω z) hpolL
+      have hR := congrArg (fun z : B.Alg ↦ ω z) hpolR
+      simp only [map_add, map_sub, map_smul, smul_eq_mul] at hL hR
+      rw [hL, hR, h (a + star b), h (a - star b), h (a + Complex.I • star b),
+        h (a - Complex.I • star b)]
+    exact mul_left_cancel₀ (by norm_num : (4 : ℂ) ≠ 0) h4
+  rcases B.not_exists_tracial_linearMap (posMapCLM ω) (by rw [posMapCLM_apply]; exact hω1) with
+    ⟨x, hx⟩
+  apply hx
+  ext y
+  change posMapCLM ω (x * y - y * x) = 0
+  rw [map_sub, htr x y, sub_self]
+
 end BoundedSystem
