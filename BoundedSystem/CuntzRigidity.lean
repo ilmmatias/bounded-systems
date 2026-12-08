@@ -1668,8 +1668,8 @@ theorem existsUnique_cuntz_starAlgEquiv {A B : Type*} [CStarAlgebra A] [CStarAlg
   ext x
   exact hgenA EqS hEq_closed hs1_eq hs2_eq x
 
-/-- The generator swap `flipAut` and the generator sign reversal `signAut` exist, are
-involutive, and commute. -/
+/-- The generator swap `flipAut` and the generator sign reversal `signAut` exist, are involutive,
+and commute. -/
 theorem exists_cuntz_klein4_auts {A : Type*} [CStarAlgebra A] [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)

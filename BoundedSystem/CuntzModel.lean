@@ -14,7 +14,7 @@ Cuntz algebra `O₂ = C*(S₁, S₂)` on `ℓ²(CuntzIdx)` and proves categorici
 - Spatial Cuntz isometries `cuntzS1`, `cuntzS2` on `CuntzHilb = lp (fun _ : CuntzIdx ↦ ℂ) 2`
   generating the C⋆-subalgebra `CuntzAlg`, together with the least recursive directed submodule
   `cuntzDir` satisfying `cuntz_gen`.
-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel` via an isomorphism matching `Dir`.
+- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`.
 -/
 
 @[expose] public section
@@ -1301,11 +1301,9 @@ private theorem cuntzDir_generated :
   rw [cuntzAlg_topClosure_adjoin] at htop
   exact top_unique htop
 
-/-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`, identifying a directed subspace
-`D` with `cuntzDir`. -/
+/-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`. -/
 theorem iso_cuntzModel (B : BoundedSystem.{u}) :
-    ∃ (D : Submodule ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] CuntzAlg),
-      B.IsDirectedSubspace D ∧ ∀ x : B.Alg, Φ x ∈ cuntzDir ↔ x ∈ D := by
+    Nonempty (B.Alg ≃⋆ₐ[ℂ] CuntzAlg) := by
   rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, hgenB⟩
   have hgenB' : ∀ S : StarSubalgebra ℂ B.Alg, IsClosed (S : Set B.Alg) →
       s₁ ∈ S → s₂ ∈ S → ∀ x : B.Alg, x ∈ S := by
@@ -1325,45 +1323,6 @@ theorem iso_cuntzModel (B : BoundedSystem.{u}) :
     exact hcl trivial
   obtain ⟨Φ, _, _, _⟩ := existsUnique_cuntz_starAlgEquiv h1 h2 hsum hgenB'
     cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add hgenC'
-  let D : Submodule ℂ B.Alg := cuntzDir.comap Φ.toAlgEquiv.toLinearMap
-  have hD_closed : IsClosed (D : Set B.Alg) :=
-    cuntzDir_closed.preimage (StarAlgEquiv.isometry Φ).continuous
-  have hD_mul : ∀ x ∈ D, ∀ y ∈ D, x * y ∈ D := fun x hx y hy ↦ by
-    change Φ (x * y) ∈ cuntzDir; rw [map_mul]; exact cuntzDir_mul_mem hx hy
-  have hD_acyc : ∀ x ∈ D, (0 : B.Alg) ≤ x → x = 0 := fun x hx hpos ↦ by
-    have hpos' : (0 : CuntzAlg) ≤ Φ x := by
-      rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hpos
-      rcases hpos with ⟨y, rfl⟩
-      rw [map_mul, map_star]
-      exact star_mul_self_nonneg (Φ y)
-    have h0 : Φ x = 0 :=
-      cuntzAlg_eq_zero_of_nonneg_of_diag_zero hpos' (cuntzDir_inner_diag_eq_zero hx)
-    exact Φ.injective (h0.trans (map_zero Φ).symm)
-  have hD_gen : StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (D : Set B.Alg)) = ⊤ := by
-    let A : StarSubalgebra ℂ B.Alg :=
-      StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (D : Set B.Alg))
-    let AC : StarSubalgebra ℂ CuntzAlg := A.map Φ.toStarAlgHom
-    have hAC_closed : IsClosed (AC : Set CuntzAlg) := by
-      have heq : (AC : Set CuntzAlg) = Φ.symm ⁻¹' (A : Set B.Alg) := by
-        ext y; constructor
-        · rintro ⟨x, hx, rfl⟩; simpa using hx
-        · intro hy; exact ⟨Φ.symm y, hy, Φ.apply_symm_apply y⟩
-      rw [heq]
-      exact (StarSubalgebra.isClosed_topologicalClosure _).preimage
-        (StarAlgEquiv.isometry Φ.symm).continuous
-    have hadjC : StarAlgebra.adjoin ℂ (cuntzDir : Set CuntzAlg) ≤ AC := by
-      rw [StarAlgebra.adjoin_le_iff]
-      intro y hy
-      refine ⟨Φ.symm y, StarSubalgebra.le_topologicalClosure _
-        (StarAlgebra.subset_adjoin ℂ (D : Set B.Alg) ?_), Φ.apply_symm_apply y⟩
-      change Φ (Φ.symm y) ∈ cuntzDir
-      rwa [Φ.apply_symm_apply]
-    have htopC := StarSubalgebra.topologicalClosure_minimal hadjC hAC_closed
-    rw [cuntzDir_generated] at htopC
-    rw [eq_top_iff]
-    intro x _
-    rcases htopC (show Φ x ∈ (⊤ : StarSubalgebra ℂ CuntzAlg) from trivial) with ⟨x', hx', hxx'⟩
-    rwa [← Φ.injective hxx']
-  exact ⟨D, Φ, ⟨hD_closed, hD_mul, hD_acyc, hD_gen⟩, fun _ ↦ Iff.rfl⟩
+  exact ⟨Φ⟩
 
 end BoundedSystem

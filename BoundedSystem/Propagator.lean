@@ -4,7 +4,7 @@ public import BoundedSystem.System
 
 /-!
 This module defines the directed propagator `dirPropagator f = Ring.inverse (1 - f)` and its
-automorphism-reflected backward, symmetric, causal, and hermitian causal counterparts on a
+automorphism-reflected backward, symmetric, causal, and hermitian causal counterparts for any
 `BoundedSystem`:
 
 - Dyson identities (`dirPropagator_dyson_left`, `dirPropagator_dyson_right`).
@@ -44,8 +44,8 @@ theorem dirPropagator_dyson_right {f : B.Alg}
     simpa [sub_mul, one_mul] using hR
   exact eq_add_of_sub_eq h1
 
-/-- A directed element `f : B.Alg` is a nilpotent step if some projection `P` satisfies
-`P * f = f` and `f * (1 - P) = f` (which implies `f * f = 0`). -/
+/-- An element `f : B.Alg` is a nilpotent step if `(1 - f) * dirPropagator f = 1` and
+`dirPropagator f = 1 + f` (which implies `f * f = 0`). -/
 def IsNilpotentStep (f : B.Alg) : Prop :=
   (1 - f) * dirPropagator f = 1 ∧ dirPropagator f = 1 + f
 

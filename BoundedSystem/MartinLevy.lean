@@ -4,29 +4,27 @@ public import BoundedSystem.DoobSchur
 public import Mathlib.Analysis.Normed.Algebra.Exponential
 
 /-!
-This module develops generator-level noncommutative Martin kernels and Phillips-Levy-Bernstein
-subordination on `B.Alg` for any `BoundedSystem`:
+This module develops noncommutative Martin kernels and Phillips-Levy-Bernstein subordination for any
+`BoundedSystem`:
 
-- Generator resolvent `markovResolvent L = (1 - L)⁻¹` for a bounded generator
-  `L : B.Alg →L[ℂ] B.Alg`, with Neumann-series existence for `‖L‖ < 1`, conservativity, and Doob
-  similarity intertwining.
-- Noncommutative Martin kernel `martinKernel ω L x` defined as
-  `(ω (markovResolvent L x))⁻¹ • markovResolvent L x`
-  normalized at a basepoint state `ω`, satisfying basepoint normalization, the harmonic boundary
-  equation, and conservativity of `doobGen L (martinKernel ω L x)`.
-- Markov semigroup `markovSemigroup L = NormedSpace.exp L`, subordinated generator
+- Resolvent `markovResolvent L = (1 - L)⁻¹` for a linear operator `L : B.Alg →L[ℂ] B.Alg`, with
+  Neumann-series existence for `‖L‖ < 1`, conservativity, and Doob similarity intertwining.
+- Martin kernel `opMartinKernel L x = (markovResolvent L 1)⁻¹ * markovResolvent L x`, satisfying
+  unit normalization, the harmonic boundary equation, and conservativity of
+  `doobGen L (opMartinKernel L x)`.
+- Markov semigroup `markovSemigroup L = NormedSpace.exp L`, subordinated operator
   `levySubordGen L = L + L ∘ markovResolvent L`, and subordinated semigroup
   `levySubordSemigroup L = markovSemigroup (levySubordGen L)` obeying conservativity and Doob
   similarity intertwining.
-- Schur-complement self-energy `dynSchurSelfEnergy E L`, its visible generator `dynSchurGen E L`,
+- Schur-complement self-energy `dynSchurSelfEnergy E L`, visible operator `dynSchurGen E L`,
   Mori-Zwanzig memory kernel `moriZwanzigKernel E L`, visible resolvent reduction
   (`dynSchur_visible_resolvent_eq`), one-way causal cut factorization
   (`oneWayCut_resolvent_factor`), and non-commutation with Levy subordination
   (`exists_schur_levy_noncomm_witness`).
 - Riesz potential-harmonic decomposition (`riesz_potential_harmonic_decomp`,
-  `riesz_potential_nonneg`, `exists_nontrivial_riesz_decomp_witness`).
-- Existence witness `exists_martin_levy_witness` constructing a faithful state and conservative
-  generator with `‖L‖ < 1` exhibiting nontrivial Martin-kernel normalization and Levy subordination.
+  `exists_nontrivial_riesz_decomp_witness`).
+- Gauge-covariant subordination (`gaugeCovSubordGen`, `gaugeCovSubordSemigroup`) and witness
+  `exists_martin_levy_witness`.
 -/
 
 @[expose] public section
@@ -111,7 +109,7 @@ theorem markovResolvent_spec_of_norm_lt {L : B.Alg →L[ℂ] B.Alg} (hL : ‖L�
   rw [hMeq]
   exact ⟨hM_L, hM_R, hM_norm⟩
 
-/-- A conservative generator `L 1 = 0` with `‖L‖ < 1` satisfies `markovResolvent L 1 = 1`. -/
+/-- A conservative operator `L 1 = 0` with `‖L‖ < 1` satisfies `markovResolvent L 1 = 1`. -/
 theorem markovResolvent_one {L : B.Alg →L[ℂ] B.Alg} (hL : ‖L‖ < 1) (hcons : L 1 = 0) :
     markovResolvent L 1 = 1 := by
   have hleft := (markovResolvent_spec_of_norm_lt hL).1
@@ -151,34 +149,29 @@ theorem markovResolvent_doobSim {L Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
   unfold markovResolvent
   exact Ring.inverse_unit ⟨1 - doobSim L h, doobSim (markovResolvent L) h, hSR, hSL⟩
 
-/-- Noncommutative Martin kernel `(ω (markovResolvent L x))⁻¹ • markovResolvent L x` normalized at
-the basepoint state `ω : B.Alg →ₚ[ℂ] ℂ`. -/
-noncomputable def martinKernel (ω : B.Alg →ₚ[ℂ] ℂ) (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
-  (ω (markovResolvent L x))⁻¹ • markovResolvent L x
+/-- Martin kernel `Ring.inverse (markovResolvent L 1) * markovResolvent L x`. -/
+noncomputable def opMartinKernel (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
+  Ring.inverse (markovResolvent L 1) * markovResolvent L x
 
-/-- Basepoint normalization `ω (martinKernel ω L x) = 1` whenever `ω (markovResolvent L x) ≠ 0`. -/
-theorem martinKernel_norm_basepoint (ω : B.Alg →ₚ[ℂ] ℂ) {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hne : ω (markovResolvent L x) ≠ 0) :
-    ω (martinKernel ω L x) = 1 := by
-  unfold martinKernel
-  rw [map_smul, smul_eq_mul, inv_mul_cancel₀ hne]
+/-- Unit normalization `opMartinKernel L 1 = 1` for a conservative operator `L` with `‖L‖ < 1`. -/
+theorem opMartinKernel_one {L : B.Alg →L[ℂ] B.Alg} (hL : ‖L‖ < 1) (hcons : L 1 = 0) :
+    opMartinKernel L 1 = 1 := by
+  unfold opMartinKernel
+  rw [markovResolvent_one hL hcons, Ring.inverse_one, mul_one]
 
-/-- Harmonic boundary equation `(1 - L) (martinKernel ω L x) = (ω (markovResolvent L x))⁻¹ • x`. -/
-theorem martinKernel_harmonic_eq (ω : B.Alg →ₚ[ℂ] ℂ) {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hL : ‖L‖ < 1) :
-    ((1 : B.Alg →L[ℂ] B.Alg) - L) (martinKernel ω L x) =
-      (ω (markovResolvent L x))⁻¹ • x := by
+/-- Harmonic boundary equation `(1 - L) (opMartinKernel L x) = x` when `‖L‖ < 1` and `L 1 = 0`. -/
+theorem opMartinKernel_harmonic_eq {L : B.Alg →L[ℂ] B.Alg} (hL : ‖L‖ < 1) (hcons : L 1 = 0)
+    (x : B.Alg) :
+    ((1 : B.Alg →L[ℂ] B.Alg) - L) (opMartinKernel L x) = x := by
+  unfold opMartinKernel
+  rw [markovResolvent_one hL hcons, Ring.inverse_one, one_mul]
   have hR := (markovResolvent_spec_of_norm_lt hL).2.1
-  unfold martinKernel
-  rw [map_smul]
-  have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hR
-  change ((1 : B.Alg →L[ℂ] B.Alg) - L) (markovResolvent L x) = x at h1
-  rw [h1]
+  exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hR
 
-/-- Conservativity of the Martin-boundary Doob generator `doobGen L (martinKernel ω L x) 1 = 0`. -/
-theorem doobGen_martinKernel_conservative (ω : B.Alg →ₚ[ℂ] ℂ) (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
-    doobGen L (martinKernel ω L x) 1 = 0 :=
-  doobGen_one L (martinKernel ω L x)
+/-- Conservativity of the Martin-boundary Doob operator `doobGen L (opMartinKernel L x) 1 = 0`. -/
+theorem doobGen_opMartinKernel_conservative (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
+    doobGen L (opMartinKernel L x) 1 = 0 :=
+  doobGen_one L (opMartinKernel L x)
 
 end MartinKernel
 
@@ -186,7 +179,7 @@ section LevySubordinator
 
 variable {B : BoundedSystem.{u}}
 
-/-- Markov semigroup operator `NormedSpace.exp L` of a bounded generator `L`. -/
+/-- Markov semigroup `NormedSpace.exp L` of a linear operator `L`. -/
 noncomputable def markovSemigroup (L : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   NormedSpace.exp L
 
@@ -194,7 +187,7 @@ theorem markovSemigroup_zero : markovSemigroup (0 : B.Alg →L[ℂ] B.Alg) = 1 :
   unfold markovSemigroup
   exact NormedSpace.exp_zero
 
-/-- Chapman-Kolmogorov composition law for commuting bounded generators `L` and `M`. -/
+/-- Chapman-Kolmogorov composition law for commuting linear operators `L` and `M`. -/
 theorem markovSemigroup_add {L M N : B.Alg →L[ℂ] B.Alg}
     (hN : N = L + M) (hcomm : L.comp M = M.comp L) (x : B.Alg) :
     markovSemigroup N x = markovSemigroup L (markovSemigroup M x) := by
@@ -208,7 +201,7 @@ theorem markovSemigroup_add {L M N : B.Alg →L[ℂ] B.Alg}
     unfold markovSemigroup; exact NormedSpace.exp_add_of_commute hcm
   rw [hN]; exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) h
 
-/-- Conservativity `markovSemigroup L 1 = 1` for every conservative generator `L 1 = 0`. -/
+/-- Conservativity `markovSemigroup L 1 = 1` for every conservative operator `L 1 = 0`. -/
 theorem markovSemigroup_one {L : B.Alg →L[ℂ] B.Alg} (hcons : L 1 = 0) :
     markovSemigroup L 1 = 1 := by
   let _ : Module ℚ (B.Alg →L[ℂ] B.Alg) := Module.compHom (B.Alg →L[ℂ] B.Alg) (algebraMap ℚ ℂ)
@@ -277,7 +270,7 @@ theorem markovSemigroup_doobSim {L Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
   ext n
   rw [map_smul, hφ_apply, hpow n]
 
-/-- Phillips-Levy-Bernstein subordinated generator `L + L ∘ markovResolvent L`. -/
+/-- Phillips-Levy-Bernstein subordinated operator `L + L ∘ markovResolvent L`. -/
 noncomputable def levySubordGen (L : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   L + L.comp (markovResolvent L)
 
@@ -329,7 +322,7 @@ noncomputable def dynSchurSelfEnergy (E L : B.Alg →L[ℂ] B.Alg) : B.Alg →L[
   E.comp (L.comp ((1 - E).comp
     ((markovResolvent ((1 - E).comp (L.comp (1 - E)))).comp ((1 - E).comp (L.comp E)))))
 
-/-- Visible generator `E ∘ L ∘ E + dynSchurSelfEnergy E L` on the kept subspace `E`. -/
+/-- Visible operator `E ∘ L ∘ E + dynSchurSelfEnergy E L` on the kept subspace `E`. -/
 noncomputable def dynSchurGen (E L : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   E.comp (L.comp E) + dynSchurSelfEnergy E L
 
@@ -375,7 +368,7 @@ private theorem markovResolvent_comm_proj {E D : B.Alg →L[ℂ] B.Alg}
   rw [← h1, h2, h3]
 
 /-- Compressing `markovResolvent L` onto the kept subspace `E` equals the resolvent of the visible
-generator `dynSchurGen E L`. -/
+operator `dynSchurGen E L`. -/
 theorem dynSchur_visible_resolvent_eq {E L : B.Alg →L[ℂ] B.Alg}
     (hE : E.comp (1 - E) = 0)
     (hL : ‖L‖ < 1)
@@ -443,7 +436,7 @@ theorem dynSchur_visible_resolvent_eq {E L : B.Alg →L[ℂ] B.Alg}
   change u = E (RS (E x))
   rw [← hu_eq, hEu]
 
-/-- Exact one-way causal cut factorization of `markovResolvent L` whenever `E ∘ L ∘ (1 - E) = 0`. -/
+/-- One-way causal cut factorization of `markovResolvent L` whenever `E ∘ L ∘ (1 - E) = 0`. -/
 theorem oneWayCut_resolvent_factor {E L : B.Alg →L[ℂ] B.Alg}
     (hE : E.comp (1 - E) = 0)
     (hcut : E.comp (L.comp (1 - E)) = 0)
@@ -537,7 +530,7 @@ theorem oneWayCut_resolvent_factor {E L : B.Alg →L[ℂ] B.Alg}
   rw [← hres, add_assoc]
 
 /-- On every `BoundedSystem`, eliminating the hidden `(1 - E)` sector before subordinating differs
-from subordinating the full generator before eliminating `(1 - E)`. -/
+from subordinating the full operator before eliminating `(1 - E)`. -/
 theorem exists_schur_levy_noncomm_witness :
     ∃ (E L : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
       E.comp (1 - E) = 0 ∧
@@ -545,83 +538,45 @@ theorem exists_schur_levy_noncomm_witness :
       ‖(1 - E).comp (L.comp (1 - E))‖ < 1 ∧
       ‖dynSchurGen E L‖ < 1 ∧
       levySubordGen (dynSchurGen E L) x ≠ dynSchurGen E (levySubordGen L) x := by
-  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
-  have h12 : star s₁ * s₂ = 0 := by
-    have hsq : star (star s₁ * s₂) * (star s₁ * s₂) = 0 := by
-      have hP1 : s₁ * star s₁ = 1 - s₂ * star s₂ := eq_sub_of_add_eq hsum
-      calc star (star s₁ * s₂) * (star s₁ * s₂)
-          = star s₂ * ((s₁ * star s₁) * s₂) := by
-            rw [star_mul, star_star]; noncomm_ring
-        _ = star s₂ * ((1 - s₂ * star s₂) * s₂) := by rw [hP1]
-        _ = star s₂ * (s₂ - s₂ * (star s₂ * s₂)) := by noncomm_ring
-        _ = 0 := by rw [h2, mul_one, sub_self, mul_zero]
-    exact star_mul_self_eq_zero.mp hsq
-  have h21 : star s₂ * s₁ = 0 := by
-    have h := congrArg star h12
-    simpa [star_mul] using h
-  let P : B.Alg := s₁ * star s₁
-  let Q : B.Alg := s₂ * star s₂
-  let e : B.Alg := s₁ * star s₂
+  rcases B.exists_square_zero_step with ⟨e, he_ne, hinv, hmul, hsum⟩
+  have hee : e * e = 0 := by
+    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
+    have h1 : (1 : B.Alg) - e * e = 1 := by
+      have h2 : (1 : B.Alg) + e - (e + e * e) = 1 - e * e := by abel
+      rwa [h2] at hmul
+    exact sub_eq_self.mp h1
+  let P : B.Alg := e * star e
+  let Q : B.Alg := star e * e
   let U : B.Alg := e + star e
   have hPQ : P + Q = 1 := hsum
   have hQ_eq : Q = 1 - P := eq_sub_of_add_eq' hPQ
+  have hPsa : star P = P := by dsimp only [P]; rw [star_mul, star_star]
   have hP_ne : P ≠ 0 := by
     intro h0
-    have h1' : star s₁ * (P * s₁) = 0 := by rw [h0, zero_mul, mul_zero]
-    have h1'' : star s₁ * (P * s₁) = 1 := by
-      dsimp only [P]
-      calc star s₁ * (s₁ * star s₁ * s₁) = (star s₁ * s₁) * (star s₁ * s₁) := by noncomm_ring
-        _ = 1 := by rw [h1, one_mul]
-    exact one_ne_zero (h1''.symm.trans h1')
-  have hPP : P * P = P := by
-    dsimp only [P]
-    calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by noncomm_ring
-      _ = s₁ * star s₁ := by rw [h1, mul_one]
-  have hQQ : Q * Q = Q := by
-    dsimp only [Q]
-    calc s₂ * star s₂ * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by noncomm_ring
-      _ = s₂ * star s₂ := by rw [h2, mul_one]
-  have hPe : P * e = e := by
-    dsimp only [P, e]
-    calc s₁ * star s₁ * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by noncomm_ring
-      _ = s₁ * star s₂ := by rw [h1, mul_one]
-  have hPse : P * star e = 0 := by
-    dsimp only [P, e]
-    rw [star_mul, star_star]
-    calc s₁ * star s₁ * (s₂ * star s₁) = s₁ * (star s₁ * s₂) * star s₁ := by noncomm_ring
-      _ = 0 := by rw [h12, mul_zero, zero_mul]
-  have hQe : Q * e = 0 := by
-    dsimp only [Q, e]
-    calc s₂ * star s₂ * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by noncomm_ring
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have hQse : Q * star e = star e := by
-    dsimp only [Q, e]
-    rw [star_mul, star_star]
-    calc s₂ * star s₂ * (s₂ * star s₁) = s₂ * (star s₂ * s₂) * star s₁ := by noncomm_ring
-      _ = s₂ * star s₁ := by rw [h2, mul_one]
+    have hse0 : star e = 0 := star_mul_self_eq_zero.mp (by simpa only [star_star] using h0)
+    exact he_ne (by simpa only [star_star, star_zero] using congrArg star hse0)
   have heP : e * P = 0 := by
-    dsimp only [P, e]
-    calc s₁ * star s₂ * (s₁ * star s₁) = s₁ * (star s₂ * s₁) * star s₁ := by noncomm_ring
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
+    dsimp only [P]; rw [← mul_assoc, hee, zero_mul]
+  have hQe : Q * e = 0 := by
+    dsimp only [Q]; rw [mul_assoc, hee, mul_zero]
+  have hPe : P * e = e := by
+    have h1 := congrArg (· * e) hPQ
+    rw [add_mul, one_mul, hQe, add_zero] at h1
+    exact h1
+  have hPP : P * P = P := by
+    dsimp only [P]; rw [← mul_assoc, hPe]
+  have hQQ : Q * Q = Q := by
+    rw [hQ_eq, sub_mul, one_mul, mul_sub, mul_one, hPP]; abel
+  have hPse : P * star e = 0 := by
+    have h := congrArg star heP
+    rwa [star_mul, hPsa, star_zero] at h
   have hseP : star e * P = star e := by
-    dsimp only [P, e]
-    rw [star_mul, star_star]
-    calc s₂ * star s₁ * (s₁ * star s₁) = s₂ * (star s₁ * s₁) * star s₁ := by noncomm_ring
-      _ = s₂ * star s₁ := by rw [h1, mul_one]
-  have hese : e * star e = P := by
-    dsimp only [P, e]
-    rw [star_mul, star_star]
-    calc s₁ * star s₂ * (s₂ * star s₁) = s₁ * (star s₂ * s₂) * star s₁ := by noncomm_ring
-      _ = s₁ * star s₁ := by rw [h2, mul_one]
-  have hsee : star e * e = Q := by
-    dsimp only [Q, e]
-    rw [star_mul, star_star]
-    calc s₂ * star s₁ * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by noncomm_ring
-      _ = s₂ * star s₂ := by rw [h1, mul_one]
-  have hee : e * e = 0 := by
-    dsimp only [e]
-    calc s₁ * star s₂ * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by noncomm_ring
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
+    have h := congrArg star hPe
+    rwa [star_mul, hPsa] at h
+  have hQse : Q * star e = star e := by
+    rw [hQ_eq, sub_mul, one_mul, hPse, sub_zero]
+  have hese : e * star e = P := rfl
+  have hsee : star e * e = Q := rfl
   have hsese : star e * star e = 0 := by
     have h := congrArg star hee
     simpa [star_mul] using h
@@ -938,124 +893,61 @@ theorem riesz_potential_harmonic_decomp {T G : B.Alg →L[ℂ] B.Alg} {h : B.Alg
     rw [map_sub]; abel
   exact eq_of_sub_eq_zero (by rw [h1, hG, sub_self])
 
-/-- For any `T`-superharmonic element (`T h ≤ h`) and positive potential map `G`, the Riesz Green
-potential `G (h - T h)` is positive. -/
-theorem riesz_potential_nonneg {T : B.Alg →L[ℂ] B.Alg} (G : B.Alg →ₚ[ℂ] B.Alg) {h : B.Alg}
-    (hsuper : T h ≤ h) :
-    (0 : B.Alg) ≤ G (h - T h) :=
-  G.map_nonneg (sub_nonneg.mpr hsuper)
-
-/-- Every `BoundedSystem` admits positive operators `T, G` and a `T`-superharmonic element `h` whose
-Riesz potential-harmonic decomposition has both a nonzero positive Green potential `G (h - T h)` and
-a nonzero positive `T`-harmonic boundary part `h - G (h - T h)`. -/
+/-- Every `BoundedSystem` admits linear operators `T, G : B.Alg →L[ℂ] B.Alg` and a
+`T`-superharmonic element `h` whose Riesz potential-harmonic decomposition has both a nonzero,
+nonnegative Green potential `G (h - T h)` and a nonzero, nonnegative `T`-harmonic boundary part
+`h - G (h - T h)`. -/
 theorem exists_nontrivial_riesz_decomp_witness :
-    ∃ (T G : B.Alg →ₚ[ℂ] B.Alg) (h : B.Alg),
+    ∃ (T G : B.Alg →L[ℂ] B.Alg) (h : B.Alg),
       T h ≤ h ∧
       (0 : B.Alg) ≤ G (h - T h) ∧ G (h - T h) ≠ 0 ∧
       (0 : B.Alg) ≤ h - G (h - T h) ∧ h - G (h - T h) ≠ 0 ∧
       G (h - T h) - T (G (h - T h)) = h - T h ∧
       T (h - G (h - T h)) = h - G (h - T h) := by
-  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
-  let P : B.Alg := s₁ * star s₁
-  let Q : B.Alg := s₂ * star s₂
+  rcases B.exists_square_zero_step with ⟨e, he_ne, hinv, hmul, hsum⟩
+  have hee : e * e = 0 := by
+    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
+    have h1 : (1 : B.Alg) - e * e = 1 := by
+      have h2 : (1 : B.Alg) + e - (e + e * e) = 1 - e * e := by abel
+      rwa [h2] at hmul
+    exact sub_eq_self.mp h1
+  let P : B.Alg := e * star e
+  let Q : B.Alg := star e * e
   have hPQ : P + Q = 1 := hsum
-  have hP_nn : (0 : B.Alg) ≤ P := by
-    dsimp only [P]; simp
-  have hQ_nn : (0 : B.Alg) ≤ Q := by
-    dsimp only [Q]; simp
+  have hP_nn : (0 : B.Alg) ≤ P := by dsimp only [P]; simp
+  have hQ_nn : (0 : B.Alg) ≤ Q := by dsimp only [Q]; simp
   have hP_ne : P ≠ 0 := by
     intro h0
-    have h1' : star s₁ * (P * s₁) = 0 := by rw [h0, zero_mul, mul_zero]
-    have h1'' : star s₁ * (P * s₁) = 1 := by
-      dsimp only [P]
-      calc star s₁ * (s₁ * star s₁ * s₁) = (star s₁ * s₁) * (star s₁ * s₁) := by noncomm_ring
-        _ = 1 := by rw [h1, one_mul]
-    exact one_ne_zero (h1''.symm.trans h1')
-  have hQ_ne : Q ≠ 0 := by
-    intro h0
-    have h2' : star s₂ * (Q * s₂) = 0 := by rw [h0, zero_mul, mul_zero]
-    have h2'' : star s₂ * (Q * s₂) = 1 := by
-      dsimp only [Q]
-      calc star s₂ * (s₂ * star s₂ * s₂) = (star s₂ * s₂) * (star s₂ * s₂) := by noncomm_ring
-        _ = 1 := by rw [h2, one_mul]
-    exact one_ne_zero (h2''.symm.trans h2')
-  have h12 : star s₁ * s₂ = 0 := by
-    have hsq : star (star s₁ * s₂) * (star s₁ * s₂) = 0 := by
-      have hP1 : s₁ * star s₁ = 1 - s₂ * star s₂ := eq_sub_of_add_eq hsum
-      calc star (star s₁ * s₂) * (star s₁ * s₂)
-          = star s₂ * ((s₁ * star s₁) * s₂) := by
-            rw [star_mul, star_star]; noncomm_ring
-        _ = star s₂ * ((1 - s₂ * star s₂) * s₂) := by rw [hP1]
-        _ = star s₂ * (s₂ - s₂ * (star s₂ * s₂)) := by noncomm_ring
-        _ = 0 := by rw [h2, mul_one, sub_self, mul_zero]
-    exact star_mul_self_eq_zero.mp hsq
-  have h21 : star s₂ * s₁ = 0 := by
-    have h := congrArg star h12
-    simpa [star_mul] using h
-  have hPP : P * P = P := by
-    dsimp only [P]
-    calc s₁ * star s₁ * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by noncomm_ring
-      _ = s₁ * star s₁ := by rw [h1, mul_one]
+    have hse0 : star e = 0 := star_mul_self_eq_zero.mp (by simpa only [star_star] using h0)
+    exact he_ne (by simpa only [star_star, star_zero] using congrArg star hse0)
+  have hQ_ne : Q ≠ 0 := fun h0 ↦ he_ne (star_mul_self_eq_zero.mp h0)
+  have hQe : Q * e = 0 := by dsimp only [Q]; rw [mul_assoc, hee, mul_zero]
+  have hPe : P * e = e := by
+    have h1 := congrArg (· * e) hPQ
+    rw [add_mul, one_mul, hQe, add_zero] at h1
+    exact h1
+  have hPP : P * P = P := by dsimp only [P]; rw [← mul_assoc, hPe]
   have hQQ : Q * Q = Q := by
-    dsimp only [Q]
-    calc s₂ * star s₂ * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by noncomm_ring
-      _ = s₂ * star s₂ := by rw [h2, mul_one]
+    have hQeq : Q = 1 - P := eq_sub_of_add_eq' hPQ
+    rw [hQeq, sub_mul, one_mul, mul_sub, mul_one, hPP]; abel
   have hPQ0 : P * Q = 0 := by
-    dsimp only [P, Q]
-    calc s₁ * star s₁ * (s₂ * star s₂) = s₁ * (star s₁ * s₂) * star s₂ := by noncomm_ring
-      _ = 0 := by rw [h12, mul_zero, zero_mul]
+    have h := congrArg (P * ·) hPQ
+    rw [mul_add, mul_one, hPP] at h
+    exact add_left_cancel (h.trans (add_zero P).symm)
   have hQP0 : Q * P = 0 := by
-    dsimp only [P, Q]
-    calc s₂ * star s₂ * (s₁ * star s₁) = s₂ * (star s₂ * s₁) * star s₁ := by noncomm_ring
-      _ = 0 := by rw [h21, mul_zero, zero_mul]
-  have hPsa : star P = P := by dsimp only [P]; rw [star_mul, star_star]
-  have hQsa : star Q = Q := by dsimp only [Q]; rw [star_mul, star_star]
-  have hconj : ∀ {a z : B.Alg}, (0 : B.Alg) ≤ z → (0 : B.Alg) ≤ star a * z * a := by
-    intro a z hz
-    rcases CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hz with ⟨r, rfl⟩
-    have heq : star a * (star r * r) * a = star (r * a) * (r * a) := by
-      rw [star_mul]; noncomm_ring
-    rw [heq]; exact star_mul_self_nonneg (r * a)
+    have h := congrArg (· * P) hPQ
+    rw [add_mul, one_mul, hPP] at h
+    exact add_left_cancel (h.trans (add_zero P).symm)
   have hhalf_pos : (0 : ℂ) ≤ ((2⁻¹ : ℝ) : ℂ) := by
-    rw [Complex.nonneg_iff]; exact ⟨by norm_num, by simp⟩
-  have htwo_pos : (0 : ℂ) ≤ ((2 : ℝ) : ℂ) := by
-    rw [Complex.nonneg_iff]; exact ⟨by norm_num, by simp⟩
-  let T : B.Alg →ₚ[ℂ] B.Alg :=
-    { toFun := fun x ↦ P * x * P + ((2⁻¹ : ℝ) : ℂ) • (Q * x * Q)
-      map_add' := fun x y ↦ by simp only [mul_add, add_mul, smul_add]; abel
-      map_smul' := fun c x ↦ by
-        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, smul_add, smul_comm c]
-      monotone' := fun x y hxy ↦ by
-        have hdiff : (0 : B.Alg) ≤ y - x := sub_nonneg.mpr hxy
-        have h1' : (0 : B.Alg) ≤ star P * (y - x) * P := hconj hdiff
-        have h2' : (0 : B.Alg) ≤ star Q * (y - x) * Q := hconj hdiff
-        rw [hPsa] at h1'; rw [hQsa] at h2'
-        have h3' : (0 : B.Alg) ≤ P * (y - x) * P + ((2⁻¹ : ℝ) : ℂ) • (Q * (y - x) * Q) :=
-          add_nonneg h1' (smul_nonneg hhalf_pos h2')
-        have heq : P * (y - x) * P + ((2⁻¹ : ℝ) : ℂ) • (Q * (y - x) * Q) =
-            (P * y * P + ((2⁻¹ : ℝ) : ℂ) • (Q * y * Q)) -
-            (P * x * P + ((2⁻¹ : ℝ) : ℂ) • (Q * x * Q)) := by
-          simp only [mul_sub, sub_mul, smul_sub]; abel
-        rw [heq, sub_nonneg] at h3'
-        exact h3' }
-  let G : B.Alg →ₚ[ℂ] B.Alg :=
-    { toFun := fun x ↦ ((2 : ℝ) : ℂ) • (Q * x * Q)
-      map_add' := fun x y ↦ by simp only [mul_add, add_mul, smul_add]
-      map_smul' := fun c x ↦ by
-        simp only [RingHom.id_apply, mul_smul_comm, smul_mul_assoc, smul_comm c]
-      monotone' := fun x y hxy ↦ by
-        have hdiff : (0 : B.Alg) ≤ y - x := sub_nonneg.mpr hxy
-        have h2' : (0 : B.Alg) ≤ star Q * (y - x) * Q := hconj hdiff
-        rw [hQsa] at h2'
-        have h3' : (0 : B.Alg) ≤ ((2 : ℝ) : ℂ) • (Q * (y - x) * Q) := smul_nonneg htwo_pos h2'
-        have heq : ((2 : ℝ) : ℂ) • (Q * (y - x) * Q) =
-            ((2 : ℝ) : ℂ) • (Q * y * Q) - ((2 : ℝ) : ℂ) • (Q * x * Q) := by
-          simp only [mul_sub, sub_mul, smul_sub]
-        rw [heq, sub_nonneg] at h3'
-        exact h3' }
+    rw [Complex.nonneg_iff]; constructor <;> norm_num
+  let T : B.Alg →L[ℂ] B.Alg :=
+    (leftMulCLM P).comp (rightMulCLM P) +
+    ((2⁻¹ : ℝ) : ℂ) • ((leftMulCLM Q).comp (rightMulCLM Q))
+  let G : B.Alg →L[ℂ] B.Alg :=
+    ((2 : ℝ) : ℂ) • ((leftMulCLM Q).comp (rightMulCLM Q))
   have hT1 : T 1 = P + ((2⁻¹ : ℝ) : ℂ) • Q := by
-    change P * 1 * P + ((2⁻¹ : ℝ) : ℂ) • (Q * 1 * Q) = _
-    rw [mul_one, mul_one, hPP, hQQ]
+    change P * (1 * P) + ((2⁻¹ : ℝ) : ℂ) • (Q * (1 * Q)) = _
+    rw [one_mul, one_mul, hPP, hQQ]
   have hQhalf : Q - ((2⁻¹ : ℝ) : ℂ) • Q = ((2⁻¹ : ℝ) : ℂ) • Q := by
     calc Q - ((2⁻¹ : ℝ) : ℂ) • Q
         = (1 : ℂ) • Q - ((2⁻¹ : ℝ) : ℂ) • Q := by rw [one_smul]
@@ -1070,18 +962,18 @@ theorem exists_nontrivial_riesz_decomp_witness :
     exact smul_nonneg hhalf_pos hQ_nn
   have hGdef : G (1 - T 1) = Q := by
     rw [hdef]
-    change ((2 : ℝ) : ℂ) • (Q * (((2⁻¹ : ℝ) : ℂ) • Q) * Q) = Q
-    rw [mul_smul_comm, smul_mul_assoc, smul_smul, hQQ, hQQ]
+    change ((2 : ℝ) : ℂ) • (Q * (((2⁻¹ : ℝ) : ℂ) • Q * Q)) = Q
+    rw [smul_mul_assoc, mul_smul_comm, smul_smul, hQQ, hQQ]
     have h2inv : ((2 : ℝ) : ℂ) * ((2⁻¹ : ℝ) : ℂ) = 1 := by norm_num
     rw [h2inv, one_smul]
   have hharm_eq : (1 : B.Alg) - G (1 - T 1) = P := by
     rw [hGdef, ← hPQ]; abel
   have hTQ : T Q = ((2⁻¹ : ℝ) : ℂ) • Q := by
-    change P * Q * P + ((2⁻¹ : ℝ) : ℂ) • (Q * Q * Q) = _
-    rw [hPQ0, zero_mul, zero_add, hQQ, hQQ]
+    change P * (Q * P) + ((2⁻¹ : ℝ) : ℂ) • (Q * (Q * Q)) = _
+    rw [hQP0, mul_zero, zero_add, hQQ, hQQ]
   have hTP : T P = P := by
-    change P * P * P + ((2⁻¹ : ℝ) : ℂ) • (Q * P * Q) = _
-    rw [hPP, hPP, hQP0, zero_mul, smul_zero, add_zero]
+    change P * (P * P) + ((2⁻¹ : ℝ) : ℂ) • (Q * (P * Q)) = _
+    rw [hPP, hPP, hPQ0, mul_zero, smul_zero, add_zero]
   refine ⟨T, G, 1, hsuper, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hGdef]; exact hQ_nn
   · rw [hGdef]; exact hQ_ne
@@ -1096,7 +988,7 @@ section GaugeCovariantSubordination
 
 variable {B : BoundedSystem.{u}}
 
-/-- Gauge-covariant subordinated generator `δ + levySubordGen L` combining a commuting gauge
+/-- Gauge-covariant subordinated operator `δ + levySubordGen L` combining a commuting gauge
 derivation `δ` with Phillips-Levy-Bernstein subordination of `L`. -/
 noncomputable def gaugeCovSubordGen (L δ : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   δ + levySubordGen L
@@ -1125,7 +1017,7 @@ theorem gaugeCovSubordSemigroup_factor {L δ : B.Alg →L[ℂ] B.Alg}
   exact markovSemigroup_add rfl hcomm_sub x
 
 /-- On any neutral mode (`L x = 0`, `‖L‖ < 1`), the gauge-covariant subordinated semigroup reduces
-to pure gauge evolution `markovSemigroup δ x`. -/
+to gauge evolution `markovSemigroup δ x`. -/
 theorem gaugeCovSubordSemigroup_neutral_mode {L δ : B.Alg →L[ℂ] B.Alg}
     (hL : ‖L‖ < 1) (hcomm : L.comp δ = δ.comp L) {x : B.Alg} (hLx : L x = 0) :
     gaugeCovSubordSemigroup L δ x = markovSemigroup δ x := by
@@ -1173,22 +1065,19 @@ section Witness
 
 variable {B : BoundedSystem.{u}}
 
-/-- Every `BoundedSystem` admits a faithful state `ω`, a conservative generator `L` with `‖L‖ < 1`,
-and an element `x` with normalized Martin kernel `ω (martinKernel ω L x) = 1`, conservative
-Martin-boundary Doob generator, conservative Levy subordination, and nontrivial subordination
-deformation `levySubordGen L ≠ L`. -/
+/-- Every `BoundedSystem` admits a conservative operator `L` with `‖L‖ < 1` and an element `x` with
+unit-normalized Martin kernel `opMartinKernel L 1 = 1`, conservative Martin-boundary Doob operator,
+conservative Levy subordination, and nontrivial subordination deformation `levySubordGen L ≠ L`. -/
 theorem exists_martin_levy_witness :
-    ∃ (ω : B.Alg →ₚ[ℂ] ℂ) (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
-      ω 1 = 1 ∧ IsFaithful ω ∧
+    ∃ (L : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
       ‖L‖ < 1 ∧ L 1 = 0 ∧
-      ω (markovResolvent L x) ≠ 0 ∧
-      ω (martinKernel ω L x) = 1 ∧
-      doobGen L (martinKernel ω L x) 1 = 0 ∧
+      opMartinKernel L 1 = 1 ∧
+      doobGen L (opMartinKernel L x) 1 = 0 ∧
       levySubordGen L 1 = 0 ∧
       levySubordSemigroup L 1 = 1 ∧
       levySubordGen L ≠ L := by
-  obtain ⟨ω, _P, L₀, x₀, hω1, hfaith, _, _, _, _, hL₀1, _, _, _, hmetric_pos, _, _⟩ :=
-    B.exists_doob_diffMetric_witness
+  obtain ⟨_P, L₀, x₀, _, _, _, _, hL₀1, _, _, _, hcdc_ne, _, _⟩ :=
+    B.exists_doob_carreDuChamp_witness
   have hnorm_pos : 0 < ‖L₀‖ + 1 := by linarith [norm_nonneg L₀]
   let c : ℝ := (2 * (‖L₀‖ + 1))⁻¹
   have hc_pos : 0 < c := inv_pos.mpr (by linarith)
@@ -1202,10 +1091,6 @@ theorem exists_martin_levy_witness :
   have hL1 : L 1 = 0 := by
     dsimp only [L]
     rw [smul_apply, hL₀1, smul_zero]
-  have hres1 : markovResolvent L 1 = 1 := markovResolvent_one hL_norm hL1
-  have hω_res1 : ω (markovResolvent L 1) ≠ 0 := by
-    rw [hres1, hω1]
-    exact one_ne_zero
   have hL_ne_zero : L ≠ 0 := by
     intro h0
     have hL₀_zero : L₀ = 0 := by
@@ -1217,14 +1102,13 @@ theorem exists_martin_levy_witness :
     have hL₀x : L₀ x₀ = 0 := by rw [hL₀_zero]; rfl
     have hL₀sx : L₀ (star x₀) = 0 := by rw [hL₀_zero]; rfl
     have hL₀xx : L₀ (star x₀ * x₀) = 0 := by rw [hL₀_zero]; rfl
-    have hdm : diffMetric ω L₀ x₀ = 0 := by
-      unfold diffMetric genCarreDuChamp
-      rw [hL₀xx, hL₀x, hL₀sx, mul_zero, zero_mul, sub_zero, sub_zero, map_zero]
-    rw [hdm, Complex.zero_re] at hmetric_pos
-    exact lt_irrefl 0 hmetric_pos
-  exact ⟨ω, L, 1, hω1, hfaith, hL_norm, hL1, hω_res1,
-    martinKernel_norm_basepoint ω hω_res1,
-    doobGen_martinKernel_conservative ω L 1,
+    have hcdc0 : genCarreDuChamp L₀ x₀ = 0 := by
+      unfold genCarreDuChamp
+      rw [hL₀xx, hL₀x, hL₀sx, mul_zero, zero_mul, sub_zero, sub_zero]
+    exact hcdc_ne hcdc0
+  exact ⟨L, 1, hL_norm, hL1,
+    opMartinKernel_one hL_norm hL1,
+    doobGen_opMartinKernel_conservative L 1,
     levySubordGen_one hL_norm hL1,
     levySubordSemigroup_one hL_norm hL1,
     by
@@ -1238,9 +1122,10 @@ theorem exists_martin_levy_witness :
         have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ L (T y)) hR
         change L (markovResolvent L ((1 - L) y)) = L ((1 : B.Alg →L[ℂ] B.Alg) y) at h1
         rw [one_apply_eq_self] at h1
-        have h2 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T ((1 - L) y)) hcomp
-        change L (markovResolvent L ((1 - L) y)) = 0 at h2
-        rw [← h1, h2]; rfl
+        have h2 : L (markovResolvent L ((1 - L) y)) = 0 :=
+          congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T ((1 - L) y)) hcomp
+        rw [h2] at h1
+        exact h1.symm
       exact hL_ne_zero hL0⟩
 
 end Witness

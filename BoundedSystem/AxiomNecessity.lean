@@ -3,12 +3,12 @@ module
 public import BoundedSystem.CuntzModel
 
 /-!
-This module gives concrete witnesses demonstrating the necessity of the structural axioms of
+This module gives concrete witnesses demonstrating the necessity of the structural axioms of a
 `BoundedSystem`:
 
 - No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits a recursive splitting `(s₁, s₂)` with
   `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that
-  `cuntz_gen` forces infinite dimensionality.
+  `cuntz_gen` implies infinite dimensionality.
 - The direct product `CuntzAlg × CuntzAlg` carries a diagonal non-generating splitting and commuting
   Klein-4 automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing why internal
   generation by the recursive splitting is necessary to rule out disconnected islands and hidden
@@ -273,15 +273,17 @@ theorem cuntzUpper_mem_iff_and_not_acyclic :
 theorem boundedSystem_nonempty : Nonempty BoundedSystem.{0} :=
   ⟨cuntzModel⟩
 
-/-- `cuntzModel` is infinite-dimensional, non-commutative, and admits a nonzero square-zero directed
+/-- `cuntzModel` is infinite-dimensional, non-commutative, and admits a nonzero nilpotent
 transition. -/
 theorem cuntzModel_witness_properties :
     (¬ FiniteDimensional ℂ cuntzModel.Alg) ∧
     (∃ x : cuntzModel.Alg, adOp x ≠ 0) ∧
-    (∃ (D : Submodule ℂ cuntzModel.Alg) (e : cuntzModel.Alg),
-      cuntzModel.IsDirectedSubspace D ∧ e ∈ D ∧ e ≠ 0 ∧
-      IsProjection (e * star e) ∧ IsProjection (star e * e) ∧ e * star e + star e * e = 1) :=
+    (∃ e : cuntzModel.Alg,
+      e ≠ 0 ∧
+      Ring.inverse (1 - e) = 1 + e ∧
+      (1 - e) * Ring.inverse (1 - e) = 1 ∧
+      e * star e + star e * e = 1) :=
   ⟨cuntzModel.not_finiteDimensional, cuntzModel.exists_not_commute,
-    cuntzModel.exists_square_zero_in_dir⟩
+    cuntzModel.exists_square_zero_step⟩
 
 end BoundedSystem

@@ -8,52 +8,34 @@ constructors. -/
 def witnessModules : NameSet :=
   { `BoundedSystem.CuntzModel, `BoundedSystem.AxiomNecessity }
 
-/-- Structural `O₂` C⋆-rigidity and GNS spectral engines (`CuntzRigidity`, `SpectralEngine`). Only
-listed `Prop`-valued theorems may be exported from here. -/
+/-- Structural `O₂` C⋆-rigidity engine (`CuntzRigidity`). Only listed `Prop`-valued theorems may be
+exported from here. -/
 def engineModules : NameSet :=
-  { `BoundedSystem.CuntzRigidity, `BoundedSystem.SpectralEngine }
+  { `BoundedSystem.CuntzRigidity }
 
 /-- Allowlist of public theorems permitted in `engineModules`. -/
 def allowedEngineDecls : NameSet :=
   { `cuntz_starAlgHom_injective, `cuntz_starAlgHom_norm_map, `existsUnique_cuntz_starAlgEquiv,
     `cuntz_exists_mul_eq_one_of_ne_zero, `cuntz_simple, `exists_cuntz_klein4_auts,
-    `isFaithful_of_two_fold_kms, `isSelfAdjoint_opNorm_le_of_rayleigh,
-    `gnsStarAlgHom_fluctResolvent_gaugeTransform, `exists_gns_spectral_gap_inner_fluctuation }
+    `isFaithful_of_two_fold_kms }
 
-/-- Allowlist of impossibility and pure operator/state/subalgebra theorems with 0 element binders
-(`B.Alg`, `PreGNS`, `GNS`). Every other theorem must have 1 element binder. -/
+/-- Allowlist of impossibility and operator theorems with 0 `B.Alg` binders. Every other theorem
+must have 1 `B.Alg` binder. -/
 def allowedZeroElemTheorems : NameSet :=
-  { `algComplement_algCompletion, `algComplement_antitone, `algComplement_image_equiv,
-    `algCompletion_algCompletion, `algCompletion_image_equiv, `algCompletion_mono,
-    `localizedSubalgebra_one, `localizedSubalgebra_zero, `subset_algCompletion,
-    `causalDecay_zero, `lindbladGen_one, `markovDissipator_one,
-    `BoundedSystem.genCarreDuChamp_one, `BoundedSystem.kigamiWalkRatio_eq_resDim,
-    `BoundedSystem.schurHarmonicExt_reduced, `BoundedSystem.effConductance_schurProj_eq,
+  { `lindbladGen_one, `markovDissipator_one, `opDispersion_one, `invMetricOp_one,
+    `BoundedSystem.genCarreDuChamp_one, `BoundedSystem.schurHarmonicExt_reduced,
     `BoundedSystem.schurHarmonicExt_harmonic, `BoundedSystem.schurHarmonicExt_kept,
-    `BoundedSystem.schurProj_conservative, `causalFlow_zero, `dirResolvent_zero,
-    `exists_scale_endomorphism, `spectralDist_aut_of_intertwine,
-    `BoundedSystem.exists_modular_aut_witness, `BoundedSystem.exists_rg_fixed_state,
-    `exists_posMap_invariant_state, `unitaryEvol_zero, `starAlgHom_injective, `gnsL1Norm_zero,
-    `opAbs_zero, `opSqrt_one, `opSqrt_zero, `BoundedSystem.isEmpty_starAlgHom_complex,
-    `gnsIntertwiner_cyclicVector, `gnsStarAlgHom_injective_of_isFaithful,
-    `gns_cyclicVector_denseRange, `gns_cyclicVector_norm, `gns_cyclicVector_norm_eq_one,
-    `starAlgHom_monotone, `lipNorm_one, `lipNorm_zero, `spectralDist_self, `spectralDist_symm,
-    `spectralDist_triangle, `BoundedSystem.levySubordGen_one,
-    `BoundedSystem.levySubordSemigroup_one, `BoundedSystem.markovResolvent_one,
-    `BoundedSystem.markovResolvent_spec_of_norm_lt, `BoundedSystem.markovSemigroup_one,
-    `BoundedSystem.markovSemigroup_zero, `isProjection_one, `isProjection_zero, `dirPropagator_zero,
-    `bornProb_one, `bornProb_zero, `gnsOrbitMap_denseRange, `isDensityState_one,
-    `BoundedSystem.rgLipNorm_one, `BoundedSystem.rgPullback_comp, `BoundedSystem.rgPullback_one,
-    `BoundedSystem.rgScaleDist_self, `BoundedSystem.rgScaleDist_symm,
-    `BoundedSystem.rgScaleDist_triangle, `BoundedSystem.gnsVectorState_cyclicVector,
-    `BoundedSystem.resolventState_gnsStarAlgHom_one, `BoundedSystem.exists_state,
-    `posMap_continuous, `stateCentralizer_closed, `BoundedSystem.exists_isDirectedSubspace,
-    `BoundedSystem.isDirectedSubspace_acyclic, `BoundedSystem.isDirectedSubspace_generated,
-    `BoundedSystem.isDirectedSubspace_inter_isSelfAdjoint_eq_zero,
-    `BoundedSystem.isDirectedSubspace_inter_star_eq_zero, `BoundedSystem.nontrivial,
+    `BoundedSystem.schurProj_conservative, `causalFlow_zero, `dirResolvent_zero, `unitaryEvol_zero,
+    `BoundedSystem.starAlgHom_injective, `opAbs_zero, `opSqrt_one, `opSqrt_zero,
+    `BoundedSystem.isEmpty_starAlgHom_complex, `BoundedSystem.opMartinKernel_one,
+    `BoundedSystem.levySubordGen_one, `BoundedSystem.levySubordSemigroup_one,
+    `BoundedSystem.markovResolvent_one, `BoundedSystem.markovResolvent_spec_of_norm_lt,
+    `BoundedSystem.markovSemigroup_one, `BoundedSystem.markovSemigroup_zero, `dirPropagator_zero,
+    `rgOpPullback_id, `rgOpPullback_comp, `rgOpPullback_fixed_of_intertwine,
+    `BoundedSystem.exists_scale_endomorphism_rg_witness,
+    `BoundedSystem.exists_proper_starAlgHom_leftInverse, `BoundedSystem.nontrivial,
     `BoundedSystem.not_finiteDimensional, `BoundedSystem.not_nonempty_starAlgEquiv_prod,
-    `BoundedSystem.one_not_mem_isDirectedSubspace, `fieldStrength_antisymm,
-    `fieldStrength_eq_zero_iff, `fieldStrength_self }
+    `fieldStrength_antisymm, `fieldStrength_eq_zero_iff, `fieldStrength_self }
 
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
@@ -95,11 +77,9 @@ def allowedHypConstants : NameSet :=
   { `And, `BoundedSystem, `BoundedSystem.Alg, `Commute, `Complex, `Complex.I, `Complex.ofReal,
     `Complex.re, `ContinuousLinearMap, `ContinuousLinearMap.comp, `ContinuousLinearMap.funLike,
     `ContinuousLinearMap.toLinearMap, `Eq, `Iff, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike,
-    `Ne, `Not, `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
-    `PositiveLinearMap.instFunLike, `PositiveLinearMap.toLinearMap, `Real, `RingHom.id, `Set,
-    `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom,
-    `StarAlgHom, `StarAlgHom.instFunLike, `StarAlgebra.adjoin, `StarSubalgebra,
-    `StarSubalgebra.topologicalClosure, `StrongDual, `Submodule }
+    `Ne, `Not, `Real, `RingHom.id, `Set, `StarAlgEquiv, `StarAlgEquiv.instFunLike,
+    `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike,
+    `StarAlgebra.adjoin, `StrongDual }
 
 /-- Extra typeclasses allowed in data definition bodies and return types. -/
 def allowedDefClassesExtra : NameSet :=
@@ -130,14 +110,10 @@ def allowedDefConstants : NameSet :=
     `LinearIsometry.toContinuousLinearMap, `LinearIsometryEquiv, `LinearIsometryEquiv.mk,
     `LinearIsometryEquiv.toLinearIsometry, `LinearMap, `LinearMap.comp, `LinearMap.instFunLike,
     `LinearMap.mk, `LinearMap.mkContinuous, `MonoidHom.mk, `NormedSpace.exp, `OneHom.mk,
-    `PositiveLinearMap, `PositiveLinearMap.GNS, `PositiveLinearMap.PreGNS,
-    `PositiveLinearMap.gnsStarAlgHom, `PositiveLinearMap.instFunLike, `PositiveLinearMap.mk,
-    `PositiveLinearMap.ofPreGNS, `PositiveLinearMap.toLinearMap, `PositiveLinearMap.toPreGNS, `Real,
-    `Real.log, `Real.sqrt, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `RingHom.mk, `Set,
+    `Real, `Real.log, `Real.sqrt, `Ring.inverse, `RingEquiv.mk, `RingHom.id, `RingHom.mk, `Set,
     `Set.centralizer, `Set.ofPred, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk,
     `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike,
-    `StarAlgHom.mk, `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `StarSubalgebra, `StarSubalgebra.mk,
-    `StrongDual, `Subalgebra.mk, `Submodule, `Submodule.mk, `Submonoid.mk, `Subsemigroup.mk,
+    `StarAlgHom.mk, `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `Submonoid.mk, `Subsemigroup.mk,
     `Subsemiring.mk, `UniformSpace.Completion, `UniformSpace.Completion.coe', `cfc, `iSup }
 
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
@@ -162,6 +138,22 @@ private def isProjectModule (m : Name) : Bool :=
 
 private def isProjectConst (env : Environment) (c : Name) : Bool :=
   (moduleOf env c).any isProjectModule
+
+private partial def exprUsesCuntzGen (e : Expr) : Bool :=
+  let forbidden : NameSet :=
+    { `BoundedSystem.cuntz_gen, `BoundedSystem.rec, `BoundedSystem.casesOn, `BoundedSystem.recOn }
+  if e.getUsedConstants.any forbidden.contains then true
+  else
+    let rec hasCuntzProj : Expr → Bool
+      | .proj `BoundedSystem 5 _ => true
+      | .proj _ _ s => hasCuntzProj s
+      | .app f a => hasCuntzProj f || hasCuntzProj a
+      | .lam _ t b _ => hasCuntzProj t || hasCuntzProj b
+      | .forallE _ t b _ => hasCuntzProj t || hasCuntzProj b
+      | .letE _ t v b _ => hasCuntzProj t || hasCuntzProj v || hasCuntzProj b
+      | .mdata _ b => hasCuntzProj b
+      | _ => false
+    hasCuntzProj e
 
 private def isSystemField (env : Environment) (c : Name) : Bool :=
   (getStructureFields env `BoundedSystem).any fun f => `BoundedSystem ++ f == c
@@ -293,6 +285,45 @@ private partial def findAlgNormViolations (sIds : Array FVarId) (e : Expr) :
       findAlgNormViolations sIds a else pure #[]
     pure (e1 ++ e2)
   | .proj _ _ s => findAlgNormViolations sIds s
+  | _ => pure #[]
+
+private partial def findAlgSubcontainerViolations (sIds : Array FVarId) (e : Expr) :
+    MetaM (Array String) := do
+  let e := e.consumeMData
+  let fn := e.getAppFn
+  let args := e.getAppArgs
+  if (fn.isConstOf `Submodule || fn.isConstOf `StarSubalgebra ||
+      fn.isConstOf `Subalgebra || fn.isConstOf `NonUnitalStarSubalgebra ||
+      fn.isConstOf `Set || fn.isConstOf `PositiveLinearMap) &&
+      args.any (fun a => isAlgOf a sIds) then
+    return #[s!"forbidden subsystem container on B.Alg ({← ppExpr e})"]
+  match e with
+  | .forallE n ty body _ =>
+    let isSys := ty.consumeMData.isAppOf `BoundedSystem
+    let e1 ← findAlgSubcontainerViolations sIds ty
+    let e2 ← withLocalDeclD n ty fun fv => do
+      let sIds' := if isSys then sIds.push fv.fvarId! else sIds
+      findAlgSubcontainerViolations sIds' (body.instantiate1 fv)
+    pure (e1 ++ e2)
+  | .lam n ty body _ =>
+    let isSys := ty.consumeMData.isAppOf `BoundedSystem
+    let e1 ← findAlgSubcontainerViolations sIds ty
+    let e2 ← withLocalDeclD n ty fun fv => do
+      let sIds' := if isSys then sIds.push fv.fvarId! else sIds
+      findAlgSubcontainerViolations sIds' (body.instantiate1 fv)
+    pure (e1 ++ e2)
+  | .letE n t v b _ =>
+    let e0 ← findAlgSubcontainerViolations sIds t
+    let e1 ← findAlgSubcontainerViolations sIds v
+    let e2 ← withLetDecl n t v fun fv => findAlgSubcontainerViolations sIds (b.instantiate1 fv)
+    pure (e0 ++ e1 ++ e2)
+  | .app f a =>
+    let e1 ← findAlgSubcontainerViolations sIds f
+    let aTy ← inferType a
+    let e2 ← if !(← isProp aTy) && (← isClass? aTy).isNone then
+      findAlgSubcontainerViolations sIds a else pure #[]
+    pure (e1 ++ e2)
+  | .proj _ _ s => findAlgSubcontainerViolations sIds s
   | _ => pure #[]
 
 private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
@@ -1204,6 +1235,16 @@ def auditProject : MetaM Unit := do
           errs := errs.push
             s!"({modName}) {declName}: non-theorem declaration in engineModules"
       continue
+    if modName != `BoundedSystem.System then
+      let usesCuntz :=
+        exprUsesCuntzGen info.type ||
+        match info with
+        | .thmInfo t => exprUsesCuntzGen t.value
+        | .defnInfo d => exprUsesCuntzGen d.value
+        | _ => false
+      if usesCuntz then
+        errs := errs.push
+          s!"({modName}) {declName}: references BoundedSystem.cuntz_gen outside System.lean"
     if (← isSystemMember env declName) || (← isCompilerAux env declName) then continue
     match info with
     | .inductInfo _ =>
@@ -1273,7 +1314,7 @@ def auditProject : MetaM Unit := do
           errs := errs.push
             s!"({modName}) {declName}: system-only data def without internal observable args"
         errs := errs ++ defHypErrs
-        -- Verify the body actually references at least one declared observable argument
+        -- Verify the body actually references at least one declared element argument
         -- (blocks dummy `(_x : B.Alg)` bypasses of the system-only hypothesis ban).
         let (usesObs, defLamErrs) ← lambdaTelescope d.value fun fvars body => do
           let mut sIds : Array FVarId := #[]
@@ -1304,6 +1345,26 @@ def auditProject : MetaM Unit := do
           (← findAlgNormViolations #[] d.type) ++ (← findAlgNormViolations #[] d.value)
         for msg in algNormDefErrs.toList.eraseDups do
           errs := errs.push s!"({modName}) {declName}: {msg}"
+        let subcDefErrs :=
+          (← findAlgSubcontainerViolations #[] d.type) ++
+          (← findAlgSubcontainerViolations #[] d.value)
+        for msg in subcDefErrs.toList.eraseDups do
+          errs := errs.push s!"({modName}) {declName}: {msg}"
+        if isPredDef then
+          let predElemBinders ← lambdaTelescope d.value fun fvars body => do
+            let mut sIds : Array FVarId := #[]
+            let mut topCount : Array Name := #[]
+            for fv in fvars do
+              let ty ← inferType fv
+              if ty.consumeMData.isAppOf `BoundedSystem then
+                sIds := sIds.push fv.fvarId!
+              else if isElementType ty sIds then
+                topCount := topCount.push (← fv.fvarId!.getDecl).userName
+            let bodyBinders ← countPropElemBinders sIds body
+            pure (topCount ++ bodyBinders)
+          if predElemBinders.size > 1 then
+            errs := errs.push
+              s!"({modName}) {declName}: disallowed binder(s) in pred body {predElemBinders.toList}"
         let badDefNums ← findDisallowedNumericConsts simpCtx env d.value
         unless badDefNums.isEmpty do
           errs := errs.push
@@ -1348,6 +1409,9 @@ def auditProject : MetaM Unit := do
       unless badRep.isEmpty do
         errs := errs.push
           s!"({modName}) {declName}: disallowed self-apply {badRep.toList.eraseDups}"
+      let subcThmErrs ← findAlgSubcontainerViolations #[] t.type
+      for msg in subcThmErrs.toList.eraseDups do
+        errs := errs.push s!"({modName}) {declName}: {msg}"
     | _ => pure ()
   unless errs.isEmpty do
     let body := String.intercalate "\n" (errs.qsort (· < ·)).toList

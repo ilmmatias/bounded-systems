@@ -1,17 +1,15 @@
 module
 
 public import BoundedSystem.Dynamics
-public import BoundedSystem.LocalNet
 public import BoundedSystem.CausalGrowth
 
 /-!
-This module defines the bounded adjoint commutator generator `adOp D : B.Alg →L[ℂ] B.Alg`
-(`x ↦ D * x - x * D`) and proves nilpotent cutoff and decoupling witnesses on a `BoundedSystem`:
+This module proves adjoint commutator identities and nilpotent cutoff witnesses for any
+`BoundedSystem`:
 
-- `adOp D` is a bounded linear derivation vanishing on `1` and `D` (`adOp_one`, `adOp_self`).
-- `exists_causal_cutoff_witness` exhibits a nilpotent step `f` whose adjoint generator `adOp f`
-  vanishes at third order (`(adOp f).comp ((adOp f).comp (adOp f)) = 0` pointwise) while
-  `causalDecay f > 0`.
+- `adOp D` vanishes on `1` and `D` (`adOp_one`, `adOp_self`).
+- `exists_causal_cutoff_witness` exhibits a nilpotent step `f` whose causal flow equals its retarded
+  resolvent and whose adjoint `adOp f` vanishes on `star f` at third order.
 -/
 
 @[expose] public section
@@ -39,14 +37,14 @@ namespace BoundedSystem
 variable (B : BoundedSystem.{u})
 
 /-- Every `BoundedSystem` admits a nonzero nilpotent step `f` whose causal flow equals its
-retarded resolvent and whose adjoint generator `adOp f` vanishes on `star f` at third order. -/
+retarded resolvent and whose adjoint `adOp f` vanishes on `star f` at third order. -/
 theorem exists_causal_cutoff_witness :
-    ∃ (D : Submodule ℂ B.Alg) (f : B.Alg),
-      B.IsDirectedSubspace D ∧ f ∈ D ∧ f ≠ 0 ∧
+    ∃ f : B.Alg,
+      f ≠ 0 ∧
       IsNilpotentStep f ∧ causalFlow (leftMulCLM f) = dirResolvent (leftMulCLM f) ∧
       adOp f (adOp f (adOp f (star f))) = 0 := by
-  rcases B.exists_causal_growth_witness with ⟨D, f, hD, hf_dir, hf_ne, hnil, hflow, _⟩
-  refine ⟨D, f, hD, hf_dir, hf_ne, hnil, hflow, ?_⟩
+  rcases B.exists_causal_growth_witness with ⟨f, hf_ne, hnil, hflow, _⟩
+  refine ⟨f, hf_ne, hnil, hflow, ?_⟩
   set x := star f
   have hff : f * f = 0 := by
     have h1 : (1 : B.Alg) - f * f = 1 := by
