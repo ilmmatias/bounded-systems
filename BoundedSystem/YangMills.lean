@@ -132,6 +132,25 @@ theorem ymDensity_min_of_flat {D E : B.Alg →L[ℂ] B.Alg} (hflat : fieldStreng
   rw [hym0, sub_zero, hF0, star_zero, zero_mul, mul_zero, add_zero, zero_add] at hvar
   exact hvar
 
+/-- Globally on all of `B.Alg`, the commutator curvature of an inner derivation `adOp (U x)` and
+left multiplication `leftMulCLM (A x)` equals `leftMulCLM (adOp (U x) (A x))`. -/
+theorem fieldStrength_adOp_leftMulCLM (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
+    fieldStrength (adOp (U x)) (leftMulCLM (A x)) = leftMulCLM (adOp (U x) (A x)) := by
+  ext y
+  change (U x * (A x * y) - (A x * y) * U x) - A x * (U x * y - y * U x) =
+    (U x * A x - A x * U x) * y
+  noncomm_ring
+
+/-- Globally on all of `B.Alg`, the commutator curvature of two inner derivations `adOp (U x)` and
+`adOp (V x)` equals `adOp (U x * V x - V x * U x)`. -/
+theorem fieldStrength_adOp_adOp (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
+    fieldStrength (adOp (U x)) (adOp (V x)) = adOp (U x * V x - V x * U x) := by
+  ext y
+  change (U x * (V x * y - y * V x) - (V x * y - y * V x) * U x) -
+      (V x * (U x * y - y * U x) - (U x * y - y * U x) * V x) =
+    (U x * V x - V x * U x) * y - y * (U x * V x - V x * U x)
+  noncomm_ring
+
 end GeneralYangMills
 
 namespace BoundedSystem

@@ -41,7 +41,7 @@ def allowedZeroElemTheorems : NameSet :=
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
   { `Init, `Std, `Lean, `Lake, `Mathlib, `Batteries, `Aesop, `Qq, `ProofWidgets, `Plausible,
-    `ImportGraph, `LeanSearchClient, `Cli }
+    `ImportGraph, `LeanSearchClient }
 
 /-- Foundational axioms considered acceptable. -/
 def standardAxioms : NameSet :=
@@ -54,6 +54,11 @@ def allowedExternalTypeTheorems : NameSet :=
 /-- Whitelist of impossibility theorems proving non-finite-dimensionality of `B.Alg`. -/
 def allowedFiniteImpossibilityTheorems : NameSet :=
   { ``BoundedSystem.not_finiteDimensional }
+
+/-- Whitelist of theorems allowed to pin a `B.Alg` binder with `≥ 2` `Prop` hypotheses or an
+equality hypothesis. -/
+def allowedPointwiseTheorems : NameSet :=
+  ∅
 
 /-- Typeclasses allowed in theorem hypotheses and predicate bodies (`OfNat` is gated to `{0, 1}`
 by `evalPureNum?`). -/
@@ -102,10 +107,10 @@ def allowedConclConstantsExtra : NameSet :=
 
 /-- Heads where feeding the same argument twice encodes a square / depth-2 step. -/
 def repeatedArgHeads : NameSet :=
-{ `ContinuousLinearMap.comp, `ContinuousLinearMap.compL, `ContinuousLinearMap.compCLM,
-  `LinearMap.comp, `AlgHom.comp, `StarAlgHom.comp, `RingHom.comp, `MonoidHom.comp,
-  `AddMonoidHom.comp, `LinearEquiv.trans, `StarAlgEquiv.trans, `StarRingEquiv.trans,
-  `RingEquiv.trans, `Equiv.trans, `Function.comp, `Inner.inner, `inner, `Matrix.dotProduct }
+{ `ContinuousLinearMap.comp, `ContinuousLinearMap.compL, `LinearMap.comp, `AlgHom.comp,
+  `StarAlgHom.comp, `RingHom.comp, `MonoidHom.comp,   `AddMonoidHom.comp, `LinearEquiv.trans,
+  `StarAlgEquiv.trans, `StarRingEquiv.trans, `RingEquiv.trans, `Equiv.trans, `Function.comp,
+  `Inner.inner }
 
 private inductive WhitelistTier | hyp | defn | concl
   deriving BEq
@@ -121,6 +126,7 @@ private structure Usage where
   zeroElemThms : NameSet := {}
   extTypeThms : NameSet := {}
   finImpThms : NameSet := {}
+  pointwiseThms : NameSet := {}
   obsBranches : NameSet := {}
 
 private def recordUsage (usage : IO.Ref Usage) (tier : WhitelistTier)
@@ -1064,6 +1070,104 @@ private partial def auditNestedBody
       errs := errs.push s!"({modName}) {declName}: {msg}"
     pure errs
 
+/-- Counts atomic `Prop` hypotheses (splitting `∧`) that constrain a `B.Alg` binder, and reports
+whether any of them is an `Eq` constraint. -/
+private partial def collectAlgPropHyps (algIds : Array FVarId) (e : Expr) : Bool × Nat :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``And 2 then
+    let (eq1, n1) := collectAlgPropHyps algIds (e.getArg! 0)
+    let (eq2, n2) := collectAlgPropHyps algIds (e.getArg! 1)
+    (eq1 || eq2, n1 + n2)
+  else if dependsOnAny e algIds then
+    (e.isAppOfArity ``Eq 3, 1)
+  else
+    (false, 0)
+
+/-- Returns `Prop` hypothesis binders in a proof term that are never referenced in the proof body or
+any subsequent binder type. -/
+private def findUnusedPropHyps (e : Expr) : MetaM (Array Name) :=
+  lambdaTelescope e fun fvars body => do
+    let mut unused : Array Name := #[]
+    for i in [:fvars.size] do
+      let fv := fvars[i]!
+      let decl ← fv.fvarId!.getDecl
+      if decl.binderInfo == .instImplicit then continue
+      let ty ← inferType fv
+      if ← isProp ty then
+        let mut used := body.containsFVar fv.fvarId!
+        if !used then
+          for j in [i + 1 : fvars.size] do
+            if (← inferType fvars[j]!).containsFVar fv.fvarId! then
+              used := true
+              break
+        if !used then
+          unused := unused.push decl.userName
+    return unused
+
+/-- Flags unreachable `private` declarations and public non-proof `def`s never referenced (even
+transitively) in any public theorem's type. -/
+private def auditUnusedDecls (env : Environment) : MetaM (Array String) := do
+  let mut liveQueue : Array Name := #[]
+  let mut typeQueue : Array Name := #[]
+  for (declName, info) in env.constants.map₁.toList do
+    unless isProjectConst env declName do continue
+    let modName := (moduleOf env declName).getD .anonymous
+    if witnessModules.contains modName then continue
+    let isAux ← isCompilerAux env declName
+    if !isPrivateName declName then
+      liveQueue := liveQueue.push declName
+    if !engineModules.contains modName && !isPrivateName declName &&
+        (← findDeclarationRanges? declName).isSome &&
+        !(← isSystemMember env declName) && !isAux then
+      let isThmLike := match info with
+        | .thmInfo _ => true
+        | .defnInfo _ => true
+        | _ => false
+      if isThmLike && (← isProp info.type) then
+        for c in info.type.getUsedConstants do
+          typeQueue := typeQueue.push c
+  let mut liveFromPublic : NameSet := {}
+  let mut idx := 0
+  while idx < liveQueue.size do
+    let c := liveQueue[idx]!
+    idx := idx + 1
+    if liveFromPublic.contains c then continue
+    liveFromPublic := liveFromPublic.insert c
+    if isProjectConst env c then
+      if let some info := env.find? c then
+        let valConsts := match info with
+          | .defnInfo d => d.value.getUsedConstants
+          | .thmInfo t => t.value.getUsedConstants
+          | _ => #[]
+        for dep in info.type.getUsedConstants ++ valConsts do
+          if !liveFromPublic.contains dep then liveQueue := liveQueue.push dep
+  let mut reachable : NameSet := {}
+  idx := 0
+  while idx < typeQueue.size do
+    let c := typeQueue[idx]!
+    idx := idx + 1
+    if reachable.contains c then continue
+    reachable := reachable.insert c
+    if isProjectConst env c then
+      if let some (.defnInfo d) := env.find? c then
+        for dep in d.type.getUsedConstants ++ d.value.getUsedConstants do
+          if !reachable.contains dep then typeQueue := typeQueue.push dep
+  let mut errs : Array String := #[]
+  for (declName, info) in env.constants.map₁.toList do
+    unless isProjectConst env declName do continue
+    let modName := (moduleOf env declName).getD .anonymous
+    if witnessModules.contains modName then continue
+    if (← findDeclarationRanges? declName).isNone then continue
+    if (← isSystemMember env declName) || (← isCompilerAux env declName) then continue
+    if isPrivateName declName then
+      if !liveFromPublic.contains declName then
+        errs := errs.push s!"({modName}) {declName}: unused private declaration"
+    else if !engineModules.contains modName then
+      if info matches .defnInfo _ then
+        if !(← isProp info.type) && !reachable.contains declName then
+          errs := errs.push s!"({modName}) {declName}: unreachable def"
+  return errs
+
 private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Environment)
     (modName declName : Name) (conclClasses conclConsts : NameSet) (propTy : Expr)
     (finDecl? : Option Name := none) :
@@ -1088,6 +1192,25 @@ private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Env
         if i == 0 then firstOk := true
       else if !(← isProp ty) then
         oIds := oIds.push fv.fvarId!
+    let mut algIds : Array FVarId := #[]
+    let mut hasAlgEq := false
+    let mut algHypCount := 0
+    for i in [:hypCount] do
+      let fv := fvars[i]!
+      let ty ← inferType fv
+      if isAlgOf ty sIds then
+        algIds := algIds.push fv.fvarId!
+      else if ← isProp ty then
+        let (hasEq, n) := collectAlgPropHyps algIds ty
+        hasAlgEq := hasAlgEq || hasEq
+        algHypCount := algHypCount + n
+    if !isPrivateName declName && (algHypCount >= 2 || hasAlgEq) then
+      if allowedPointwiseTheorems.contains declName then
+        usage.modify fun u => { u with pointwiseThms := u.pointwiseThms.insert declName }
+      else
+        let kind := if hasAlgEq then s!"{algHypCount} constraints, has eq"
+                                else s!"{algHypCount} constraints"
+        eAcc := eAcc.push s!"({modName}) {declName}: pointwise B.Alg pinning ({kind})"
     let algNormErrs ← findAlgNormViolations #[] propTy
     for msg in algNormErrs.toList.eraseDups do
       eAcc := eAcc.push s!"({modName}) {declName}: {msg}"
@@ -1202,6 +1325,9 @@ private def auditWhitelistUsage (u : Usage) (defClasses : NameSet) : Array Strin
   for c in allowedFiniteImpossibilityTheorems do
     if !u.finImpThms.contains c then
       errs := errs.push s!"unused allowedFiniteImpossibilityTheorems entry: {c}"
+  for c in allowedPointwiseTheorems do
+    if !u.pointwiseThms.contains c then
+      errs := errs.push s!"unused allowedPointwiseTheorems entry: {c}"
   for c in intrinsicObsBranches do
     if !u.obsBranches.contains c then
       errs := errs.push s!"unused isIntrinsicObsType branch: {c}"
@@ -1279,6 +1405,19 @@ def auditProject : MetaM Unit := do
         if env.header.moduleData[i]!.imports.any (reachesWitness.contains ·.module) then
           reachesWitness := reachesWitness.insert m
           changed := true
+  for m in witnessModules do
+    if !mods.contains m then
+      errs := errs.push s!"unused witnessModules entry: {m}"
+  for m in engineModules do
+    if !mods.contains m then
+      errs := errs.push s!"unused engineModules entry {m}"
+  let importedRoots : NameSet := mods.foldl (fun s m => s.insert m.getRoot) {}
+  for r in libraryRoots do
+    if !importedRoots.contains r then
+      errs := errs.push s!"unused libraryRoots entry: {r}"
+  for c in repeatedArgHeads do
+    if !env.contains c then
+      errs := errs.push s!"bad (not in env) repeatedArgHeads entry: {c}"
   let declares (m : Name) : Bool :=
     env.constants.map₁.toList.any fun (c, _) => moduleOf env c == some m
   for i in [:mods.size] do
@@ -1520,8 +1659,13 @@ def auditProject : MetaM Unit := do
       let subcThmErrs ← findAlgSubcontainerViolations #[] t.type
       for msg in subcThmErrs.toList.eraseDups do
         errs := errs.push s!"({modName}) {declName}: {msg}"
+      let unusedHyps ← findUnusedPropHyps t.value
+      unless unusedHyps.isEmpty do
+        errs := errs.push
+          s!"({modName}) {declName}: unused Prop hypothesis(es) {unusedHyps.toList}"
     | _ => pure ()
   errs := errs ++ auditWhitelistUsage (← usage.get) defClasses
+  errs := errs ++ (← auditUnusedDecls env)
   unless errs.isEmpty do
     let body := String.intercalate "\n" (errs.qsort (· < ·)).toList
     throwError m!"audit FAILED ({errs.size} finding(s)):\n{body}"
