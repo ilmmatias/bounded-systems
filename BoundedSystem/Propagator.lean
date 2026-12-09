@@ -7,9 +7,10 @@ This module defines the directed propagator `dirPropagator f = Ring.inverse (1 -
 automorphism-reflected backward, symmetric, causal, and hermitian causal counterparts for any
 `BoundedSystem`:
 
-- Dyson identities (`dirPropagator_dyson_left`, `dirPropagator_dyson_right`).
-- Nilpotent directed steps (`IsNilpotentStep f`) and `dirPropagator f = 1 + f`
-  (`dirPropagator_eq_one_add_of_nilpotent`).
+- Dyson equations (`dirPropagator_dyson_left`, `dirPropagator_dyson_right`) and the operator
+  resolvent identity (`dirPropagator_resolvent_diff`) for `dirPropagator (S f)` and
+  `dirPropagator (T f)`.
+- Nilpotent directed steps (`IsNilpotentStep f`).
 - Star and involutive automorphism symmetry laws for `bwdPropagator`, `symPropagator`,
   `causalPropagator`, and `hermitianCausalOp`.
 -/
@@ -44,15 +45,26 @@ theorem dirPropagator_dyson_right {f : B.Alg}
     simpa [sub_mul, one_mul] using hR
   exact eq_add_of_sub_eq h1
 
+/-- Resolvent identity for the directed propagator. -/
+theorem dirPropagator_resolvent_diff (S T : B.Alg →L[ℂ] B.Alg) {f : B.Alg}
+    (hSL : dirPropagator (S f) * (1 - S f) = 1)
+    (hTR : (1 - T f) * dirPropagator (T f) = 1) :
+    dirPropagator (S f) - dirPropagator (T f) =
+      dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
+  have hdiff : (1 - T f) - (1 - S f) = S f - T f := by abel
+  calc dirPropagator (S f) - dirPropagator (T f)
+      = dirPropagator (S f) * ((1 - T f) * dirPropagator (T f)) -
+          (dirPropagator (S f) * (1 - S f)) * dirPropagator (T f) := by
+            rw [hTR, hSL, mul_one, one_mul]
+    _ = dirPropagator (S f) * ((1 - T f) - (1 - S f)) * dirPropagator (T f) := by
+            noncomm_ring
+    _ = dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
+            rw [hdiff]
+
 /-- An element `f : B.Alg` is a nilpotent step if `(1 - f) * dirPropagator f = 1` and
 `dirPropagator f = 1 + f` (which implies `f * f = 0`). -/
 def IsNilpotentStep (f : B.Alg) : Prop :=
   (1 - f) * dirPropagator f = 1 ∧ dirPropagator f = 1 + f
-
-/-- For any nilpotent step `f`, `dirPropagator f = 1 + f`. -/
-theorem dirPropagator_eq_one_add_of_nilpotent {f : B.Alg} (hf : IsNilpotentStep f) :
-    dirPropagator f = 1 + f :=
-  hf.2
 
 /-- Backward propagator `Φ (dirPropagator f)` under a `*-automorphism` `Φ`. -/
 noncomputable def bwdPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=

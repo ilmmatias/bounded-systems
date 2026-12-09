@@ -1,24 +1,27 @@
 module
 
-public import BoundedSystem.Dynamics
+public import BoundedSystem.System
 
 /-!
-This module derives non-Abelian Yang-Mills gauge theory for any `BoundedSystem`:
+This module develops non-abelian field strength, gauge covariance, variational expansion of the
+Yang-Mills density, and Bianchi identities for any `BoundedSystem`:
 
-- Curvature `fieldStrength D E = D ∘ E - E ∘ D` for linear covariant derivatives
-  `D, E : B.Alg →L[ℂ] B.Alg`, proving antisymmetry, vanishing on commuting operators, and the
-  Jacobi-Bianchi identity (`bianchi_identity`).
-- Yang-Mills current `ymCurrent D E = fieldStrength D (fieldStrength D E)` and Yang-Mills density
-  `ymDensity D E x = star (fieldStrength D E x) * fieldStrength D E x` with nonnegativity, symmetry,
-  and `*-endomorphism` covariance.
-- `exists_yang_mills_euler_lagrange_and_bianchi` constructs Pauli covariant derivatives satisfying
-  the Bianchi identity with nonzero curvature, nonzero, nonnegative Yang-Mills density, and nonzero
-  Yang-Mills current.
+- Field strength `fieldStrength D E = D ∘ E - E ∘ D`, Bianchi identity (`bianchi_identity`),
+  Yang-Mills current `ymCurrent D E = [D, [D, E]]`, and nonnegative density
+  `ymDensity D E x = star (fieldStrength D E x) * fieldStrength D E x`.
+- Gauge-transformation covariance under invertible conjugation `D ↦ U ∘ D ∘ Uinv`
+  (`fieldStrength_gauge_cov`, `ymCurrent_gauge_cov`).
+- Variational expansion of `ymDensity (D + η) E x` (`ymDensity_variation`) and flatness
+  minimality (`ymDensity_min_of_flat`).
+- `exists_yang_mills_nonabelian_witness` constructs a non-abelian pair `(D, E)` from an
+  automorphism-odd step with nonzero field strength, nonzero Yang-Mills current, and nonzero
+  nonnegative density.
 -/
 
 @[expose] public section
 
 open scoped ComplexOrder
+open BoundedSystem
 
 universe u
 
@@ -26,24 +29,31 @@ section GeneralYangMills
 
 variable {B : BoundedSystem.{u}}
 
-/-- Curvature `D ∘ E - E ∘ D` of two linear covariant derivatives `D, E : B.Alg →L[ℂ] B.Alg`. -/
+/-- Field strength (commutator curvature) `D ∘ E - E ∘ D`. -/
 noncomputable def fieldStrength (D E : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   D.comp E - E.comp D
 
+/-- Yang-Mills current `[D, [D, E]]`. -/
+noncomputable def ymCurrent (D E : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
+  fieldStrength D (fieldStrength D E)
+
+/-- Nonnegative Yang-Mills energy density `star (F x) * F x` for `F = fieldStrength D E`. -/
+noncomputable def ymDensity (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
+  star (fieldStrength D E x) * fieldStrength D E x
+
 theorem fieldStrength_antisymm (D E : B.Alg →L[ℂ] B.Alg) :
-    fieldStrength E D = -fieldStrength D E := by
-  unfold fieldStrength; abel
+    fieldStrength D E = -fieldStrength E D := by
+  ext x; change D (E x) - E (D x) = -(E (D x) - D (E x)); abel
 
 theorem fieldStrength_self (D : B.Alg →L[ℂ] B.Alg) :
     fieldStrength D D = 0 := by
-  unfold fieldStrength; exact sub_self _
+  ext x; exact sub_self (D (D x))
 
 theorem fieldStrength_eq_zero_iff (D E : B.Alg →L[ℂ] B.Alg) :
     fieldStrength D E = 0 ↔ D.comp E = E.comp D :=
   sub_eq_zero
 
-/-- Bianchi identity `F(D, F(E, G)) + F(E, F(G, D)) + F(G, F(D, E)) = 0` for any three linear
-operators `D, E, G`. -/
+/-- Bianchi/Jacobi identity for three linear operators `D, E, G`. -/
 theorem bianchi_identity (D E G : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
     fieldStrength D (fieldStrength E G) x +
       fieldStrength E (fieldStrength G D) x +
@@ -51,38 +61,39 @@ theorem bianchi_identity (D E G : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
   change (D (E (G x) - G (E x)) - (E (G (D x)) - G (E (D x)))) +
       (E (G (D x) - D (G x)) - (G (D (E x)) - D (G (E x)))) +
       (G (D (E x) - E (D x)) - (D (E (G x)) - E (D (G x)))) = 0
-  simp only [map_sub]
+  rw [map_sub, map_sub, map_sub]
   abel
-
-/-- Yang-Mills current `fieldStrength D (fieldStrength D E)`. -/
-noncomputable def ymCurrent (D E : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
-  fieldStrength D (fieldStrength D E)
-
-/-- Yang-Mills Lagrangian density `star (fieldStrength D E x) * fieldStrength D E x`. -/
-noncomputable def ymDensity (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
-  star (fieldStrength D E x) * fieldStrength D E x
 
 theorem ymDensity_nonneg (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
     (0 : B.Alg) ≤ ymDensity D E x :=
-  star_mul_self_nonneg _
+  star_mul_self_nonneg (fieldStrength D E x)
 
-theorem ymDensity_symm (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
-    ymDensity E D x = ymDensity D E x := by
-  unfold ymDensity
-  rw [fieldStrength_antisymm]
-  change star (-(fieldStrength D E x)) * (-(fieldStrength D E x)) = _
-  rw [star_neg, neg_mul_neg]
+/-- Gauge-transformation covariance of `fieldStrength` under conjugation by an invertible
+operator `U` with inverse `Uinv`. -/
+theorem fieldStrength_gauge_cov {U Uinv D E : B.Alg →L[ℂ] B.Alg}
+    (hUL : Uinv.comp U = 1) :
+    fieldStrength (U.comp (D.comp Uinv)) (U.comp (E.comp Uinv)) =
+      U.comp ((fieldStrength D E).comp Uinv) := by
+  ext x
+  have h1 : Uinv (U (E (Uinv x))) = E (Uinv x) :=
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (E (Uinv x))) hUL
+  have h2 : Uinv (U (D (Uinv x))) = D (Uinv x) :=
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (D (Uinv x))) hUL
+  change U (D (Uinv (U (E (Uinv x))))) - U (E (Uinv (U (D (Uinv x))))) =
+    U (D (E (Uinv x)) - E (D (Uinv x)))
+  rw [h1, h2, map_sub]
 
-theorem ymDensity_eq_zero_of_commute {D E : B.Alg →L[ℂ] B.Alg}
-    (h : D.comp E = E.comp D) (x : B.Alg) :
-    ymDensity D E x = 0 := by
-  unfold ymDensity
-  rw [(fieldStrength_eq_zero_iff D E).mpr h]
-  change star (0 : B.Alg) * 0 = 0
-  simp
+/-- Gauge-transformation covariance of `ymCurrent` under conjugation by an invertible `U`. -/
+theorem ymCurrent_gauge_cov {U Uinv D E : B.Alg →L[ℂ] B.Alg}
+    (hUL : Uinv.comp U = 1) :
+    ymCurrent (U.comp (D.comp Uinv)) (U.comp (E.comp Uinv)) =
+      U.comp ((ymCurrent D E).comp Uinv) := by
+  unfold ymCurrent
+  rw [fieldStrength_gauge_cov hUL, fieldStrength_gauge_cov hUL]
 
-/-- Covariance of `ymDensity` under any `*-endomorphism` `Φ` intertwining the operators. -/
-theorem ymDensity_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} {D E D' E' : B.Alg →L[ℂ] B.Alg}
+/-- Covariance of `ymDensity` under any `*-endomorphism` `Φ` intertwining `(D, E)` and
+`(D', E')`. -/
+theorem ymDensity_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} {D D' E E' : B.Alg →L[ℂ] B.Alg}
     (hD : D'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp D)
     (hE : E'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp E) (x : B.Alg) :
     ymDensity D' E' (Φ x) = Φ (ymDensity D E x) := by
@@ -92,9 +103,34 @@ theorem ymDensity_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} {D E D' E' : B.Al
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T a) hE
   have hF : fieldStrength D' E' (Φ x) = Φ (fieldStrength D E x) := by
     change D' (E' (Φ x)) - E' (D' (Φ x)) = Φ (D (E x) - E (D x))
-    rw [hE' x, hD' (E x), hD' x, hE' (D x), map_sub]
+    rw [hE', hD', hD', hE', map_sub]
   unfold ymDensity
-  rw [hF, map_mul, map_star]
+  rw [hF, ← map_star Φ, ← map_mul Φ]
+
+/-- Variational expansion of `ymDensity (D + η) E x` along any operator variation `η`. -/
+theorem ymDensity_variation (D E η : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
+    ymDensity (D + η) E x - ymDensity D E x =
+      star (fieldStrength D E x) * fieldStrength η E x +
+        star (fieldStrength η E x) * fieldStrength D E x +
+        ymDensity η E x := by
+  have hF : fieldStrength (D + η) E x = fieldStrength D E x + fieldStrength η E x := by
+    change (D (E x) + η (E x)) - E (D x + η x) = (D (E x) - E (D x)) + (η (E x) - E (η x))
+    rw [map_add]
+    abel
+  unfold ymDensity
+  rw [hF, star_add]
+  simp only [add_mul, mul_add]
+  abel
+
+/-- Every variation `η` increases the density by `ymDensity η E x ≥ 0`. -/
+theorem ymDensity_min_of_flat {D E : B.Alg →L[ℂ] B.Alg} (hflat : fieldStrength D E = 0)
+    (η : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
+    ymDensity (D + η) E x = ymDensity η E x := by
+  have hvar := ymDensity_variation D E η x
+  have hF0 : fieldStrength D E x = 0 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hflat
+  have hym0 : ymDensity D E x = 0 := by unfold ymDensity; rw [hF0, star_zero, zero_mul]
+  rw [hym0, sub_zero, hF0, star_zero, zero_mul, mul_zero, add_zero, zero_add] at hvar
+  exact hvar
 
 end GeneralYangMills
 
@@ -102,145 +138,51 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` admits Pauli covariant derivatives
-`(adOp (symGenOf e), adOp (fluxGenOf e), adOp (e * star e - star e * e))` satisfying the Bianchi
-identity with nonzero curvature, nonzero, nonnegative Yang-Mills density, and nonzero Yang-Mills
-current. -/
-theorem exists_yang_mills_euler_lagrange_and_bianchi :
-    ∃ e : B.Alg,
-      IsSelfAdjoint (symGenOf e) ∧
-      IsSelfAdjoint (fluxGenOf e) ∧
-      IsSelfAdjoint (e * star e - star e * e) ∧
-      fieldStrength (adOp (symGenOf e)) (adOp (fluxGenOf e)) ≠ 0 ∧
-      (0 : B.Alg) ≤ ymDensity (adOp (symGenOf e)) (adOp (fluxGenOf e)) (symGenOf e) ∧
-      ymDensity (adOp (symGenOf e)) (adOp (fluxGenOf e)) (symGenOf e) ≠ 0 ∧
-      ymCurrent (adOp (symGenOf e)) (adOp (fluxGenOf e)) ≠ 0 ∧
-      fieldStrength (adOp (symGenOf e))
-          (fieldStrength (adOp (fluxGenOf e)) (adOp (e * star e - star e * e))) +
-        fieldStrength (adOp (fluxGenOf e))
-          (fieldStrength (adOp (e * star e - star e * e)) (adOp (symGenOf e))) +
-        fieldStrength (adOp (e * star e - star e * e))
-          (fieldStrength (adOp (symGenOf e)) (adOp (fluxGenOf e))) = 0 := by
-  rcases B.exists_square_zero_step with ⟨e, _, hinv, hmul, hsum⟩
-  have hee : e * e = 0 := by
-    have h1 : (1 : B.Alg) - e * e = 1 := by
-      calc (1 : B.Alg) - e * e = (1 - e) * (1 + e) := by noncomm_ring
-        _ = (1 - e) * Ring.inverse (1 - e) := by rw [hinv]
-        _ = 1 := hmul
-    exact sub_eq_self.mp h1
-  set X : B.Alg := symGenOf e
-  set Y : B.Alg := fluxGenOf e
-  set Z : B.Alg := e * star e - star e * e
-  have hstar_sq : star e * star e = 0 := by rw [← star_mul, hee, star_zero]
-  have hX : IsSelfAdjoint X := isSelfAdjoint_symGenOf e
-  have hY : IsSelfAdjoint Y := isSelfAdjoint_fluxGenOf e
-  have hZ : IsSelfAdjoint Z := by
-    change star (e * star e - star e * e) = e * star e - star e * e
-    rw [star_sub, star_mul, star_mul, star_star]
-  have hPe : (e * star e) * e = e := by
-    calc (e * star e) * e = (e * star e + star e * e) * e - star e * (e * e) := by noncomm_ring
-      _ = 1 * e - star e * 0 := by rw [hsum, hee]
-      _ = e := by simp
-  have heQ : e * (star e * e) = e := by
-    calc e * (star e * e) = e * (e * star e + star e * e) - (e * e) * star e := by noncomm_ring
-      _ = e * 1 - 0 * star e := by rw [hsum, hee]
-      _ = e := by simp
-  have hQe : (star e * e) * e = 0 := by rw [mul_assoc, hee, mul_zero]
-  have heP : e * (e * star e) = 0 := by rw [← mul_assoc, hee, zero_mul]
-  have hPs : (e * star e) * star e = 0 := by
-    rw [mul_assoc, ← star_mul, hee, star_zero, mul_zero]
-  have hsQ : star e * (star e * e) = 0 := by
-    rw [← mul_assoc, ← star_mul, hee, star_zero, zero_mul]
-  have hsP : star e * (e * star e) = star e := by
-    have h := congrArg star hPe; simpa [star_mul, mul_assoc] using h
-  have hQs : (star e * e) * star e = star e := by
-    have h := congrArg star heQ; simpa [star_mul, mul_assoc] using h
-  have hXY : X * Y = (-Complex.I) • Z := by
-    change (e + star e) * (Complex.I • (e - star e)) = (-Complex.I) • (e * star e - star e * e)
-    rw [mul_smul_comm, neg_smul]
-    have h1 : (e + star e) * (e - star e) = -(e * star e - star e * e) := by
-      calc (e + star e) * (e - star e) = e * e - e * star e + star e * e - star e * star e := by
-            noncomm_ring
-        _ = -(e * star e - star e * e) := by rw [hee, hstar_sq]; abel
-    rw [h1, smul_neg]
-  have hYX : Y * X = Complex.I • Z := by
-    have h := congrArg star hXY
-    rw [star_mul, hX.star_eq, hY.star_eq, star_smul, hZ.star_eq, star_neg,
-      Complex.star_def, Complex.conj_I, neg_neg] at h
-    exact h
-  have hZX : Z * X = (-Complex.I) • Y := by
-    change (e * star e - star e * e) * (e + star e) = (-Complex.I) • (Complex.I • (e - star e))
-    rw [smul_smul, neg_mul, Complex.I_mul_I, neg_neg, one_smul]
-    calc (e * star e - star e * e) * (e + star e)
-        = (e * star e) * e + (e * star e) * star e - (star e * e) * e - (star e * e) * star e := by
-          noncomm_ring
-      _ = e - star e := by rw [hPe, hPs, hQe, hQs]; abel
-  have hXZ : X * Z = Complex.I • Y := by
-    have h := congrArg star hZX
-    rw [star_mul, hZ.star_eq, hX.star_eq, star_smul, hY.star_eq, star_neg,
-      Complex.star_def, Complex.conj_I, neg_neg] at h
-    exact h
-  have hYsq : star Y * Y = 1 := by
-    rw [hY.star_eq]
-    change (Complex.I • (e - star e)) * (Complex.I • (e - star e)) = 1
-    rw [smul_mul_smul_comm, Complex.I_mul_I, neg_one_smul]
-    have hdiff : (e - star e) * (e - star e) = -(e * star e + star e * e) := by
-      calc (e - star e) * (e - star e) = e * e - e * star e - star e * e + star e * star e := by
-            noncomm_ring
-        _ = -(e * star e + star e * e) := by rw [hee, hstar_sq, zero_sub, add_zero]; abel
-    rw [hdiff, hsum, neg_neg]
-  have hPQ : (e * star e) * (star e * e) = 0 := by
-    calc (e * star e) * (star e * e) = e * star (e * e) * e := by
-          rw [star_mul]; simp only [mul_assoc]
-      _ = 0 := by rw [hee, star_zero, mul_zero, zero_mul]
-  have hQP : (star e * e) * (e * star e) = 0 := by
-    calc (star e * e) * (e * star e) = star e * (e * e) * star e := by simp only [mul_assoc]
-      _ = 0 := by rw [hee, mul_zero, zero_mul]
-  have hZsq : Z * Z = 1 := by
-    change (e * star e - star e * e) * (e * star e - star e * e) = 1
-    calc (e * star e - star e * e) * (e * star e - star e * e)
-        = (e * star e + star e * e) * (e * star e + star e * e)
-          - 2 • ((e * star e) * (star e * e) + (star e * e) * (e * star e)) := by
-            rw [two_smul]; noncomm_ring
-      _ = 1 * 1 - 2 • (0 + 0) := by rw [hsum, hPQ, hQP]
-      _ = 1 := by simp
-  have hFX : fieldStrength (adOp X) (adOp Y) X = (-4 : ℂ) • Y := by
-    change X * (Y * X - X * Y) - (Y * X - X * Y) * X -
-      (Y * (X * X - X * X) - (X * X - X * X) * Y) = (-4 : ℂ) • Y
-    rw [sub_self, mul_zero, zero_mul, sub_self, sub_zero, hYX, hXY, neg_smul, sub_neg_eq_add,
-      ← two_smul ℂ, mul_smul_comm, smul_mul_assoc, ← smul_sub, mul_smul_comm, smul_mul_assoc,
-      ← smul_sub, hXZ, hZX, neg_smul, sub_neg_eq_add, ← two_smul ℂ, smul_smul, smul_smul,
-      smul_smul]
-    congr 1
-    calc (2 : ℂ) * Complex.I * 2 * Complex.I = 4 * (Complex.I * Complex.I) := by ring
-      _ = -4 := by rw [Complex.I_mul_I]; ring
-  have hdens : ymDensity (adOp X) (adOp Y) X = (16 : ℂ) • (1 : B.Alg) := by
-    unfold ymDensity
-    rw [hFX, star_smul, smul_mul_smul_comm, hYsq]
-    congr 1; simp; norm_num
-  have hdens_ne : ymDensity (adOp X) (adOp Y) X ≠ 0 := by
-    rw [hdens]
+/-- Every `BoundedSystem` admits a non-abelian operator pair `(D, E)` built from an involutive
+`*-automorphism` and an odd step, with nonzero field strength, nonzero Yang-Mills current, and
+nonzero nonnegative Yang-Mills density. -/
+theorem exists_yang_mills_nonabelian_witness :
+    ∃ (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+      fieldStrength D E ≠ 0 ∧
+      ymCurrent D E ≠ 0 ∧
+      (0 : B.Alg) ≤ ymDensity D E x ∧
+      ymDensity D E x ≠ 0 := by
+  rcases B.exists_signAut_odd_step with ⟨Φ, e, hΦsymm, he_ne, _, _, hΦe⟩
+  have hΦinv : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by
+    simpa [hΦsymm] using Φ.apply_symm_apply y
+  let D : B.Alg →L[ℂ] B.Alg := starAlgHomCLM Φ.toStarAlgHom
+  let E : B.Alg →L[ℂ] B.Alg := leftMulCLM e
+  have hFE : ∀ y : B.Alg, fieldStrength D E y = (-2 : ℂ) • (e * Φ y) := fun y ↦ by
+    change Φ (e * y) - e * Φ y = (-2 : ℂ) • (e * Φ y)
+    rw [map_mul, hΦe, neg_mul, neg_smul, two_smul]
+    abel
+  have hCur : ∀ y : B.Alg, ymCurrent D E y = (4 : ℂ) • (e * y) := fun y ↦ by
+    change Φ (fieldStrength D E y) - fieldStrength D E (Φ y) = (4 : ℂ) • (e * y)
+    rw [hFE y, hFE (Φ y), map_smul, map_mul, hΦe, hΦinv, neg_mul, smul_neg, neg_smul,
+      neg_neg, sub_neg_eq_add, ← add_smul]
+    congr 1; norm_num
+  have hF1 : fieldStrength D E 1 = (-2 : ℂ) • e := by
+    rw [hFE 1, map_one, mul_one]
+  have hC1 : ymCurrent D E 1 = (4 : ℂ) • e := by
+    rw [hCur 1, mul_one]
+  have hF_ne : fieldStrength D E ≠ 0 := by
     intro h0
-    exact one_ne_zero ((smul_eq_zero.mp h0).resolve_left (by norm_num))
-  have hF_ne : fieldStrength (adOp X) (adOp Y) ≠ 0 := fun h0 ↦
-    hdens_ne (by unfold ymDensity; rw [h0]; change star (0 : B.Alg) * 0 = 0; simp)
-  have hcurX : ymCurrent (adOp X) (adOp Y) X = ((8 : ℂ) * Complex.I) • Z := by
-    change adOp X (fieldStrength (adOp X) (adOp Y) X) -
-      fieldStrength (adOp X) (adOp Y) (adOp X X) = ((8 : ℂ) * Complex.I) • Z
-    have hXX : adOp X X = 0 := by change X * X - X * X = 0; exact sub_self _
-    rw [hFX, hXX, map_zero, sub_zero]
-    change X * ((-4 : ℂ) • Y) - ((-4 : ℂ) • Y) * X = _
-    rw [mul_smul_comm, smul_mul_assoc, ← smul_sub, hXY, hYX, ← sub_smul, smul_smul]
-    congr 1; ring
-  have hcur_ne : ymCurrent (adOp X) (adOp Y) ≠ 0 := fun h0 ↦ by
-    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T X) h0
-    change ymCurrent (adOp X) (adOp Y) X = 0 at h1
-    rw [hcurX] at h1
-    have hZ0 : Z = 0 :=
-      (smul_eq_zero.mp h1).resolve_left (mul_ne_zero (by norm_num) Complex.I_ne_zero)
-    rw [hZ0, mul_zero] at hZsq
-    exact one_ne_zero hZsq.symm
-  exact ⟨e, hX, hY, hZ, hF_ne, ymDensity_nonneg _ _ _, hdens_ne, hcur_ne,
-    by ext x; exact bianchi_identity (adOp X) (adOp Y) (adOp Z) x⟩
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    change fieldStrength D E 1 = 0 at h1
+    rw [hF1] at h1
+    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
+  have hC_ne : ymCurrent D E ≠ 0 := by
+    intro h0
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    change ymCurrent D E 1 = 0 at h1
+    rw [hC1] at h1
+    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
+  have hdens_ne : ymDensity D E 1 ≠ 0 := by
+    unfold ymDensity
+    intro h0
+    have h1 : fieldStrength D E 1 = 0 := star_mul_self_eq_zero.mp h0
+    rw [hF1] at h1
+    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
+  exact ⟨D, E, 1, hF_ne, hC_ne, ymDensity_nonneg D E 1, hdens_ne⟩
 
 end BoundedSystem

@@ -358,12 +358,13 @@ end CarreDuChampMetric
 
 section NonDiagonalAndMetricWitnesses
 
-/-- On every `BoundedSystem`, there exists a transfer operator `T`, a nonzero off-diagonal
-transition `e` annihilated by `T`, and a non-diagonal invertible Doob gauge `h` failing to commute
-with `e * star e` whose unital Doob transform `doobNormSim T h` maps `e` to a nonzero element. -/
+/-- On every `BoundedSystem`, there exists a transfer operator `T`, a nonzero element `e`
+annihilated by `T`, and an invertible Doob gauge `1 + star e` failing to commute with `e * star e`
+whose unital Doob transform `doobNormSim T (1 + star e)` maps `e` to a nonzero element. -/
 theorem exists_nondiag_doobNormSim :
     ∃ (T : B.Alg →L[ℂ] B.Alg) (e : B.Alg),
-      e * star e + star e * e = 1 ∧ e ≠ 0 ∧
+      e ≠ 0 ∧
+      T 1 = 1 ∧
       T e = 0 ∧
       Ring.inverse (1 + star e) * (1 + star e) = 1 ∧
       (1 + star e) * Ring.inverse (1 + star e) = 1 ∧
@@ -372,7 +373,7 @@ theorem exists_nondiag_doobNormSim :
       ¬ Commute (1 + star e) (e * star e) ∧
       doobNormSim T (1 + star e) 1 = 1 ∧
       doobNormSim T (1 + star e) e ≠ 0 := by
-  rcases B.exists_square_zero_step with ⟨e, he_ne, hinv, hmul, hsum⟩
+  rcases B.exists_signAut_odd_step with ⟨Φ, e, hΦsymm, he_ne, hinv, hmul, hΦe⟩
   have hee : e * e = 0 := by
     rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
     have h1 : (1 : B.Alg) - e * e = 1 := by
@@ -382,48 +383,25 @@ theorem exists_nondiag_doobNormSim :
   have hse_sq : star e * star e = 0 := by
     have h := congrArg star hee
     simpa only [star_mul, star_zero] using h
-  let P : B.Alg := e * star e
-  let Q : B.Alg := star e * e
-  have hPsa : star P = P := by dsimp only [P]; rw [star_mul, star_star]
-  have hQeq : Q = 1 - P := eq_sub_of_add_eq' hsum
-  have heP : e * P = 0 := by
-    dsimp only [P]; rw [← mul_assoc, hee, zero_mul]
-  have hQe : Q * e = 0 := by
-    dsimp only [Q]; rw [mul_assoc, hee, mul_zero]
-  have hPe : P * e = e := by
-    have h1 := congrArg (· * e) hsum
-    rw [add_mul, one_mul] at h1
-    change P * e + Q * e = e at h1
-    rw [hQe, add_zero] at h1
-    exact h1
-  have hPP : P * P = P := by
-    dsimp only [P]; rw [← mul_assoc, hPe]
-  have hQQ : Q * Q = Q := by
-    rw [hQeq, sub_mul, one_mul, mul_sub, mul_one, hPP]; abel
-  have hPse : P * star e = 0 := by
-    have h := congrArg star heP
-    rwa [star_mul, hPsa, star_zero] at h
-  have hseP : star e * P = star e := by
-    have h := congrArg star hPe
-    rwa [star_mul, hPsa] at h
-  have hseQ : star e * Q = 0 := by
-    rw [hQeq, mul_sub, mul_one, hseP, sub_self]
-  have hPQ0 : P * Q = 0 := by
-    rw [hQeq, mul_sub, mul_one, hPP, sub_self]
+  have hΦse : Φ (star e) = -star e := by rw [map_star, hΦe, star_neg]
+  have hΦsee : Φ (star e * e) = star e * e := by
+    rw [map_mul, hΦse, hΦe, neg_mul_neg]
   let T : B.Alg →L[ℂ] B.Alg :=
-    (leftMulCLM P).comp (rightMulCLM P) + (leftMulCLM Q).comp (rightMulCLM Q)
+    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
   have hT1 : T 1 = 1 := by
-    change P * (1 * P) + Q * (1 * Q) = 1
-    rw [one_mul, one_mul, hPP, hQQ]; exact hsum
+    change ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Φ 1) = 1
+    rw [map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
   have hTe : T e = 0 := by
-    change P * (e * P) + Q * (e * Q) = 0
-    rw [heP, mul_zero, ← mul_assoc, hQe, zero_mul, add_zero]
+    change ((2 : ℂ)⁻¹) • (e + Φ e) = 0
+    rw [hΦe, add_neg_cancel, smul_zero]
   have hTse : T (star e) = 0 := by
-    change P * (star e * P) + Q * (star e * Q) = 0
-    rw [hseP, hPse, hseQ, mul_zero, add_zero]
-  have hTQ : T Q = Q := by
-    change P * (Q * P) + Q * (Q * Q) = Q
-    rw [← mul_assoc, hPQ0, zero_mul, zero_add, hQQ, hQQ]
+    change ((2 : ℂ)⁻¹) • (star e + Φ (star e)) = 0
+    rw [hΦse, add_neg_cancel, smul_zero]
+  have hTsee : T (star e * e) = star e * e := by
+    change ((2 : ℂ)⁻¹) • (star e * e + Φ (star e * e)) = star e * e
+    rw [hΦsee, ← two_smul ℂ (star e * e), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
   let h : B.Alg := 1 + star e
   let g : B.Alg := 1 - star e
   have hgL : g * h = 1 := by
@@ -434,30 +412,35 @@ theorem exists_nondiag_doobNormSim :
   have hTh : T h = 1 := by
     dsimp only [h]; rw [map_add, hT1, hTse, add_zero]
   have hinv_Th : Ring.inverse (T h) = 1 := by rw [hTh, Ring.inverse_one]
-  have hnot_comm : ¬ Commute h P := by
+  have hnot_comm : ¬ Commute h (e * star e) := by
     intro hc
     have heq := hc.eq
     dsimp only [h] at heq
-    rw [add_mul, mul_add, one_mul, mul_one, hseP, hPse, add_zero] at heq
-    have hse0 : star e = 0 := by
-      have h1' := congrArg (· - P) heq
-      simpa only [add_sub_cancel_left, sub_self] using h1'
+    rw [add_mul, mul_add, one_mul, mul_one, mul_assoc e (star e) (star e), hse_sq, mul_zero,
+      add_zero] at heq
+    have hprod0 : star e * (e * star e) = 0 := by
+      have h1 := congrArg (fun u : B.Alg ↦ u - e * star e) heq
+      simpa only [add_sub_cancel_left, sub_self] using h1
+    have hsq0 : star (e * star e) * (e * star e) = 0 := by
+      rw [star_mul, star_star, mul_assoc, hprod0, mul_zero]
+    have hese0 : e * star e = 0 := star_mul_self_eq_zero.mp hsq0
+    have hse0 : star e = 0 := star_mul_self_eq_zero.mp (by simpa only [star_star] using hese0)
     exact he_ne (by simpa only [star_star, star_zero] using congrArg star hse0)
-  have hhe : h * e = e + Q := by
+  have hhe : h * e = e + star e * e := by
     dsimp only [h]; rw [add_mul, one_mul]
-  have hdn_e : doobNormSim T h e = Q := by
-    change Ring.inverse (T h) * T (h * e) = Q
-    rw [hinv_Th, one_mul, hhe, map_add, hTe, zero_add, hTQ]
-  have hQ_ne : Q ≠ 0 := fun h0 ↦ he_ne (star_mul_self_eq_zero.mp h0)
-  refine ⟨T, e, hsum, he_ne, hTe,
+  have hdn_e : doobNormSim T h e = star e * e := by
+    change Ring.inverse (T h) * T (h * e) = star e * e
+    rw [hinv_Th, one_mul, hhe, map_add, hTe, zero_add, hTsee]
+  have hsee_ne : star e * e ≠ 0 := fun h0 ↦ he_ne (star_mul_self_eq_zero.mp h0)
+  refine ⟨T, e, he_ne, hT1, hTe,
     by rw [hinv_h]; exact hgL, by rw [hinv_h]; exact hgR,
     by rw [hinv_Th, hTh, one_mul], by rw [hinv_Th, hTh, one_mul],
     hnot_comm, (by change Ring.inverse (T h) * T (h * 1) = 1; rw [mul_one, hinv_Th, hTh, one_mul]),
-    by rw [hdn_e]; exact hQ_ne⟩
+    by rw [hdn_e]; exact hsee_ne⟩
 
 /-- Every `BoundedSystem` admits a unital transfer operator `P` with conservative operator
 `L = P - 1`, an invertible Doob gauge `h = 1 + star x`, and a nonzero element `x` whose carré du
-champ `genCarreDuChamp L x` is nonzero and nonnegative, with nontrivial Doob deformation. -/
+champ `genCarreDuChamp L x` is nonzero and nonnegative, with Doob deformation. -/
 theorem exists_doob_carreDuChamp_witness :
     ∃ (P L : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
       Ring.inverse (1 + star x) * (1 + star x) = 1 ∧
@@ -470,7 +453,7 @@ theorem exists_doob_carreDuChamp_witness :
       genCarreDuChamp L x ≠ 0 ∧
       doobGen L (1 + star x) ≠ L ∧
       doobNormSim P (1 + star x) - 1 ≠ L := by
-  rcases B.exists_square_zero_step with ⟨x, hx_ne, hinv, hmul, hsum⟩
+  rcases B.exists_signAut_odd_step with ⟨Φ, x, _, hx_ne, hinv, hmul, hΦx⟩
   have hxx : x * x = 0 := by
     rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
     have h1 : (1 : B.Alg) - x * x = 1 := by
@@ -480,32 +463,8 @@ theorem exists_doob_carreDuChamp_witness :
   have hse_sq : star x * star x = 0 := by
     have h := congrArg star hxx
     simpa only [star_mul, star_zero] using h
-  let P0 : B.Alg := x * star x
-  let Q0 : B.Alg := star x * x
-  have hP0sa : star P0 = P0 := by dsimp only [P0]; rw [star_mul, star_star]
-  have hQ0eq : Q0 = 1 - P0 := eq_sub_of_add_eq' hsum
-  have hxP0 : x * P0 = 0 := by
-    dsimp only [P0]; rw [← mul_assoc, hxx, zero_mul]
-  have hQ0x : Q0 * x = 0 := by
-    dsimp only [Q0]; rw [mul_assoc, hxx, mul_zero]
-  have hP0x : P0 * x = x := by
-    have h1 := congrArg (· * x) hsum
-    rw [add_mul, one_mul, hQ0x, add_zero] at h1
-    exact h1
-  have hP0P0 : P0 * P0 = P0 := by
-    dsimp only [P0]; rw [← mul_assoc, hP0x]
-  have hQ0Q0 : Q0 * Q0 = Q0 := by
-    rw [hQ0eq, sub_mul, one_mul, mul_sub, mul_one, hP0P0]; abel
-  have hP0sx : P0 * star x = 0 := by
-    have h := congrArg star hxP0
-    rwa [star_mul, hP0sa, star_zero] at h
-  have hsxP0 : star x * P0 = star x := by
-    have h := congrArg star hP0x
-    rwa [star_mul, hP0sa] at h
-  have hsxQ0 : star x * Q0 = 0 := by
-    rw [hQ0eq, mul_sub, mul_one, hsxP0, sub_self]
-  have hP0Q0 : P0 * Q0 = 0 := by
-    rw [hQ0eq, mul_sub, mul_one, hP0P0, sub_self]
+  have hΦsx : Φ (star x) = -star x := by rw [map_star, hΦx, star_neg]
+  have hΦsxx : Φ (star x * x) = star x * x := by rw [map_mul, hΦsx, hΦx, neg_mul_neg]
   let h : B.Alg := 1 + star x
   let g : B.Alg := 1 - star x
   have hgL : g * h = 1 := by
@@ -514,48 +473,48 @@ theorem exists_doob_carreDuChamp_witness :
     dsimp only [g, h]; rw [add_mul, mul_sub, mul_sub, one_mul, one_mul, mul_one, hse_sq]; abel
   have hinv_h : Ring.inverse h = g := Ring.inverse_unit ⟨h, g, hgR, hgL⟩
   let P : B.Alg →L[ℂ] B.Alg :=
-    (leftMulCLM P0).comp (rightMulCLM P0) + (leftMulCLM Q0).comp (rightMulCLM Q0)
+    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
   let L : B.Alg →L[ℂ] B.Alg := P - 1
   have hP1 : P 1 = 1 := by
-    change P0 * (1 * P0) + Q0 * (1 * Q0) = 1
-    rw [one_mul, one_mul, hP0P0, hQ0Q0]; exact hsum
+    change ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Φ 1) = 1
+    rw [map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
   have hL1 : L 1 = 0 := by change P 1 - 1 = 0; rw [hP1, sub_self]
   have hPx : P x = 0 := by
-    change P0 * (x * P0) + Q0 * (x * Q0) = 0
-    rw [hxP0, mul_zero, ← mul_assoc, hQ0x, zero_mul, add_zero]
+    change ((2 : ℂ)⁻¹) • (x + Φ x) = 0
+    rw [hΦx, add_neg_cancel, smul_zero]
   have hPsx : P (star x) = 0 := by
-    change P0 * (star x * P0) + Q0 * (star x * Q0) = 0
-    rw [hsxP0, hP0sx, hsxQ0, mul_zero, add_zero]
-  have hPQ0 : P Q0 = Q0 := by
-    change P0 * (Q0 * P0) + Q0 * (Q0 * Q0) = Q0
-    rw [← mul_assoc, hP0Q0, zero_mul, zero_add, hQ0Q0, hQ0Q0]
+    change ((2 : ℂ)⁻¹) • (star x + Φ (star x)) = 0
+    rw [hΦsx, add_neg_cancel, smul_zero]
+  have hPsxx : P (star x * x) = star x * x := by
+    change ((2 : ℂ)⁻¹) • (star x * x + Φ (star x * x)) = star x * x
+    rw [hΦsxx, ← two_smul ℂ (star x * x), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
   have hPh : P h = 1 := by dsimp only [h]; rw [map_add, hP1, hPsx, add_zero]
   have hLx : L x = -x := by change P x - x = -x; rw [hPx, zero_sub]
   have hLsx : L (star x) = -star x := by change P (star x) - star x = -star x; rw [hPsx, zero_sub]
-  have hLQ0 : L Q0 = 0 := by change P Q0 - Q0 = 0; rw [hPQ0, sub_self]
+  have hLsxx : L (star x * x) = 0 := by change P (star x * x) - star x * x = 0; rw [hPsxx, sub_self]
   have hLh : L h = -star x := by change P h - h = -star x; rw [hPh]; dsimp only [h]; abel
-  have hcdc : genCarreDuChamp L x = Q0 + Q0 := by
+  have hcdc : genCarreDuChamp L x = star x * x + star x * x := by
     unfold genCarreDuChamp
-    change L Q0 - star x * L x - L (star x) * x = Q0 + Q0
-    rw [hLQ0, hLx, hLsx, mul_neg, neg_mul, zero_sub, neg_neg, sub_neg_eq_add]
+    rw [hLsxx, hLx, hLsx, mul_neg, neg_mul, zero_sub, neg_neg, sub_neg_eq_add]
   have hcdc_nn : (0 : B.Alg) ≤ genCarreDuChamp L x := by
     rw [hcdc]
     exact add_nonneg (star_mul_self_nonneg x) (star_mul_self_nonneg x)
-  have hQ0_ne : Q0 ≠ 0 := fun h0 ↦ hx_ne (star_mul_self_eq_zero.mp h0)
-  have h2Q0_ne : Q0 + Q0 ≠ 0 := by
+  have hsxx_ne : star x * x ≠ 0 := fun h0 ↦ hx_ne (star_mul_self_eq_zero.mp h0)
+  have h2sxx_ne : star x * x + star x * x ≠ 0 := by
     intro h0
-    have h2 : (2 : ℂ) • Q0 = 0 := by rwa [two_smul]
+    have h2 : (2 : ℂ) • (star x * x) = 0 := by rwa [two_smul]
     have h1 := congrArg (((2 : ℂ)⁻¹) • ·) h2
     rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at h1
-    exact hQ0_ne h1
-  have hcdc_ne : genCarreDuChamp L x ≠ 0 := by rw [hcdc]; exact h2Q0_ne
-  have hhx : h * x = x + Q0 := by dsimp only [h]; rw [add_mul, one_mul]
-  have hdoobGen_x : doobGen L h x = -x + (Q0 + Q0) := by
+    exact hsxx_ne h1
+  have hcdc_ne : genCarreDuChamp L x ≠ 0 := by rw [hcdc]; exact h2sxx_ne
+  have hhx : h * x = x + star x * x := by dsimp only [h]; rw [add_mul, one_mul]
+  have hdoobGen_x : doobGen L h x = -x + (star x * x + star x * x) := by
     change Ring.inverse h * L (h * x) - (Ring.inverse h * L h) * x = _
-    rw [hinv_h, hhx, map_add, hLx, hLQ0, add_zero, hLh]
+    rw [hinv_h, hhx, map_add, hLx, hLsxx, add_zero, hLh]
     dsimp only [g]
     rw [sub_mul, one_mul, mul_neg, mul_neg, sub_mul, one_mul, neg_mul, hse_sq, sub_zero]
-    change -x - -Q0 - -Q0 = -x + (Q0 + Q0)
     abel
   refine ⟨P, L, x, ?_, ?_, hP1, rfl, hL1, doobGen_one L h, ?_, hcdc_nn, hcdc_ne, ?_, ?_⟩
   · rw [hinv_h]; exact hgL
@@ -566,21 +525,21 @@ theorem exists_doob_carreDuChamp_witness :
     have hx := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) heq
     change doobGen L h x = L x at hx
     rw [hdoobGen_x, hLx] at hx
-    have h0 : Q0 + Q0 = 0 := by
+    have h0 : star x * x + star x * x = 0 := by
       have h1 := congrArg (fun u : B.Alg ↦ x + u) hx
       simpa only [add_neg_cancel_left, add_neg_cancel] using h1
-    exact h2Q0_ne h0
+    exact h2sxx_ne h0
   · intro heq
     have hx := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) heq
     change doobNormSim P h x - x = L x at hx
-    have hdn_x : doobNormSim P h x = Q0 := by
-      change Ring.inverse (P h) * P (h * x) = Q0
-      rw [hPh, Ring.inverse_one, one_mul, hhx, map_add, hPx, zero_add, hPQ0]
+    have hdn_x : doobNormSim P h x = star x * x := by
+      change Ring.inverse (P h) * P (h * x) = star x * x
+      rw [hPh, Ring.inverse_one, one_mul, hhx, map_add, hPx, zero_add, hPsxx]
     rw [hdn_x, hLx] at hx
-    have h0 : Q0 = 0 := by
+    have h0 : star x * x = 0 := by
       have h1 := congrArg (fun u : B.Alg ↦ u + x) hx
       simpa only [sub_add_cancel, neg_add_cancel] using h1
-    exact hQ0_ne h0
+    exact hsxx_ne h0
 
 end NonDiagonalAndMetricWitnesses
 

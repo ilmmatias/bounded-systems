@@ -21,7 +21,7 @@ This module defines `BoundedSystem` and its core algebraic consequences:
   infinite-dimensionality, absence of normalized tracial continuous linear functionals,
   impossibility of nontrivial product decompositions `A × C`, Cuntz gauge-flip symmetry,
   injectivity of unital `*-endomorphisms`, and existence of a non-surjective unital
-  `*-endomorphism` with a unital left-inverse linear operator.
+  `*-endomorphism`.
 -/
 
 @[expose] public section
@@ -490,13 +490,9 @@ namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- Every `BoundedSystem` admits a non-surjective unital `*-endomorphism` `α` with a unital
-left-inverse linear operator `E` (`E 1 = 1`, `E ∘ α = 1`). -/
-theorem exists_proper_starAlgHom_leftInverse :
-    ∃ (α : B.Alg →⋆ₐ[ℂ] B.Alg) (E : B.Alg →L[ℂ] B.Alg),
-      E 1 = 1 ∧
-      E.comp (starAlgHomCLM α) = 1 ∧
-      ¬ Function.Surjective α := by
+/-- Every `BoundedSystem` admits a non-surjective unital `*-endomorphism` `α`. -/
+theorem exists_proper_starAlgHom :
+    ∃ (α : B.Alg →⋆ₐ[ℂ] B.Alg), ¬ Function.Surjective α := by
   rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
   have h12 : star s₁ * s₂ = 0 := by
     have hsq : star (star s₁ * s₂) * (star s₁ * s₂) = 0 := by
@@ -539,44 +535,26 @@ theorem exists_proper_starAlgHom_leftInverse :
           smul_mul_assoc, ← smul_add, mul_one, mul_one, hsum]
       map_star' := fun x ↦ by
         simp only [star_add, star_mul, star_star, mul_assoc] }
-  let E : B.Alg →L[ℂ] B.Alg := (leftMulCLM (star s₁)).comp (rightMulCLM s₁)
-  have hE1 : E 1 = 1 := by
-    change star s₁ * (1 * s₁) = 1
-    rw [one_mul, h1]
-  have hleft : E.comp (starAlgHomCLM α) = 1 := by
-    ext x
-    change star s₁ * ((s₁ * x * star s₁ + s₂ * x * star s₂) * s₁) = x
+  refine ⟨α, ?_⟩
+  intro hsurj
+  rcases hsurj (s₁ * star s₂) with ⟨x, hx⟩
+  have hkill : star s₁ * (α x * s₂) = 0 := by
+    change star s₁ * ((s₁ * x * star s₁ + s₂ * x * star s₂) * s₂) = 0
     rw [add_mul, mul_add]
-    have ha : star s₁ * (s₁ * x * star s₁ * s₁) = x := by
-      calc star s₁ * (s₁ * x * star s₁ * s₁) = (star s₁ * s₁) * x * (star s₁ * s₁) := by
+    have ha : star s₁ * (s₁ * x * star s₁ * s₂) = 0 := by
+      calc star s₁ * (s₁ * x * star s₁ * s₂) = (star s₁ * s₁) * x * (star s₁ * s₂) := by
             simp only [mul_assoc]
-        _ = x := by rw [h1, one_mul, mul_one]
-    have hb : star s₁ * (s₂ * x * star s₂ * s₁) = 0 := by
-      calc star s₁ * (s₂ * x * star s₂ * s₁) = (star s₁ * s₂) * (x * star s₂ * s₁) := by
+        _ = 0 := by rw [h12, mul_zero]
+    have hb : star s₁ * (s₂ * x * star s₂ * s₂) = 0 := by
+      calc star s₁ * (s₂ * x * star s₂ * s₂) = (star s₁ * s₂) * (x * star s₂ * s₂) := by
             simp only [mul_assoc]
         _ = 0 := by rw [h12, zero_mul]
     rw [ha, hb, add_zero]
-  have hnot_surj : ¬ Function.Surjective α := by
-    intro hsurj
-    rcases hsurj (s₁ * star s₂) with ⟨x, hx⟩
-    have hkill : star s₁ * (α x * s₂) = 0 := by
-      change star s₁ * ((s₁ * x * star s₁ + s₂ * x * star s₂) * s₂) = 0
-      rw [add_mul, mul_add]
-      have ha : star s₁ * (s₁ * x * star s₁ * s₂) = 0 := by
-        calc star s₁ * (s₁ * x * star s₁ * s₂) = (star s₁ * s₁) * x * (star s₁ * s₂) := by
-              simp only [mul_assoc]
-          _ = 0 := by rw [h12, mul_zero]
-      have hb : star s₁ * (s₂ * x * star s₂ * s₂) = 0 := by
-        calc star s₁ * (s₂ * x * star s₂ * s₂) = (star s₁ * s₂) * (x * star s₂ * s₂) := by
-              simp only [mul_assoc]
-          _ = 0 := by rw [h12, zero_mul]
-      rw [ha, hb, add_zero]
-    rw [hx] at hkill
-    have h1eq : star s₁ * (s₁ * star s₂ * s₂) = 1 := by
-      calc star s₁ * (s₁ * star s₂ * s₂) = (star s₁ * s₁) * (star s₂ * s₂) := by
-            simp only [mul_assoc]
-        _ = 1 := by rw [h1, h2, mul_one]
-    exact one_ne_zero (h1eq.symm.trans hkill)
-  exact ⟨α, E, hE1, hleft, hnot_surj⟩
+  rw [hx] at hkill
+  have h1eq : star s₁ * (s₁ * star s₂ * s₂) = 1 := by
+    calc star s₁ * (s₁ * star s₂ * s₂) = (star s₁ * s₁) * (star s₂ * s₂) := by
+          simp only [mul_assoc]
+      _ = 1 := by rw [h1, h2, mul_one]
+  exact one_ne_zero (h1eq.symm.trans hkill)
 
 end BoundedSystem

@@ -22,20 +22,23 @@ def allowedEngineDecls : NameSet :=
 /-- Allowlist of impossibility and operator theorems with 0 `B.Alg` binders. Every other theorem
 must have 1 `B.Alg` binder. -/
 def allowedZeroElemTheorems : NameSet :=
-  { `lindbladGen_one, `markovDissipator_one, `opDispersion_one, `invMetricOp_one,
-    `BoundedSystem.genCarreDuChamp_one, `BoundedSystem.schurHarmonicExt_reduced,
-    `BoundedSystem.schurHarmonicExt_harmonic, `BoundedSystem.schurHarmonicExt_kept,
-    `BoundedSystem.schurProj_conservative, `causalFlow_zero, `dirResolvent_zero, `unitaryEvol_zero,
-    `BoundedSystem.starAlgHom_injective, `opAbs_zero, `opSqrt_one, `opSqrt_zero,
+  { `opDispersion_one, `invMetricOp_one, `BoundedSystem.genCarreDuChamp_one,
+    `BoundedSystem.schurHarmonicExt_reduced, `BoundedSystem.schurHarmonicExt_harmonic,
+    `BoundedSystem.schurHarmonicExt_kept, `BoundedSystem.schurProj_conservative, `holoEvol_zero,
+    `unitaryEvol_zero, `BoundedSystem.starAlgHom_injective, `opAbs_zero, `opSqrt_one, `opSqrt_zero,
     `BoundedSystem.isEmpty_starAlgHom_complex, `BoundedSystem.opMartinKernel_one,
     `BoundedSystem.levySubordGen_one, `BoundedSystem.levySubordSemigroup_one,
-    `BoundedSystem.markovResolvent_one, `BoundedSystem.markovResolvent_spec_of_norm_lt,
-    `BoundedSystem.markovSemigroup_one, `BoundedSystem.markovSemigroup_zero, `dirPropagator_zero,
-    `rgOpPullback_id, `rgOpPullback_comp, `rgOpPullback_fixed_of_intertwine,
-    `BoundedSystem.exists_scale_endomorphism_rg_witness,
-    `BoundedSystem.exists_proper_starAlgHom_leftInverse, `BoundedSystem.nontrivial,
-    `BoundedSystem.not_finiteDimensional, `BoundedSystem.not_nonempty_starAlgEquiv_prod,
-    `fieldStrength_antisymm, `fieldStrength_eq_zero_iff, `fieldStrength_self }
+    `BoundedSystem.gaugeCovSubordGen_zero_shift, `BoundedSystem.gaugeCovSubordGen_one,
+    `BoundedSystem.gaugeCovSubordSemigroup_one, `BoundedSystem.markovResolvent_one,
+    `BoundedSystem.markovResolvent_spec_of_norm_lt, `BoundedSystem.markovSemigroup_one,
+    `BoundedSystem.markovSemigroup_zero, `dirPropagator_zero, `rgBeta_id, `rgBeta_eq_zero_iff,
+    `rgBeta_comp, `rgBeta_neg, `rgBeta_add, `rgBeta_starAlgHom,
+    `BoundedSystem.exists_scale_endomorphism_rg_witness, `BoundedSystem.exists_proper_starAlgHom,
+    `BoundedSystem.nontrivial, `BoundedSystem.not_finiteDimensional,
+    `BoundedSystem.not_nonempty_starAlgEquiv_prod, `fieldStrength_antisymm,
+    `fieldStrength_eq_zero_iff, `fieldStrength_self, `fieldStrength_gauge_cov, `ymCurrent_gauge_cov,
+    `rgBeta_eq_neg_fieldStrength, `dyson_schwinger_resolvent_left,
+    `dyson_schwinger_resolvent_right }
 
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
