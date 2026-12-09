@@ -63,6 +63,16 @@ theorem invMetricOp_add_derivation (L D L' : B.Alg →L[ℂ] B.Alg)
     invMetricOp L' x = invMetricOp L x :=
   genCarreDuChamp_add_derivation L D L' hadd hder
 
+/-- For any `*-automorphism` `Φ`, the conservative grading operator
+`starAlgHomCLM Φ.toStarAlgHom - 1` has positive inverse metric `star (Φ y - y) * (Φ y - y)`. -/
+theorem invMetricOp_aut_sub_one (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (y : B.Alg) :
+    invMetricOp (starAlgHomCLM Φ.toStarAlgHom - 1) y = star (Φ y - y) * (Φ y - y) := by
+  unfold invMetricOp genCarreDuChamp
+  change (Φ (star y * y) - star y * y) - star y * (Φ y - y) - (Φ (star y) - star y) * y =
+    star (Φ y - y) * (Φ y - y)
+  rw [map_mul, map_star, star_sub]
+  noncomm_ring
+
 /-- Second-variation curvature identity `-L (-(star x * x)) = invMetricOp L x` for any harmonic
 element (`L x = 0`, `L (star x) = 0`). -/
 theorem invMetricOp_eq_curvature_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}

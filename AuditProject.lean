@@ -17,7 +17,7 @@ def engineModules : NameSet :=
 def allowedEngineDecls : NameSet :=
   { `cuntz_starAlgHom_injective, `cuntz_starAlgHom_norm_map, `existsUnique_cuntz_starAlgEquiv,
     `cuntz_exists_mul_eq_one_of_ne_zero, `cuntz_simple, `exists_cuntz_klein4_auts,
-    `isFaithful_of_two_fold_kms }
+    `exists_cuntz_gaugeAction, `isFaithful_of_two_fold_kms, `exists_two_fold_kms_state }
 
 /-- Allowlist of impossibility and operator theorems with 0 `B.Alg` binders. Every other theorem
 must have 1 `B.Alg` binder. -/
@@ -342,6 +342,9 @@ private def isIntrinsicObsType (ty : Expr) (sIds : Array FVarId) : Bool :=
     args.size >= 9 && isObsSpace args[5]! &&
       ((isObsSpace args[8]! || args[8]!.isConstOf `Complex) ||
         (args.size >= 10 && (isObsSpace args[9]! || args[9]!.isConstOf `Complex)))
+  else if ty.isAppOf `LinearMap then
+    args.size >= 7 && isObsSpace args[5]! &&
+      (isObsSpace args[6]! || args[6]!.isConstOf `Complex)
   else if ty.isAppOf `PositiveLinearMap || ty.isAppOf `StarAlgHom then
     args.size >= 3 && isAlgOf args[1]! sIds &&
       (isAlgOf args[2]! sIds || args[2]!.isConstOf `Complex)
@@ -1421,7 +1424,4 @@ def auditProject : MetaM Unit := do
     throwError m!"audit FAILED ({errs.size} finding(s)):\n{body}"
   logInfo m!"audit passed: {checked} project constants, nothing flagged!"
 
-set_option maxHeartbeats 1000000 in
--- auditProject runs simp/canonicalization through a LOT of large theorems and lemmas, so, we need
--- to bump up the maxHeartbeats or we'll timeout.
 #eval auditProject

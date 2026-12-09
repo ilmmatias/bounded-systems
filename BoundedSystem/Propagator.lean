@@ -3,16 +3,18 @@ module
 public import BoundedSystem.System
 
 /-!
-This module defines the directed propagator `dirPropagator f = Ring.inverse (1 - f)` and its
+This module defines the directed propagator `dirPropagator f = Ring.inverse (1 - f)`, its
+star-reflected causal counterparts (`starCausalPropagator`, `starHermitianCausalOp`), and its
 automorphism-reflected backward, symmetric, causal, and hermitian causal counterparts for any
 `BoundedSystem`:
 
 - Dyson equations (`dirPropagator_dyson_left`, `dirPropagator_dyson_right`) and the operator
   resolvent identity (`dirPropagator_resolvent_diff`) for `dirPropagator (S f)` and
   `dirPropagator (T f)`.
-- Nilpotent directed steps (`IsNilpotentStep f`).
+- Nilpotent directed steps (`IsNilpotentStep f`) and the identity
+  `starHermitianCausalOp f = fluxGenOf f`.
 - Star and involutive automorphism symmetry laws for `bwdPropagator`, `symPropagator`,
-  `causalPropagator`, and `hermitianCausalOp`.
+  `causalPropagator`, `hermitianCausalOp`, `starCausalPropagator`, and `starHermitianCausalOp`.
 -/
 
 @[expose] public section
@@ -82,6 +84,14 @@ noncomputable def causalPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg)
 noncomputable def hermitianCausalOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) : B.Alg :=
   Complex.I • causalPropagator Φ f
 
+/-- Star-reflected causal propagator `dirPropagator f - star (dirPropagator f)`. -/
+noncomputable def starCausalPropagator (f : B.Alg) : B.Alg :=
+  dirPropagator f - star (dirPropagator f)
+
+/-- Self-adjoint causal operator `i • starCausalPropagator f`. -/
+noncomputable def starHermitianCausalOp (f : B.Alg) : B.Alg :=
+  Complex.I • starCausalPropagator f
+
 /-- `bwdPropagator Φ f = dirPropagator (Φ f)`. -/
 theorem bwdPropagator_eq_dirPropagator (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (f : B.Alg) :
     bwdPropagator Φ f = dirPropagator (Φ f) := by
@@ -133,6 +143,22 @@ theorem star_dirPropagator (f : B.Alg) : star (dirPropagator f) = dirPropagator 
       rw [hv, star_sub, star_one, star_star]
     rw [Ring.inverse_non_unit _ hu, star_zero, Ring.inverse_non_unit _ hnu]
 
+/-- `starHermitianCausalOp f` is self-adjoint for every `f : B.Alg`. -/
+theorem isSelfAdjoint_starHermitianCausalOp (f : B.Alg) :
+    IsSelfAdjoint (starHermitianCausalOp f) := by
+  change star (Complex.I • (dirPropagator f - star (dirPropagator f))) =
+    Complex.I • (dirPropagator f - star (dirPropagator f))
+  rw [star_smul, star_sub, star_star, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
+    neg_sub]
+
+/-- On any nilpotent directed step `f`, `starHermitianCausalOp f` equals `fluxGenOf f`. -/
+theorem starHermitianCausalOp_of_nilpotent {f : B.Alg} (hf : IsNilpotentStep f) :
+    starHermitianCausalOp f = fluxGenOf f := by
+  unfold starHermitianCausalOp starCausalPropagator fluxGenOf
+  rw [hf.2, star_add, star_one]
+  congr 1
+  abel
+
 /-- `symPropagator` is even under any involutive `*-automorphism`. -/
 theorem aut_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ) (f : B.Alg) :
     Φ (symPropagator Φ f) = symPropagator Φ f := by
@@ -161,6 +187,12 @@ theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f :
 theorem star_bwdPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
     (hf : Φ f = star f) : star (bwdPropagator Φ f) = dirPropagator f := by
   rw [← star_dirPropagator_of_aut_eq_star hf, star_star]
+
+/-- `starCausalPropagator f = causalPropagator Φ f` when `Φ f = star f`. -/
+theorem starCausalPropagator_eq_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
+    (hf : Φ f = star f) : starCausalPropagator f = causalPropagator Φ f := by
+  unfold starCausalPropagator causalPropagator
+  rw [star_dirPropagator_of_aut_eq_star hf]
 
 /-- `symPropagator Φ f` is self-adjoint when `Φ f = star f`. -/
 theorem isSelfAdjoint_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}

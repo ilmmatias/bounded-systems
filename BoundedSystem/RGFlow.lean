@@ -9,12 +9,12 @@ This module develops renormalization group-related operators and Lyapunov balanc
 - Scale-defect operator `rgBeta α L = L ∘ α - α ∘ L` for a unital `*-endomorphism`
   `α : B.Alg →⋆ₐ[ℂ] B.Alg` and linear operator `L : B.Alg →L[ℂ] B.Alg`, proving the fixed-point
   criterion (`rgBeta_eq_zero_iff`), the scale-composition 1-cocycle law (`rgBeta_comp`), Weyl
-  linearity (`rgBeta_add`, `rgBeta_neg`, `invMetricOp_add`), and `*-endomorphism` covariance
-  (`rgBeta_starAlgHom`).
+  linearity (`rgBeta_add`, `rgBeta_neg`, `invMetricOp_add`), `*-endomorphism` covariance
+  (`rgBeta_starAlgHom`), and formulas on `leftMulCLM` and `adOp`.
 - Scale covariance of `invMetricOp` and `lyapunovOp` at RG fixed points (`rgBeta α L = 0`).
 - `exists_scale_endomorphism_rg_witness` exhibits a non-surjective unital `*-endomorphism` `α`
   together with a nonzero conservative fixed point `Lfp` (`Lfp 1 = 0`, `Lfp ≠ 0`,
-  `rgBeta α Lfp = 0`) and a conservative running operator `L` (`L 1 = 0`, `rgBeta α L ≠ 0`).
+  `rgBeta α Lfp = 0`) and a conservative running inner derivation `L` (`L 1 = 0`, `rgBeta α L ≠ 0`).
 -/
 
 @[expose] public section
@@ -82,6 +82,36 @@ theorem rgBeta_starAlgHom {Φ α α' : B.Alg →⋆ₐ[ℂ] B.Alg} {L L' : B.Alg
   change L' (α' (Φ x)) - α' (L' (Φ x)) = Φ (L (α x) - α (L x))
   rw [hα' x, hL' (α x), hL' x, hα' (L x), map_sub]
 
+/-- Action of `rgBeta α` on left multiplication `leftMulCLM x`. -/
+theorem rgBeta_leftMulCLM (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    rgBeta α (leftMulCLM x) = (leftMulCLM (x - α x)).comp (starAlgHomCLM α) := by
+  ext y
+  change x * α y - α (x * y) = (x - α x) * α y
+  rw [map_mul, sub_mul]
+
+/-- `leftMulCLM x` is an `α`-fixed point if and only if `α x = x`. -/
+theorem rgBeta_leftMulCLM_eq_zero_iff (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    rgBeta α (leftMulCLM x) = 0 ↔ α x = x := by
+  constructor
+  · intro h
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h
+    change x * α 1 - α (x * 1) = 0 at h1
+    rw [map_one, mul_one] at h1
+    exact (sub_eq_zero.mp h1).symm
+  · intro hx
+    rw [rgBeta_leftMulCLM, hx, sub_self]
+    ext y
+    change (0 : B.Alg) * α y = 0
+    exact zero_mul _
+
+/-- Action of `rgBeta α` on the inner derivation `adOp x`. -/
+theorem rgBeta_adOp (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    rgBeta α (adOp x) = (adOp (x - α x)).comp (starAlgHomCLM α) := by
+  ext y
+  change (x * α y - α y * x) - α (x * y - y * x) = (x - α x) * α y - α y * (x - α x)
+  rw [map_sub, map_mul, map_mul, sub_mul, mul_sub]
+  abel
+
 /-- At an RG fixed point (`rgBeta α L = 0`), the inverse metric `invMetricOp L` is `α`-covariant. -/
 theorem invMetricOp_of_rgBeta_eq_zero {α : B.Alg →⋆ₐ[ℂ] B.Alg} {L : B.Alg →L[ℂ] B.Alg}
     (hfix : rgBeta α L = 0) (x : B.Alg) :
@@ -129,18 +159,13 @@ variable (B : BoundedSystem.{u})
 
 /-- Every `BoundedSystem` admits a non-surjective unital `*-endomorphism` `α` together with a
 nonzero conservative fixed point `Lfp` (`Lfp 1 = 0`, `Lfp ≠ 0`, `rgBeta α Lfp = 0`) and a
-conservative running operator `L` (`L 1 = 0`, `rgBeta α L ≠ 0`). -/
+conservative running inner derivation `L` (`L 1 = 0`, `rgBeta α L ≠ 0`). -/
 theorem exists_scale_endomorphism_rg_witness :
     ∃ (α : B.Alg →⋆ₐ[ℂ] B.Alg) (Lfp L : B.Alg →L[ℂ] B.Alg),
       ¬ Function.Surjective α ∧
       Lfp 1 = 0 ∧ Lfp ≠ 0 ∧ rgBeta α Lfp = 0 ∧
       L 1 = 0 ∧ rgBeta α L ≠ 0 := by
   rcases B.exists_proper_starAlgHom with ⟨α, hnot_surj⟩
-  have hex_miss : ∃ y : B.Alg, ∀ u : B.Alg, α u ≠ y := by
-    by_contra h
-    push Not at h
-    exact hnot_surj h
-  rcases hex_miss with ⟨y, hy⟩
   let Lfp : B.Alg →L[ℂ] B.Alg := starAlgHomCLM α - (1 : B.Alg →L[ℂ] B.Alg)
   have hLfp1 : Lfp 1 = 0 := by
     change α 1 - 1 = 0
@@ -157,55 +182,30 @@ theorem exists_scale_endomorphism_rg_witness :
     ext x
     change (α (α x) - α x) - α (α x - x) = 0
     rw [map_sub, sub_self]
-  rcases B.exists_square_zero_step with ⟨e, he_ne, hinv, hmul, _⟩
-  have hee : e * e = 0 := by
-    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
-    have h1 : (1 : B.Alg) - e * e = 1 := by
-      have h2 : (1 : B.Alg) + e - (e + e * e) = 1 - e * e := by abel
-      rwa [h2] at hmul
-    exact sub_eq_self.mp h1
-  have hae_ne : α e ≠ 0 := by
-    intro h0
-    exact he_ne (B.starAlgHom_injective α (h0.trans (map_zero α).symm))
-  have hae_sq : α e * α e = 0 := by
-    rw [← map_mul, hee, map_zero]
-  obtain ⟨g0, _, hg0_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
-  have hg0_1 : g0 1 = 1 := by simpa using hg0_one
-  let x0 : B.Alg := α e - g0 (α e) • (1 : B.Alg)
-  have hx0_ne : x0 ≠ 0 := by
-    intro h0
-    have hEq : α e = g0 (α e) • (1 : B.Alg) := sub_eq_zero.mp h0
-    have hcsq : (g0 (α e) * g0 (α e)) • (1 : B.Alg) = 0 := by
-      have h := hae_sq
-      rw [hEq, smul_mul_smul_comm, mul_one] at h
-      exact h
-    have hc0 : g0 (α e) = 0 :=
-      mul_self_eq_zero.mp ((smul_eq_zero.mp hcsq).resolve_right one_ne_zero)
-    rw [hc0, zero_smul] at hEq
-    exact hae_ne hEq
-  obtain ⟨g1, _, hg1_x0⟩ := exists_dual_vector ℂ x0 (norm_ne_zero_iff.mpr hx0_ne)
-  let φ : StrongDual ℂ B.Alg := g1 - g1 1 • g0
-  have hφ1 : φ 1 = 0 := by
-    change g1 1 - g1 1 * g0 1 = 0
-    rw [hg0_1, mul_one, sub_self]
-  have hφae_ne : φ (α e) ≠ 0 := by
-    have hEq : φ (α e) = g1 x0 := by
-      change g1 (α e) - g1 1 * g0 (α e) = g1 (α e - g0 (α e) • (1 : B.Alg))
-      rw [map_sub, map_smul, smul_eq_mul, mul_comm]
-    rw [hEq, hg1_x0]
-    exact Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr hx0_ne)
-  let L : B.Alg →L[ℂ] B.Alg := ((φ (α e))⁻¹ • φ).smulRight y
-  have hL1 : L 1 = 0 := by
-    change ((φ (α e))⁻¹ * φ 1) • y = 0
-    rw [hφ1, mul_zero, zero_smul]
-  have hLae : L (α e) = y := by
-    change ((φ (α e))⁻¹ * φ (α e)) • y = y
-    rw [inv_mul_cancel₀ hφae_ne, one_smul]
-  refine ⟨α, Lfp, L, hnot_surj, hLfp1, hLfp_ne, hLfp_fix, hL1, ?_⟩
-  intro hbeta0
-  have heq : L (α e) = α (L e) :=
-    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T e) ((rgBeta_eq_zero_iff α L).mp hbeta0)
-  rw [hLae] at heq
-  exact hy (L e) heq.symm
+  have hex_u : ∃ u : B.Alg, rgBeta α (adOp u) ≠ 0 := by
+    by_contra hall
+    push Not at hall
+    obtain ⟨ψ, _, hψ1'⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+    have hψ1 : ψ 1 = 1 := by simpa using hψ1'
+    apply hnot_surj
+    intro w
+    have hcent : adOp (w - α w) = 0 := by
+      ext z
+      have h0 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T z) (hall (α w))
+      rw [rgBeta_adOp] at h0
+      change (α w - α (α w)) * α z - α z * (α w - α (α w)) = 0 at h0
+      have heq : α ((w - α w) * z - z * (w - α w)) = 0 := by
+        rw [map_sub, map_mul, map_mul, map_sub]
+        exact h0
+      exact B.starAlgHom_injective α (heq.trans (map_zero α).symm)
+    have hsc := B.trivial_center (w - α w) ψ hψ1 hcent
+    refine ⟨w + ψ (w - α w) • (1 : B.Alg), ?_⟩
+    rw [map_add, map_smul, map_one, ← hsc]
+    abel
+  rcases hex_u with ⟨u, hu_beta⟩
+  have hL1 : adOp u 1 = 0 := by
+    change u * 1 - 1 * u = 0
+    rw [mul_one, one_mul, sub_self]
+  exact ⟨α, Lfp, adOp u, hnot_surj, hLfp1, hLfp_ne, hLfp_fix, hL1, hu_beta⟩
 
 end BoundedSystem

@@ -1,6 +1,9 @@
 module
 
 public import BoundedSystem.System
+public import BoundedSystem.Propagator
+public import BoundedSystem.RGFlow
+public import BoundedSystem.UnifiedFieldTheory
 public import Mathlib.Analysis.InnerProductSpace.l2Space
 public import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
 public import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
@@ -1158,7 +1161,8 @@ noncomputable def cuntzModel : BoundedSystem.{0} where
     ⟨cuntzS1Alg, cuntzS2Alg, cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, cuntzAlg_range_add,
       cuntzAlg_topClosure_adjoin⟩
 
-private theorem cuntzDir_mul_mem {x y : CuntzAlg} (hx : x ∈ cuntzDir) (hy : y ∈ cuntzDir) :
+/-- `cuntzDir` is closed under multiplication. -/
+theorem cuntzDir_mul_mem {x y : CuntzAlg} (hx : x ∈ cuntzDir) (hy : y ∈ cuntzDir) :
     x * y ∈ cuntzDir := by
   let S : Submodule ℂ CuntzAlg :=
     { carrier := { u : CuntzAlg | ∀ v ∈ cuntzDir, u * v ∈ cuntzDir }
@@ -1240,7 +1244,8 @@ private theorem cuntzDir_mul_mem {x y : CuntzAlg} (hx : x ∈ cuntzDir) (hy : y 
           _ = 0 := by rw [cuntzS2Alg_star_mul_S1, zero_mul]
   exact hle hx y hy
 
-private theorem cuntzDir_generated :
+/-- `cuntzDir` topologically `*-generates` all of `CuntzAlg`. -/
+theorem cuntzDir_generated :
     StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (cuntzDir : Set CuntzAlg)) = ⊤ := by
   let A : StarSubalgebra ℂ CuntzAlg :=
     StarSubalgebra.topologicalClosure (StarAlgebra.adjoin ℂ (cuntzDir : Set CuntzAlg))
@@ -1300,6 +1305,853 @@ private theorem cuntzDir_generated :
     (StarSubalgebra.isClosed_topologicalClosure _)
   rw [cuntzAlg_topClosure_adjoin] at htop
   exact top_unique htop
+
+/-- `cuntzDir` intersects the nonnegative cone of `CuntzAlg` trivially (`cuntzDir ∩ A₊ = {0}`). -/
+theorem cuntzDir_inter_nonneg_eq_zero {x : CuntzAlg} (hx : x ∈ cuntzDir)
+    (hpos : (0 : CuntzAlg) ≤ x) : x = 0 :=
+  cuntzAlg_eq_zero_of_nonneg_of_diag_zero hpos (cuntzDir_inner_diag_eq_zero hx)
+
+private theorem cuntzFlipAut_apply_s1 : cuntzFlipAut cuntzS1Alg = cuntzS2Alg :=
+  Subtype.ext cuntzJ_conj_cuntzS1
+
+private theorem cuntzFlipAut_apply_s2 : cuntzFlipAut cuntzS2Alg = cuntzS1Alg :=
+  Subtype.ext cuntzJ_conj_cuntzS2
+
+private theorem cuntzFlipAut_involutive (x : CuntzAlg) : cuntzFlipAut (cuntzFlipAut x) = x := by
+  apply Subtype.ext
+  change cuntzJ * (cuntzJ * (x : CuntzOp) * cuntzJ) * cuntzJ = (x : CuntzOp)
+  rw [← mul_assoc, ← mul_assoc, cuntzJ_mul_cuntzJ, one_mul, mul_assoc, cuntzJ_mul_cuntzJ, mul_one]
+
+private theorem continuous_cuntzFlipAut : Continuous (cuntzFlipAut : CuntzAlg → CuntzAlg) :=
+  ((continuous_const.mul continuous_subtype_val).mul continuous_const).subtype_mk _
+
+private theorem cuntzSignAut_apply_s1 : cuntzSignAut cuntzS1Alg = -cuntzS1Alg :=
+  Subtype.ext cuntzK_conj_cuntzS1
+
+private theorem cuntzSignAut_apply_s2 : cuntzSignAut cuntzS2Alg = -cuntzS2Alg :=
+  Subtype.ext cuntzK_conj_cuntzS2
+
+private theorem cuntzSignAut_involutive (x : CuntzAlg) : cuntzSignAut (cuntzSignAut x) = x := by
+  apply Subtype.ext
+  change cuntzK * (cuntzK * (x : CuntzOp) * cuntzK) * cuntzK = (x : CuntzOp)
+  rw [← mul_assoc, ← mul_assoc, cuntzK_mul_cuntzK, one_mul, mul_assoc, cuntzK_mul_cuntzK, mul_one]
+
+private theorem continuous_cuntzSignAut : Continuous (cuntzSignAut : CuntzAlg → CuntzAlg) :=
+  ((continuous_const.mul continuous_subtype_val).mul continuous_const).subtype_mk _
+
+/-- Causal reversal `cuntzFlipAut` maps `cuntzDir` onto `star '' cuntzDir`. -/
+theorem cuntzDir_flip_eq_star {x : CuntzAlg} :
+    cuntzFlipAut x ∈ cuntzDir ↔ star x ∈ cuntzDir := by
+  have hfwd : ∀ u ∈ cuntzDir, cuntzFlipAut (star u) ∈ cuntzDir := by
+    let S : Submodule ℂ CuntzAlg :=
+      { carrier := { u : CuntzAlg | cuntzFlipAut (star u) ∈ cuntzDir }
+        add_mem' := fun {a b} ha hb ↦ by
+          change cuntzFlipAut (star (a + b)) ∈ cuntzDir
+          rw [star_add, map_add]
+          exact cuntzDir.add_mem ha hb
+        zero_mem' := by
+          change cuntzFlipAut (star (0 : CuntzAlg)) ∈ cuntzDir
+          rw [star_zero, map_zero]
+          exact cuntzDir.zero_mem
+        smul_mem' := fun c {a} ha ↦ by
+          change cuntzFlipAut (star (c • a)) ∈ cuntzDir
+          rw [star_smul, map_smul]
+          exact cuntzDir.smul_mem (star c) ha }
+    have hS_closed : IsClosed (S : Set CuntzAlg) :=
+      cuntzDir_closed.preimage (continuous_cuntzFlipAut.comp continuous_star)
+    have hle : cuntzDir ≤ S := by
+      refine cuntzDir_le S hS_closed ?_ ?_ ?_
+      · intro u hu
+        change cuntzFlipAut (star (cuntzS1Alg * u * star cuntzS1Alg)) ∈ cuntzDir
+        rw [star_mul, star_mul, star_star, map_mul, map_mul, map_star, map_star,
+          cuntzFlipAut_apply_s1]
+        simpa [mul_assoc, map_star] using cuntzDir_right_mem hu
+      · intro u hu
+        change cuntzFlipAut (star (cuntzS2Alg * u * star cuntzS2Alg)) ∈ cuntzDir
+        rw [star_mul, star_mul, star_star, map_mul, map_mul, map_star, map_star,
+          cuntzFlipAut_apply_s2]
+        simpa [mul_assoc, map_star] using cuntzDir_left_mem hu
+      · intro a
+        change cuntzFlipAut (star (cuntzS1Alg * a * star cuntzS2Alg)) ∈ cuntzDir
+        rw [star_mul, star_mul, star_star, map_mul, map_mul, map_star, map_star,
+          cuntzFlipAut_apply_s1, cuntzFlipAut_apply_s2]
+        simpa [mul_assoc, map_star] using cuntzDir_cross_mem (cuntzFlipAut (star a))
+    exact fun u hu ↦ hle hu
+  constructor
+  · intro h
+    have h1 := hfwd (cuntzFlipAut x) h
+    rw [map_star, cuntzFlipAut_involutive] at h1
+    exact h1
+  · intro h
+    exact hfwd (star x) h |> fun h1 ↦ by rwa [star_star] at h1
+
+/-- Flux parity `cuntzSignAut` preserves `cuntzDir`. -/
+theorem cuntzDir_signAut_mem {x : CuntzAlg} :
+    cuntzSignAut x ∈ cuntzDir ↔ x ∈ cuntzDir := by
+  have hfwd : ∀ u ∈ cuntzDir, cuntzSignAut u ∈ cuntzDir := by
+    let S : Submodule ℂ CuntzAlg :=
+      { carrier := { u : CuntzAlg | cuntzSignAut u ∈ cuntzDir }
+        add_mem' := fun {a b} ha hb ↦ by
+          change cuntzSignAut (a + b) ∈ cuntzDir
+          rw [map_add]; exact cuntzDir.add_mem ha hb
+        zero_mem' := by
+          change cuntzSignAut (0 : CuntzAlg) ∈ cuntzDir
+          rw [map_zero]; exact cuntzDir.zero_mem
+        smul_mem' := fun c {a} ha ↦ by
+          change cuntzSignAut (c • a) ∈ cuntzDir
+          rw [map_smul]; exact cuntzDir.smul_mem c ha }
+    have hS_closed : IsClosed (S : Set CuntzAlg) :=
+      cuntzDir_closed.preimage continuous_cuntzSignAut
+    have hle : cuntzDir ≤ S := by
+      refine cuntzDir_le S hS_closed ?_ ?_ ?_
+      · intro u hu
+        change cuntzSignAut (cuntzS1Alg * u * star cuntzS1Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, cuntzSignAut_apply_s1, star_neg, neg_mul, mul_neg,
+          neg_mul, neg_neg]
+        exact cuntzDir_left_mem hu
+      · intro u hu
+        change cuntzSignAut (cuntzS2Alg * u * star cuntzS2Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, cuntzSignAut_apply_s2, star_neg, neg_mul, mul_neg,
+          neg_mul, neg_neg]
+        exact cuntzDir_right_mem hu
+      · intro a
+        change cuntzSignAut (cuntzS1Alg * a * star cuntzS2Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, cuntzSignAut_apply_s1, cuntzSignAut_apply_s2, star_neg,
+          neg_mul, mul_neg, neg_mul, neg_neg]
+        exact cuntzDir_cross_mem (cuntzSignAut a)
+    exact fun u hu ↦ hle hu
+  constructor
+  · intro h
+    have h1 := hfwd (cuntzSignAut x) h
+    rwa [cuntzSignAut_involutive] at h1
+  · exact hfwd x
+
+/-- `cuntzDir` intersects `star '' cuntzDir` trivially. -/
+theorem cuntzDir_inter_star_eq_zero {x : CuntzAlg} (hx : x ∈ cuntzDir) (hsx : star x ∈ cuntzDir) :
+    x = 0 :=
+  star_mul_self_eq_zero.mp
+    (cuntzDir_inter_nonneg_eq_zero (cuntzDir_mul_mem hsx hx) (star_mul_self_nonneg x))
+
+/-- On `cuntzDir`, `symGenOf x` vanishes if and only if `x = 0`. -/
+theorem cuntzDir_symGenOf_eq_zero_iff {x : CuntzAlg} (hx : x ∈ cuntzDir) :
+    symGenOf (B := cuntzModel) x = 0 ↔ x = 0 := by
+  constructor
+  · intro h0
+    have hsx : star x ∈ cuntzDir := by
+      have heq : star x = -x := eq_neg_of_add_eq_zero_right h0
+      rw [heq]
+      exact cuntzDir.neg_mem hx
+    exact cuntzDir_inter_star_eq_zero hx hsx
+  · intro h0
+    rw [h0]
+    change (0 : CuntzAlg) + star (0 : CuntzAlg) = 0
+    simp
+
+/-- On `cuntzDir`, `fluxGenOf x` vanishes if and only if `x = 0`. -/
+theorem cuntzDir_fluxGenOf_eq_zero_iff {x : CuntzAlg} (hx : x ∈ cuntzDir) :
+    fluxGenOf (B := cuntzModel) x = 0 ↔ x = 0 := by
+  constructor
+  · intro h0
+    have hdiff : x - star x = 0 := (smul_eq_zero.mp h0).resolve_left Complex.I_ne_zero
+    have hsx : star x ∈ cuntzDir := by
+      rw [← sub_eq_zero.mp hdiff]
+      exact hx
+    exact cuntzDir_inter_star_eq_zero hx hsx
+  · intro h0
+    rw [h0]
+    change Complex.I • ((0 : CuntzAlg) - star (0 : CuntzAlg)) = 0
+    simp
+
+/-- For any `f ∈ cuntzDir` with `‖f‖ < 1`, the scattering part
+`dirPropagator (B := cuntzModel) f - 1` lies in `cuntzDir`. -/
+theorem dirPropagator_retarded_support {f : CuntzAlg} (hf : f ∈ cuntzDir) (hnorm : ‖f‖ < 1) :
+    (dirPropagator (B := cuntzModel) f : CuntzAlg) - 1 ∈ cuntzDir := by
+  suffices hgoal : Ring.inverse ((1 : CuntzAlg) - f) - (1 : CuntzAlg) ∈ cuntzDir from hgoal
+  have hsumm : Summable fun n : ℕ ↦ f ^ n :=
+    Summable.of_norm_bounded_eventually
+      (summable_geometric_of_lt_one (norm_nonneg f) hnorm)
+      (by
+        rw [Nat.cofinite_eq_atTop]
+        exact Filter.eventually_atTop.mpr ⟨1, fun n hn ↦ norm_pow_le' f hn⟩)
+  have hshift : ∑' n : ℕ, f ^ n = 1 + ∑' n : ℕ, f ^ (n + 1) := by
+    rw [hsumm.tsum_eq_zero_add, pow_zero]
+  have hmul : (1 - f) * (∑' n : ℕ, f ^ n) = 1 := by
+    rw [sub_mul, one_mul, ← hsumm.tsum_mul_left]
+    have hpow : (∑' n : ℕ, f * f ^ n) = ∑' n : ℕ, f ^ (n + 1) := by
+      congr 1; ext n; rw [pow_succ']
+    rw [hpow, hshift, add_sub_cancel_right]
+  have hu : ((Units.oneSub f hnorm : CuntzAlgˣ) : CuntzAlg) = 1 - f := rfl
+  have hinv_left : Ring.inverse (1 - f) * (1 - f) = 1 := by
+    rw [← hu, Ring.inverse_unit, Units.inv_mul]
+  have hinv : Ring.inverse (1 - f) = ∑' n : ℕ, f ^ n := by
+    calc Ring.inverse (1 - f)
+        = Ring.inverse (1 - f) * ((1 - f) * ∑' n : ℕ, f ^ n) := by rw [hmul, mul_one]
+      _ = (Ring.inverse (1 - f) * (1 - f)) * ∑' n : ℕ, f ^ n := by rw [mul_assoc]
+      _ = ∑' n : ℕ, f ^ n := by rw [hinv_left, one_mul]
+  have hsub : Ring.inverse (1 - f) - 1 = ∑' n : ℕ, f ^ (n + 1) := by
+    rw [hinv, hshift, add_sub_cancel_left]
+  rw [hsub]
+  have hpow : ∀ n : ℕ, f ^ (n + 1) ∈ cuntzDir := by
+    intro n
+    induction n with
+    | zero => simpa using hf
+    | succ k ih => rw [pow_succ]; exact cuntzDir_mul_mem ih hf
+  have hsumm1 : Summable fun n : ℕ ↦ f ^ (n + 1) :=
+    (summable_nat_add_iff 1).mpr hsumm
+  have htend : Filter.Tendsto (fun s : Finset ℕ ↦ ∑ n ∈ s, f ^ (n + 1))
+      Filter.atTop (nhds (∑' n : ℕ, f ^ (n + 1))) :=
+    hsumm1.hasSum
+  exact cuntzDir_closed.mem_of_tendsto htend
+    (Filter.Eventually.of_forall fun s ↦ cuntzDir.sum_mem fun n _ ↦ hpow n)
+
+/-- For any `f ∈ cuntzDir` with `‖f‖ < 1`, `starCausalPropagator (B := cuntzModel) f` vanishes if
+and only if `f = 0`. -/
+theorem cuntzDir_starCausalPropagator_eq_zero_iff {f : CuntzAlg} (hf : f ∈ cuntzDir)
+    (hnorm : ‖f‖ < 1) :
+    starCausalPropagator (B := cuntzModel) f = 0 ↔ f = 0 := by
+  constructor
+  · intro h0
+    let p : CuntzAlg := dirPropagator (B := cuntzModel) f
+    let g : CuntzAlg := p - 1
+    have hg : g ∈ cuntzDir := dirPropagator_retarded_support hf hnorm
+    have hg_eq : star g = g := by
+      have h1 : p = star p := sub_eq_zero.mp h0
+      dsimp only [g]
+      rw [star_sub, star_one, ← h1]
+    have hg0 : g = 0 := cuntzDir_inter_star_eq_zero hg (by rwa [hg_eq])
+    have hprop1 : p = 1 := sub_eq_zero.mp hg0
+    have hu : ((Units.oneSub f hnorm : CuntzAlgˣ) : CuntzAlg) = 1 - f := rfl
+    have hmul : (1 - f) * p = 1 := by
+      change (1 - f) * Ring.inverse (1 - f) = 1
+      rw [← hu, Ring.inverse_unit, Units.mul_inv]
+    rw [hprop1, mul_one] at hmul
+    exact sub_eq_self.mp hmul
+  · intro h0
+    rw [h0]
+    change (dirPropagator (B := cuntzModel) 0 : CuntzAlg) -
+      star (dirPropagator (B := cuntzModel) 0 : CuntzAlg) = 0
+    have hz : (dirPropagator (B := cuntzModel) 0 : CuntzAlg) = 1 :=
+      dirPropagator_zero (B := cuntzModel)
+    rw [hz]
+    simp
+
+/-- For any `f ∈ cuntzDir` with `‖f‖ < 1`, `starHermitianCausalOp (B := cuntzModel) f` vanishes if
+and only if `f = 0`. -/
+theorem cuntzDir_starHermitianCausalOp_eq_zero_iff {f : CuntzAlg} (hf : f ∈ cuntzDir)
+    (hnorm : ‖f‖ < 1) :
+    starHermitianCausalOp (B := cuntzModel) f = 0 ↔ f = 0 := by
+  rw [← cuntzDir_starCausalPropagator_eq_zero_iff hf hnorm]
+  unfold starHermitianCausalOp
+  constructor
+  · intro h; exact (smul_eq_zero.mp h).resolve_left Complex.I_ne_zero
+  · intro h; rw [h, smul_zero]
+
+/-- The circle gauge action on `CuntzAlg` preserves `cuntzDir` for every `z : Circle`, generalizing
+`cuntzDir_signAut_mem` (`z = -1`). -/
+theorem exists_cuntzModel_gaugeAction_preserves_dir :
+    ∃ γ : Circle → (CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg),
+      (∀ z : Circle, γ z cuntzS1Alg = (z : ℂ) • cuntzS1Alg) ∧
+      (∀ z : Circle, γ z cuntzS2Alg = (z : ℂ) • cuntzS2Alg) ∧
+      γ 1 = StarAlgEquiv.refl ℂ CuntzAlg ∧
+      (∀ z₁ z₂ : Circle, γ (z₁ * z₂) = (γ z₁).trans (γ z₂)) ∧
+      γ (-1) = cuntzSignAut ∧
+      (∀ (z : Circle) (x : CuntzAlg), γ z x ∈ cuntzDir ↔ x ∈ cuntzDir) := by
+  have hgenC' : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
+      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ y : CuntzAlg, y ∈ S := by
+    intro S hS ht1' ht2' y
+    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
+      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
+    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
+    rw [cuntzAlg_topClosure_adjoin] at hcl
+    exact hcl trivial
+  obtain ⟨γ, hγ_gen, hγ_one, hγ_mul⟩ :=
+    exists_cuntz_gaugeAction cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add hgenC'
+  have hfwd : ∀ (z : Circle) (u : CuntzAlg), u ∈ cuntzDir → γ z u ∈ cuntzDir := by
+    intro z
+    let S : Submodule ℂ CuntzAlg :=
+      { carrier := { u : CuntzAlg | γ z u ∈ cuntzDir }
+        add_mem' := fun {a b} ha hb ↦ by
+          change γ z (a + b) ∈ cuntzDir
+          rw [map_add]; exact cuntzDir.add_mem ha hb
+        zero_mem' := by
+          change γ z (0 : CuntzAlg) ∈ cuntzDir
+          rw [map_zero]; exact cuntzDir.zero_mem
+        smul_mem' := fun c {a} ha ↦ by
+          change γ z (c • a) ∈ cuntzDir
+          rw [map_smul]; exact cuntzDir.smul_mem c ha }
+    have hcont : Continuous (γ z) :=
+      (starAlgHomCLM (B := cuntzModel) (γ z).toStarAlgHom).continuous
+    have hS_closed : IsClosed (S : Set CuntzAlg) := cuntzDir_closed.preimage hcont
+    have hzz : (z : ℂ) * star (z : ℂ) = 1 := by
+      rw [Complex.star_def, Complex.mul_conj]
+      norm_cast
+      simp
+    have hle : cuntzDir ≤ S := by
+      refine cuntzDir_le S hS_closed ?_ ?_ ?_
+      · intro u hu
+        change γ z (cuntzS1Alg * u * star cuntzS1Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, (hγ_gen z).1, star_smul, smul_mul_assoc, smul_mul_assoc,
+          mul_smul_comm, smul_smul, hzz, one_smul]
+        exact cuntzDir_left_mem hu
+      · intro u hu
+        change γ z (cuntzS2Alg * u * star cuntzS2Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, (hγ_gen z).2, star_smul, smul_mul_assoc, smul_mul_assoc,
+          mul_smul_comm, smul_smul, hzz, one_smul]
+        exact cuntzDir_right_mem hu
+      · intro a
+        change γ z (cuntzS1Alg * a * star cuntzS2Alg) ∈ cuntzDir
+        rw [map_mul, map_mul, map_star, (hγ_gen z).1, (hγ_gen z).2, star_smul, smul_mul_assoc,
+          smul_mul_assoc, mul_smul_comm, smul_smul, hzz, one_smul]
+        exact cuntzDir_cross_mem (γ z a)
+    exact fun u hu ↦ hle hu
+  have hneg1 : γ (-1) = cuntzSignAut := by
+    let E : StarSubalgebra ℂ CuntzAlg :=
+      StarAlgHom.equalizer (γ (-1)).toStarAlgHom cuntzSignAut.toStarAlgHom
+    have hE_closed : IsClosed (E : Set CuntzAlg) := by
+      have hcl : IsClosed {x : CuntzAlg |
+          ((γ (-1) x : CuntzAlg) : CuntzHilb →L[ℂ] CuntzHilb) =
+            ((cuntzSignAut x : CuntzAlg) : CuntzHilb →L[ℂ] CuntzHilb)} :=
+        isClosed_eq
+          (continuous_subtype_val.comp
+            (starAlgHomCLM (B := cuntzModel) (γ (-1)).toStarAlgHom).continuous)
+          (continuous_subtype_val.comp continuous_cuntzSignAut)
+      convert hcl using 1
+      ext x
+      exact Subtype.ext_iff
+    have hs1E : cuntzS1Alg ∈ E := by
+      change γ (-1) cuntzS1Alg = cuntzSignAut cuntzS1Alg
+      rw [(hγ_gen (-1)).1, cuntzSignAut_apply_s1]
+      simp
+    have hs2E : cuntzS2Alg ∈ E := by
+      change γ (-1) cuntzS2Alg = cuntzSignAut cuntzS2Alg
+      rw [(hγ_gen (-1)).2, cuntzSignAut_apply_s2]
+      simp
+    exact StarAlgEquiv.ext fun x ↦ hgenC' E hE_closed hs1E hs2E x
+  refine ⟨γ, fun z ↦ (hγ_gen z).1, fun z ↦ (hγ_gen z).2, hγ_one, hγ_mul, hneg1,
+    fun z x ↦ ⟨fun h ↦ ?_, hfwd z x⟩⟩
+  have hback := hfwd z⁻¹ (γ z x) h
+  have hmul : γ z⁻¹ (γ z x) = x := by
+    have htr := congrArg (fun Φ : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg ↦ Φ x) (hγ_mul z z⁻¹)
+    rw [mul_inv_cancel, hγ_one] at htr
+    exact htr.symm
+  rwa [hmul] at hback
+
+/-- Orthogonality of the two spatial Cuntz generators (`star cuntzS1Alg * cuntzS2Alg = 0`). -/
+theorem cuntzS1Alg_star_mul_s2 : star cuntzS1Alg * cuntzS2Alg = 0 := by
+  have hsq : star (star cuntzS1Alg * cuntzS2Alg) * (star cuntzS1Alg * cuntzS2Alg) = 0 := by
+    have hP1 : cuntzS1Alg * star cuntzS1Alg = 1 - cuntzS2Alg * star cuntzS2Alg :=
+      eq_sub_of_add_eq cuntzAlg_range_add
+    calc star (star cuntzS1Alg * cuntzS2Alg) * (star cuntzS1Alg * cuntzS2Alg)
+        = star cuntzS2Alg * (cuntzS1Alg * star cuntzS1Alg) * cuntzS2Alg := by
+            simp only [star_mul, star_star, mul_assoc]
+      _ = star cuntzS2Alg * (1 - cuntzS2Alg * star cuntzS2Alg) * cuntzS2Alg := by rw [hP1]
+      _ = star cuntzS2Alg * cuntzS2Alg -
+            (star cuntzS2Alg * cuntzS2Alg) * (star cuntzS2Alg * cuntzS2Alg) := by
+            rw [mul_sub, sub_mul, mul_one]; simp only [mul_assoc]
+      _ = 0 := by rw [cuntzS2Alg_star_mul, mul_one, sub_self]
+  exact star_mul_self_eq_zero.mp hsq
+
+/-- The canonical non-surjective shift `*-endomorphism` `x ↦ s₁ x s₁* + s₂ x s₂*` on `CuntzAlg`. -/
+noncomputable def cuntzShift : CuntzAlg →⋆ₐ[ℂ] CuntzAlg where
+  toFun x := cuntzS1Alg * x * star cuntzS1Alg + cuntzS2Alg * x * star cuntzS2Alg
+  map_one' := by rw [mul_one, mul_one]; exact cuntzAlg_range_add
+  map_mul' x y := by
+    have h12 : star cuntzS1Alg * cuntzS2Alg = 0 := cuntzS1Alg_star_mul_s2
+    have h21 : star cuntzS2Alg * cuntzS1Alg = 0 := by
+      have h := congrArg star h12
+      simpa only [star_mul, star_star, star_zero] using h
+    have hc1 : (cuntzS1Alg * x * star cuntzS1Alg) * (cuntzS2Alg * y * star cuntzS2Alg) = 0 := by
+      calc (cuntzS1Alg * x * star cuntzS1Alg) * (cuntzS2Alg * y * star cuntzS2Alg)
+          = cuntzS1Alg * x * (star cuntzS1Alg * cuntzS2Alg) * y * star cuntzS2Alg := by
+              simp only [mul_assoc]
+        _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+    have hc2 : (cuntzS2Alg * x * star cuntzS2Alg) * (cuntzS1Alg * y * star cuntzS1Alg) = 0 := by
+      calc (cuntzS2Alg * x * star cuntzS2Alg) * (cuntzS1Alg * y * star cuntzS1Alg)
+          = cuntzS2Alg * x * (star cuntzS2Alg * cuntzS1Alg) * y * star cuntzS1Alg := by
+              simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+    have hd1 : (cuntzS1Alg * x * star cuntzS1Alg) * (cuntzS1Alg * y * star cuntzS1Alg) =
+        cuntzS1Alg * (x * y) * star cuntzS1Alg := by
+      calc (cuntzS1Alg * x * star cuntzS1Alg) * (cuntzS1Alg * y * star cuntzS1Alg)
+          = cuntzS1Alg * x * (star cuntzS1Alg * cuntzS1Alg) * y * star cuntzS1Alg := by
+              simp only [mul_assoc]
+        _ = cuntzS1Alg * (x * y) * star cuntzS1Alg := by
+              rw [cuntzS1Alg_star_mul, mul_one]; simp only [mul_assoc]
+    have hd2 : (cuntzS2Alg * x * star cuntzS2Alg) * (cuntzS2Alg * y * star cuntzS2Alg) =
+        cuntzS2Alg * (x * y) * star cuntzS2Alg := by
+      calc (cuntzS2Alg * x * star cuntzS2Alg) * (cuntzS2Alg * y * star cuntzS2Alg)
+          = cuntzS2Alg * x * (star cuntzS2Alg * cuntzS2Alg) * y * star cuntzS2Alg := by
+              simp only [mul_assoc]
+        _ = cuntzS2Alg * (x * y) * star cuntzS2Alg := by
+              rw [cuntzS2Alg_star_mul, mul_one]; simp only [mul_assoc]
+    rw [add_mul, mul_add, mul_add, hc1, hc2, hd1, hd2, add_zero, zero_add]
+  map_zero' := by simp
+  map_add' x y := by simp only [mul_add, add_mul]; abel
+  commutes' c := by
+    rw [Algebra.algebraMap_eq_smul_one, mul_smul_comm, smul_mul_assoc, mul_smul_comm,
+      smul_mul_assoc, ← smul_add, mul_one, mul_one, cuntzAlg_range_add]
+  map_star' x := by simp only [star_add, star_mul, star_star, mul_assoc]
+
+/-- `cuntzShift` is not surjective, `cuntzS1Alg * star cuntzS2Alg` is not in its range. -/
+theorem cuntzShift_not_surjective : ¬ Function.Surjective cuntzShift := by
+  intro hsurj
+  rcases hsurj (cuntzS1Alg * star cuntzS2Alg) with ⟨x, hx⟩
+  have hkill : star cuntzS1Alg * (cuntzShift x * cuntzS2Alg) = 0 := by
+    change star cuntzS1Alg *
+        ((cuntzS1Alg * x * star cuntzS1Alg + cuntzS2Alg * x * star cuntzS2Alg) * cuntzS2Alg) = 0
+    rw [add_mul, mul_add]
+    have ha : star cuntzS1Alg * (cuntzS1Alg * x * star cuntzS1Alg * cuntzS2Alg) = 0 := by
+      calc star cuntzS1Alg * (cuntzS1Alg * x * star cuntzS1Alg * cuntzS2Alg)
+          = (star cuntzS1Alg * cuntzS1Alg) * x * (star cuntzS1Alg * cuntzS2Alg) := by
+              simp only [mul_assoc]
+        _ = 0 := by rw [cuntzS1Alg_star_mul_s2, mul_zero]
+    have hb : star cuntzS1Alg * (cuntzS2Alg * x * star cuntzS2Alg * cuntzS2Alg) = 0 := by
+      calc star cuntzS1Alg * (cuntzS2Alg * x * star cuntzS2Alg * cuntzS2Alg)
+          = (star cuntzS1Alg * cuntzS2Alg) * (x * star cuntzS2Alg * cuntzS2Alg) := by
+              simp only [mul_assoc]
+        _ = 0 := by rw [cuntzS1Alg_star_mul_s2, zero_mul]
+    rw [ha, hb, add_zero]
+  rw [hx] at hkill
+  have h1eq : star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg) = 1 := by
+    calc star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg)
+        = (star cuntzS1Alg * cuntzS1Alg) * (star cuntzS2Alg * cuntzS2Alg) := by
+            simp only [mul_assoc]
+      _ = 1 := by rw [cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, mul_one]
+  exact one_ne_zero (h1eq.symm.trans hkill)
+
+/-- The directed step `e = cuntzS1Alg * star cuntzS2Alg` lies in `cuntzDir`, is not fixed by
+`cuntzShift`, and has nonzero RG beta-function `rgBeta cuntzShift (leftMulCLM e) ≠ 0`. -/
+theorem cuntzDir_retarded_rg_running :
+    cuntzS1Alg * star cuntzS2Alg ∈ cuntzDir ∧
+      cuntzShift (cuntzS1Alg * star cuntzS2Alg) ≠ cuntzS1Alg * star cuntzS2Alg ∧
+      rgBeta (B := cuntzModel) cuntzShift
+        (leftMulCLM (B := cuntzModel) (cuntzS1Alg * star cuntzS2Alg)) ≠ 0 := by
+  have he_mem : cuntzS1Alg * star cuntzS2Alg ∈ cuntzDir := by
+    simpa [mul_one] using cuntzDir_cross_mem (1 : CuntzAlg)
+  have hne : cuntzShift (cuntzS1Alg * star cuntzS2Alg) ≠ cuntzS1Alg * star cuntzS2Alg := by
+    intro heq
+    have hkill : star cuntzS1Alg *
+        (cuntzShift (cuntzS1Alg * star cuntzS2Alg) * cuntzS2Alg) = 0 := by
+      change star cuntzS1Alg *
+          ((cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS1Alg +
+            cuntzS2Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg) * cuntzS2Alg) = 0
+      rw [add_mul, mul_add]
+      have ha : star cuntzS1Alg *
+          (cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS1Alg * cuntzS2Alg) = 0 := by
+        calc star cuntzS1Alg *
+            (cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS1Alg * cuntzS2Alg)
+            = (star cuntzS1Alg * cuntzS1Alg) * (cuntzS1Alg * star cuntzS2Alg) *
+                (star cuntzS1Alg * cuntzS2Alg) := by simp only [mul_assoc]
+          _ = 0 := by rw [cuntzS1Alg_star_mul_s2, mul_zero]
+      have hb : star cuntzS1Alg *
+          (cuntzS2Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg * cuntzS2Alg) = 0 := by
+        calc star cuntzS1Alg *
+            (cuntzS2Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg * cuntzS2Alg)
+            = (star cuntzS1Alg * cuntzS2Alg) *
+                ((cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg * cuntzS2Alg) := by
+                simp only [mul_assoc]
+          _ = 0 := by rw [cuntzS1Alg_star_mul_s2, zero_mul]
+      rw [ha, hb, add_zero]
+    rw [heq] at hkill
+    have h1eq : star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg) = 1 := by
+      calc star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg)
+          = (star cuntzS1Alg * cuntzS1Alg) * (star cuntzS2Alg * cuntzS2Alg) := by
+              simp only [mul_assoc]
+        _ = 1 := by rw [cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, mul_one]
+    exact one_ne_zero (h1eq.symm.trans hkill)
+  have hbeta : rgBeta (B := cuntzModel) cuntzShift
+      (leftMulCLM (B := cuntzModel) (cuntzS1Alg * star cuntzS2Alg)) ≠ 0 := by
+    intro h0
+    have hfix := (rgBeta_leftMulCLM_eq_zero_iff (B := cuntzModel) cuntzShift
+      (cuntzS1Alg * star cuntzS2Alg)).mp h0
+    exact hne hfix
+  exact ⟨he_mem, hne, hbeta⟩
+
+/-- On `cuntzModel`, the indefinite Krein Yang-Mills Euler-Lagrange equation at a proper non-unit
+isometry `x` (`star x * x = 1`, `x * star x ≠ 1`, `adOp u x = 0`) admits a nonzero stationary null
+solution whose field strength lies in the retarded causal cone `cuntzDir` while failing the
+Euclidean KMS Euler-Lagrange equation, whereas the same Krein pairing is nonzero (`1 / 2`) on the
+retarded cone generator `f = cuntzS1Alg * star cuntzS2Alg ∈ cuntzDir`. -/
+theorem cuntzDir_krein_ym_retarded_null_solution :
+    let αs : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg := cuntzShift
+    let Φ : cuntzModel.Alg ≃⋆ₐ[ℂ] cuntzModel.Alg := cuntzSignAut
+    let L : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+      starAlgHomCLM (B := cuntzModel) Φ.toStarAlgHom - 1
+    ∃ (ω : StrongDual ℂ cuntzModel.Alg) (σ : cuntzModel.Alg →ₗ[ℂ] cuntzModel.Alg)
+      (u x f : cuntzModel.Alg) (E : cuntzModel.Alg →L[ℂ] cuntzModel.Alg),
+      ω 1 = 1 ∧
+      ω.comp (starAlgHomCLM (B := cuntzModel) αs) = ω ∧
+      ω.comp (starAlgHomCLM (B := cuntzModel) Φ.toStarAlgHom) = ω ∧
+      σ 1 = 1 ∧
+      star x * x = 1 ∧
+      x * star x ≠ 1 ∧
+      adOp (B := cuntzModel) u x = 0 ∧
+      (f : CuntzAlg) ∈ cuntzDir ∧
+      ω (star f * Φ f) = (2 : ℂ)⁻¹ ∧
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x : CuntzAlg) ∈ cuntzDir ∧
+      fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x ≠ 0 ∧
+      IsKreinAdjoint (B := cuntzModel) ω Φ
+        (adOp (B := cuntzModel) u) (kmsAdOp (B := cuntzModel) σ (Φ u)) ∧
+      kmsAdOp (B := cuntzModel) σ (Φ u)
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) = 0 ∧
+      (∀ η : cuntzModel.Alg →L[ℂ] cuntzModel.Alg,
+        ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+            Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) η x)) +
+          ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) η x) *
+            Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) = 0) ∧
+      ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+          Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) = 0 ∧
+      kmsAdOp (B := cuntzModel) σ u
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) ≠ 0 ∧
+      rgBeta (B := cuntzModel) αs
+        (leftMulCLM (B := cuntzModel)
+          (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) ≠ 0 ∧
+      rgBeta (B := cuntzModel) αs
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E) ≠ 0 ∧
+      invMetricOp (B := cuntzModel)
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E) x =
+          -fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x ∧
+      (0 : cuntzModel.Alg) ≤ invMetricOp (B := cuntzModel) L
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) ∧
+      ω (invMetricOp (B := cuntzModel) L
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) ≠ 0 := by
+  intro αs Φ L
+  have hgenC' : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
+      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ y : CuntzAlg, y ∈ S := by
+    intro S hS ht1' ht2' y
+    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
+      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
+    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
+    rw [cuntzAlg_topClosure_adjoin] at hcl
+    exact hcl trivial
+  rcases cuntzModel.exists_krein_kms_nonflat_data with
+    ⟨ω₀, α₀, Φ₀, σ₀, x₀, U₀, E₀, _, _, _, G₁, G₂, M, _, hω0_1, hω0_α0, hΦ0_symm, hω0_Φ0, hσ0_1,
+      hx0_iso, hx0_proper, hU0x0_comm, _, _, _, _, hGsum, hω0_eq, hΦ0_G1, hΦ0_G2, hF0_factor,
+      huniv, hkms0, hΦ0σ0, hF0_ne, hkrein0, heucl0, _, hα0_clm, hα0F_ne, hrg0F_ne, hinv0_metric_F,
+      hω0_all⟩
+  let s₁ : cuntzModel.Alg := cuntzS1Alg
+  let s₂ : cuntzModel.Alg := cuntzS2Alg
+  let T₁ : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+    (leftMulCLM (B := cuntzModel) s₁).comp (leftMulCLM (B := cuntzModel) (star x₀))
+  let T₂ : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+    (leftMulCLM (B := cuntzModel) s₂).comp (leftMulCLM (B := cuntzModel) (star x₀))
+  have hT1x : T₁ x₀ = s₁ := by change s₁ * (star x₀ * x₀) = s₁; rw [hx0_iso, mul_one]
+  have hT2x : T₂ x₀ = s₂ := by change s₂ * (star x₀ * x₀) = s₂; rw [hx0_iso, mul_one]
+  obtain ⟨α, hα1, hα2⟩ := huniv T₁ T₂ (by rw [hT1x]; exact cuntzS1Alg_star_mul)
+    (by rw [hT2x]; exact cuntzS2Alg_star_mul) (by rw [hT1x, hT2x]; exact cuntzAlg_range_add)
+  rw [hT1x] at hα1
+  rw [hT2x] at hα2
+  have hα_inj : Function.Injective α := cuntzModel.starAlgHom_injective α
+  have hα_norm : ∀ y : CuntzAlg, ‖α y‖ = ‖y‖ :=
+    cuntz_starAlgHom_norm_map cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add hgenC' α
+  have hα_iso : Isometry (α : CuntzAlg → CuntzAlg) :=
+    AddMonoidHomClass.isometry_of_norm α hα_norm
+  let α' : CuntzAlg →⋆ₐ[ℂ] CuntzAlg := α
+  have hα_range_closed : IsClosed (α'.range : Set CuntzAlg) := by
+    have hset : (α'.range : Set CuntzAlg) = Set.range α' := rfl
+    rw [hset]
+    exact hα_iso.isClosedEmbedding.isClosed_range
+  have hα_surj : Function.Surjective α := fun y ↦
+    hgenC' α'.range hα_range_closed ⟨G₁ x₀, hα1⟩ ⟨G₂ x₀, hα2⟩ y
+  let Ψ : cuntzModel.Alg ≃⋆ₐ[ℂ] cuntzModel.Alg := StarAlgEquiv.ofBijective α ⟨hα_inj, hα_surj⟩
+  have hΨG1 : Ψ (G₁ x₀) = s₁ := hα1
+  have hΨG2 : Ψ (G₂ x₀) = s₂ := hα2
+  have hΨs1 : Ψ.symm s₁ = G₁ x₀ := by rw [← hΨG1, Ψ.symm_apply_apply]
+  have hΨs2 : Ψ.symm s₂ = G₂ x₀ := by rw [← hΨG2, Ψ.symm_apply_apply]
+  have hΦ_eq : ∀ y : cuntzModel.Alg, Ψ (Φ₀ (Ψ.symm y)) = Φ y := by
+    let Φ' : CuntzAlg →⋆ₐ[ℂ] CuntzAlg :=
+      Ψ.toStarAlgHom.comp (Φ₀.toStarAlgHom.comp Ψ.symm.toStarAlgHom)
+    have hcont' : Continuous Φ' :=
+      (starAlgHomCLM (B := cuntzModel) Φ').continuous
+    have heq_closed : IsClosed ((StarAlgHom.equalizer Φ' cuntzSignAut.toStarAlgHom :
+        StarSubalgebra ℂ CuntzAlg) : Set CuntzAlg) :=
+      isClosed_eq hcont' continuous_cuntzSignAut
+    have hs1_eq : Φ' cuntzS1Alg = cuntzSignAut cuntzS1Alg := by
+      change Ψ (Φ₀ (Ψ.symm s₁)) = cuntzSignAut cuntzS1Alg
+      rw [hΨs1, hΦ0_G1, map_neg, hΨG1, cuntzSignAut_apply_s1]; rfl
+    have hs2_eq : Φ' cuntzS2Alg = cuntzSignAut cuntzS2Alg := by
+      change Ψ (Φ₀ (Ψ.symm s₂)) = cuntzSignAut cuntzS2Alg
+      rw [hΨs2, hΦ0_G2, map_neg, hΨG2, cuntzSignAut_apply_s2]; rfl
+    exact fun y ↦ hgenC' (StarAlgHom.equalizer Φ' cuntzSignAut.toStarAlgHom) heq_closed
+      hs1_eq hs2_eq y
+  have hΦ0_conj : ∀ y : cuntzModel.Alg, Φ₀ y = Ψ.symm (Φ (Ψ y)) := fun y ↦ by
+    have h := hΦ_eq (Ψ y)
+    rw [Ψ.symm_apply_apply] at h
+    exact (Ψ.symm_apply_eq.mpr h.symm).symm
+  let ω : StrongDual ℂ cuntzModel.Alg :=
+    ω₀.comp (starAlgHomCLM (B := cuntzModel) Ψ.symm.toStarAlgHom)
+  let σ : cuntzModel.Alg →ₗ[ℂ] cuntzModel.Alg :=
+    (Ψ.toAlgEquiv.toLinearMap.comp σ₀).comp Ψ.symm.toAlgEquiv.toLinearMap
+  let u : cuntzModel.Alg := Ψ (U₀ x₀)
+  let x : cuntzModel.Alg := Ψ x₀
+  let f : cuntzModel.Alg := s₁ * star s₂
+  let E : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+    (starAlgHomCLM (B := cuntzModel) Ψ.toStarAlgHom).comp
+      (E₀.comp (starAlgHomCLM (B := cuntzModel) Ψ.symm.toStarAlgHom))
+  have hω1 : ω 1 = 1 := by change ω₀ (Ψ.symm 1) = 1; rw [map_one, hω0_1]
+  have hΦsymm : Φ.symm = Φ :=
+    StarAlgEquiv.ext fun y ↦ cuntzSignAut.symm_apply_eq.mpr (cuntzSignAut_involutive y).symm
+  have hωΦ : ω.comp (starAlgHomCLM (B := cuntzModel) Φ.toStarAlgHom) = ω := by
+    refine ContinuousLinearMap.ext fun y ↦ ?_
+    change ω₀ (Ψ.symm (Φ y)) = ω₀ (Ψ.symm y)
+    have h1 : Ψ.symm (Φ y) = Φ₀ (Ψ.symm y) := by
+      have h := hΦ0_conj (Ψ.symm y)
+      rw [Ψ.apply_symm_apply] at h
+      exact h.symm
+    rw [h1]
+    exact congrArg (fun L : StrongDual ℂ cuntzModel.Alg ↦ L (Ψ.symm y)) hω0_Φ0
+  have hσ1 : σ 1 = 1 := by
+    change Ψ (σ₀ (Ψ.symm 1)) = 1
+    rw [map_one, hσ0_1, map_one]
+  have hx_iso : star x * x = 1 := by
+    dsimp only [x]; rw [← map_star, ← map_mul, hx0_iso, map_one]
+  have hx_proper : x * star x ≠ 1 := by
+    intro h1eq
+    have h : Ψ (x₀ * star x₀) = Ψ 1 := by
+      rw [map_mul Ψ, map_star Ψ, map_one Ψ]
+      exact h1eq
+    exact hx0_proper (Ψ.injective h)
+  have hDx : adOp (B := cuntzModel) u x = 0 := by
+    change Ψ (U₀ x₀) * Ψ x₀ - Ψ x₀ * Ψ (U₀ x₀) = 0
+    rw [← map_mul, ← map_mul, hU0x0_comm, sub_self]
+  have hf_dir : (f : CuntzAlg) ∈ cuntzDir := by
+    have h1 : (f : CuntzAlg) = cuntzS1Alg * (1 : CuntzAlg) * star cuntzS2Alg := by
+      change cuntzS1Alg * star cuntzS2Alg = cuntzS1Alg * 1 * star cuntzS2Alg
+      rw [mul_one]
+    rw [h1]
+    exact cuntzDir_cross_mem (1 : CuntzAlg)
+  have hf_val : ω (star f * Φ f) = (2 : ℂ)⁻¹ := by
+    have hΦf : Φ f = f := by
+      change cuntzSignAut (cuntzS1Alg * star cuntzS2Alg) = cuntzS1Alg * star cuntzS2Alg
+      rw [map_mul, map_star, cuntzSignAut_apply_s1, cuntzSignAut_apply_s2, star_neg, neg_mul_neg]
+    have hsf : star f * Φ f = s₂ * star s₂ := by
+      rw [hΦf]
+      dsimp only [f]
+      rw [star_mul, star_star]
+      calc s₂ * star s₁ * (s₁ * star s₂)
+          = s₂ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
+        _ = s₂ * star s₂ := by
+            have h1 : star s₁ * s₁ = 1 := cuntzS1Alg_star_mul
+            rw [h1, mul_one]
+    have hω_eq : ω (s₁ * star s₁) = ω (s₂ * star s₂) := by
+      change ω₀ (Ψ.symm (s₁ * star s₁)) = ω₀ (Ψ.symm (s₂ * star s₂))
+      rw [map_mul Ψ.symm, map_star Ψ.symm, map_mul Ψ.symm, map_star Ψ.symm, hΨs1, hΨs2, hω0_eq]
+    have hω_sum : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by
+      rw [← map_add]
+      have hsum : s₁ * star s₁ + s₂ * star s₂ = 1 := cuntzAlg_range_add
+      rw [hsum, hω1]
+    rw [hsf]
+    have h2 : (2 : ℂ) * ω (s₂ * star s₂) = 1 := by linear_combination hω_sum - hω_eq
+    have hinv := congrArg ((2 : ℂ)⁻¹ * ·) h2
+    simpa [← mul_assoc] using hinv
+  have hEx : E x = Ψ (E₀ x₀) := by
+    change Ψ (E₀ (Ψ.symm (Ψ x₀))) = Ψ (E₀ x₀)
+    rw [Ψ.symm_apply_apply]
+  have hF_eq : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x =
+      Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀) := by
+    change (u * E x - E x * u) - E (adOp (B := cuntzModel) u x) =
+      Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀)
+    rw [hDx, map_zero, sub_zero, hEx]
+    dsimp only [u]
+    rw [map_sub, map_mul, map_mul]
+  have hF_dir :
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x : CuntzAlg) ∈ cuntzDir := by
+    have hfactor : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x =
+        s₁ * Ψ (M x₀) * star s₂ := by
+      rw [hF_eq, hF0_factor, map_mul, map_mul, map_star, hΨG1, hΨG2]
+    rw [hfactor]
+    exact cuntzDir_cross_mem (Ψ (M x₀))
+  have hF_ne : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x ≠ 0 := by
+    rw [hF_eq]
+    intro h0
+    exact hF0_ne (Ψ.injective (h0.trans (map_zero Ψ).symm))
+  have hkms_su : IsKmsAnalytic (B := cuntzModel) ω σ (star u) := by
+    refine ContinuousLinearMap.ext fun y ↦ ?_
+    change ω₀ (Ψ.symm (star (Ψ (U₀ x₀)) * y)) = ω₀ (Ψ.symm (y * Ψ (σ₀ (Ψ.symm (star (Ψ (U₀ x₀)))))))
+    rw [map_mul Ψ.symm, map_star Ψ.symm, Ψ.symm_apply_apply, map_mul Ψ.symm,
+      Ψ.symm_apply_apply]
+    exact congrArg (fun L : StrongDual ℂ cuntzModel.Alg ↦ L (Ψ.symm y)) hkms0
+  have hΦσ_su : Φ (σ (star u)) = σ (star (Φ u)) := by
+    change Φ (Ψ (σ₀ (Ψ.symm (star (Ψ (U₀ x₀)))))) =
+      Ψ (σ₀ (Ψ.symm (star (Φ (Ψ (U₀ x₀))))))
+    rw [map_star Ψ.symm, Ψ.symm_apply_apply, map_star Ψ.symm, ← hΦ0_conj (U₀ x₀), ← hΦ0σ0,
+      ← hΦ_eq (Ψ (σ₀ _)), Ψ.symm_apply_apply]
+  have hadj : IsKreinAdjoint (B := cuntzModel) ω Φ
+      (adOp (B := cuntzModel) u) (kmsAdOp (B := cuntzModel) σ (Φ u)) :=
+    isKreinAdjoint_adOp_kms (B := cuntzModel) ω Φ σ u hΦsymm hkms_su hΦσ_su
+  have hkrein_zero : kmsAdOp (B := cuntzModel) σ (Φ u)
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) = 0 := by
+    change star (Φ u) * fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x -
+      fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x * σ (star (Φ u)) = 0
+    rw [hF_eq]
+    dsimp only [u, σ]
+    change star (Φ (Ψ (U₀ x₀))) * Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀) -
+      Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀) * Ψ (σ₀ (Ψ.symm (star (Φ (Ψ (U₀ x₀)))))) = 0
+    have hΦu : Φ (Ψ (U₀ x₀)) = Ψ (Φ₀ (U₀ x₀)) := by
+      have h := hΦ_eq (Ψ (U₀ x₀))
+      rw [Ψ.symm_apply_apply] at h
+      exact h.symm
+    rw [hΦu, ← map_star Ψ, Ψ.symm_apply_apply, ← map_mul Ψ, ← map_mul Ψ, ← map_sub Ψ, hkrein0,
+      map_zero]
+  have heucl_ne : kmsAdOp (B := cuntzModel) σ u
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) ≠ 0 := by
+    change star u * fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x -
+      fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x * σ (star u) ≠ 0
+    rw [hF_eq]
+    dsimp only [u, σ]
+    change star (Ψ (U₀ x₀)) * Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀) -
+      Ψ (U₀ x₀ * E₀ x₀ - E₀ x₀ * U₀ x₀) * Ψ (σ₀ (Ψ.symm (star (Ψ (U₀ x₀))))) ≠ 0
+    rw [← map_star Ψ, Ψ.symm_apply_apply, ← map_mul Ψ, ← map_mul Ψ, ← map_sub Ψ]
+    intro h0
+    exact heucl0 (Ψ.injective (h0.trans (map_zero Ψ).symm))
+  have hω_el : ∀ K : cuntzModel.Alg →L[ℂ] cuntzModel.Alg,
+      ω (star (K x)) = star (ω (K x)) ∧ ((0 : cuntzModel.Alg) ≤ K x → ω (K x) = 0 → K x = 0) := by
+    intro K
+    let K₀ : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+      (starAlgHomCLM (B := cuntzModel) Ψ.symm.toStarAlgHom).comp
+        (K.comp (starAlgHomCLM (B := cuntzModel) Ψ.toStarAlgHom))
+    have hK0 : K₀ x₀ = Ψ.symm (K x) := rfl
+    rcases hω0_all K₀ with ⟨hstar, hpos⟩
+    refine ⟨?_, ?_⟩
+    · change ω₀ (Ψ.symm (star (K x))) = star (ω₀ (Ψ.symm (K x)))
+      rw [map_star, ← hK0]
+      exact hstar
+    · intro hnn h0
+      have hnn0 : (0 : cuntzModel.Alg) ≤ K₀ x₀ := by
+        rw [hK0]
+        exact map_nonneg Ψ.symm.toStarAlgHom hnn
+      have h0' : K₀ x₀ = 0 := (hpos hnn0).2 h0
+      rw [hK0] at h0'
+      exact Ψ.symm.injective (h0'.trans (map_zero Ψ.symm).symm)
+  have hstat : ∀ η : cuntzModel.Alg →L[ℂ] cuntzModel.Alg,
+      ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+          Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) η x)) +
+        ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) η x) *
+          Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) = 0 :=
+    (ym_krein_euler_lagrange_of_isometry_ker (B := cuntzModel) ω Φ
+      (adOp (B := cuntzModel) u) (kmsAdOp (B := cuntzModel) σ (Φ u)) E x hDx hx_iso
+      hΦsymm hωΦ hadj hω_el).mpr hkrein_zero
+  have hnull : ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+      Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) = 0 :=
+    ym_krein_stationary_implies_null (B := cuntzModel) ω Φ
+      (adOp (B := cuntzModel) u) (kmsAdOp (B := cuntzModel) σ (Φ u)) E x hDx hadj hkrein_zero
+  have hα_eq : ∀ y : cuntzModel.Alg, Ψ (α₀ (Ψ.symm y)) = αs y := fun y ↦ by
+    have h0 := congrArg (fun T : cuntzModel.Alg →L[ℂ] cuntzModel.Alg ↦ T (Ψ.symm y)) hα0_clm
+    change α₀ (Ψ.symm y) = G₁ x₀ * (Ψ.symm y * star (G₁ x₀)) + G₂ x₀ * (Ψ.symm y * star (G₂ x₀))
+      at h0
+    rw [h0, map_add Ψ, map_mul Ψ, map_mul Ψ, map_mul Ψ, map_mul Ψ, map_star Ψ, map_star Ψ, hΨG1,
+      hΨG2, Ψ.apply_symm_apply]
+    change s₁ * (y * star s₁) + s₂ * (y * star s₂) = s₁ * y * star s₁ + s₂ * y * star s₂
+    rw [mul_assoc, mul_assoc]
+  have hω_shift : ω.comp (starAlgHomCLM (B := cuntzModel) αs) = ω := by
+    refine ContinuousLinearMap.ext fun y ↦ ?_
+    change ω₀ (Ψ.symm (αs y)) = ω₀ (Ψ.symm y)
+    rw [← hα_eq y, Ψ.symm_apply_apply]
+    exact congrArg (fun T : StrongDual ℂ cuntzModel.Alg ↦ T (Ψ.symm y)) hω0_α0
+  have hrg_mul_ne : rgBeta (B := cuntzModel) αs
+      (leftMulCLM (B := cuntzModel)
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) ≠ 0 := by
+    intro h0
+    have hfix := (rgBeta_leftMulCLM_eq_zero_iff (B := cuntzModel) αs
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)).mp h0
+    rw [hF_eq, ← hα_eq, Ψ.symm_apply_apply] at hfix
+    exact hα0F_ne (Ψ.injective hfix)
+  have hrg_op_ne : rgBeta (B := cuntzModel) αs
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E) ≠ 0 := by
+    intro h0
+    have hx0' := congrArg (fun T : cuntzModel.Alg →L[ℂ] cuntzModel.Alg ↦ T x) h0
+    change fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E (αs x) -
+      αs (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) = 0 at hx0'
+    have hshift_x : αs x = Ψ (α₀ x₀) := by
+      rw [← hα_eq x]
+      dsimp only [x]
+      rw [Ψ.symm_apply_apply]
+    have hF_shift : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E (αs x) =
+        Ψ ((U₀ x₀ * E₀ (α₀ x₀) - E₀ (α₀ x₀) * U₀ x₀) -
+          E₀ (U₀ x₀ * α₀ x₀ - α₀ x₀ * U₀ x₀)) := by
+      rw [hshift_x]
+      change (Ψ (U₀ x₀) * Ψ (E₀ (Ψ.symm (Ψ (α₀ x₀)))) -
+          Ψ (E₀ (Ψ.symm (Ψ (α₀ x₀)))) * Ψ (U₀ x₀)) -
+        Ψ (E₀ (Ψ.symm (Ψ (U₀ x₀) * Ψ (α₀ x₀) - Ψ (α₀ x₀) * Ψ (U₀ x₀)))) = _
+      simp only [← map_mul Ψ, ← map_sub Ψ, Ψ.symm_apply_apply]
+    rw [hF_shift, hF_eq, ← hα_eq, Ψ.symm_apply_apply, ← map_sub Ψ] at hx0'
+    exact hrg0F_ne (Ψ.injective (hx0'.trans (map_zero Ψ).symm))
+  have hinv_F_eq : invMetricOp (B := cuntzModel)
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E) x =
+        -fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x := by
+    unfold invMetricOp genCarreDuChamp
+    rw [hx_iso]
+    have hF1 : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E 1 =
+        Ψ ((U₀ x₀ * E₀ 1 - E₀ 1 * U₀ x₀) - E₀ (U₀ x₀ * 1 - 1 * U₀ x₀)) := by
+      change (Ψ (U₀ x₀) * Ψ (E₀ (Ψ.symm 1)) - Ψ (E₀ (Ψ.symm 1)) * Ψ (U₀ x₀)) -
+        Ψ (E₀ (Ψ.symm (Ψ (U₀ x₀) * 1 - 1 * Ψ (U₀ x₀)))) = _
+      rw [map_one Ψ.symm, mul_one, one_mul, sub_self, map_zero Ψ.symm, map_zero E₀, map_zero Ψ,
+        sub_zero, mul_one, one_mul, sub_self, map_zero E₀, sub_zero, ← map_mul Ψ, ← map_mul Ψ,
+        ← map_sub Ψ]
+    have hFsx : fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E (star x) =
+        Ψ ((U₀ x₀ * E₀ (star x₀) - E₀ (star x₀) * U₀ x₀) -
+          E₀ (U₀ x₀ * star x₀ - star x₀ * U₀ x₀)) := by
+      change (Ψ (U₀ x₀) * Ψ (E₀ (Ψ.symm (star (Ψ x₀)))) -
+          Ψ (E₀ (Ψ.symm (star (Ψ x₀)))) * Ψ (U₀ x₀)) -
+        Ψ (E₀ (Ψ.symm (Ψ (U₀ x₀) * star (Ψ x₀) - star (Ψ x₀) * Ψ (U₀ x₀)))) = _
+      simp only [← map_star Ψ, ← map_mul Ψ, ← map_sub Ψ, Ψ.symm_apply_apply]
+    rw [hF1, hFsx, hF_eq]
+    dsimp only [x]
+    rw [← map_star Ψ, ← map_mul Ψ, ← map_mul Ψ, ← map_sub Ψ, ← map_sub Ψ, hinv0_metric_F,
+      map_neg Ψ]
+  have hinv_L_eq : invMetricOp (B := cuntzModel) L
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) =
+      star (Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) -
+          fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+        (Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) -
+          fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) :=
+    invMetricOp_aut_sub_one (B := cuntzModel) Φ
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)
+  have hinv_L_nn : (0 : cuntzModel.Alg) ≤ invMetricOp (B := cuntzModel) L
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) := by
+    rw [hinv_L_eq]
+    exact star_mul_self_nonneg _
+  have hinv_L_ne : invMetricOp (B := cuntzModel) L
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) ≠ 0 := by
+    rw [hinv_L_eq]
+    intro hsq0
+    have hΦF : Φ (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) =
+        fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x :=
+      sub_eq_zero.mp (star_mul_self_eq_zero.mp hsq0)
+    have hωFF : ω (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+        fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) = 0 := by
+      simpa [hΦF] using hnull
+    let K : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+      (leftMulCLM (B := cuntzModel)
+        (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+          fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)).comp
+        (leftMulCLM (B := cuntzModel) (star x))
+    have hKx : K x = star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+        fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x := by
+      change (star (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) *
+        fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) * (star x * x) = _
+      rw [hx_iso, mul_one]
+    have hFF0 := (hω_el K).2 (by rw [hKx]; exact star_mul_self_nonneg _) (by rwa [hKx])
+    rw [hKx] at hFF0
+    exact hF_ne (star_mul_self_eq_zero.mp hFF0)
+  have hω_inv_L_ne : ω (invMetricOp (B := cuntzModel) L
+      (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x)) ≠ 0 := by
+    let K : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
+      (leftMulCLM (B := cuntzModel) (invMetricOp (B := cuntzModel) L
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x))).comp
+        (leftMulCLM (B := cuntzModel) (star x))
+    have hKx : K x = invMetricOp (B := cuntzModel) L
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) := by
+      change invMetricOp (B := cuntzModel) L
+        (fieldStrength (B := cuntzModel) (adOp (B := cuntzModel) u) E x) * (star x * x) = _
+      rw [hx_iso, mul_one]
+    intro h0
+    have hres := (hω_el K).2 (by rw [hKx]; exact hinv_L_nn) (by rwa [hKx])
+    rw [hKx] at hres
+    exact hinv_L_ne hres
+  exact ⟨ω, σ, u, x, f, E, hω1, hω_shift, hωΦ, hσ1, hx_iso, hx_proper, hDx, hf_dir, hf_val,
+    hF_dir, hF_ne, hadj, hkrein_zero, hstat, hnull, heucl_ne, hrg_mul_ne, hrg_op_ne, hinv_F_eq,
+    hinv_L_nn, hω_inv_L_ne⟩
 
 /-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`. -/
 theorem iso_cuntzModel (B : BoundedSystem.{u}) :

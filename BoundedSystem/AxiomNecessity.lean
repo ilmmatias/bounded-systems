@@ -16,7 +16,7 @@ This module gives concrete witnesses demonstrating the necessity of the structur
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
   equivalence `x ∈ cuntzUpper ↔ s₁* x s₁ ∈ cuntzUpper ∧ s₂* x s₂ ∈ cuntzUpper ∧ s₂* x s₁ = 0`, yet
   contains the nonzero positive unit `1`, showing why the least-fixed-point minimality clause in
-  `dirOf` is necessary for acyclicity.
+  `cuntzDir` is necessary for acyclicity.
 - Witness instantiations on `cuntzModel`.
 -/
 

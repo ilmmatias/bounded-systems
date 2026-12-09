@@ -11,7 +11,7 @@ This module derives dispersion and Robertson-Schrödinger uncertainty inequaliti
 - For any Kadison-Schwarz map `E`, any linear operator `T`, and any centered self-adjoint pair
   `(x, T x)` (`E x = 0`, `E (T x) = 0`),
   `0 ≤ opDispersion E x + opDispersion E (T x) + Complex.I • E (adOp x (T x))`, coupling the
-  dispersions directly to the commutator `adOp x (T x)`.
+  dispersions to the commutator `adOp x (T x)`.
 - `exists_uncertainty_commutator_witness` constructs a Kadison-Schwarz map `E = (1/2) • (1 + Φ)`, an
   inner `*-derivation` `T`, and a centered self-adjoint `x` with nonzero dispersions, nonzero
   commutator `E (adOp x (T x))`, and the uncertainty inequality.

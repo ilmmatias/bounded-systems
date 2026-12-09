@@ -596,47 +596,23 @@ theorem oneWayCut_resolvent_factor {E S Sinv L : B.Alg →L[ℂ] B.Alg}
 private theorem exists_involutive_aut_odd_sa (B : BoundedSystem.{u}) :
     ∃ (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (x : B.Alg),
       Φ.symm = Φ ∧ IsSelfAdjoint x ∧ x ≠ 0 ∧ Φ x = -x := by
-  rcases B.exists_cuntz_gauge_flip_aut with ⟨Φ, hΦne, hΦinv⟩
-  have hΦsymm : Φ.symm = Φ :=
-    StarAlgEquiv.ext fun y ↦ (Φ.symm_apply_eq).mpr (hΦinv y).symm
-  have hex : ∃ a : B.Alg, Φ a ≠ a := by
-    by_contra h
-    push Not at h
-    exact hΦne (StarAlgEquiv.ext h)
-  rcases hex with ⟨a, ha⟩
-  let u : B.Alg := a - Φ a
-  have hu_ne : u ≠ 0 := sub_ne_zero.mpr ha.symm
-  have hΦu : Φ u = -u := by
-    dsimp only [u]; rw [map_sub, hΦinv]; abel
-  by_cases hre : u + star u = 0
-  · let x : B.Alg := Complex.I • (u - star u)
-    have hI_star : star (Complex.I : ℂ) = -Complex.I := by
-      rw [Complex.star_def, Complex.conj_I]
-    have hx_sa : IsSelfAdjoint x := by
-      change star (Complex.I • (u - star u)) = Complex.I • (u - star u)
-      rw [star_smul, hI_star, star_sub, star_star, neg_smul, ← smul_neg, neg_sub]
-    have hx_ne : x ≠ 0 := by
-      intro h0
-      have hdiff0 : u - star u = 0 := (smul_eq_zero.mp h0).resolve_left Complex.I_ne_zero
-      have h2u : (2 : ℂ) • u = 0 := by
-        rw [two_smul]
-        calc u + u = (u + star u) + (u - star u) := by abel
-          _ = 0 := by rw [hre, hdiff0, add_zero]
-      exact hu_ne ((smul_eq_zero.mp h2u).resolve_left (by norm_num))
-    have hΦx : Φ x = -x := by
-      dsimp only [x]
-      rw [map_smul, map_sub, map_star, hΦu, star_neg, ← smul_neg]
-      congr 1; abel
-    exact ⟨Φ, x, hΦsymm, hx_sa, hx_ne, hΦx⟩
-  · let x : B.Alg := u + star u
-    have hx_sa : IsSelfAdjoint x := by
-      change star (u + star u) = u + star u
-      rw [star_add, star_star, add_comm]
-    have hΦx : Φ x = -x := by
-      dsimp only [x]
-      rw [map_add, map_star, hΦu, star_neg]
-      abel
-    exact ⟨Φ, x, hΦsymm, hx_sa, hre, hΦx⟩
+  rcases B.exists_signAut_odd_step with ⟨Φ, e, hΦsymm, he_ne, hinv, hmul, hΦe⟩
+  have hee : e * e = 0 := by
+    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
+    have h1 : (1 : B.Alg) - e * e = 1 := by
+      have h2 : (1 : B.Alg) + e - (e + e * e) = 1 - e * e := by abel
+      rwa [h2] at hmul
+    exact sub_eq_self.mp h1
+  have hx_ne : symGenOf e ≠ 0 := by
+    intro h0
+    have hse : star e = -e := eq_neg_of_add_eq_zero_right h0
+    have hsee : star e * e = 0 := by rw [hse, neg_mul, hee, neg_zero]
+    exact he_ne (star_mul_self_eq_zero.mp hsee)
+  have hΦx : Φ (symGenOf e) = -symGenOf e := by
+    unfold symGenOf
+    rw [map_add, map_star, hΦe, star_neg]
+    abel
+  exact ⟨Φ, symGenOf e, hΦsymm, isSelfAdjoint_symGenOf e, hx_ne, hΦx⟩
 
 /-- On every `BoundedSystem`, eliminating the hidden `(1 - E)` sector before subordinating differs
 from subordinating the full operator before eliminating `(1 - E)`, witnessed using a visible
