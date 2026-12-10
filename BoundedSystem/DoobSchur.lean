@@ -1,21 +1,20 @@
 module
 
 public import BoundedSystem.Fractional
+public import BoundedSystem.Dynamics
 
 /-!
-This module develops the noncommutative Doob `h`-transform and Schur-complement (Kron) reduction on
-`B.Alg` for any `BoundedSystem`:
+This module develops the noncommutative Doob `h`-transform and Schur-complement reduction for any
+`BoundedSystem`:
 
 - Left multiplication `leftMulCLM`, similarity Doob `h`-transform `doobSim L h`, normalized Doob
   transform `doobNormSim L h`, and conservative Doob operator `doobGen L h`.
-- Schur complement `schurProj E L Dinv` and harmonic extension `schurHarmonicExt E L Dinv` on
-  linear maps, proving conservation under Kron reduction (`schurProj_conservative`) and
-  commutation of Schur decimation with `doobSim` (`schurProj_doobSim_comm`,
-  `schurProj_comp_doobSim_comm`).
+- Schur complement `schurProj E L Dinv` and harmonic extension `schurHarmonicExt E L Dinv` on linear
+  maps, proving conservation under Kron reduction (`schurProj_conservative`) and commutation of
+  Schur decimation with `doobSim` (`schurProj_doobSim_comm`, `schurProj_comp_doobSim_comm`).
 - Quadratic carré du champ `genCarreDuChamp L x`, with Kadison-Schwarz positivity, derivation
-  invariance, the second-variation curvature identity for harmonic scores, harmonic whitening, the
-  martingale quadratic-variation identity, and the witnesses `exists_nondiag_doobNormSim` and
-  `exists_doob_carreDuChamp_witness`.
+  invariance, the second-variation curvature identity for harmonic scores, harmonic whitening, and
+  the martingale quadratic-variation identity.
 -/
 
 @[expose] public section
@@ -43,66 +42,125 @@ noncomputable def doobNormSim (L : B.Alg →L[ℂ] B.Alg) (h : B.Alg) : B.Alg �
 noncomputable def doobGen (L : B.Alg →L[ℂ] B.Alg) (h : B.Alg) : B.Alg →L[ℂ] B.Alg :=
   doobSim L h - leftMulCLM (Ring.inverse h * L h)
 
-theorem doobNormSim_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {h : B.Alg} (hharm : L h = h) :
-    doobNormSim L h = doobSim L h := by
+/-- A continuous linear operator `E` is a conditional expectation if `E 1 = 1`, `E` is
+`*-preserving`, and `E` satisfies the left and right bimodule properties. -/
+def IsCondExp (E : B.Alg →L[ℂ] B.Alg) : Prop :=
+  E 1 = 1 ∧ IsStarPreserving E ∧
+    ∀ a : B.Alg,
+      E.comp (leftMulCLM (E a)) = (leftMulCLM (E a)).comp E ∧
+      E.comp (rightMulCLM (E a)) = (rightMulCLM (E a)).comp E
+
+/-- A continuous linear operator `Φ` satisfies the Kadison-Schwarz inequality. -/
+def IsKadisonSchwarz (Φ : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, Φ (star a) * Φ a ≤ Φ (star a * a)
+
+private theorem holoEvol_mul_neg (V : B.Alg) : holoEvol V * holoEvol (-V) = 1 := by
+  have h := holoEvol_add_of_commute (1 : B.Alg →L[ℂ] B.Alg) (-1 : B.Alg →L[ℂ] B.Alg)
+    ((Commute.refl V).neg_right)
+  change holoEvol (V + -V) = holoEvol V * holoEvol (-V) at h
+  rw [add_neg_cancel, holoEvol_zero] at h
+  exact h.symm
+
+private theorem holoEvol_neg_mul (V : B.Alg) : holoEvol (-V) * holoEvol V = 1 := by
+  simpa [neg_neg] using holoEvol_mul_neg (-V)
+
+private theorem ringInverse_holoEvol (V : B.Alg) :
+    Ring.inverse (holoEvol V) = holoEvol (-V) :=
+  Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), holoEvol_mul_neg V, holoEvol_neg_mul V⟩
+
+private theorem isCondExp_idem {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (a : B.Alg) :
+    E (E a) = E a := by
+  have h : E (E a * 1) = E a * E 1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hE.2.2 a).1
+  rwa [mul_one, hE.1, mul_one] at h
+
+private theorem isCondExp_holoEvol {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (V : B.Alg) :
+    E (holoEvol (E V)) = holoEvol (E V) := by
+  have hpow : ∀ n : ℕ, E ((-E V) ^ n) = (-E V) ^ n := by
+    intro n
+    induction n with
+    | zero => simpa using hE.1
+    | succ n ih =>
+      rw [pow_succ']
+      have hneg : -E V = E (-V) := (map_neg E V).symm
+      have hm : E (E (-V) * (E (-V)) ^ n) = E (-V) * E ((E (-V)) ^ n) :=
+        congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T ((E (-V)) ^ n)) (hE.2.2 (-V)).1
+      rw [hneg, hm, ← hneg, ih]
+  unfold holoEvol
+  rw [NormedSpace.exp_eq_tsum ℂ]
+  have hsum : Summable (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ • (-E V) ^ n) := by
+    simpa [NormedSpace.expSeries_apply_eq] using
+      (NormedSpace.expSeries_summable (𝕂 := ℂ) (-E V))
+  rw [E.map_tsum hsum]
+  congr 1
+  ext n
+  rw [map_smul, hpow n]
+
+private theorem isCondExp_comm_leftMul_holoEvol {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E)
+    (V : B.Alg) :
+    E.comp (leftMulCLM (holoEvol (E V))) = (leftMulCLM (holoEvol (E V))).comp E := by
+  rw [← isCondExp_holoEvol hE V]
+  exact (hE.2.2 (holoEvol (E V))).1
+
+theorem doobNormSim_of_harmonic {L E : B.Alg →L[ℂ] B.Alg} (hLE : L.comp E = E) (h : B.Alg) :
+    doobNormSim L (E h) = doobSim L (E h) := by
+  have hharm : L (E h) = E h := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T h) hLE
   ext x
-  change Ring.inverse (L h) * L (h * x) = Ring.inverse h * L (h * x)
+  change Ring.inverse (L (E h)) * L (E h * x) = Ring.inverse (E h) * L (E h * x)
   rw [hharm]
 
-private theorem ringInverse_eq_of_invOp {a : B.Alg} {Hinv : B.Alg →L[ℂ] B.Alg}
-    (hL : Hinv.comp (leftMulCLM a) = 1) (hR : (leftMulCLM a).comp Hinv = 1) :
-    Ring.inverse a = Hinv 1 ∧ Hinv 1 * a = 1 ∧ a * Hinv 1 = 1 := by
-  have hL' : ∀ y : B.Alg, Hinv (a * y) = y := fun y ↦ congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hL
-  have hR' : ∀ y : B.Alg, a * Hinv y = y := fun y ↦ congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hR
-  have hgR : a * Hinv 1 = 1 := hR' 1
-  have hgL : Hinv 1 * a = 1 := by
-    have h1 : a * (Hinv 1 * a) = a * 1 := by rw [← mul_assoc, hgR, one_mul, mul_one]
-    have h2 := congrArg Hinv h1
-    rwa [hL' (Hinv 1 * a), hL' 1] at h2
-  exact ⟨Ring.inverse_unit ⟨a, Hinv 1, hgR, hgL⟩, hgL, hgR⟩
+theorem doobNormSim_one {L E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (hLE : L.comp E = E)
+    (V : B.Alg) :
+    doobNormSim L (holoEvol (E V)) 1 = 1 := by
+  have hharm : L (holoEvol (E V)) = holoEvol (E V) := by
+    rw [← isCondExp_holoEvol hE V]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (holoEvol (E V))) hLE
+  change Ring.inverse (L (holoEvol (E V))) * L (holoEvol (E V) * 1) = 1
+  rw [mul_one, hharm, ringInverse_holoEvol, holoEvol_neg_mul]
 
-theorem doobNormSim_one {L Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hL : Hinv.comp (leftMulCLM (L h)) = 1) (hR : (leftMulCLM (L h)).comp Hinv = 1) :
-    doobNormSim L h 1 = 1 := by
-  rcases ringInverse_eq_of_invOp hL hR with ⟨hinv, hgL, _⟩
-  change Ring.inverse (L h) * L (h * 1) = 1
-  rw [mul_one, hinv, hgL]
-
-theorem doobSim_one {L Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hharm : L h = h) (hL : Hinv.comp (leftMulCLM h) = 1) (hR : (leftMulCLM h).comp Hinv = 1) :
-    doobSim L h 1 = 1 := by
-  rcases ringInverse_eq_of_invOp hL hR with ⟨hinv, hgL, _⟩
-  change Ring.inverse h * L (h * 1) = 1
-  rw [mul_one, hharm, hinv, hgL]
+theorem doobSim_one {L E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (hLE : L.comp E = E)
+    (V : B.Alg) :
+    doobSim L (holoEvol (E V)) 1 = 1 := by
+  have hharm : L (holoEvol (E V)) = holoEvol (E V) := by
+    rw [← isCondExp_holoEvol hE V]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (holoEvol (E V))) hLE
+  change Ring.inverse (holoEvol (E V)) * L (holoEvol (E V) * 1) = 1
+  rw [mul_one, hharm, ringInverse_holoEvol, holoEvol_neg_mul]
 
 theorem doobGen_one (L : B.Alg →L[ℂ] B.Alg) (h : B.Alg) :
     doobGen L h 1 = 0 := by
   change Ring.inverse h * L (h * 1) - (Ring.inverse h * L h) * 1 = 0
   rw [mul_one, mul_one, sub_self]
 
-theorem doobGen_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {h : B.Alg} (hharm : L h = 0) :
-    doobGen L h = doobSim L h := by
+theorem doobGen_of_harmonic {L E : B.Alg →L[ℂ] B.Alg} (hLE : L.comp E = 0) (h : B.Alg) :
+    doobGen L (E h) = doobSim L (E h) := by
+  have hharm : L (E h) = 0 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T h) hLE
   ext x
-  change Ring.inverse h * L (h * x) - (Ring.inverse h * L h) * x = Ring.inverse h * L (h * x)
+  change Ring.inverse (E h) * L (E h * x) - (Ring.inverse (E h) * L (E h)) * x =
+    Ring.inverse (E h) * L (E h * x)
   rw [hharm, mul_zero, zero_mul, sub_zero]
 
-/-- For a `P`-harmonic invertible gauge (`P h = h`), `doobNormSim P h - 1` equals
-`doobGen (P - 1) h`. -/
-theorem doobNormSim_sub_one_eq_doobGen {P Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hharm : P h = h) (hL : Hinv.comp (leftMulCLM h) = 1) (hR : (leftMulCLM h).comp Hinv = 1) :
-    doobNormSim P h - 1 = doobGen (P - 1) h := by
-  rcases ringInverse_eq_of_invOp hL hR with ⟨hinv, hgL, _⟩
+/-- For a `P`-harmonic exponential gauge `holoEvol (E V)`, `doobNormSim P _ - 1` equals
+`doobGen (P - 1) _`. -/
+theorem doobNormSim_sub_one_eq_doobGen {P E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E)
+    (hPE : P.comp E = E) (V : B.Alg) :
+    doobNormSim P (holoEvol (E V)) - 1 = doobGen (P - 1) (holoEvol (E V)) := by
+  set h : B.Alg := holoEvol (E V)
+  have hharm : P h = h := by
+    rw [show h = E h from (isCondExp_holoEvol hE V).symm]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T h) hPE
+  have hgL : Ring.inverse h * h = 1 := by
+    dsimp only [h]; rw [ringInverse_holoEvol, holoEvol_neg_mul]
   ext x
   change Ring.inverse (P h) * P (h * x) - x =
     Ring.inverse h * (P (h * x) - h * x) - (Ring.inverse h * (P h - h)) * x
-  rw [hharm, hinv, sub_self, mul_zero, zero_mul, sub_zero, mul_sub, ← mul_assoc, hgL, one_mul]
+  rw [hharm, sub_self, mul_zero, zero_mul, sub_zero, mul_sub, ← mul_assoc, hgL, one_mul]
 
 end DoobTransform
 
 section SchurComplement
 
-/-- Schur complement (Kron reduction) of `L` onto the kept subspace of a linear projection `E`,
-given a complement-block inverse `Dinv` of `(1 - E) ∘ L ∘ (1 - E)`. -/
+/-- Schur complement of `L` onto the kept subspace of a linear projection `E`, given a
+complement-block inverse `Dinv` of `(1 - E) ∘ L ∘ (1 - E)`. -/
 noncomputable def schurProj (E L Dinv : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   E.comp (L.comp E) -
     E.comp (L.comp ((1 - E).comp (Dinv.comp ((1 - E).comp (L.comp E)))))
@@ -168,20 +226,22 @@ theorem schurProj_conservative {E : B.Alg →L[ℂ] B.Alg} (hE : E.comp (1 - E) 
   rw [hE', hDinv_LP, map_neg, hQ_idem, map_neg, map_neg, sub_neg_eq_add,
     ← map_add, ← map_add, hPQ, hcons, map_zero]
 
-/-- The similarity Doob gauge transform preserves the `(1 - E)`-block inverse property whenever `E`
-commutes with left multiplication by `h`. -/
-theorem doobSim_block_inv {E L Dinv Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hL' : Hinv.comp (leftMulCLM h) = 1) (hR' : (leftMulCLM h).comp Hinv = 1)
-    (hcomm : E.comp (leftMulCLM h) = (leftMulCLM h).comp E)
+private theorem doobSim_block_inv_aux {E L Dinv : B.Alg →L[ℂ] B.Alg} (V : B.Alg)
+    (hcomm : E.comp (leftMulCLM (holoEvol V)) = (leftMulCLM (holoEvol V)).comp E)
     (hDinvL : Dinv.comp ((1 - E).comp (L.comp (1 - E))) = 1 - E) :
-    (doobSim Dinv h).comp ((1 - E).comp ((doobSim L h).comp (1 - E))) = 1 - E := by
-  rcases ringInverse_eq_of_invOp hL' hR' with ⟨hinv, hgL, hgR⟩
+    (doobSim Dinv (holoEvol V)).comp
+        ((1 - E).comp ((doobSim L (holoEvol V)).comp (1 - E))) = 1 - E := by
+  set h : B.Alg := holoEvol V
+  have hL : Ring.inverse h * h = 1 := by
+    change Ring.inverse (holoEvol V) * holoEvol V = 1
+    rw [ringInverse_holoEvol, holoEvol_neg_mul]
+  have hR : h * Ring.inverse h = 1 := by
+    change holoEvol V * Ring.inverse (holoEvol V) = 1
+    rw [ringInverse_holoEvol, holoEvol_mul_neg]
   have hcomm' : ∀ y : B.Alg, E (h * y) = h * E y := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hcomm
   have hDinvL' : ∀ y : B.Alg, Dinv ((1 - E) (L ((1 - E) y))) = (1 - E) y := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hDinvL
-  have hL : Ring.inverse h * h = 1 := by rw [hinv]; exact hgL
-  have hR : h * Ring.inverse h = 1 := by rw [hinv]; exact hgR
   have hcomm_Q : ∀ y : B.Alg, (1 - E) (h * y) = h * (1 - E) y := fun y ↦ by
     simp only [sub_apply, one_apply_eq_self, hcomm', mul_sub]
   have hcomm_g : ∀ y : B.Alg, E (Ring.inverse h * y) = Ring.inverse h * E y := fun y ↦ by
@@ -197,17 +257,27 @@ theorem doobSim_block_inv {E L Dinv Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
   rw [hcomm_gQ, ← mul_assoc, hR, one_mul, ← hcomm_Q, hDinvL' (h * x), hcomm_Q, ← mul_assoc,
     hL, one_mul]
 
-/-- Schur-complement decimation onto `E` commutes with the similarity Doob `h`-transform whenever
-`E` commutes with left multiplication by `h`. -/
-theorem schurProj_doobSim_comm {E L Dinv Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hL' : Hinv.comp (leftMulCLM h) = 1) (hR' : (leftMulCLM h).comp Hinv = 1)
-    (hcomm : E.comp (leftMulCLM h) = (leftMulCLM h).comp E) :
-    schurProj E (doobSim L h) (doobSim Dinv h) = doobSim (schurProj E L Dinv) h := by
-  rcases ringInverse_eq_of_invOp hL' hR' with ⟨hinv, hgL, hgR⟩
+/-- The similarity Doob gauge transform preserves the `(1 - E)`-block inverse property for any
+conditional expectation `E` and exponential gauge `holoEvol (E V)`. -/
+theorem doobSim_block_inv {E L Dinv : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E)
+    (hDinvL : Dinv.comp ((1 - E).comp (L.comp (1 - E))) = 1 - E) (V : B.Alg) :
+    (doobSim Dinv (holoEvol (E V))).comp
+        ((1 - E).comp ((doobSim L (holoEvol (E V))).comp (1 - E))) = 1 - E :=
+  doobSim_block_inv_aux (E V) (isCondExp_comm_leftMul_holoEvol hE V) hDinvL
+
+private theorem schurProj_doobSim_comm_aux {E L Dinv : B.Alg →L[ℂ] B.Alg} (V : B.Alg)
+    (hcomm : E.comp (leftMulCLM (holoEvol V)) = (leftMulCLM (holoEvol V)).comp E) :
+    schurProj E (doobSim L (holoEvol V)) (doobSim Dinv (holoEvol V)) =
+      doobSim (schurProj E L Dinv) (holoEvol V) := by
+  set h : B.Alg := holoEvol V
+  have hL : Ring.inverse h * h = 1 := by
+    change Ring.inverse (holoEvol V) * holoEvol V = 1
+    rw [ringInverse_holoEvol, holoEvol_neg_mul]
+  have hR : h * Ring.inverse h = 1 := by
+    change holoEvol V * Ring.inverse (holoEvol V) = 1
+    rw [ringInverse_holoEvol, holoEvol_mul_neg]
   have hcomm' : ∀ y : B.Alg, E (h * y) = h * E y := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hcomm
-  have hL : Ring.inverse h * h = 1 := by rw [hinv]; exact hgL
-  have hR : h * Ring.inverse h = 1 := by rw [hinv]; exact hgR
   have hcomm_g : ∀ y : B.Alg, E (Ring.inverse h * y) = Ring.inverse h * E y := fun y ↦ by
     calc E (Ring.inverse h * y)
         = Ring.inverse h * (h * E (Ring.inverse h * y)) := by rw [← mul_assoc, hL, one_mul]
@@ -226,15 +296,28 @@ theorem schurProj_doobSim_comm {E L Dinv Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Al
       E (L ((1 - E) (Dinv ((1 - E) (L (E (h * x))))))))
   simp only [hcomm', hcomm_g, hQ_cancel, mul_sub]
 
-/-- Composed Schur-complement decimation commutes with `doobSim` whenever both kept projections `E`
-and `F` commute with left multiplication by `h`. -/
-theorem schurProj_comp_doobSim_comm {E F L Dinv Finv Hinv : B.Alg →L[ℂ] B.Alg} {h : B.Alg}
-    (hL : Hinv.comp (leftMulCLM h) = 1) (hR : (leftMulCLM h).comp Hinv = 1)
-    (hcommE : E.comp (leftMulCLM h) = (leftMulCLM h).comp E)
-    (hcommF : F.comp (leftMulCLM h) = (leftMulCLM h).comp F) :
-    schurProj F (schurProj E (doobSim L h) (doobSim Dinv h)) (doobSim Finv h) =
-      doobSim (schurProj F (schurProj E L Dinv) Finv) h := by
-  rw [schurProj_doobSim_comm hL hR hcommE, schurProj_doobSim_comm hL hR hcommF]
+/-- Schur-complement decimation onto a conditional expectation `E` commutes with the similarity Doob
+transform `doobSim _ (holoEvol (E V))`. -/
+theorem schurProj_doobSim_comm {E L Dinv : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (V : B.Alg) :
+    schurProj E (doobSim L (holoEvol (E V))) (doobSim Dinv (holoEvol (E V))) =
+      doobSim (schurProj E L Dinv) (holoEvol (E V)) :=
+  schurProj_doobSim_comm_aux (E V) (isCondExp_comm_leftMul_holoEvol hE V)
+
+/-- Composed Schur-complement decimation onto nested conditional expectations `E, F` (`E ∘ F = F`)
+commutes with `doobSim _ (holoEvol (F V))`. -/
+theorem schurProj_comp_doobSim_comm {E F L Dinv Finv : B.Alg →L[ℂ] B.Alg}
+    (hE : IsCondExp E) (hF : IsCondExp F) (hEF : E.comp F = F) (V : B.Alg) :
+    schurProj F (schurProj E (doobSim L (holoEvol (F V))) (doobSim Dinv (holoEvol (F V))))
+        (doobSim Finv (holoEvol (F V))) =
+      doobSim (schurProj F (schurProj E L Dinv) Finv) (holoEvol (F V)) := by
+  have hEFh : E (holoEvol (F V)) = holoEvol (F V) := by
+    rw [← isCondExp_holoEvol hF V]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (holoEvol (F V))) hEF
+  have hcommE : E.comp (leftMulCLM (holoEvol (F V))) = (leftMulCLM (holoEvol (F V))).comp E := by
+    rw [← hEFh]
+    exact (hE.2.2 (holoEvol (F V))).1
+  rw [schurProj_doobSim_comm_aux (F V) hcommE,
+    schurProj_doobSim_comm_aux (F V) (isCondExp_comm_leftMul_holoEvol hF V)]
 
 end SchurComplement
 
@@ -249,17 +332,18 @@ theorem genCarreDuChamp_one {L : B.Alg →L[ℂ] B.Alg} (hcons : L 1 = 0) :
   unfold genCarreDuChamp
   rw [star_one, one_mul, one_mul, hcons, zero_mul, sub_self, sub_zero]
 
-theorem genCarreDuChamp_isSelfAdjoint {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hLstar_x : L (star x) = star (L x))
-    (hLstar_xx : star (L (star x * x)) = L (star x * x)) :
+theorem genCarreDuChamp_isSelfAdjoint {L : B.Alg →L[ℂ] B.Alg} (hLstar : IsStarPreserving L)
+    (x : B.Alg) :
     IsSelfAdjoint (genCarreDuChamp L x) := by
   change star (L (star x * x) - star x * L x - L (star x) * x) =
     L (star x * x) - star x * L x - L (star x) * x
+  have h1 : star (L (star x * x)) = L (star x * x) := by
+    rw [← hLstar (star x * x), star_mul, star_star]
   have h2 : star (star x * L x) = L (star x) * x := by
-    rw [star_mul, star_star, hLstar_x]
+    rw [star_mul, star_star, hLstar x]
   have h3 : star (L (star x) * x) = star x * L x := by
-    rw [star_mul, hLstar_x, star_star]
-  rw [star_sub, star_sub, hLstar_xx, h2, h3]
+    rw [star_mul, hLstar x, star_star]
+  rw [star_sub, star_sub, h1, h2, h3]
   abel
 
 theorem genCarreDuChamp_add_op (M N L : B.Alg →L[ℂ] B.Alg)
@@ -272,275 +356,154 @@ theorem genCarreDuChamp_add_op (M N L : B.Alg →L[ℂ] B.Alg)
 
 /-- Adding any derivation `D` leaves `genCarreDuChamp` invariant. -/
 theorem genCarreDuChamp_add_derivation (L D L' : B.Alg →L[ℂ] B.Alg)
-    (hL' : L' = L + D) {x : B.Alg}
-    (hD : D (star x * x) = D (star x) * x + star x * D x) :
+    (hL' : L' = L + D) (hD : IsDerivation D) (x : B.Alg) :
     genCarreDuChamp L' x = genCarreDuChamp L x := by
   rw [genCarreDuChamp_add_op L D L' hL' x]
   unfold genCarreDuChamp
-  rw [hD]
+  have hDx : D (star x * x) = D (star x) * x + star x * D x :=
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) (hD (star x))
+  rw [hDx]
   have h0 : D (star x) * x + star x * D x - star x * D x - D (star x) * x = 0 := by abel
   rw [h0, add_zero]
 
 /-- Kadison-Schwarz splitting of `genCarreDuChamp (Φ - 1) x` for a `*-preserving` linear operator
 `Φ`. -/
-theorem genCarreDuChamp_sub_one_eq_kadison_schwarz {Φ : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hΦstar : Φ (star x) = star (Φ x)) :
+theorem genCarreDuChamp_sub_one_eq_kadison_schwarz {Φ : B.Alg →L[ℂ] B.Alg}
+    (hΦstar : IsStarPreserving Φ) (x : B.Alg) :
     genCarreDuChamp (Φ - 1) x =
       (Φ (star x * x) - Φ (star x) * Φ x) + star (Φ x - x) * (Φ x - x) := by
   unfold genCarreDuChamp
   simp only [sub_apply, one_apply_eq_self]
-  rw [star_sub, ← hΦstar]
+  rw [star_sub, ← hΦstar x]
   noncomm_ring
 
-/-- Positivity `0 ≤ genCarreDuChamp (Φ - 1) x` for any `*-preserving` Kadison-Schwarz operator `Φ`.
--/
-theorem genCarreDuChamp_nonneg_of_kadison_schwarz {Φ : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hΦstar : Φ (star x) = star (Φ x))
-    (hKS : Φ (star x) * Φ x ≤ Φ (star x * x)) :
+/-- Positivity `0 ≤ genCarreDuChamp (Φ - 1) x` for any `*-preserving` Kadison-Schwarz operator
+`Φ`. -/
+theorem genCarreDuChamp_nonneg_of_kadison_schwarz {Φ : B.Alg →L[ℂ] B.Alg}
+    (hΦstar : IsStarPreserving Φ) (hKS : IsKadisonSchwarz Φ) (x : B.Alg) :
     (0 : B.Alg) ≤ genCarreDuChamp (Φ - 1) x := by
-  rw [genCarreDuChamp_sub_one_eq_kadison_schwarz hΦstar]
-  exact add_nonneg (sub_nonneg.mpr hKS) (star_mul_self_nonneg (Φ x - x))
+  rw [genCarreDuChamp_sub_one_eq_kadison_schwarz hΦstar x]
+  exact add_nonneg (sub_nonneg.mpr (hKS x)) (star_mul_self_nonneg (Φ x - x))
 
-/-- For a harmonic element (`L x = 0`, `L (star x) = 0`), the carré du champ reduces to
-`L (star x * x)`. -/
-theorem genCarreDuChamp_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hx : L x = 0) (hsx : L (star x) = 0) :
-    genCarreDuChamp L x = L (star x * x) := by
+/-- On the range of a `*-preserving` harmonic projection `E` (`L ∘ E = 0`), the carré du champ
+reduces to `L (star (E x) * E x)`. -/
+theorem genCarreDuChamp_of_harmonic {L E : B.Alg →L[ℂ] B.Alg}
+    (hLE : L.comp E = 0) (hEstar : IsStarPreserving E) (x : B.Alg) :
+    genCarreDuChamp L (E x) = L (star (E x) * E x) := by
+  have hx : L (E x) = 0 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hLE
+  have hsx : L (star (E x)) = 0 := by
+    rw [← hEstar x]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (star x)) hLE
   unfold genCarreDuChamp
   rw [hx, hsx, mul_zero, zero_mul, sub_zero, sub_zero]
 
-/-- Second-variation curvature equation `-L (-(star x * x)) = genCarreDuChamp L x` for any harmonic
-element (`L x = 0`, `L (star x) = 0`). -/
-theorem curvature_eq_genCarreDuChamp_of_harmonic {L : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hx : L x = 0) (hsx : L (star x) = 0) :
-    -L (-(star x * x)) = genCarreDuChamp L x := by
-  rw [map_neg, neg_neg, genCarreDuChamp_of_harmonic hx hsx]
+/-- Second-variation curvature equation `-L (-(star (E x) * E x)) = genCarreDuChamp L (E x)` on the
+range of any `*-preserving` harmonic projection `E` (`L ∘ E = 0`). -/
+theorem curvature_eq_genCarreDuChamp_of_harmonic {L E : B.Alg →L[ℂ] B.Alg}
+    (hLE : L.comp E = 0) (hEstar : IsStarPreserving E) (x : B.Alg) :
+    -L (-(star (E x) * E x)) = genCarreDuChamp L (E x) := by
+  rw [map_neg, neg_neg, genCarreDuChamp_of_harmonic hLE hEstar x]
 
-/-- For a conditional expectation `E` and step operator `Φ`, the step increment `Φ x - x` of any
-adapted `E`-harmonic element (`E x = x`, `E (Φ x) = x`) is annihilated by `E` against `star x`. -/
-theorem harmonic_whitening_op {E Φ : B.Alg →L[ℂ] B.Alg} {x : B.Alg}
-    (hmod : E (star x * (Φ x - x)) = star x * E (Φ x - x))
-    (hharm : E (Φ x) = x) (hEx : E x = x) :
-    E (star x * (Φ x - x)) = 0 := by
-  rw [hmod, map_sub, hharm, hEx, sub_self, mul_zero]
+/-- For a conditional expectation `E` and `E`-harmonic step operator `Φ` (`E ∘ Φ ∘ E = E`), the step
+increment `Φ (E x) - E x` is annihilated by `E` against `star (E x)`. -/
+theorem harmonic_whitening_op {E Φ : B.Alg →L[ℂ] B.Alg}
+    (hE : IsCondExp E) (hEΦ : E.comp (Φ.comp E) = E) (x : B.Alg) :
+    E (star (E x) * (Φ (E x) - E x)) = 0 := by
+  have hharm : E (Φ (E x)) = E x := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hEΦ
+  have hEx : E (E x) = E x := isCondExp_idem hE x
+  have hm : E (E (star x) * (Φ (E x) - E x)) = E (star x) * E (Φ (E x) - E x) :=
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (Φ (E x) - E x)) (hE.2.2 (star x)).1
+  rw [← hE.2.1 x, hm, map_sub, hharm, hEx, sub_self, mul_zero]
 
-/-- For a `*-endomorphism` step `α` and conditional expectation `E`, the conditional squared
-increment `E (star (α x - x) * (α x - x))` of an adapted `E`-martingale element equals the carré du
-champ `genCarreDuChamp (E ∘ α - 1) x`. -/
+/-- For a `*-endomorphism` step `α` and conditional expectation `E` with `E ∘ α ∘ E = E`, the
+conditional squared increment of `E x` equals `genCarreDuChamp (E ∘ α - 1) (E x)`. -/
 theorem martingale_increment_eq_genCarreDuChamp {E : B.Alg →L[ℂ] B.Alg}
-    (α : B.Alg →⋆ₐ[ℂ] B.Alg) {x : B.Alg}
-    (hmodL : E (star x * (α x - x)) = star x * E (α x - x))
-    (hmodR : E ((α (star x) - star x) * x) = E (α (star x) - star x) * x)
-    (hharm : E (α x) = x) (hEx : E x = x)
-    (hharmS : E (α (star x)) = star x) (hEsx : E (star x) = star x)
-    (hExx : E (star x * x) = star x * x) :
-    E (star (α x - x) * (α x - x)) =
-      genCarreDuChamp (E.comp (starAlgHomCLM α) - 1) x := by
-  have hL0 : E (star x * (α x - x)) = 0 := by
-    rw [hmodL, map_sub, hharm, hEx, sub_self, mul_zero]
-  have hR0 : E ((α (star x) - star x) * x) = 0 := by
-    rw [hmodR, map_sub, hharmS, hEsx, sub_self, zero_mul]
-  have hid : star (α x - x) * (α x - x) =
-      (α (star x * x) - star x * x) - (α (star x) - star x) * x - star x * (α x - x) := by
+    (α : B.Alg →⋆ₐ[ℂ] B.Alg) (hE : IsCondExp E)
+    (hEα : E.comp ((starAlgHomCLM α).comp E) = E) (x : B.Alg) :
+    E (star (α (E x) - E x) * (α (E x) - E x)) =
+      genCarreDuChamp (E.comp (starAlgHomCLM α) - 1) (E x) := by
+  have hharm : E (α (E x)) = E x := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hEα
+  have hEx : E (E x) = E x := isCondExp_idem hE x
+  have hharmS : E (α (star (E x))) = star (E x) := by
+    rw [← hE.2.1 x]
+    exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (star x)) hEα
+  have hEsx : E (star (E x)) = star (E x) := by
+    rw [← hE.2.1 x]; exact isCondExp_idem hE (star x)
+  have hL0 : E (star (E x) * (α (E x) - E x)) = 0 := by
+    have hm : E (E (star x) * (α (E x) - E x)) = E (star x) * E (α (E x) - E x) :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (α (E x) - E x)) (hE.2.2 (star x)).1
+    rw [← hE.2.1 x, hm, map_sub, hharm, hEx, sub_self, mul_zero]
+  have hR0 : E ((α (star (E x)) - star (E x)) * E x) = 0 := by
+    have hm : E ((α (star (E x)) - star (E x)) * E x) =
+        E (α (star (E x)) - star (E x)) * E x :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (α (star (E x)) - star (E x))) (hE.2.2 x).2
+    rw [hm, map_sub, hharmS, hEsx, sub_self, zero_mul]
+  have hExx : E (star (E x) * E x) = star (E x) * E x := by
+    have hm : E (E (star x) * E x) = E (star x) * E (E x) :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (E x)) (hE.2.2 (star x)).1
+    rw [← hE.2.1 x, hm, hEx]
+  have hid : star (α (E x) - E x) * (α (E x) - E x) =
+      (α (star (E x) * E x) - star (E x) * E x) -
+        (α (star (E x)) - star (E x)) * E x - star (E x) * (α (E x) - E x) := by
     rw [star_sub, map_mul, map_star]
     noncomm_ring
-  have hLx : (E.comp (starAlgHomCLM α) - 1) x = 0 := by
-    change E (α x) - x = 0
-    rw [hharm, sub_self]
-  have hLsx : (E.comp (starAlgHomCLM α) - 1) (star x) = 0 := by
-    change E (α (star x)) - star x = 0
-    rw [hharmS, sub_self]
+  have hLE : (E.comp (starAlgHomCLM α) - 1).comp E = 0 := by
+    ext y
+    have hy : E (α (E y)) = E y := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hEα
+    change E (α (E y)) - E y = 0
+    rw [hy, sub_self]
   rw [hid, map_sub, map_sub, hL0, hR0, sub_zero, sub_zero, map_sub, hExx,
-    genCarreDuChamp_of_harmonic hLx hLsx]
+    genCarreDuChamp_of_harmonic hLE hE.2.1 x]
   rfl
 
+/-- Covariance of `schurProj` under any unital `*-endomorphism` `Φ` intertwining `(E, E')`,
+`(L, L')`, and `(Dinv, Dinv')`. -/
+theorem schurProj_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    {E E' L L' Dinv Dinv' : B.Alg →L[ℂ] B.Alg}
+    (hE : E'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp E)
+    (hL : L'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp L)
+    (hD : Dinv'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp Dinv) (x : B.Alg) :
+    schurProj E' L' Dinv' (Φ x) = Φ (schurProj E L Dinv x) := by
+  have hE' : ∀ y : B.Alg, E' (Φ y) = Φ (E y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hE
+  have hL' : ∀ y : B.Alg, L' (Φ y) = Φ (L y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hL
+  have hD' : ∀ y : B.Alg, Dinv' (Φ y) = Φ (Dinv y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hD
+  have h1E' : ∀ y : B.Alg, ((1 : B.Alg →L[ℂ] B.Alg) - E') (Φ y) =
+      Φ (((1 : B.Alg →L[ℂ] B.Alg) - E) y) := fun y ↦ by
+    change Φ y - E' (Φ y) = Φ (y - E y)
+    rw [hE', map_sub]
+  change E' (L' (E' (Φ x))) - E' (L' (((1 : B.Alg →L[ℂ] B.Alg) - E')
+      (Dinv' (((1 : B.Alg →L[ℂ] B.Alg) - E') (L' (E' (Φ x))))))) =
+    Φ (E (L (E x)) - E (L (((1 : B.Alg →L[ℂ] B.Alg) - E)
+      (Dinv (((1 : B.Alg →L[ℂ] B.Alg) - E) (L (E x)))))))
+  rw [hE', hL', h1E', hD', h1E', hL', hE', hE', map_sub]
+
+/-- Covariance of `schurHarmonicExt` under any unital `*-endomorphism` `Φ` intertwining `(E, E')`,
+`(L, L')`, and `(Dinv, Dinv')`. -/
+theorem schurHarmonicExt_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
+    {E E' L L' Dinv Dinv' : B.Alg →L[ℂ] B.Alg}
+    (hE : E'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp E)
+    (hL : L'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp L)
+    (hD : Dinv'.comp (starAlgHomCLM Φ) = (starAlgHomCLM Φ).comp Dinv) (x : B.Alg) :
+    schurHarmonicExt E' L' Dinv' (Φ x) = Φ (schurHarmonicExt E L Dinv x) := by
+  have hE' : ∀ y : B.Alg, E' (Φ y) = Φ (E y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hE
+  have hL' : ∀ y : B.Alg, L' (Φ y) = Φ (L y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hL
+  have hD' : ∀ y : B.Alg, Dinv' (Φ y) = Φ (Dinv y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hD
+  have h1E' : ∀ y : B.Alg, ((1 : B.Alg →L[ℂ] B.Alg) - E') (Φ y) =
+      Φ (((1 : B.Alg →L[ℂ] B.Alg) - E) y) := fun y ↦ by
+    change Φ y - E' (Φ y) = Φ (y - E y)
+    rw [hE', map_sub]
+  change E' (Φ x) - ((1 : B.Alg →L[ℂ] B.Alg) - E')
+      (Dinv' (((1 : B.Alg →L[ℂ] B.Alg) - E') (L' (E' (Φ x))))) =
+    Φ (E x - ((1 : B.Alg →L[ℂ] B.Alg) - E)
+      (Dinv (((1 : B.Alg →L[ℂ] B.Alg) - E) (L (E x)))))
+  rw [hE', hL', h1E', hD', h1E', map_sub]
+
 end CarreDuChampMetric
-
-section NonDiagonalAndMetricWitnesses
-
-/-- On every `BoundedSystem`, there exists a transfer operator `T`, a nonzero element `e`
-annihilated by `T`, and an invertible Doob gauge `1 + star e` failing to commute with `e * star e`
-whose unital Doob transform `doobNormSim T (1 + star e)` maps `e` to a nonzero element. -/
-theorem exists_nondiag_doobNormSim :
-    ∃ (T : B.Alg →L[ℂ] B.Alg) (e : B.Alg),
-      e ≠ 0 ∧
-      T 1 = 1 ∧
-      T e = 0 ∧
-      Ring.inverse (1 + star e) * (1 + star e) = 1 ∧
-      (1 + star e) * Ring.inverse (1 + star e) = 1 ∧
-      Ring.inverse (T (1 + star e)) * T (1 + star e) = 1 ∧
-      T (1 + star e) * Ring.inverse (T (1 + star e)) = 1 ∧
-      ¬ Commute (1 + star e) (e * star e) ∧
-      doobNormSim T (1 + star e) 1 = 1 ∧
-      doobNormSim T (1 + star e) e ≠ 0 := by
-  rcases B.exists_signAut_odd_step with ⟨Φ, e, hΦsymm, he_ne, hinv, hmul, hΦe⟩
-  have hee : e * e = 0 := by
-    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
-    have h1 : (1 : B.Alg) - e * e = 1 := by
-      have h2 : (1 : B.Alg) + e - (e + e * e) = 1 - e * e := by abel
-      rwa [h2] at hmul
-    exact sub_eq_self.mp h1
-  have hse_sq : star e * star e = 0 := by
-    have h := congrArg star hee
-    simpa only [star_mul, star_zero] using h
-  have hΦse : Φ (star e) = -star e := by rw [map_star, hΦe, star_neg]
-  have hΦsee : Φ (star e * e) = star e * e := by
-    rw [map_mul, hΦse, hΦe, neg_mul_neg]
-  let T : B.Alg →L[ℂ] B.Alg :=
-    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
-  have hT1 : T 1 = 1 := by
-    change ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Φ 1) = 1
-    rw [map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
-      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-  have hTe : T e = 0 := by
-    change ((2 : ℂ)⁻¹) • (e + Φ e) = 0
-    rw [hΦe, add_neg_cancel, smul_zero]
-  have hTse : T (star e) = 0 := by
-    change ((2 : ℂ)⁻¹) • (star e + Φ (star e)) = 0
-    rw [hΦse, add_neg_cancel, smul_zero]
-  have hTsee : T (star e * e) = star e * e := by
-    change ((2 : ℂ)⁻¹) • (star e * e + Φ (star e * e)) = star e * e
-    rw [hΦsee, ← two_smul ℂ (star e * e), smul_smul,
-      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-  let h : B.Alg := 1 + star e
-  let g : B.Alg := 1 - star e
-  have hgL : g * h = 1 := by
-    dsimp only [g, h]; rw [sub_mul, mul_add, mul_add, one_mul, one_mul, mul_one, hse_sq]; abel
-  have hgR : h * g = 1 := by
-    dsimp only [g, h]; rw [add_mul, mul_sub, mul_sub, one_mul, one_mul, mul_one, hse_sq]; abel
-  have hinv_h : Ring.inverse h = g := Ring.inverse_unit ⟨h, g, hgR, hgL⟩
-  have hTh : T h = 1 := by
-    dsimp only [h]; rw [map_add, hT1, hTse, add_zero]
-  have hinv_Th : Ring.inverse (T h) = 1 := by rw [hTh, Ring.inverse_one]
-  have hnot_comm : ¬ Commute h (e * star e) := by
-    intro hc
-    have heq := hc.eq
-    dsimp only [h] at heq
-    rw [add_mul, mul_add, one_mul, mul_one, mul_assoc e (star e) (star e), hse_sq, mul_zero,
-      add_zero] at heq
-    have hprod0 : star e * (e * star e) = 0 := by
-      have h1 := congrArg (fun u : B.Alg ↦ u - e * star e) heq
-      simpa only [add_sub_cancel_left, sub_self] using h1
-    have hsq0 : star (e * star e) * (e * star e) = 0 := by
-      rw [star_mul, star_star, mul_assoc, hprod0, mul_zero]
-    have hese0 : e * star e = 0 := star_mul_self_eq_zero.mp hsq0
-    have hse0 : star e = 0 := star_mul_self_eq_zero.mp (by simpa only [star_star] using hese0)
-    exact he_ne (by simpa only [star_star, star_zero] using congrArg star hse0)
-  have hhe : h * e = e + star e * e := by
-    dsimp only [h]; rw [add_mul, one_mul]
-  have hdn_e : doobNormSim T h e = star e * e := by
-    change Ring.inverse (T h) * T (h * e) = star e * e
-    rw [hinv_Th, one_mul, hhe, map_add, hTe, zero_add, hTsee]
-  have hsee_ne : star e * e ≠ 0 := fun h0 ↦ he_ne (star_mul_self_eq_zero.mp h0)
-  refine ⟨T, e, he_ne, hT1, hTe,
-    by rw [hinv_h]; exact hgL, by rw [hinv_h]; exact hgR,
-    by rw [hinv_Th, hTh, one_mul], by rw [hinv_Th, hTh, one_mul],
-    hnot_comm, (by change Ring.inverse (T h) * T (h * 1) = 1; rw [mul_one, hinv_Th, hTh, one_mul]),
-    by rw [hdn_e]; exact hsee_ne⟩
-
-/-- Every `BoundedSystem` admits a unital transfer operator `P` with conservative operator
-`L = P - 1`, an invertible Doob gauge `h = 1 + star x`, and a nonzero element `x` whose carré du
-champ `genCarreDuChamp L x` is nonzero and nonnegative, with Doob deformation. -/
-theorem exists_doob_carreDuChamp_witness :
-    ∃ (P L : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
-      Ring.inverse (1 + star x) * (1 + star x) = 1 ∧
-      (1 + star x) * Ring.inverse (1 + star x) = 1 ∧
-      P 1 = 1 ∧ L = P - 1 ∧
-      L 1 = 0 ∧
-      doobGen L (1 + star x) 1 = 0 ∧
-      (doobNormSim P (1 + star x) - 1) 1 = 0 ∧
-      (0 : B.Alg) ≤ genCarreDuChamp L x ∧
-      genCarreDuChamp L x ≠ 0 ∧
-      doobGen L (1 + star x) ≠ L ∧
-      doobNormSim P (1 + star x) - 1 ≠ L := by
-  rcases B.exists_signAut_odd_step with ⟨Φ, x, _, hx_ne, hinv, hmul, hΦx⟩
-  have hxx : x * x = 0 := by
-    rw [hinv, sub_mul, one_mul, mul_add, mul_one] at hmul
-    have h1 : (1 : B.Alg) - x * x = 1 := by
-      have h2 : (1 : B.Alg) + x - (x + x * x) = 1 - x * x := by abel
-      rwa [h2] at hmul
-    exact sub_eq_self.mp h1
-  have hse_sq : star x * star x = 0 := by
-    have h := congrArg star hxx
-    simpa only [star_mul, star_zero] using h
-  have hΦsx : Φ (star x) = -star x := by rw [map_star, hΦx, star_neg]
-  have hΦsxx : Φ (star x * x) = star x * x := by rw [map_mul, hΦsx, hΦx, neg_mul_neg]
-  let h : B.Alg := 1 + star x
-  let g : B.Alg := 1 - star x
-  have hgL : g * h = 1 := by
-    dsimp only [g, h]; rw [sub_mul, mul_add, mul_add, one_mul, one_mul, mul_one, hse_sq]; abel
-  have hgR : h * g = 1 := by
-    dsimp only [g, h]; rw [add_mul, mul_sub, mul_sub, one_mul, one_mul, mul_one, hse_sq]; abel
-  have hinv_h : Ring.inverse h = g := Ring.inverse_unit ⟨h, g, hgR, hgL⟩
-  let P : B.Alg →L[ℂ] B.Alg :=
-    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
-  let L : B.Alg →L[ℂ] B.Alg := P - 1
-  have hP1 : P 1 = 1 := by
-    change ((2 : ℂ)⁻¹) • ((1 : B.Alg) + Φ 1) = 1
-    rw [map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
-      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-  have hL1 : L 1 = 0 := by change P 1 - 1 = 0; rw [hP1, sub_self]
-  have hPx : P x = 0 := by
-    change ((2 : ℂ)⁻¹) • (x + Φ x) = 0
-    rw [hΦx, add_neg_cancel, smul_zero]
-  have hPsx : P (star x) = 0 := by
-    change ((2 : ℂ)⁻¹) • (star x + Φ (star x)) = 0
-    rw [hΦsx, add_neg_cancel, smul_zero]
-  have hPsxx : P (star x * x) = star x * x := by
-    change ((2 : ℂ)⁻¹) • (star x * x + Φ (star x * x)) = star x * x
-    rw [hΦsxx, ← two_smul ℂ (star x * x), smul_smul,
-      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-  have hPh : P h = 1 := by dsimp only [h]; rw [map_add, hP1, hPsx, add_zero]
-  have hLx : L x = -x := by change P x - x = -x; rw [hPx, zero_sub]
-  have hLsx : L (star x) = -star x := by change P (star x) - star x = -star x; rw [hPsx, zero_sub]
-  have hLsxx : L (star x * x) = 0 := by change P (star x * x) - star x * x = 0; rw [hPsxx, sub_self]
-  have hLh : L h = -star x := by change P h - h = -star x; rw [hPh]; dsimp only [h]; abel
-  have hcdc : genCarreDuChamp L x = star x * x + star x * x := by
-    unfold genCarreDuChamp
-    rw [hLsxx, hLx, hLsx, mul_neg, neg_mul, zero_sub, neg_neg, sub_neg_eq_add]
-  have hcdc_nn : (0 : B.Alg) ≤ genCarreDuChamp L x := by
-    rw [hcdc]
-    exact add_nonneg (star_mul_self_nonneg x) (star_mul_self_nonneg x)
-  have hsxx_ne : star x * x ≠ 0 := fun h0 ↦ hx_ne (star_mul_self_eq_zero.mp h0)
-  have h2sxx_ne : star x * x + star x * x ≠ 0 := by
-    intro h0
-    have h2 : (2 : ℂ) • (star x * x) = 0 := by rwa [two_smul]
-    have h1 := congrArg (((2 : ℂ)⁻¹) • ·) h2
-    rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at h1
-    exact hsxx_ne h1
-  have hcdc_ne : genCarreDuChamp L x ≠ 0 := by rw [hcdc]; exact h2sxx_ne
-  have hhx : h * x = x + star x * x := by dsimp only [h]; rw [add_mul, one_mul]
-  have hdoobGen_x : doobGen L h x = -x + (star x * x + star x * x) := by
-    change Ring.inverse h * L (h * x) - (Ring.inverse h * L h) * x = _
-    rw [hinv_h, hhx, map_add, hLx, hLsxx, add_zero, hLh]
-    dsimp only [g]
-    rw [sub_mul, one_mul, mul_neg, mul_neg, sub_mul, one_mul, neg_mul, hse_sq, sub_zero]
-    abel
-  refine ⟨P, L, x, ?_, ?_, hP1, rfl, hL1, doobGen_one L h, ?_, hcdc_nn, hcdc_ne, ?_, ?_⟩
-  · rw [hinv_h]; exact hgL
-  · rw [hinv_h]; exact hgR
-  · change Ring.inverse (P h) * P (h * 1) - 1 = 0
-    rw [mul_one, hPh, Ring.inverse_one, mul_one, sub_self]
-  · intro heq
-    have hx := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) heq
-    change doobGen L h x = L x at hx
-    rw [hdoobGen_x, hLx] at hx
-    have h0 : star x * x + star x * x = 0 := by
-      have h1 := congrArg (fun u : B.Alg ↦ x + u) hx
-      simpa only [add_neg_cancel_left, add_neg_cancel] using h1
-    exact h2sxx_ne h0
-  · intro heq
-    have hx := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) heq
-    change doobNormSim P h x - x = L x at hx
-    have hdn_x : doobNormSim P h x = star x * x := by
-      change Ring.inverse (P h) * P (h * x) = star x * x
-      rw [hPh, Ring.inverse_one, one_mul, hhx, map_add, hPx, zero_add, hPsxx]
-    rw [hdn_x, hLx] at hx
-    have h0 : star x * x = 0 := by
-      have h1 := congrArg (fun u : B.Alg ↦ u + x) hx
-      simpa only [sub_add_cancel, neg_add_cancel] using h1
-    exact hsxx_ne h0
-
-end NonDiagonalAndMetricWitnesses
 
 end BoundedSystem

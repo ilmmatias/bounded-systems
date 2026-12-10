@@ -32,11 +32,11 @@ def allowedZeroElemTheorems : NameSet :=
     `BoundedSystem.markovResolvent_one, `BoundedSystem.markovResolvent_spec_of_norm_lt,
     `BoundedSystem.markovSemigroup_one, `BoundedSystem.markovSemigroup_zero, `dirPropagator_zero,
     `rgBeta_id, `rgBeta_eq_zero_iff, `rgBeta_comp, `rgBeta_neg, `rgBeta_add, `rgBeta_starAlgHom,
-    `BoundedSystem.exists_scale_endomorphism_rg_witness, `BoundedSystem.exists_proper_starAlgHom,
-    `BoundedSystem.not_finiteDimensional, `BoundedSystem.not_nonempty_starAlgEquiv_prod,
-    `fieldStrength_antisymm, `fieldStrength_eq_zero_iff, `fieldStrength_self,
-    `fieldStrength_gauge_cov, `ymCurrent_gauge_cov, `rgBeta_eq_neg_fieldStrength,
-    `dyson_schwinger_resolvent_left, `dyson_schwinger_resolvent_right }
+    `BoundedSystem.exists_proper_starAlgHom, `BoundedSystem.not_finiteDimensional,
+    `BoundedSystem.not_nonempty_starAlgEquiv_prod, `fieldStrength_antisymm,
+    `fieldStrength_eq_zero_iff, `fieldStrength_self, `fieldStrength_gauge_cov, `ymCurrent_gauge_cov,
+    `rgBeta_eq_neg_fieldStrength, `dyson_schwinger_resolvent_left,
+    `dyson_schwinger_resolvent_right }
 
 /-- Library root namespaces exempt from project-module checks. -/
 def libraryRoots : NameSet :=
@@ -65,31 +65,30 @@ by `evalPureNum?`). -/
 def allowedHypClasses : NameSet :=
   { `Add, `AddCommGroup, `AddCommMonoid, `AddGroup, `AddGroupWithOne, `AddMonoidWithOne, `Algebra,
     `CStarAlgebra, `CommCStarAlgebra, `CommSemiring, `DFunLike, `DenselyNormedField, `Distrib,
-    `HAdd, `HMul, `HSMul, `HSub, `InvolutiveStar, `IsSemitopologicalRing,
-    `IsSemitopologicalSemiring, `LE, `LT, `Module, `MulZeroClass, `Neg, `NegZeroClass,
-    `NonAssocRing, `NonAssocSemiring, `NonUnitalCStarAlgebra, `NonUnitalCommRing,
-    `NonUnitalNonAssocCommRing, `NonUnitalNonAssocSemiring, `NonUnitalSeminormedRing, `Nontrivial,
-    `NontriviallyNormedField, `Norm, `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace,
-    `OfNat, `One, `PartialOrder, `Preorder, `PseudoMetricSpace, `Ring, `Semifield,
-    `SeminormedAddCommGroup, `SeminormedCommRing, `SeminormedRing, `Semiring, `Star, `StarAddMonoid,
-    `StarRing, `Sub, `SubNegMonoid, `SubNegZeroMonoid, `SubtractionCommMonoid, `UniformSpace,
-    `Zero }
+    `HAdd, `HMul, `HSub, `InvolutiveStar, `IsSemitopologicalRing, `IsSemitopologicalSemiring, `LE,
+    `LT, `Module, `MulZeroClass, `Neg, `NegZeroClass, `NonAssocRing, `NonAssocSemiring,
+    `NonUnitalCStarAlgebra, `NonUnitalCommRing, `NonUnitalNonAssocCommRing,
+    `NonUnitalNonAssocSemiring, `NonUnitalSeminormedRing, `Nontrivial, `NontriviallyNormedField,
+    `Norm, `NormedAlgebra, `NormedField, `NormedRing, `NormedSpace, `OfNat, `One, `PartialOrder,
+    `Preorder, `PseudoMetricSpace, `Ring, `Semifield, `SeminormedAddCommGroup, `SeminormedCommRing,
+    `SeminormedRing, `Semiring, `Star, `StarAddMonoid, `StarRing, `Sub, `SubNegMonoid,
+    `SubNegZeroMonoid, `SubtractionCommMonoid, `UniformSpace, `Zero }
 
 /-- Constants allowed in theorem hypotheses and predicate bodies. -/
 def allowedHypConstants : NameSet :=
-  { `And, `Commute, `Complex, `Complex.I, `ContinuousLinearMap, `ContinuousLinearMap.comp,
+  { `And, `Commute, `Complex, `ContinuousLinearMap, `ContinuousLinearMap.comp,
     `ContinuousLinearMap.funLike, `Eq, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike, `Ne,
     `Real, `RingHom.id, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.symm,
-    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StarAlgHom.instFunLike, `StrongDual }
+    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StrongDual }
 
 /-- Extra typeclasses allowed in data definition bodies and return types. -/
 def allowedDefClassesExtra : NameSet :=
-  { `AddCommMagma, `AddCommSemigroup, `MetricSpace, `MonoidWithZero, `NonUnitalNonAssocRing,
+  { `AddCommMagma, `AddCommSemigroup, `HSMul, `MetricSpace, `MonoidWithZero, `NonUnitalNonAssocRing,
     `NonUnitalRing, `TopologicalSpace }
 
 /-- Extra typeclasses allowed in theorem conclusions and `∃` bodies. -/
 def allowedConclClassesExtra : NameSet :=
-  { `DivisionRing, `Field, `Insert, `Inv, `Mul, `Singleton }
+  { `DivisionRing, `Field, `Inv, `Mul }
 
 /-- Constants allowed in data definition bodies and return types. -/
 def allowedDefConstants : NameSet :=
@@ -102,8 +101,8 @@ def allowedDefConstants : NameSet :=
 
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
 def allowedConclConstantsExtra : NameSet :=
-  { `Function.Injective, `Function.Surjective, `LinearMap.comp, `Set, `StarAlgEquiv.refl,
-    `StarAlgEquiv.trans, `StarAlgHom.comp, `StarAlgHom.id, `spectrum }
+  { `Function.Injective, `Function.Surjective, `LinearMap.comp, `Set, `StarAlgHom.comp,
+    `StarAlgHom.id, `StarAlgHom.instFunLike, `spectrum }
 
 /-- Heads where feeding the same argument twice encodes a square / depth-2 step. -/
 def repeatedArgHeads : NameSet :=
@@ -143,8 +142,8 @@ private def recordUsage (usage : IO.Ref Usage) (tier : WhitelistTier)
 private def markExtTypeUsed (usage : IO.Ref Usage) (declName : Name) : MetaM Unit :=
   usage.modify fun u => { u with extTypeThms := u.extTypeThms.insert declName }
 
-/-- Recognized intrinsic observable type heads (policed via `Usage.obsBranches`). -/
-private def intrinsicObsBranches : NameSet :=
+/-- Recognized observable type heads (policed via `Usage.obsBranches`). -/
+private def obsBranches : NameSet :=
   { `BoundedSystem.Alg, `ContinuousLinearMap, `LinearMap, `StarAlgHom, `StarAlgEquiv, `StrongDual }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
@@ -335,7 +334,7 @@ private partial def findAlgSubcontainerViolations (sIds : Array FVarId) (e : Exp
   | .proj _ _ s => findAlgSubcontainerViolations sIds s
   | _ => pure #[]
 
-private def matchIntrinsicObsType? (ty : Expr) (sIds : Array FVarId) : Option Name :=
+private def matchObsType? (ty : Expr) (sIds : Array FVarId) : Option Name :=
   let ty := ty.consumeMData
   let args := ty.getAppArgs
   if isAlgOf ty sIds then some `BoundedSystem.Alg
@@ -364,9 +363,9 @@ private def matchIntrinsicObsType? (ty : Expr) (sIds : Array FVarId) : Option Na
   else
     none
 
-private def isIntrinsicObsType (usage : IO.Ref Usage) (ty : Expr) (sIds : Array FVarId) :
+private def isObsType (usage : IO.Ref Usage) (ty : Expr) (sIds : Array FVarId) :
     MetaM Bool := do
-  match matchIntrinsicObsType? ty sIds with
+  match matchObsType? ty sIds with
   | some tag =>
     usage.modify fun u => { u with obsBranches := u.obsBranches.insert tag }
     return true
@@ -913,7 +912,7 @@ private partial def findExternalLambdas (usage : IO.Ref Usage) (sIds : Array FVa
   | .lam n ty body _ =>
     let mut errs : Array String := #[]
     if !(← isProp ty) && (← isClass? ty).isNone &&
-        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isIntrinsicObsType usage ty sIds) then
+        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isObsType usage ty sIds) then
       errs := errs.push s!"external lambda binder ({n} : {← ppExpr ty})"
     let tyErrs ← findExternalLambdas usage sIds ty
     let tail ← withLocalDeclD n ty fun fv =>
@@ -922,7 +921,7 @@ private partial def findExternalLambdas (usage : IO.Ref Usage) (sIds : Array FVa
   | .forallE n ty body _ =>
     let mut errs : Array String := #[]
     if !(← isProp ty) && (← isClass? ty).isNone &&
-        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isIntrinsicObsType usage ty sIds) then
+        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isObsType usage ty sIds) then
       errs := errs.push s!"external ∀ binder ({n} : {← ppExpr ty})"
     let tyErrs ← findExternalLambdas usage sIds ty
     let tail ← withLocalDeclD n ty fun fv =>
@@ -964,7 +963,7 @@ private partial def auditNestedBody
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
         if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
-            !ty.isAppOf `BoundedSystem && !(← isIntrinsicObsType usage ty systemIds) then
+            !ty.isAppOf `BoundedSystem && !(← isObsType usage ty systemIds) then
           if allowedExternalTypeTheorems.contains declName then
             markExtTypeUsed usage declName
           else
@@ -1000,7 +999,7 @@ private partial def auditNestedBody
           s!"({modName}) {declName} [{n}]: disallowed let num(s) {badNums.toList.eraseDups}"
     let vErrs ← findExternalLambdas usage systemIds v
     let vErrs := vErrs.map fun msg => s!"({modName}) {declName}: {msg}"
-    let tIsObs := !(← isProp t) && (← isIntrinsicObsType usage t systemIds)
+    let tIsObs := !(← isProp t) && (← isObsType usage t systemIds)
     withLetDecl n t v fun fv => do
       let nextOIds := if tIsObs then otherIds.push fv.fvarId! else otherIds
       let tail ← auditNestedBody usage ctx env modName declName
@@ -1026,7 +1025,7 @@ private partial def auditNestedBody
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
         if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
-            !ty.isAppOf `BoundedSystem && !(← isIntrinsicObsType usage ty systemIds) then
+            !ty.isAppOf `BoundedSystem && !(← isObsType usage ty systemIds) then
           if allowedExternalTypeTheorems.contains declName then
             markExtTypeUsed usage declName
           else
@@ -1237,7 +1236,7 @@ private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Env
           eAcc := eAcc.push
             s!"({modName}) {declName} [{decl.userName}]: external Type binder {ty}"
       else if !(← isProp ty) && !ty.isAppOf `BoundedSystem &&
-          !(← isIntrinsicObsType usage ty sIds) then
+          !(← isObsType usage ty sIds) then
         if allowedExternalTypeTheorems.contains declName then
           markExtTypeUsed usage declName
         else
@@ -1309,7 +1308,7 @@ private partial def findDisallowedNumsInProp (ctx : Simp.Context) (env : Environ
   else
     findDisallowedNumericConsts ctx env e
 
-/-- Flags unused, duplicate, or demotable entries across all allowlists and `isIntrinsicObsType`
+/-- Flags unused, duplicate, or demotable entries across all allowlists and `isObsType`
 branches. -/
 private def auditWhitelistUsage (u : Usage) (defClasses : NameSet) : Array String := Id.run do
   let mut errs : Array String := #[]
@@ -1328,9 +1327,9 @@ private def auditWhitelistUsage (u : Usage) (defClasses : NameSet) : Array Strin
   for c in allowedPointwiseTheorems do
     if !u.pointwiseThms.contains c then
       errs := errs.push s!"unused allowedPointwiseTheorems entry: {c}"
-  for c in intrinsicObsBranches do
+  for c in obsBranches do
     if !u.obsBranches.contains c then
-      errs := errs.push s!"unused isIntrinsicObsType branch: {c}"
+      errs := errs.push s!"unused isObsType branch: {c}"
   for c in allowedHypClasses do
     if !u.hypClasses.contains c then
       if u.defClasses.contains c then
@@ -1525,7 +1524,7 @@ def auditProject : MetaM Unit := do
                 if i == 0 then firstOk := true
               else if ← isProp ty then
                 if !dependsOnAny ty sIds then allValid := false
-              else if ← isIntrinsicObsType usage ty sIds then
+              else if ← isObsType usage ty sIds then
                 hasObs := true
                 oIds := oIds.push fv.fvarId!
               else
@@ -1571,7 +1570,7 @@ def auditProject : MetaM Unit := do
             let ty ← inferType fv
             if ty.isAppOf `BoundedSystem then
               sIds := sIds.push fv.fvarId!
-            else if !(← isProp ty) && (← isIntrinsicObsType usage ty sIds) then
+            else if !(← isProp ty) && (← isObsType usage ty sIds) then
               oIds := oIds.push fv.fvarId!
           let lamErrs ← if sIds.isEmpty then pure #[] else findExternalLambdas usage sIds body
           pure (dependsOnAny body oIds, lamErrs)

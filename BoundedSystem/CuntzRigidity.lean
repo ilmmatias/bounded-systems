@@ -5,6 +5,7 @@ public import Mathlib.Analysis.CStarAlgebra.Hom
 public import Mathlib.Analysis.CStarAlgebra.Matrix
 public import Mathlib.Analysis.CStarAlgebra.ContinuousMap
 public import Mathlib.Analysis.CStarAlgebra.PositiveLinearFunctional
+public import Mathlib.Analysis.CStarAlgebra.PositiveLinearMap
 public import Mathlib.Analysis.CStarAlgebra.GelfandDuality
 public import Mathlib.Analysis.CStarAlgebra.GelfandNaimarkSegal
 public import Mathlib.Analysis.Complex.Circle
@@ -1413,92 +1414,9 @@ theorem cuntz_exists_mul_eq_one_of_ne_zero {A : Type*} [CStarAlgebra A] [Nontriv
     _ = 1 := Units.mul_inv u
 
 private theorem positiveLinearMap_continuous [PartialOrder A] [StarOrderedRing A]
-    (ω : A →ₚ[ℂ] ℂ) : Continuous ω := by
-  have hnorm_sa : ∀ h : A, IsSelfAdjoint h → ‖ω h‖ ≤ ‖ω 1‖ * ‖h‖ := fun h hh ↦ by
-    have hle1 : h ≤ (‖h‖ : ℝ) • (1 : A) := by
-      simpa [Algebra.algebraMap_eq_smul_one] using hh.le_algebraMap_norm_self
-    have hle2 : -h ≤ (‖h‖ : ℝ) • (1 : A) := by
-      have hneg := hh.neg.le_algebraMap_norm_self
-      simpa [Algebra.algebraMap_eq_smul_one, norm_neg] using hneg
-    have h1 : ω h ≤ (‖h‖ : ℂ) * ω 1 := by
-      have hm : ω h ≤ ω ((‖h‖ : ℝ) • (1 : A)) := ω.mono hle1
-      simpa [← Complex.coe_smul, map_smul, smul_eq_mul] using hm
-    have h2 : -ω h ≤ (‖h‖ : ℂ) * ω 1 := by
-      have hm : ω (-h) ≤ ω ((‖h‖ : ℝ) • (1 : A)) := ω.mono hle2
-      simpa [← Complex.coe_smul, map_neg, map_smul, smul_eq_mul] using hm
-    have hω1_nn : (0 : ℂ) ≤ ω 1 := by simpa using ω.mono (zero_le_one : (0 : A) ≤ 1)
-    have hωh_sa : IsSelfAdjoint (ω h) := hh.map ω
-    have hωh_im : (ω h).im = 0 := by
-      have := congrArg Complex.im hωh_sa.star_eq
-      simp at this
-      linarith
-    have hω1_im : (ω 1).im = 0 := (Complex.le_def.mp hω1_nn).2.symm
-    have hω1_re_nn : 0 ≤ (ω 1).re := (Complex.le_def.mp hω1_nn).1
-    have hre1 : (ω h).re ≤ ‖h‖ * (ω 1).re := by
-      have := (Complex.le_def.mp h1).1
-      simpa [Complex.mul_re, hω1_im] using this
-    have hre2 : -(ω h).re ≤ ‖h‖ * (ω 1).re := by
-      have := (Complex.le_def.mp h2).1
-      simpa [Complex.mul_re, hω1_im] using this
-    have habs : |(ω h).re| ≤ (ω 1).re * ‖h‖ := by
-      rw [abs_le, mul_comm (ω 1).re ‖h‖]
-      exact ⟨by linarith, hre1⟩
-    have hnorm_h : ‖ω h‖ = |(ω h).re| := by
-      rw [Complex.norm_eq_sqrt_sq_add_sq, hωh_im]
-      simp [Real.sqrt_sq_eq_abs]
-    have hnorm_1 : ‖ω 1‖ = (ω 1).re := by
-      rw [Complex.norm_eq_sqrt_sq_add_sq, hω1_im]
-      simp [Real.sqrt_sq_eq_abs, abs_of_nonneg hω1_re_nn]
-    rw [hnorm_h, hnorm_1]
-    exact habs
-  have hbound : ∀ x : A, ‖ω x‖ ≤ (2 * ‖ω 1‖) * ‖x‖ := fun x ↦ by
-    let a : A := ((2 : ℂ)⁻¹) • (x + star x)
-    let b : A := (-(Complex.I * (2 : ℂ)⁻¹)) • (x - star x)
-    have ha_sa : IsSelfAdjoint a := by
-      change star a = a
-      simp only [a, star_smul, star_add, star_star, Complex.star_def, map_inv₀, map_ofNat]
-      rw [add_comm]
-    have hb_sa : IsSelfAdjoint b := by
-      change star b = b
-      simp only [b, star_smul, star_sub, star_star, Complex.star_def, map_neg, map_mul,
-        Complex.conj_I, map_inv₀, map_ofNat, neg_mul, neg_neg]
-      rw [← neg_sub x (star x), smul_neg, ← neg_smul]
-    have hdecomp : x = a + Complex.I • b := by
-      simp only [a, b, smul_smul]
-      have hc : Complex.I * -(Complex.I * (2 : ℂ)⁻¹) = (2 : ℂ)⁻¹ := by
-        rw [mul_neg, ← mul_assoc, Complex.I_mul_I, neg_one_mul, neg_neg]
-      rw [hc, ← smul_add]
-      have hadd : (x + star x) + (x - star x) = (2 : ℂ) • x := by
-        rw [two_smul]; abel
-      rw [hadd, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
-    have hna : ‖a‖ ≤ ‖x‖ := by
-      simp only [a, norm_smul, norm_inv, Complex.norm_ofNat]
-      have htri : ‖x + star x‖ ≤ 2 * ‖x‖ := by
-        calc
-          ‖x + star x‖ ≤ ‖x‖ + ‖star x‖ := norm_add_le _ _
-          _ = 2 * ‖x‖ := by rw [norm_star]; ring
-      nlinarith
-    have hnb : ‖b‖ ≤ ‖x‖ := by
-      have hnc : ‖-(Complex.I * (2 : ℂ)⁻¹)‖ = (2 : ℝ)⁻¹ := by simp
-      rw [show ‖b‖ = (2 : ℝ)⁻¹ * ‖x - star x‖ by simp only [b, norm_smul, hnc]]
-      have htri : ‖x - star x‖ ≤ 2 * ‖x‖ := by
-        calc
-          ‖x - star x‖ ≤ ‖x‖ + ‖star x‖ := norm_sub_le _ _
-          _ = 2 * ‖x‖ := by rw [norm_star]; ring
-      nlinarith
-    calc
-      ‖ω x‖ = ‖ω a + Complex.I * ω b‖ := by
-        rw [hdecomp, map_add, show ω (Complex.I • b) = Complex.I * ω b from by
-          rw [map_smul, smul_eq_mul]]
-      _ ≤ ‖ω a‖ + ‖Complex.I * ω b‖ := norm_add_le _ _
-      _ = ‖ω a‖ + ‖ω b‖ := by rw [norm_mul, Complex.norm_I, one_mul]
-      _ ≤ ‖ω 1‖ * ‖a‖ + ‖ω 1‖ * ‖b‖ := add_le_add (hnorm_sa a ha_sa) (hnorm_sa b hb_sa)
-      _ ≤ ‖ω 1‖ * ‖x‖ + ‖ω 1‖ * ‖x‖ :=
-          add_le_add (mul_le_mul_of_nonneg_left hna (norm_nonneg _))
-            (mul_le_mul_of_nonneg_left hnb (norm_nonneg _))
-      _ = (2 * ‖ω 1‖) * ‖x‖ := by ring
-  exact (ω.toLinearMap.mkContinuous (2 * ‖ω 1‖) hbound).continuous
-
+    (ω : A →ₚ[ℂ] ℂ) : Continuous ω :=
+  (ω.toLinearMap.mkContinuousOfExistsBound
+    (by rcases ω.exists_norm_apply_le with ⟨C, hC⟩; exact ⟨C, hC⟩)).continuous
 end PrivateRigidity
 
 section CuntzRigidityTheorems
@@ -1768,30 +1686,23 @@ theorem exists_cuntz_gaugeAction {A : Type*} [CStarAlgebra A] [Nontrivial A] {s�
       rw [(hα_spec z₁).2, map_smul, (hα_spec z₂).2, smul_smul, Circle.coe_mul]
     exact (hα_uniq (z₁ * z₂) ((α z₁).trans (α z₂)) h1' h2').symm
 
-/-- Every normalized state satisfying the two-fold KMS invariance on a C⋆-algebra generated by a
-Cuntz pair is faithful. -/
+/-- Every normalized state satisfying the weighted two-fold KMS invariance with arbitrary positive
+weights `p₁, p₂ > 0` on a C⋆-algebra generated by a Cuntz pair is faithful. -/
 theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
     [StarOrderedRing A] [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
     (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S)
     (ω : A →ₚ[ℂ] ℂ) (hω1 : ω 1 = 1)
-    (hωeq : ω (s₁ * star s₁) = ω (s₂ * star s₂))
+    {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (hp₂ : 0 < p₂)
+    (hωs1 : ω (s₁ * star s₁) = (p₁ : ℂ)) (hωs2 : ω (s₂ * star s₂) = (p₂ : ℂ))
     (hcoarse : ∀ x : A, ω (s₁ * star s₁) * ω (star s₁ * x * s₁) +
       ω (s₂ * star s₂) * ω (star s₂ * x * s₂) = ω x) :
     ∀ x : A, (0 : A) ≤ x → ω x = 0 → x = 0 := by
-  have h2ne : (2 : ℂ) ≠ 0 := by norm_num
-  have hωs1 : ω (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
-    have hs : ω (s₁ * star s₁) + ω (s₂ * star s₂) = 1 := by rw [← map_add, hsum, hω1]
-    rw [← hωeq] at hs
-    have h2w : (2 : ℂ) * ω (s₁ * star s₁) = 1 := by rw [two_mul]; exact hs
-    have h := congrArg ((2 : ℂ)⁻¹ * ·) h2w
-    rwa [← mul_assoc, inv_mul_cancel₀ h2ne, one_mul, mul_one] at h
-  have hkms : ∀ x : A, ω (star s₁ * x * s₁ + star s₂ * x * s₂) = (2 : ℂ) * ω x := fun x ↦ by
+  have hkms : ∀ x : A, (p₁ : ℂ) * ω (star s₁ * x * s₁) + (p₂ : ℂ) * ω (star s₂ * x * s₂) =
+      ω x := fun x ↦ by
     have hx := hcoarse x
-    rw [← hωeq, hωs1, ← mul_add, ← map_add] at hx
-    have h := congrArg ((2 : ℂ) * ·) hx
-    rwa [← mul_assoc, mul_inv_cancel₀ h2ne, one_mul] at h
+    rwa [hωs1, hωs2] at hx
   have h12 := star_left_mul_right h1 h2 hsum
   have h21 := star_right_mul_left h1 h2 hsum
   let I : Set A := { a : A | ω (star a * a) = 0 }
@@ -1827,10 +1738,11 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
         rw [← Complex.coe_smul, map_smul, ha, smul_zero]
       rwa [hrhs] at hm
     exact le_antisymm hup hnn
-  have hI_right_gen : ∀ s t : A, star s * s = 1 → star t * t = 1 → star t * s = 0 →
-      (∀ x : A, ω (star s * x * s + star t * x * t) = (2 : ℂ) * ω x) →
+  have hI_right_gen : ∀ (s t : A) (ps pt : ℝ), 0 < ps → 0 < pt →
+      star s * s = 1 → star t * t = 1 → star t * s = 0 →
+      (∀ x : A, (ps : ℂ) * ω (star s * x * s) + (pt : ℂ) * ω (star t * x * t) = ω x) →
       ∀ a : A, a ∈ I → a * s ∈ I ∧ a * star s ∈ I := by
-    intro s t hs _ hts hkms' a ha
+    intro s t ps pt hps hpt hs _ hts hkms' a ha
     constructor
     · change ω (star (a * s) * (a * s)) = 0
       have hre : star (a * s) * (a * s) = star s * (star a * a) * s := by
@@ -1840,16 +1752,19 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
         simpa [star_mul, mul_assoc] using star_mul_self_nonneg (a * s)
       have hnn2 : (0 : A) ≤ star t * (star a * a) * t := by
         simpa [star_mul, mul_assoc] using star_mul_self_nonneg (a * t)
-      have hle : star s * (star a * a) * s ≤
-          star s * (star a * a) * s + star t * (star a * a) * t :=
-        le_add_of_nonneg_right hnn2
-      have hlow : (0 : ℂ) ≤ ω (star s * (star a * a) * s) := by simpa using ω.mono hnn1
-      have hup : ω (star s * (star a * a) * s) ≤ 0 := by
-        have hm : ω (star s * (star a * a) * s) ≤
-            ω (star s * (star a * a) * s + star t * (star a * a) * t) := ω.mono hle
-        rw [hkms', ha, mul_zero] at hm
-        exact hm
-      exact le_antisymm hup hlow
+      have h1_nn : (0 : ℂ) ≤ ω (star s * (star a * a) * s) := by simpa using ω.mono hnn1
+      have h2_nn : (0 : ℂ) ≤ ω (star t * (star a * a) * t) := by simpa using ω.mono hnn2
+      have hps_nn : (0 : ℂ) ≤ (ps : ℂ) := Complex.zero_le_real.mpr hps.le
+      have hpt_nn : (0 : ℂ) ≤ (pt : ℂ) := Complex.zero_le_real.mpr hpt.le
+      have hlow : (0 : ℂ) ≤ (ps : ℂ) * ω (star s * (star a * a) * s) := mul_nonneg hps_nn h1_nn
+      have hup : (ps : ℂ) * ω (star s * (star a * a) * s) ≤ 0 := by
+        have hle : (ps : ℂ) * ω (star s * (star a * a) * s) ≤
+            (ps : ℂ) * ω (star s * (star a * a) * s) +
+              (pt : ℂ) * ω (star t * (star a * a) * t) :=
+          le_add_of_nonneg_right (mul_nonneg hpt_nn h2_nn)
+        rwa [hkms', ha] at hle
+      have hprod0 : (ps : ℂ) * ω (star s * (star a * a) * s) = 0 := le_antisymm hup hlow
+      exact (mul_eq_zero.mp hprod0).resolve_left (Complex.ofReal_ne_zero.mpr hps.ne')
     · change ω (star (a * star s) * (a * star s)) = 0
       have hre : star (a * star s) * (a * star s) = s * (star a * a) * star s := by
         simp only [star_mul, star_star, mul_assoc]
@@ -1865,8 +1780,8 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
           star t * (s * (star a * a) * star s) * t
             = (star t * s) * (star a * a) * (star s * t) := by simp only [mul_assoc]
           _ = 0 := by rw [hts, zero_mul, zero_mul]
-      rw [h1', h2', add_zero, ha] at hstep
-      exact (mul_eq_zero.mp hstep.symm).resolve_left (by norm_num : (2 : ℂ) ≠ 0)
+      rw [h1', h2', ha, map_zero, mul_zero, mul_zero, add_zero] at hstep
+      exact hstep.symm
   have hcont : Continuous ω := positiveLinearMap_continuous ω
   let S : StarSubalgebra ℂ A :=
     { carrier := { b : A | ∀ a : A, a ∈ I → a * b ∈ I ∧ a * star b ∈ I }
@@ -1899,9 +1814,9 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
     refine isClosed_iInter fun a ↦ isClosed_iInter fun _ ↦ IsClosed.inter ?_ ?_
     · exact hI_closed.preimage (continuous_const.mul continuous_id)
     · exact hI_closed.preimage (continuous_const.mul continuous_star)
-  have hs₁_S : s₁ ∈ S := fun a ha ↦ hI_right_gen s₁ s₂ h1 h2 h21 hkms a ha
+  have hs₁_S : s₁ ∈ S := fun a ha ↦ hI_right_gen s₁ s₂ p₁ p₂ hp₁ hp₂ h1 h2 h21 hkms a ha
   have hs₂_S : s₂ ∈ S := fun a ha ↦
-    hI_right_gen s₂ s₁ h2 h1 h12 (fun x ↦ by rw [add_comm]; exact hkms x) a ha
+    hI_right_gen s₂ s₁ p₂ p₁ hp₂ hp₁ h2 h1 h12 (fun x ↦ by rw [add_comm]; exact hkms x) a ha
   have hI_right : ∀ a b : A, a ∈ I → a * b ∈ I := fun a b ha ↦
     (hgen S hS_closed hs₁_S hs₂_S b a ha).1
   have hsimple := cuntz_simple h1 h2 hsum hgen I
@@ -1915,18 +1830,22 @@ theorem isFaithful_of_two_fold_kms {A : Type*} [CStarAlgebra A] [PartialOrder A]
   have ha0 : a = 0 := hI_triv a hωx
   simp [ha0]
 
-/-- Every C⋆-algebra generated by a Cuntz pair admits a faithful normalized two-fold KMS state `ω`
-invariant under the canonical endomorphism `x ↦ s₁ * x * star s₁ + s₂ * x * star s₂`, together with
-a dense subspace `S` and a `ℂ`-linear modular map `σ` satisfying `ω (a * x) = ω (x * σ a)` on `S`
-with `σ sᵢ = ω (sᵢ * star sᵢ) • sᵢ` and `ω (sᵢ * star sᵢ) • σ (star sᵢ) = star sᵢ`. -/
+/-- For any positive weights `p₁, p₂ > 0` with `p₁ + p₂ = 1`, every C⋆-algebra generated by a Cuntz
+pair admits a faithful normalized KMS state `ω` with `ω (s₁ * star s₁) = p₁` and
+`ω (s₂ * star s₂) = p₂`, invariant under the canonical endomorphism
+`x ↦ s₁ * x * star s₁ + s₂ * x * star s₂` and the full `U(1)` gauge action (and under the flip
+automorphism when `p₁ = p₂`), together with a dense subspace `S` and canonical `ℂ`-linear modular
+map `σ` satisfying `ω (a * x) = ω (x * σ a)` on `S`. -/
 theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
     [StarOrderedRing A] [Nontrivial A] {s₁ s₂ : A}
     (h1 : star s₁ * s₁ = 1) (h2 : star s₂ * s₂ = 1)
     (hsum : s₁ * star s₁ + s₂ * star s₂ = 1)
-    (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S) :
+    (hgen : ∀ S : StarSubalgebra ℂ A, IsClosed (S : Set A) → s₁ ∈ S → s₂ ∈ S → ∀ x : A, x ∈ S)
+    {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (hp₂ : 0 < p₂) (hp_sum : p₁ + p₂ = 1) :
     ∃ (ω : A →ₚ[ℂ] ℂ) (σ : A →ₗ[ℂ] A) (S : Set A),
       ω 1 = 1 ∧
-      ω (s₁ * star s₁) = ω (s₂ * star s₂) ∧
+      ω (s₁ * star s₁) = (p₁ : ℂ) ∧
+      ω (s₂ * star s₂) = (p₂ : ℂ) ∧
       (∀ x : A, ω (s₁ * star s₁) * ω (star s₁ * x * s₁) +
         ω (s₂ * star s₂) * ω (star s₂ * x * s₂) = ω x) ∧
       (∀ x : A, ω (s₁ * x * star s₁ + s₂ * x * star s₂) = ω x) ∧
@@ -1940,11 +1859,62 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       ω (s₂ * star s₂) • σ (star s₂) = star s₂ ∧
       (∀ a ∈ S, σ a ∈ S ∧ ∀ x : A, ω (a * x) = ω (x * σ a)) ∧
       (∀ a ∈ S, ∀ b ∈ S, a * b ∈ S ∧ σ (a * b) = σ a * σ b) ∧
-      (∀ Φ : A ≃⋆ₐ[ℂ] A, Φ s₁ = -s₁ → Φ s₂ = -s₂ →
-        (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a))) := by
+      (∀ (z : Circle) (Φ : A ≃⋆ₐ[ℂ] A), Φ s₁ = (z : ℂ) • s₁ → Φ s₂ = (z : ℂ) • s₂ →
+        (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a))) ∧
+      (p₁ = p₂ → ∀ Φ : A ≃⋆ₐ[ℂ] A, Φ s₁ = s₂ → Φ s₂ = s₁ →
+        (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a))) ∧
+      (∀ σ' : A →ₗ[ℂ] A, ∀ a ∈ S, (∀ x : A, ω (a * x) = ω (x * σ' a)) → σ' a = σ a) := by
   let cw : List Bool → A :=
     List.foldr (fun (b : Bool) acc ↦ (if b then s₂ else s₁) * acc) (1 : A)
   let wN : ∀ n : ℕ, (Fin n → Bool) → A := fun _ f ↦ cw (List.ofFn f)
+  let wordWeight : List Bool → ℝ :=
+    List.foldr (fun (b : Bool) acc ↦ (if b then p₂ else p₁) * acc) 1
+  have wordWeight_append : ∀ l₁ l₂ : List Bool,
+      wordWeight (l₁ ++ l₂) = wordWeight l₁ * wordWeight l₂ := fun l₁ l₂ ↦ by
+    induction l₁ with
+    | nil => simp [wordWeight]
+    | cons b t ih =>
+      change (if b then p₂ else p₁) * wordWeight (t ++ l₂) =
+        ((if b then p₂ else p₁) * wordWeight t) * wordWeight l₂
+      rw [ih, mul_assoc]
+  have wordWeight_pos : ∀ l : List Bool, 0 < wordWeight l := fun l ↦ by
+    induction l with
+    | nil => simp [wordWeight]
+    | cons b t ih =>
+      change 0 < (if b then p₂ else p₁) * wordWeight t
+      cases b <;> simp [hp₁, hp₂, ih]
+  have sum_wordWeight_ofFn : ∀ n : ℕ,
+      ∑ f : Fin n → Bool, wordWeight (List.ofFn f) = 1 := fun n ↦ by
+    induction n with
+    | zero => simp [wordWeight]
+    | succ k ih =>
+      let e : (Bool × (Fin k → Bool)) ≃ (Fin (k + 1) → Bool) :=
+        { toFun := fun q ↦ Fin.cons q.1 q.2
+          invFun := fun f ↦ (f 0, fun j ↦ f j.succ)
+          left_inv := fun ⟨b, g⟩ ↦ by ext <;> simp
+          right_inv := fun f ↦ by
+            ext j
+            refine Fin.cases ?_ ?_ j <;> simp }
+      rw [← Equiv.sum_comp e, Fintype.sum_prod_type]
+      have hstep : ∀ (b : Bool) (g : Fin k → Bool),
+          wordWeight (List.ofFn (e (b, g))) =
+            (if b then p₂ else p₁) * wordWeight (List.ofFn g) := fun b g ↦ by
+        have hof : List.ofFn (e (b, g)) = b :: List.ofFn g := by
+          simp [e, List.ofFn_succ]
+        rw [hof]; rfl
+      simp_rw [hstep, ← Finset.mul_sum, ih, mul_one]
+      simp only [Fintype.sum_bool, ↓reduceIte, Bool.false_eq_true]
+      linarith
+  let wc : List Bool → ℂ := fun l ↦ (wordWeight l : ℂ)
+  have hp1_ne : (p₁ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hp₁.ne'
+  have hp2_ne : (p₂ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hp₂.ne'
+  have hp_sumC : (p₁ : ℂ) + (p₂ : ℂ) = 1 := by exact_mod_cast hp_sum
+  have hwc_ne : ∀ l : List Bool, wc l ≠ 0 := fun l ↦
+    Complex.ofReal_ne_zero.mpr (wordWeight_pos l).ne'
+  have hwc_append : ∀ l₁ l₂ : List Bool, wc (l₁ ++ l₂) = wc l₁ * wc l₂ := fun l₁ l₂ ↦ by
+    dsimp only [wc]; rw [wordWeight_append, Complex.ofReal_mul]
+  have hwc_sum : ∀ n : ℕ, ∑ f : Fin n → Bool, wc (List.ofFn f) = 1 := fun n ↦ by
+    dsimp only [wc]; rw [← Complex.ofReal_sum, sum_wordWeight_ofFn n, Complex.ofReal_one]
   let evalF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
     Finsupp.linearCombination ℂ fun p ↦ cw p.1 * star (cw p.2)
   let evalD : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A :=
@@ -1952,7 +1922,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0
   let traceF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] ℂ :=
     Finsupp.linearCombination ℂ fun p ↦
-      if p.1 = p.2 then ((2 : ℂ)⁻¹) ^ p.1.length else 0
+      if p.1 = p.2 then wc p.1 else 0
   have h12 := star_left_mul_right h1 h2 hsum
   have h21 := star_right_mul_left h1 h2 hsum
   have hcw_norm : ∀ l : List Bool, ‖cw l‖ ≤ 1 := fun l ↦ by
@@ -1963,8 +1933,8 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
     nlinarith [norm_nonneg (cw l)]
   have havg_term : ∀ (N : ℕ) (p : List Bool × List Bool),
       p.1.length = p.2.length → p.1.length ≤ N →
-      ∑ i : Fin N → Bool, star (wN N i) * (cw p.1 * star (cw p.2)) * wN N i =
-        (if p.1 = p.2 then (2 : ℂ) ^ (N - p.1.length) else 0) • (1 : A) := by
+      ∑ i : Fin N → Bool, wc (List.ofFn i) • (star (wN N i) * (cw p.1 * star (cw p.2)) * wN N i) =
+        (if p.1 = p.2 then wc p.1 else 0) • (1 : A) := by
     intro N p hlen hle
     let k := p.1.length
     let d := N - k
@@ -1995,12 +1965,15 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       · simp [splitE, hj]
     rw [← Equiv.sum_comp splitE, Fintype.sum_prod_type]
     have hinner : ∀ (a : Fin k → Bool) (b : Fin d → Bool),
-        star (wN N (splitE (a, b))) * (cw p.1 * star (cw p.2)) * wN N (splitE (a, b)) =
-          if List.ofFn a = p.1 ∧ List.ofFn a = p.2 then (1 : A) else 0 := fun a b ↦ by
+        wc (List.ofFn (splitE (a, b))) •
+            (star (wN N (splitE (a, b))) * (cw p.1 * star (cw p.2)) * wN N (splitE (a, b))) =
+          if List.ofFn a = p.1 ∧ List.ofFn a = p.2 then
+            (wc (List.ofFn a) * wc (List.ofFn b)) • (1 : A)
+          else 0 := fun a b ↦ by
       have hw : wN N (splitE (a, b)) = cw (List.ofFn a) * cw (List.ofFn b) := by
         dsimp only [wN, cw]
         rw [hsplit_ofFn, cuntzWord_append]
-      rw [hw, star_mul]
+      rw [hsplit_ofFn, hwc_append, hw, star_mul]
       have hL : star (cw (List.ofFn a)) * cw p.1 = if List.ofFn a = p.1 then 1 else 0 :=
         star_cuntzWord_mul_cuntzWord_eq_of_eq_len h1 h2 hsum (by simp [k])
       have hR : star (cw p.2) * cw (List.ofFn a) = if p.2 = List.ofFn a then 1 else 0 :=
@@ -2013,11 +1986,12 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       rw [hre, hL, hR]
       by_cases ha1 : List.ofFn a = p.1
       · by_cases ha2 : List.ofFn a = p.2
-        · rw [ite_eq_left ha1, ite_eq_left ha2.symm, ite_eq_left ⟨ha1, ha2⟩, mul_one, mul_one]
-          exact star_cuntzWord_mul_self h1 h2 (List.ofFn b)
+        · rw [ite_eq_left ha1, ite_eq_left ha2.symm, ite_eq_left ⟨ha1, ha2⟩, mul_one, mul_one,
+            star_cuntzWord_mul_self h1 h2 (List.ofFn b)]
         · rw [ite_eq_left ha1, ite_eq_right (Ne.symm ha2), ite_eq_right (fun h ↦ ha2 h.2),
-            mul_zero, zero_mul]
-      · rw [ite_eq_right ha1, mul_zero, zero_mul, zero_mul, ite_eq_right (fun h ↦ ha1 h.1)]
+            mul_zero, zero_mul, smul_zero]
+      · rw [ite_eq_right ha1, mul_zero, zero_mul, zero_mul, smul_zero,
+          ite_eq_right (fun h ↦ ha1 h.1)]
     simp_rw [hinner]
     by_cases hp : p.1 = p.2
     · rw [ite_eq_left hp]
@@ -2026,14 +2000,15 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
         refine List.ext_getElem (by simp [k]) fun idx h1' h2' ↦ ?_
         simp [a0]
       have hsum_a : ∀ a : Fin k → Bool,
-          (∑ _b : Fin d → Bool, if List.ofFn a = p.1 ∧ List.ofFn a = p.2 then (1 : A) else 0) =
-            if a = a0 then ((2 : ℂ) ^ d) • (1 : A) else 0 := fun a ↦ by
+          (∑ b : Fin d → Bool,
+            if List.ofFn a = p.1 ∧ List.ofFn a = p.2 then
+              (wc (List.ofFn a) * wc (List.ofFn b)) • (1 : A)
+            else 0) =
+            if a = a0 then wc p.1 • (1 : A) else 0 := fun a ↦ by
         by_cases ha : a = a0
         · subst ha
-          simp only [ha0, hp, and_self, ↓reduceIte, Finset.sum_const, Finset.card_univ,
-            Fintype.card_fun, Fintype.card_bool, Fintype.card_fin]
-          rw [← Nat.cast_smul_eq_nsmul ℂ]
-          norm_cast
+          simp only [ha0, hp, and_self, ↓reduceIte]
+          rw [← Finset.sum_smul, ← Finset.mul_sum, hwc_sum d, mul_one]
         · have hne : List.ofFn a ≠ p.1 := by
             intro heq
             apply ha
@@ -2042,7 +2017,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
             simpa [a0, j.isLt, k] using hget
           simp [ha, hne]
       simp_rw [hsum_a]
-      simp [d, k]
+      simp
     · rw [ite_eq_right hp, zero_smul]
       refine Finset.sum_eq_zero fun a _ ↦ Finset.sum_eq_zero fun b _ ↦ ?_
       have hne : ¬ (List.ofFn a = p.1 ∧ List.ofFn a = p.2) :=
@@ -2052,79 +2027,73 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
     rw [one_mul]
     let N : ℕ := c.support.sup fun p ↦ max p.1.length p.2.length
     have hsmul : traceF c • (1 : A) =
-        (((2 : ℂ)⁻¹) ^ N) • ∑ i : Fin N → Bool, star (wN N i) * evalD c * wN N i := by
+        ∑ i : Fin N → Bool, wc (List.ofFn i) • (star (wN N i) * evalD c * wN N i) := by
       simp only [traceF, evalD, Finsupp.linearCombination_apply, Finsupp.sum]
       rw [Finset.sum_smul]
       have hswap : ∑ i : Fin N → Bool,
-            star (wN N i) *
+            wc (List.ofFn i) • (star (wN N i) *
               (∑ p ∈ c.support,
                 c p • (if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0)) *
-              wN N i =
+              wN N i) =
           ∑ p ∈ c.support, c p •
             (∑ i : Fin N → Bool,
-              star (wN N i) * (if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0) *
-                wN N i) := by
-        simp only [Finset.mul_sum, Finset.sum_mul, mul_smul_comm, smul_mul_assoc]
+              wc (List.ofFn i) •
+                (star (wN N i) * (if p.1.length = p.2.length then cw p.1 * star (cw p.2) else 0) *
+                  wN N i)) := by
+        simp only [Finset.mul_sum, Finset.sum_mul, Finset.smul_sum, mul_smul_comm, smul_mul_assoc]
         rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun p _ ↦ by rw [Finset.smul_sum]
-      rw [hswap, Finset.smul_sum]
+        refine Finset.sum_congr rfl fun p _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [smul_comm]
+      rw [hswap]
       refine Finset.sum_congr rfl fun p hp ↦ ?_
       have hle1 : p.1.length ≤ N :=
         (le_max_left _ _).trans (Finset.le_sup (f := fun q : List Bool × List Bool ↦
           max q.1.length q.2.length) hp)
       by_cases hlen : p.1.length = p.2.length
       · simp only [hlen, ↓reduceIte]
-        rw [havg_term N p hlen hle1, smul_smul, smul_smul]
+        rw [havg_term N p hlen hle1, smul_smul]
         congr 1
-        by_cases heq : p.1 = p.2
-        · rw [ite_eq_left heq, ite_eq_left heq, smul_eq_mul]
-          have hpow : ((2 : ℂ)⁻¹) ^ N * (2 : ℂ) ^ (N - p.1.length) = ((2 : ℂ)⁻¹) ^ p.1.length := by
-            have hadd : p.1.length + (N - p.1.length) = N := Nat.add_sub_cancel' hle1
-            rw [← hadd, Nat.add_sub_cancel_left, pow_add, mul_assoc, ← mul_pow,
-              inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_pow, mul_one]
-          rw [← hlen, ← hpow]; ring
-        · simp [heq]
       · have hne : p.1 ≠ p.2 := fun h ↦ hlen (congrArg List.length h)
         simp [hlen, hne]
     have hnorm_le : ‖traceF c‖ ≤ ‖evalD c‖ := by
       have h1' : ‖traceF c‖ = ‖traceF c • (1 : A)‖ := by rw [norm_smul, norm_one, mul_one]
-      rw [h1', hsmul, norm_smul, norm_pow, norm_inv, Complex.norm_ofNat]
-      have hsum_le : ‖∑ i : Fin N → Bool, star (wN N i) * evalD c * wN N i‖ ≤
-          (2 : ℝ) ^ N * ‖evalD c‖ := by
-        calc ‖∑ i : Fin N → Bool, star (wN N i) * evalD c * wN N i‖
-            ≤ ∑ i : Fin N → Bool, ‖star (wN N i) * evalD c * wN N i‖ := norm_sum_le _ _
-          _ ≤ ∑ _i : Fin N → Bool, ‖evalD c‖ := by
-              refine Finset.sum_le_sum fun i _ ↦ ?_
-              have hwi : ‖wN N i‖ ≤ 1 := hcw_norm (List.ofFn i)
-              calc ‖star (wN N i) * evalD c * wN N i‖
-                  ≤ ‖star (wN N i) * evalD c‖ * ‖wN N i‖ := norm_mul_le _ _
-                _ ≤ (‖star (wN N i)‖ * ‖evalD c‖) * ‖wN N i‖ :=
-                    mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
-                _ = (‖wN N i‖ * ‖evalD c‖) * ‖wN N i‖ := by rw [norm_star]
-                _ ≤ (1 * ‖evalD c‖) * 1 :=
-                    mul_le_mul (mul_le_mul_of_nonneg_right hwi (norm_nonneg _)) hwi
-                      (norm_nonneg _) (by positivity)
-                _ = ‖evalD c‖ := by ring
-          _ = (2 : ℝ) ^ N * ‖evalD c‖ := by
-              simp [Finset.sum_const, Finset.card_univ, Fintype.card_bool, Fintype.card_fin]
-      calc (2 : ℝ)⁻¹ ^ N * ‖∑ i : Fin N → Bool, star (wN N i) * evalD c * wN N i‖
-          ≤ (2 : ℝ)⁻¹ ^ N * ((2 : ℝ) ^ N * ‖evalD c‖) :=
-              mul_le_mul_of_nonneg_left hsum_le (by positivity)
+      rw [h1', hsmul]
+      calc ‖∑ i : Fin N → Bool, wc (List.ofFn i) • (star (wN N i) * evalD c * wN N i)‖
+          ≤ ∑ i : Fin N → Bool, ‖wc (List.ofFn i) • (star (wN N i) * evalD c * wN N i)‖ :=
+            norm_sum_le _ _
+        _ ≤ ∑ i : Fin N → Bool, wordWeight (List.ofFn i) * ‖evalD c‖ := by
+            refine Finset.sum_le_sum fun i _ ↦ ?_
+            have hwi : ‖wN N i‖ ≤ 1 := hcw_norm (List.ofFn i)
+            have hw_nn : 0 ≤ wordWeight (List.ofFn i) := (wordWeight_pos _).le
+            rw [norm_smul]
+            have hwnorm : ‖wc (List.ofFn i)‖ = wordWeight (List.ofFn i) := by
+              dsimp only [wc]
+              rw [Complex.norm_real, Real.norm_of_nonneg hw_nn]
+            rw [hwnorm]
+            refine mul_le_mul_of_nonneg_left ?_ hw_nn
+            calc ‖star (wN N i) * evalD c * wN N i‖
+                ≤ ‖star (wN N i) * evalD c‖ * ‖wN N i‖ := norm_mul_le _ _
+              _ ≤ (‖star (wN N i)‖ * ‖evalD c‖) * ‖wN N i‖ :=
+                  mul_le_mul_of_nonneg_right (norm_mul_le _ _) (norm_nonneg _)
+              _ = (‖wN N i‖ * ‖evalD c‖) * ‖wN N i‖ := by rw [norm_star]
+              _ ≤ (1 * ‖evalD c‖) * 1 :=
+                  mul_le_mul (mul_le_mul_of_nonneg_right hwi (norm_nonneg _)) hwi
+                    (norm_nonneg _) (by positivity)
+              _ = ‖evalD c‖ := by ring
         _ = ‖evalD c‖ := by
-              rw [← mul_assoc, ← mul_pow, inv_mul_cancel₀ (by norm_num : (2 : ℝ) ≠ 0), one_pow,
-                one_mul]
+            rw [← Finset.sum_mul, sum_wordWeight_ofFn N, one_mul]
     exact hnorm_le.trans (evalFinsupp_norm_diag_le h1 h2 hsum c)
   have hdense : DenseRange evalF := denseRange_evalFinsupp h1 h2 hsum hgen
   let ωCLM : A →L[ℂ] ℂ := traceF.extendOfNorm evalF
   have hω_eval : ∀ c : (List Bool × List Bool) →₀ ℂ, ωCLM (evalF c) = traceF c :=
     LinearMap.extendOfNorm_eq hdense ⟨1, hbound⟩
   have hω_word : ∀ p q : List Bool,
-      ωCLM (cw p * star (cw q)) = if p = q then ((2 : ℂ)⁻¹) ^ p.length else 0 := fun p q ↦ by
+      ωCLM (cw p * star (cw q)) = if p = q then wc p else 0 := fun p q ↦ by
     have h := hω_eval (Finsupp.single (p, q) 1)
     simpa [evalF, traceF] using h
   have hω1 : ωCLM 1 = 1 := by
     have h := hω_word [] []
-    simpa [cw] using h
+    simpa [cw, wc, wordWeight] using h
   have hω_norm : ‖ωCLM‖ = 1 := by
     refine le_antisymm ?_ ?_
     · refine ContinuousLinearMap.opNorm_le_bound _ zero_le_one fun x ↦ ?_
@@ -2136,15 +2105,14 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
   let ω : A →ₚ[ℂ] ℂ := PositiveLinearMap.mk₀ ωCLM.toLinearMap fun x hx ↦ by
     simpa using hω_mono hx
   have hω_apply : ∀ x : A, ω x = ωCLM x := fun _ ↦ rfl
-  have hωs1 : ω (s₁ * star s₁) = (2 : ℂ)⁻¹ := by
+  have hωs1 : ω (s₁ * star s₁) = (p₁ : ℂ) := by
     rw [hω_apply]
     have h := hω_word [false] [false]
-    simpa [cw] using h
-  have hωs2 : ω (s₂ * star s₂) = (2 : ℂ)⁻¹ := by
+    simpa [cw, wc, wordWeight] using h
+  have hωs2 : ω (s₂ * star s₂) = (p₂ : ℂ) := by
     rw [hω_apply]
     have h := hω_word [true] [true]
-    simpa [cw] using h
-  have hωeq : ω (s₁ * star s₁) = ω (s₂ * star s₂) := by rw [hωs1, hωs2]
+    simpa [cw, wc, wordWeight] using h
   have hcoarse : ∀ x : A, ω (s₁ * star s₁) * ω (star s₁ * x * s₁) +
       ω (s₂ * star s₂) * ω (star s₂ * x * s₂) = ω x := by
     have hcontL : Continuous fun x : A ↦
@@ -2174,9 +2142,9 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
           | nil =>
             cases l₂ with
             | nil =>
-              simp only [cw, List.foldr_nil, star_one, mul_one, h1, h2, hω1, List.length_nil,
-                pow_zero, ↓reduceIte]
-              ring
+              simp only [cw, List.foldr_nil, star_one, mul_one, h1, h2, hω1, wc, wordWeight,
+                Complex.ofReal_one, ↓reduceIte]
+              exact hp_sumC
             | cons b₂ t₂ =>
               have hnil : ([] : List Bool) ≠ b₂ :: t₂ := by simp
               simp only [hnil, ↓reduceIte]
@@ -2196,7 +2164,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                   calc star s₂ * (star (cw t₂) * star s₁) * s₂
                       = star s₂ * star (cw t₂) * (star s₁ * s₂) := by simp only [mul_assoc]
                     _ = 0 := by rw [h12, mul_zero]
-                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero, mul_zero, add_zero]
+                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero]; simp
               | true =>
                 have hA : star s₁ * (cw [] * star (cw (true :: t₂))) * s₁ = 0 := by
                   simp only [cw, List.foldr_nil, List.foldr_cons, ↓reduceIte, one_mul, star_mul]
@@ -2211,7 +2179,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                       = star s₂ * star (cw t₂) * (star s₂ * s₂) := by simp only [mul_assoc]
                     _ = star s₂ * star (cw t₂) := by rw [h2, mul_one]
                     _ = star (1 : A) * star s₂ * star (cw t₂) := by rw [star_one, one_mul]
-                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero, mul_zero, add_zero]
+                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero]; simp
           | cons b₁ t₁ =>
             cases l₂ with
             | nil =>
@@ -2232,7 +2200,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                   calc star s₂ * (s₁ * cw t₁) * s₂
                       = (star s₂ * s₁) * cw t₁ * s₂ := by simp only [mul_assoc]
                     _ = 0 := by rw [h21, zero_mul, zero_mul]
-                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero, mul_zero, add_zero]
+                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero]; simp
               | true =>
                 have hA : star s₁ * (cw (true :: t₁) * star (cw [])) * s₁ = 0 := by
                   simp only [cw, List.foldr_nil, List.foldr_cons, ↓reduceIte, star_one, mul_one]
@@ -2246,7 +2214,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                   calc star s₂ * (s₂ * cw t₁) * s₂
                       = (star s₂ * s₂) * cw t₁ * s₂ := by simp only [mul_assoc]
                     _ = cw t₁ * s₂ := by rw [h2, one_mul]
-                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero, mul_zero, add_zero]
+                rw [hA, hB, hω_word, ite_eq_right (by simp), map_zero]; simp
             | cons b₂ t₂ =>
               cases b₁ <;> cases b₂
               · have hA : star s₁ * (cw (false :: t₁) * star (cw (false :: t₂))) * s₁ =
@@ -2265,7 +2233,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                     _ = 0 := by rw [h21, zero_mul]
                 rw [hA, hB, hω_word, map_zero, mul_zero, add_zero]
                 by_cases ht : t₁ = t₂
-                · subst ht; simp [pow_succ']
+                · subst ht; simp [wc, wordWeight]
                 · have hne : false :: t₁ ≠ false :: t₂ := by simpa using ht
                   simp [ht, hne]
               · have hA : star s₁ * (cw (false :: t₁) * star (cw (true :: t₂))) * s₁ = 0 := by
@@ -2281,7 +2249,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                       = (star s₂ * s₁) * (cw t₁ * star (s₂ * cw t₂) * s₂) := by
                         simp only [mul_assoc]
                     _ = 0 := by rw [h21, zero_mul]
-                rw [hA, hB, map_zero, mul_zero, add_zero, ite_eq_right (by simp)]
+                rw [hA, hB, map_zero, ite_eq_right (by simp)]; simp
               · have hA : star s₁ * (cw (true :: t₁) * star (cw (false :: t₂))) * s₁ = 0 := by
                   change star s₁ * ((s₂ * cw t₁) * star (s₁ * cw t₂)) * s₁ = 0
                   calc star s₁ * (s₂ * cw t₁ * star (s₁ * cw t₂)) * s₁
@@ -2295,7 +2263,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                       = star s₂ * s₂ * cw t₁ * star (cw t₂) * (star s₁ * s₂) := by
                         simp only [mul_assoc]
                     _ = 0 := by rw [h12, mul_zero]
-                rw [hA, hB, map_zero, mul_zero, add_zero, ite_eq_right (by simp)]
+                rw [hA, hB, map_zero, ite_eq_right (by simp)]; simp
               · have hA : star s₁ * (cw (true :: t₁) * star (cw (true :: t₂))) * s₁ = 0 := by
                   change star s₁ * ((s₂ * cw t₁) * star (s₂ * cw t₂)) * s₁ = 0
                   calc star s₁ * (s₂ * cw t₁ * star (s₂ * cw t₂)) * s₁
@@ -2312,7 +2280,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                     _ = cw t₁ * star (cw t₂) := by rw [h2, one_mul, mul_one]
                 rw [hA, hB, hω_word, map_zero, mul_zero, zero_add]
                 by_cases ht : t₁ = t₂
-                · subst ht; simp [pow_succ']
+                · subst ht; simp [wc, wordWeight]
                 · have hne : true :: t₁ ≠ true :: t₂ := by simpa using ht
                   simp [ht, hne]
         linear_combination a * hbase
@@ -2347,22 +2315,27 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
           rw [hA, hB, hω_word, hω_word, hω_word]
           by_cases hp : p.1 = p.2
           · rw [hp]
-            simp only [↓reduceIte, List.length_cons, pow_succ']
-            ring
+            have h1w : wc (false :: p.2) = (p₁ : ℂ) * wc p.2 := by
+              dsimp only [wc, wordWeight]; simp
+            have h2w : wc (true :: p.2) = (p₂ : ℂ) * wc p.2 := by
+              dsimp only [wc, wordWeight]; simp
+            simp only [↓reduceIte]
+            rw [h1w, h2w]
+            linear_combination wc p.2 * hp_sumC
           · have h1' : false :: p.1 ≠ false :: p.2 := by simpa using hp
             have h2' : true :: p.1 ≠ true :: p.2 := by simpa using hp
             simp [hp, h1', h2']
         linear_combination a * hbase
     exact fun x ↦ congrFun (hdense.equalizer hcontL ωCLM.continuous (funext heq_dense)) x
   have hfaith : ∀ x : A, (0 : A) ≤ x → ω x = 0 → x = 0 :=
-    isFaithful_of_two_fold_kms h1 h2 hsum hgen ω hω1 hωeq hcoarse
-  have hKMS_s1 : ∀ x : A, ω (s₁ * x) = ((2 : ℂ)⁻¹) * ω (x * s₁) := by
+    isFaithful_of_two_fold_kms h1 h2 hsum hgen ω hω1 hp₁ hp₂ hωs1 hωs2 hcoarse
+  have hKMS_s1 : ∀ x : A, ω (s₁ * x) = (p₁ : ℂ) * ω (x * s₁) := by
     have hcontL : Continuous fun x : A ↦ ω (s₁ * x) :=
       ωCLM.continuous.comp (continuous_const.mul continuous_id)
-    have hcontR : Continuous fun x : A ↦ ((2 : ℂ)⁻¹) * ω (x * s₁) :=
+    have hcontR : Continuous fun x : A ↦ (p₁ : ℂ) * ω (x * s₁) :=
       continuous_const.mul (ωCLM.continuous.comp (continuous_id.mul continuous_const))
     have heq_dense : ∀ c : (List Bool × List Bool) →₀ ℂ,
-        ω (s₁ * evalF c) = ((2 : ℂ)⁻¹) * ω (evalF c * s₁) := by
+        ω (s₁ * evalF c) = (p₁ : ℂ) * ω (evalF c * s₁) := by
       intro c
       induction c using Finsupp.induction_linear with
       | zero => simp
@@ -2373,7 +2346,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
         simp only [evalF, Finsupp.linearCombination_single, mul_smul_comm, smul_mul_assoc,
           map_smul, smul_eq_mul]
         have hbase : ω (s₁ * (cw p.1 * star (cw p.2))) =
-            ((2 : ℂ)⁻¹) * ω ((cw p.1 * star (cw p.2)) * s₁) := by
+            (p₁ : ℂ) * ω ((cw p.1 * star (cw p.2)) * s₁) := by
           rw [hω_apply, hω_apply]
           rcases p with ⟨l₁, l₂⟩
           have hL : s₁ * (cw l₁ * star (cw l₂)) = cw (false :: l₁) * star (cw l₂) := by
@@ -2400,7 +2373,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                   _ = cw l₁ * star (cw t₂) := by rw [h1, mul_one]
               rw [hR, hω_word]
               by_cases ht : l₁ = t₂
-              · subst ht; simp [pow_succ']
+              · subst ht; simp [wc, wordWeight]
               · have hne : false :: l₁ ≠ false :: t₂ := by simpa using ht
                 simp [ht, hne]
             | true =>
@@ -2413,13 +2386,13 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
               rw [hR, map_zero, mul_zero, ite_eq_right (by simp)]
         linear_combination a * hbase
     exact fun x ↦ congrFun (hdense.equalizer hcontL hcontR (funext heq_dense)) x
-  have hKMS_s2 : ∀ x : A, ω (s₂ * x) = ((2 : ℂ)⁻¹) * ω (x * s₂) := by
+  have hKMS_s2 : ∀ x : A, ω (s₂ * x) = (p₂ : ℂ) * ω (x * s₂) := by
     have hcontL : Continuous fun x : A ↦ ω (s₂ * x) :=
       ωCLM.continuous.comp (continuous_const.mul continuous_id)
-    have hcontR : Continuous fun x : A ↦ ((2 : ℂ)⁻¹) * ω (x * s₂) :=
+    have hcontR : Continuous fun x : A ↦ (p₂ : ℂ) * ω (x * s₂) :=
       continuous_const.mul (ωCLM.continuous.comp (continuous_id.mul continuous_const))
     have heq_dense : ∀ c : (List Bool × List Bool) →₀ ℂ,
-        ω (s₂ * evalF c) = ((2 : ℂ)⁻¹) * ω (evalF c * s₂) := by
+        ω (s₂ * evalF c) = (p₂ : ℂ) * ω (evalF c * s₂) := by
       intro c
       induction c using Finsupp.induction_linear with
       | zero => simp
@@ -2430,7 +2403,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
         simp only [evalF, Finsupp.linearCombination_single, mul_smul_comm, smul_mul_assoc,
           map_smul, smul_eq_mul]
         have hbase : ω (s₂ * (cw p.1 * star (cw p.2))) =
-            ((2 : ℂ)⁻¹) * ω ((cw p.1 * star (cw p.2)) * s₂) := by
+            (p₂ : ℂ) * ω ((cw p.1 * star (cw p.2)) * s₂) := by
           rw [hω_apply, hω_apply]
           rcases p with ⟨l₁, l₂⟩
           have hL : s₂ * (cw l₁ * star (cw l₂)) = cw (true :: l₁) * star (cw l₂) := by
@@ -2465,62 +2438,62 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
                   _ = cw l₁ * star (cw t₂) := by rw [h2, mul_one]
               rw [hR, hω_word]
               by_cases ht : l₁ = t₂
-              · subst ht; simp [pow_succ']
+              · subst ht; simp [wc, wordWeight]
               · have hne : true :: l₁ ≠ true :: t₂ := by simpa using ht
                 simp [ht, hne]
         linear_combination a * hbase
     exact fun x ↦ congrFun (hdense.equalizer hcontL hcontR (funext heq_dense)) x
-  have hKMS_s1_star : ∀ x : A, ω (star s₁ * x) = (2 : ℂ) * ω (x * star s₁) := fun x ↦ by
+  have hKMS_s1_star : ∀ x : A, ω (star s₁ * x) = (p₁ : ℂ)⁻¹ * ω (x * star s₁) := fun x ↦ by
     have h := hKMS_s1 (star x)
     have hst := congrArg star h
-    rw [star_mul, ← map_star ω, ← map_star ω, star_mul, star_mul, star_star] at hst
-    have h2 : star ((2 : ℂ)⁻¹) = (2 : ℂ)⁻¹ := by simp
-    rw [h2] at hst
-    linear_combination (2 : ℂ) * hst.symm
-  have hKMS_s2_star : ∀ x : A, ω (star s₂ * x) = (2 : ℂ) * ω (x * star s₂) := fun x ↦ by
+    rw [star_mul, ← map_star ω, ← map_star ω, star_mul, star_mul, star_star,
+      Complex.star_def, Complex.conj_ofReal, mul_comm (ω (star s₁ * x))] at hst
+    have hmul := congrArg ((p₁ : ℂ)⁻¹ * ·) hst.symm
+    simpa only [← mul_assoc, inv_mul_cancel₀ hp1_ne, one_mul] using hmul
+  have hKMS_s2_star : ∀ x : A, ω (star s₂ * x) = (p₂ : ℂ)⁻¹ * ω (x * star s₂) := fun x ↦ by
     have h := hKMS_s2 (star x)
     have hst := congrArg star h
-    rw [star_mul, ← map_star ω, ← map_star ω, star_mul, star_mul, star_star] at hst
-    have h2 : star ((2 : ℂ)⁻¹) = (2 : ℂ)⁻¹ := by simp
-    rw [h2] at hst
-    linear_combination (2 : ℂ) * hst.symm
-  have hKMS_cw : ∀ (l : List Bool) (x : A),
-      ω (cw l * x) = ((2 : ℂ)⁻¹) ^ l.length * ω (x * cw l) := by
+    rw [star_mul, ← map_star ω, ← map_star ω, star_mul, star_mul, star_star,
+      Complex.star_def, Complex.conj_ofReal, mul_comm (ω (star s₂ * x))] at hst
+    have hmul := congrArg ((p₂ : ℂ)⁻¹ * ·) hst.symm
+    simpa only [← mul_assoc, inv_mul_cancel₀ hp2_ne, one_mul] using hmul
+  have hKMS_cw : ∀ (l : List Bool) (x : A), ω (cw l * x) = wc l * ω (x * cw l) := by
     intro l
     induction l with
-    | nil => intro x; simp [cw]
+    | nil => intro x; simp [cw, wc, wordWeight]
     | cons b t ih =>
       intro x
       cases b with
       | false =>
-        change ω ((s₁ * cw t) * x) = ((2 : ℂ)⁻¹) ^ (t.length + 1) * ω (x * (s₁ * cw t))
-        rw [mul_assoc, hKMS_s1, ← mul_assoc, mul_assoc (cw t), ih (x * s₁), ← mul_assoc,
-          pow_succ']
+        change ω ((s₁ * cw t) * x) = ((p₁ * wordWeight t : ℝ) : ℂ) * ω (x * (s₁ * cw t))
+        rw [Complex.ofReal_mul, mul_assoc, hKMS_s1, ← mul_assoc, mul_assoc (cw t), ih (x * s₁),
+          ← mul_assoc]
       | true =>
-        change ω ((s₂ * cw t) * x) = ((2 : ℂ)⁻¹) ^ (t.length + 1) * ω (x * (s₂ * cw t))
-        rw [mul_assoc, hKMS_s2, ← mul_assoc, mul_assoc (cw t), ih (x * s₂), ← mul_assoc,
-          pow_succ']
+        change ω ((s₂ * cw t) * x) = ((p₂ * wordWeight t : ℝ) : ℂ) * ω (x * (s₂ * cw t))
+        rw [Complex.ofReal_mul, mul_assoc, hKMS_s2, ← mul_assoc, mul_assoc (cw t), ih (x * s₂),
+          ← mul_assoc]
   have hKMS_star_cw : ∀ (l : List Bool) (x : A),
-      ω (star (cw l) * x) = (2 : ℂ) ^ l.length * ω (x * star (cw l)) := by
+      ω (star (cw l) * x) = (wc l)⁻¹ * ω (x * star (cw l)) := by
     intro l
     induction l with
-    | nil => intro x; simp [cw]
+    | nil => intro x; simp [cw, wc, wordWeight]
     | cons b t ih =>
       intro x
       cases b with
       | false =>
-        change ω (star (s₁ * cw t) * x) = (2 : ℂ) ^ (t.length + 1) * ω (x * star (s₁ * cw t))
-        rw [star_mul, mul_assoc, ih (star s₁ * x), mul_assoc (star s₁), hKMS_s1_star,
-          ← mul_assoc x, pow_succ]
+        change ω (star (s₁ * cw t) * x) =
+          (((p₁ * wordWeight t : ℝ) : ℂ))⁻¹ * ω (x * star (s₁ * cw t))
+        rw [Complex.ofReal_mul, mul_inv, star_mul, mul_assoc, ih (star s₁ * x),
+          mul_assoc (star s₁), hKMS_s1_star, ← mul_assoc x]
         ring
       | true =>
-        change ω (star (s₂ * cw t) * x) = (2 : ℂ) ^ (t.length + 1) * ω (x * star (s₂ * cw t))
-        rw [star_mul, mul_assoc, ih (star s₂ * x), mul_assoc (star s₂), hKMS_s2_star,
-          ← mul_assoc x, pow_succ]
+        change ω (star (s₂ * cw t) * x) =
+          (((p₂ * wordWeight t : ℝ) : ℂ))⁻¹ * ω (x * star (s₂ * cw t))
+        rw [Complex.ofReal_mul, mul_inv, star_mul, mul_assoc, ih (star s₂ * x),
+          mul_assoc (star s₂), hKMS_s2_star, ← mul_assoc x]
         ring
   let scaleF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] ((List Bool × List Bool) →₀ ℂ) :=
-    Finsupp.lsum ℂ fun p ↦
-      (((2 : ℂ) ^ ((p.2.length : ℤ) - (p.1.length : ℤ))) • Finsupp.lsingle p)
+    Finsupp.lsum ℂ fun p ↦ (wc p.1 * (wc p.2)⁻¹) • Finsupp.lsingle p
   let modF : ((List Bool × List Bool) →₀ ℂ) →ₗ[ℂ] A := evalF.comp scaleF
   have hKMS_evalF : ∀ (c : (List Bool × List Bool) →₀ ℂ) (x : A),
       ω (evalF c * x) = ω (x * modF c) := by
@@ -2534,7 +2507,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
     | single p a =>
       intro x
       have hmod_single : modF (Finsupp.single p a) =
-          (a * (2 : ℂ) ^ ((p.2.length : ℤ) - (p.1.length : ℤ))) • (cw p.1 * star (cw p.2)) := by
+          (a * (wc p.1 * (wc p.2)⁻¹)) • (cw p.1 * star (cw p.2)) := by
         simp only [modF, LinearMap.comp_apply, scaleF, Finsupp.lsum_single, LinearMap.smul_apply,
           Finsupp.lsingle_apply, Finsupp.smul_single, smul_eq_mul, evalF,
           Finsupp.linearCombination_single]
@@ -2543,11 +2516,7 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       simp only [evalF, Finsupp.linearCombination_single, smul_mul_assoc, mul_smul_comm,
         map_smul, smul_eq_mul]
       rw [mul_assoc, hKMS_cw, mul_assoc, hKMS_star_cw, ← mul_assoc x]
-      have hpow : ((2 : ℂ)⁻¹) ^ p.1.length * (2 : ℂ) ^ p.2.length =
-          (2 : ℂ) ^ ((p.2.length : ℤ) - (p.1.length : ℤ)) := by
-        rw [zpow_sub₀ (by norm_num : (2 : ℂ) ≠ 0), zpow_natCast, zpow_natCast, div_eq_inv_mul,
-          inv_pow]
-      linear_combination a * ω (x * cw p.1 * star (cw p.2)) * hpow
+      ring
   have hker_le : LinearMap.ker evalF ≤ LinearMap.ker modF := by
     intro c hc
     rw [LinearMap.mem_ker] at hc ⊢
@@ -2587,19 +2556,19 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
   have hss2_eval : evalF (Finsupp.single ([], [true]) 1) = star s₂ := by simp [evalF, cw]
   have hσ1 : σ 1 = 1 := by
     rw [← h1_eval, hσ_eval]
-    simp [modF, scaleF, evalF, cw]
-  have hσs1 : σ s₁ = ((2 : ℂ)⁻¹) • s₁ := by
+    simp [modF, scaleF, evalF, cw, wc, wordWeight]
+  have hσs1 : σ s₁ = (p₁ : ℂ) • s₁ := by
     rw [← hs1_eval, hσ_eval]
-    simp [modF, scaleF, evalF, cw]
-  have hσs2 : σ s₂ = ((2 : ℂ)⁻¹) • s₂ := by
+    simp [modF, scaleF, evalF, cw, wc, wordWeight]
+  have hσs2 : σ s₂ = (p₂ : ℂ) • s₂ := by
     rw [← hs2_eval, hσ_eval]
-    simp [modF, scaleF, evalF, cw]
-  have hσss1 : σ (star s₁) = (2 : ℂ) • star s₁ := by
+    simp [modF, scaleF, evalF, cw, wc, wordWeight]
+  have hσss1 : σ (star s₁) = (p₁ : ℂ)⁻¹ • star s₁ := by
     rw [← hss1_eval, hσ_eval]
-    simp [modF, scaleF, evalF, cw]
-  have hσss2 : σ (star s₂) = (2 : ℂ) • star s₂ := by
+    simp [modF, scaleF, evalF, cw, wc, wordWeight]
+  have hσss2 : σ (star s₂) = (p₂ : ℂ)⁻¹ • star s₂ := by
     rw [← hss2_eval, hσ_eval]
-    simp [modF, scaleF, evalF, cw]
+    simp [modF, scaleF, evalF, cw, wc, wordWeight]
   have hσ_mem_kms : ∀ a ∈ S, σ a ∈ S ∧ ∀ x : A, ω (a * x) = ω (x * σ a) := by
     rintro a ⟨c, rfl⟩
     rw [hσ_eval]
@@ -2607,9 +2576,9 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
   have hσs1' : σ s₁ = ω (s₁ * star s₁) • s₁ := by rw [hωs1, hσs1]
   have hσs2' : σ s₂ = ω (s₂ * star s₂) • s₂ := by rw [hωs2, hσs2]
   have hσss1' : ω (s₁ * star s₁) • σ (star s₁) = star s₁ := by
-    rw [hωs1, hσss1, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+    rw [hωs1, hσss1, smul_smul, mul_inv_cancel₀ hp1_ne, one_smul]
   have hσss2' : ω (s₂ * star s₂) • σ (star s₂) = star s₂ := by
-    rw [hωs2, hσss2, smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+    rw [hωs2, hσss2, smul_smul, mul_inv_cancel₀ hp2_ne, one_smul]
   have hS_mul : ∀ a ∈ S, ∀ b ∈ S, a * b ∈ S := by
     rintro a ⟨c₁, rfl⟩ b ⟨c₂, rfl⟩
     induction c₁ using Finsupp.induction_linear with
@@ -2655,67 +2624,19 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       rw [h1', h2', h3', sub_self]
     have hd0 : d = 0 := star_mul_self_eq_zero.mp (hfaith _ (star_mul_self_nonneg d) (hωd (star d)))
     exact sub_eq_zero.mp hd0
-  have hΦ_inv : ∀ Φ : A ≃⋆ₐ[ℂ] A, Φ s₁ = -s₁ → Φ s₂ = -s₂ →
-      (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a)) := by
-    intro Φ hΦ1 hΦ2
-    have hΦ_cw : ∀ l : List Bool, Φ (cw l) = ((-1 : ℂ) ^ l.length) • cw l := by
-      intro l
-      induction l with
-      | nil => simp [cw]
-      | cons b t ih =>
-        cases b with
-        | false =>
-          change Φ (s₁ * cw t) = ((-1 : ℂ) ^ (t.length + 1)) • (s₁ * cw t)
-          rw [map_mul, hΦ1, ih, neg_mul, mul_smul_comm, pow_succ', neg_one_mul, neg_smul]
-        | true =>
-          change Φ (s₂ * cw t) = ((-1 : ℂ) ^ (t.length + 1)) • (s₂ * cw t)
-          rw [map_mul, hΦ2, ih, neg_mul, mul_smul_comm, pow_succ', neg_one_mul, neg_smul]
-    have hΦ_word : ∀ (l₁ l₂ : List Bool),
-        Φ (cw l₁ * star (cw l₂)) =
-          ((-1 : ℂ) ^ l₁.length * (-1 : ℂ) ^ l₂.length) • (cw l₁ * star (cw l₂)) := by
-      intro l₁ l₂
-      rw [map_mul, map_star, hΦ_cw l₁, hΦ_cw l₂, star_smul, smul_mul_assoc, mul_smul_comm,
-        smul_smul]
-      have hst : star ((-1 : ℂ) ^ l₂.length) = (-1 : ℂ) ^ l₂.length := by simp
-      rw [hst, mul_comm]
-    have hωΦ_eval : ∀ c : (List Bool × List Bool) →₀ ℂ, ω (Φ (evalF c)) = ω (evalF c) := by
-      intro c
-      induction c using Finsupp.induction_linear with
-      | zero => simp
-      | add f g hf hg => simp only [map_add] at hf hg ⊢; rw [hf, hg]
-      | single p α =>
-        simp only [evalF, Finsupp.linearCombination_single, map_smul]
-        congr 1
-        rw [hΦ_word p.1 p.2, map_smul, hω_apply, hω_word]
-        by_cases heq : p.1 = p.2
-        · rw [heq]
-          have hsq : (-1 : ℂ) ^ p.2.length * (-1 : ℂ) ^ p.2.length = 1 := by
-            rw [← mul_pow]; norm_num
-          rw [hsq, one_smul]
-        · simp [heq]
-    have hωΦ : ∀ x : A, ω (Φ x) = ω x := by
-      have hω_cont : Continuous (fun x : A ↦ ω x) := by
-        simpa [funext hω_apply] using ωCLM.continuous
-      have hcontΦ : Continuous (fun x : A ↦ Φ x) :=
-        (Φ.toStarAlgHom.toAlgHom.toLinearMap.mkContinuous 1 fun x ↦ by
-          simpa [one_mul] using
-            (cuntz_starAlgHom_norm_map h1 h2 hsum hgen Φ.toStarAlgHom x).le).continuous
-      have hcontL : Continuous (fun x : A ↦ ω (Φ x)) := hω_cont.comp hcontΦ
-      exact fun x ↦ congrFun (hdense.equalizer hcontL hω_cont (funext hωΦ_eval)) x
-    have hΦ_S : ∀ a ∈ S, Φ a ∈ S := by
-      rintro a ⟨c, rfl⟩
-      induction c using Finsupp.induction_linear with
-      | zero => exact ⟨0, by simp⟩
-      | add f g hf hg =>
-        rcases hf with ⟨u, hu⟩
-        rcases hg with ⟨v, hv⟩
-        refine ⟨u + v, ?_⟩
-        simp only [map_add, hu, hv]
-      | single p α =>
-        refine ⟨Finsupp.single p (α * ((-1 : ℂ) ^ p.1.length * (-1 : ℂ) ^ p.2.length)), ?_⟩
-        simp only [evalF, Finsupp.linearCombination_single, map_smul]
-        rw [hΦ_word p.1 p.2, smul_smul]
-    refine ⟨hωΦ, fun a ha ↦ ?_⟩
+  have hω_cont : Continuous (fun x : A ↦ ω x) := by
+    simpa [funext hω_apply] using ωCLM.continuous
+  have hωΦ_of : ∀ (Φ : A ≃⋆ₐ[ℂ] A),
+      (∀ c : (List Bool × List Bool) →₀ ℂ, ω (Φ (evalF c)) = ω (evalF c)) →
+      ∀ x : A, ω (Φ x) = ω x := fun Φ hev x ↦ by
+    have hcontΦ : Continuous (fun y : A ↦ Φ y) :=
+      (Φ.toStarAlgHom.toAlgHom.toLinearMap.mkContinuous 1 fun y ↦ by
+        simpa [one_mul] using
+          (cuntz_starAlgHom_norm_map h1 h2 hsum hgen Φ.toStarAlgHom y).le).continuous
+    exact congrFun (hdense.equalizer (hω_cont.comp hcontΦ) hω_cont (funext hev)) x
+  have hΦ_sigma : ∀ (Φ : A ≃⋆ₐ[ℂ] A), (∀ x : A, ω (Φ x) = ω x) → (∀ a ∈ S, Φ a ∈ S) →
+      ∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a) := by
+    intro Φ hωΦ hΦ_S a ha
     have hΦa : Φ a ∈ S := hΦ_S a ha
     refine ⟨hΦa, ?_⟩
     let d : A := Φ (σ a) - σ (Φ a)
@@ -2731,8 +2652,131 @@ theorem exists_two_fold_kms_state {A : Type*} [CStarAlgebra A] [PartialOrder A]
       rw [h1', h2', h3', h4', sub_self]
     have hd0 : d = 0 := star_mul_self_eq_zero.mp (hfaith _ (star_mul_self_nonneg d) (hωd (star d)))
     exact sub_eq_zero.mp hd0
-  exact ⟨ω, σ, S, hω1, hωeq, hcoarse, hcan, hfaith, hS_dense,
+  have hΦ_gauge : ∀ (z : Circle) (Φ : A ≃⋆ₐ[ℂ] A),
+      Φ s₁ = (z : ℂ) • s₁ → Φ s₂ = (z : ℂ) • s₂ →
+      (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a)) := by
+    intro z Φ hΦ1 hΦ2
+    have hΦ_cw : ∀ l : List Bool, Φ (cw l) = ((z : ℂ) ^ l.length) • cw l := by
+      intro l
+      induction l with
+      | nil => simp [cw]
+      | cons b t ih =>
+        cases b with
+        | false =>
+          change Φ (s₁ * cw t) = ((z : ℂ) ^ (t.length + 1)) • (s₁ * cw t)
+          rw [map_mul, hΦ1, ih, smul_mul_smul_comm, pow_succ']
+        | true =>
+          change Φ (s₂ * cw t) = ((z : ℂ) ^ (t.length + 1)) • (s₂ * cw t)
+          rw [map_mul, hΦ2, ih, smul_mul_smul_comm, pow_succ']
+    have hΦ_word : ∀ (l₁ l₂ : List Bool),
+        Φ (cw l₁ * star (cw l₂)) =
+          ((z : ℂ) ^ l₁.length * star ((z : ℂ) ^ l₂.length)) • (cw l₁ * star (cw l₂)) := by
+      intro l₁ l₂
+      rw [map_mul, map_star, hΦ_cw l₁, hΦ_cw l₂, star_smul, smul_mul_smul_comm]
+    have hωΦ_eval : ∀ c : (List Bool × List Bool) →₀ ℂ, ω (Φ (evalF c)) = ω (evalF c) := by
+      intro c
+      induction c using Finsupp.induction_linear with
+      | zero => simp
+      | add f g hf hg => simp only [map_add] at hf hg ⊢; rw [hf, hg]
+      | single p α =>
+        simp only [evalF, Finsupp.linearCombination_single, map_smul]
+        congr 1
+        rw [hΦ_word p.1 p.2, map_smul, hω_apply, hω_word]
+        by_cases heq : p.1 = p.2
+        · rw [heq]
+          have hzmul : (z : ℂ) * star (z : ℂ) = 1 := by simp [Complex.mul_conj]
+          have hsq : (z : ℂ) ^ p.2.length * star ((z : ℂ) ^ p.2.length) = 1 := by
+            rw [star_pow, ← mul_pow, hzmul, one_pow]
+          rw [hsq, one_smul]
+        · simp [heq]
+    have hωΦ : ∀ x : A, ω (Φ x) = ω x := hωΦ_of Φ hωΦ_eval
+    have hΦ_S : ∀ a ∈ S, Φ a ∈ S := by
+      rintro a ⟨c, rfl⟩
+      induction c using Finsupp.induction_linear with
+      | zero => exact ⟨0, by simp⟩
+      | add f g hf hg =>
+        rcases hf with ⟨u, hu⟩
+        rcases hg with ⟨v, hv⟩
+        refine ⟨u + v, ?_⟩
+        simp only [map_add, hu, hv]
+      | single p α =>
+        refine ⟨Finsupp.single p
+          (α * ((z : ℂ) ^ p.1.length * star ((z : ℂ) ^ p.2.length))), ?_⟩
+        simp only [evalF, Finsupp.linearCombination_single, map_smul]
+        rw [hΦ_word p.1 p.2, smul_smul]
+    exact ⟨hωΦ, hΦ_sigma Φ hωΦ hΦ_S⟩
+  have hΦ_flip : p₁ = p₂ → ∀ Φ : A ≃⋆ₐ[ℂ] A, Φ s₁ = s₂ → Φ s₂ = s₁ →
+      (∀ x : A, ω (Φ x) = ω x) ∧ (∀ a ∈ S, Φ a ∈ S ∧ Φ (σ a) = σ (Φ a)) := by
+    intro hpeq Φ hΦ1 hΦ2
+    have hwc_flip : ∀ l : List Bool, wc (l.map (!·)) = wc l := fun l ↦ by
+      dsimp only [wc]
+      congr 1
+      induction l with
+      | nil => rfl
+      | cons b t ih =>
+        cases b with
+        | false =>
+          change p₂ * wordWeight (t.map (!·)) = p₁ * wordWeight t
+          rw [ih, hpeq]
+        | true =>
+          change p₁ * wordWeight (t.map (!·)) = p₂ * wordWeight t
+          rw [ih, hpeq]
+    have hΦ_cw : ∀ l : List Bool, Φ (cw l) = cw (l.map (!·)) := by
+      intro l
+      induction l with
+      | nil => simp [cw]
+      | cons b t ih =>
+        cases b with
+        | false =>
+          change Φ (s₁ * cw t) = s₂ * cw (t.map (!·))
+          rw [map_mul, hΦ1, ih]
+        | true =>
+          change Φ (s₂ * cw t) = s₁ * cw (t.map (!·))
+          rw [map_mul, hΦ2, ih]
+    have hΦ_word : ∀ (l₁ l₂ : List Bool),
+        Φ (cw l₁ * star (cw l₂)) = cw (l₁.map (!·)) * star (cw (l₂.map (!·))) := by
+      intro l₁ l₂
+      rw [map_mul, map_star, hΦ_cw l₁, hΦ_cw l₂]
+    have hωΦ_eval : ∀ c : (List Bool × List Bool) →₀ ℂ, ω (Φ (evalF c)) = ω (evalF c) := by
+      intro c
+      induction c using Finsupp.induction_linear with
+      | zero => simp
+      | add f g hf hg => simp only [map_add] at hf hg ⊢; rw [hf, hg]
+      | single p α =>
+        simp only [evalF, Finsupp.linearCombination_single, map_smul]
+        congr 1
+        rw [hΦ_word p.1 p.2, hω_apply, hω_word, hω_apply, hω_word, hwc_flip]
+        have hnot_inj : Function.Injective (fun b : Bool ↦ !b) := by
+          intro a b h; cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+        have hiff : p.1.map (!·) = p.2.map (!·) ↔ p.1 = p.2 :=
+          (List.map_injective_iff.mpr hnot_inj).eq_iff
+        simp only [hiff]
+    have hωΦ : ∀ x : A, ω (Φ x) = ω x := hωΦ_of Φ hωΦ_eval
+    have hΦ_S : ∀ a ∈ S, Φ a ∈ S := by
+      rintro a ⟨c, rfl⟩
+      induction c using Finsupp.induction_linear with
+      | zero => exact ⟨0, by simp⟩
+      | add f g hf hg =>
+        rcases hf with ⟨u, hu⟩
+        rcases hg with ⟨v, hv⟩
+        refine ⟨u + v, ?_⟩
+        simp only [map_add, hu, hv]
+      | single p α =>
+        refine ⟨Finsupp.single (p.1.map (!·), p.2.map (!·)) α, ?_⟩
+        simp only [evalF, Finsupp.linearCombination_single, map_smul]
+        rw [hΦ_word p.1 p.2]
+    exact ⟨hωΦ, hΦ_sigma Φ hωΦ hΦ_S⟩
+  have hσ_uniq : ∀ σ' : A →ₗ[ℂ] A, ∀ a ∈ S,
+      (∀ x : A, ω (a * x) = ω (x * σ' a)) → σ' a = σ a := by
+    intro σ' a ha hkms'
+    let d : A := σ' a - σ a
+    have hωd : ∀ x : A, ω (x * d) = 0 := fun x ↦ by
+      dsimp only [d]
+      rw [mul_sub, map_sub, ← hkms' x, ← (hσ_mem_kms a ha).2 x, sub_self]
+    exact sub_eq_zero.mp (star_mul_self_eq_zero.mp
+      (hfaith _ (star_mul_self_nonneg d) (hωd (star d))))
+  exact ⟨ω, σ, S, hω1, hωs1, hωs2, hcoarse, hcan, hfaith, hS_dense,
     ⟨_, hs1_eval⟩, ⟨_, hs2_eval⟩, ⟨_, hss1_eval⟩, ⟨_, hss2_eval⟩,
-    hσ1, hσs1', hσs2', hσss1', hσss2', hσ_mem_kms, hσ_mul, hΦ_inv⟩
+    hσ1, hσs1', hσs2', hσss1', hσss2', hσ_mem_kms, hσ_mul, hΦ_gauge, hΦ_flip, hσ_uniq⟩
 
 end CuntzRigidityTheorems

@@ -12,9 +12,10 @@ automorphisms for any `BoundedSystem`:
   `holoEvol (S H + Complex.I • T H) = holoEvol (S H) * unitaryEvol (-T H)` for commuting dissipative
   and gauge parts (`holoEvol_kms_factor`).
 - Unitary exponential `unitaryEvol H = exp (Complex.I • H)`, group composition for commuting
-  generators (`unitaryEvol_add_of_commute`, `heisenbergEvol_add_of_commute`), and inner Heisenberg
-  `*-automorphism` `heisenbergEvol H hH : B.Alg ≃⋆ₐ[ℂ] B.Alg`.
-- Nonzero inner derivation witness `exists_nonzero_innerDeriv`.
+  generators (`unitaryEvol_add_of_commute`), and inner Heisenberg `*-automorphism`
+  `heisenbergEvol H hH : B.Alg ≃⋆ₐ[ℂ] B.Alg`.
+- Normality characterization `innerDeriv (symGenOf e) (fluxGenOf e) = 0 ↔ e * star e = star e * e`
+  (`innerDeriv_symGenOf_fluxGenOf_eq_zero_iff`).
 -/
 
 @[expose] public section
@@ -57,7 +58,7 @@ section HolomorphicAndUnitaryEvolution
 
 variable {B : BoundedSystem.{u}}
 
-/-- Holomorphic exponential `exp (-H)` for `H : B.Alg`. -/
+/-- Holomorphic exponential `exp (-H)`. -/
 noncomputable def holoEvol (H : B.Alg) : B.Alg :=
   NormedSpace.exp (-H)
 
@@ -87,7 +88,7 @@ theorem holoEvol_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (H : B.Alg) :
     _ = NormedSpace.exp (Φ.toRingHom (-H)) := map_exp _ hcont _
     _ = NormedSpace.exp (-Φ H) := by change NormedSpace.exp (Φ (-H)) = _; rw [map_neg]
 
-/-- Unitary exponential `exp (Complex.I • H)` for `H : B.Alg`. -/
+/-- Unitary exponential `exp (Complex.I • H)`. -/
 noncomputable def unitaryEvol (H : B.Alg) : B.Alg :=
   holoEvol (-(Complex.I • H))
 
@@ -174,99 +175,33 @@ noncomputable def heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) : B.Alg ≃�
   map_star' x := by
     simp only [star_mul, star_unitaryEvol hH, star_unitaryEvol hH.neg, neg_neg, mul_assoc]
 
-/-- Group law for Heisenberg automorphisms of commuting self-adjoint generators `S H` and `T H`. -/
-theorem heisenbergEvol_add_of_commute (S T : B.Alg →L[ℂ] B.Alg) {H : B.Alg}
-    (hS : IsSelfAdjoint (S H)) (hT : IsSelfAdjoint (T H)) (hcomm : Commute (S H) (T H)) :
-    (heisenbergEvol (T H) hT).trans (heisenbergEvol (S H) hS) =
-      heisenbergEvol (S H + T H) (hS.add hT) := by
-  ext x
-  change unitaryEvol (S H) * (unitaryEvol (T H) * x * unitaryEvol (-T H)) * unitaryEvol (-S H) =
-    unitaryEvol (S H + T H) * x * unitaryEvol (-(S H + T H))
-  have h1 := unitaryEvol_add_of_commute S T hcomm
-  have h2 := unitaryEvol_add_of_commute (-T) (-S) (hcomm.symm.neg_left.neg_right)
-  change unitaryEvol (-T H + -S H) = unitaryEvol (-T H) * unitaryEvol (-S H) at h2
-  have hneg : -(S H + T H) = -T H + -S H := by abel
-  rw [h1, hneg, h2]
-  simp only [mul_assoc]
-
 end HolomorphicAndUnitaryEvolution
 
 namespace BoundedSystem
 
 variable (B : BoundedSystem.{u})
 
-/-- `B` admits an element `e` whose self-adjoint symmetric and flux parts satisfy
-`innerDeriv (symGenOf e) (fluxGenOf e) ≠ 0`. -/
-theorem exists_nonzero_innerDeriv :
-    ∃ e : B.Alg,
-      IsSelfAdjoint (symGenOf e) ∧ IsSelfAdjoint (fluxGenOf e) ∧
-      innerDeriv (symGenOf e) (fluxGenOf e) ≠ 0 := by
-  rcases B.exists_not_commute with ⟨a, ha⟩
-  have hne_ab : ∃ b : B.Alg, a * b ≠ b * a := by
-    by_contra h; push Not at h
-    exact ha (ContinuousLinearMap.ext fun b ↦ sub_eq_zero.mpr (h b))
-  rcases hne_ab with ⟨b, hab⟩
-  by_contra h
-  push Not at h
-  have hnormal : ∀ x : B.Alg, x * star x = star x * x := fun x ↦ by
-    have h0 := h x (isSelfAdjoint_symGenOf x) (isSelfAdjoint_fluxGenOf x)
-    change Complex.I • (symGenOf x * fluxGenOf x - fluxGenOf x * symGenOf x) = 0 at h0
-    have hsub : symGenOf x * fluxGenOf x - fluxGenOf x * symGenOf x = 0 :=
+/-- For any `e : B.Alg`, `innerDeriv (symGenOf e) (fluxGenOf e) = 0` if and only if `e` is normal
+(`e * star e = star e * e`). -/
+theorem innerDeriv_symGenOf_fluxGenOf_eq_zero_iff (e : B.Alg) :
+    innerDeriv (symGenOf e) (fluxGenOf e) = 0 ↔ e * star e = star e * e := by
+  have hprod : symGenOf e * fluxGenOf e - fluxGenOf e * symGenOf e =
+      ((-2 : ℂ) * Complex.I) • (e * star e - star e * e) := by
+    rw [symGenOf, fluxGenOf, mul_smul_comm, smul_mul_assoc, ← smul_sub]
+    have h1' : (e + star e) * (e - star e) - (e - star e) * (e + star e) =
+        (-2 : ℂ) • (e * star e - star e * e) := by
+      rw [neg_smul, two_smul]; noncomm_ring
+    rw [h1', smul_smul, mul_comm Complex.I]
+  have hne : ((-2 : ℂ) * Complex.I) ≠ 0 := mul_ne_zero (by norm_num) Complex.I_ne_zero
+  constructor
+  · intro h0
+    change Complex.I • (symGenOf e * fluxGenOf e - fluxGenOf e * symGenOf e) = 0 at h0
+    have hsub : symGenOf e * fluxGenOf e - fluxGenOf e * symGenOf e = 0 :=
       (smul_eq_zero.mp h0).resolve_left Complex.I_ne_zero
-    have hprod : symGenOf x * fluxGenOf x - fluxGenOf x * symGenOf x =
-        ((-2 : ℂ) * Complex.I) • (x * star x - star x * x) := by
-      rw [symGenOf, fluxGenOf, mul_smul_comm, smul_mul_assoc, ← smul_sub]
-      have h1' : (x + star x) * (x - star x) - (x - star x) * (x + star x) =
-          (-2 : ℂ) • (x * star x - star x * x) := by
-        rw [neg_smul, two_smul]; noncomm_ring
-      rw [h1', smul_smul, mul_comm Complex.I]
     rw [hsub] at hprod
-    have hne : ((-2 : ℂ) * Complex.I) ≠ 0 := mul_ne_zero (by norm_num) Complex.I_ne_zero
     exact sub_eq_zero.mp ((smul_eq_zero.mp hprod.symm).resolve_left hne)
-  have hsa_comm : ∀ u v : B.Alg, IsSelfAdjoint u → IsSelfAdjoint v → u * v = v * u := by
-    intro u v hu hv
-    have hn := hnormal (u + Complex.I • v)
-    have hst : star (u + Complex.I • v) = u - Complex.I • v := by
-      rw [star_add, star_smul, hu.star_eq, hv.star_eq, Complex.star_def, Complex.conj_I, neg_smul,
-        sub_eq_add_neg]
-    rw [hst] at hn
-    have h1 : (u + Complex.I • v) * (u - Complex.I • v) -
-        (u - Complex.I • v) * (u + Complex.I • v) =
-        ((-2 : ℂ) * Complex.I) • (u * v - v * u) := by
-      have hexp : (u + Complex.I • v) * (u - Complex.I • v) -
-          (u - Complex.I • v) * (u + Complex.I • v) =
-          (-2 : ℂ) • (Complex.I • (u * v - v * u)) := by
-        rw [neg_smul, two_smul]
-        simp only [add_mul, mul_add, sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, smul_sub,
-          smul_add]
-        abel
-      rw [hexp, smul_smul]
-    rw [sub_eq_zero.mpr hn] at h1
-    have hne : ((-2 : ℂ) * Complex.I) ≠ 0 := mul_ne_zero (by norm_num) Complex.I_ne_zero
-    exact sub_eq_zero.mp ((smul_eq_zero.mp h1.symm).resolve_left hne)
-  have hdecomp : ∀ x : B.Alg,
-      x = ((2 : ℂ)⁻¹) • symGenOf x - ((2 : ℂ)⁻¹ * Complex.I) • fluxGenOf x := fun x ↦ by
-    rw [symGenOf, fluxGenOf, smul_smul, smul_add, smul_sub]
-    have hI2 : (2 : ℂ)⁻¹ * Complex.I * Complex.I = -(2 : ℂ)⁻¹ := by
-      rw [mul_assoc, Complex.I_mul_I]; ring
-    rw [hI2, neg_smul, neg_smul]
-    have hadd : ((2 : ℂ)⁻¹ • x + (2 : ℂ)⁻¹ • star x) -
-        (-((2 : ℂ)⁻¹ • x) - -((2 : ℂ)⁻¹ • star x)) = ((2 : ℂ)⁻¹ + (2 : ℂ)⁻¹) • x := by
-      rw [add_smul]; abel
-    rw [hadd, show (2 : ℂ)⁻¹ + (2 : ℂ)⁻¹ = 1 by norm_num, one_smul]
-  have ha1 := isSelfAdjoint_symGenOf a
-  have ha2 := isSelfAdjoint_fluxGenOf a
-  have hb1 := isSelfAdjoint_symGenOf b
-  have hb2 := isSelfAdjoint_fluxGenOf b
-  have c11 := hsa_comm _ _ ha1 hb1
-  have c12 := hsa_comm _ _ ha1 hb2
-  have c21 := hsa_comm _ _ ha2 hb1
-  have c22 := hsa_comm _ _ ha2 hb2
-  apply hab
-  rw [hdecomp a, hdecomp b]
-  simp only [sub_mul, mul_sub, smul_mul_assoc, mul_smul_comm, c11, c12, c21, c22, smul_sub,
-    smul_smul]
-  ring_nf
-  abel
+  · intro hnorm
+    change Complex.I • (symGenOf e * fluxGenOf e - fluxGenOf e * symGenOf e) = 0
+    rw [hprod, hnorm, sub_self, smul_zero, smul_zero]
 
 end BoundedSystem

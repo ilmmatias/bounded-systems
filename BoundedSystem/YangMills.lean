@@ -7,15 +7,12 @@ This module develops non-abelian field strength, gauge covariance, variational e
 Yang-Mills density, and Bianchi identities for any `BoundedSystem`:
 
 - Field strength `fieldStrength D E = D ∘ E - E ∘ D`, Bianchi identity (`bianchi_identity`),
-  Yang-Mills current `ymCurrent D E = [D, [D, E]]`, and nonnegative density
+  Yang-Mills current `ymCurrent D E = [D, [D, E]]`, and positive density
   `ymDensity D E x = star (fieldStrength D E x) * fieldStrength D E x`.
 - Gauge-transformation covariance under invertible conjugation `D ↦ U ∘ D ∘ Uinv`
   (`fieldStrength_gauge_cov`, `ymCurrent_gauge_cov`).
 - Variational expansion of `ymDensity (D + η) E x` (`ymDensity_variation`) and flatness
   minimality (`ymDensity_min_of_flat`).
-- `exists_yang_mills_nonabelian_witness` constructs a non-abelian pair `(D, E)` from an
-  automorphism-odd step with nonzero field strength, nonzero Yang-Mills current, and nonzero
-  nonnegative density.
 -/
 
 @[expose] public section
@@ -37,7 +34,7 @@ noncomputable def fieldStrength (D E : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] 
 noncomputable def ymCurrent (D E : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   fieldStrength D (fieldStrength D E)
 
-/-- Nonnegative Yang-Mills energy density `star (F x) * F x` for `F = fieldStrength D E`. -/
+/-- Yang-Mills energy density `star (F x) * F x` for `F = fieldStrength D E`. -/
 noncomputable def ymDensity (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg :=
   star (fieldStrength D E x) * fieldStrength D E x
 
@@ -132,8 +129,8 @@ theorem ymDensity_min_of_flat {D E : B.Alg →L[ℂ] B.Alg} (hflat : fieldStreng
   rw [hym0, sub_zero, hF0, star_zero, zero_mul, mul_zero, add_zero, zero_add] at hvar
   exact hvar
 
-/-- Globally on all of `B.Alg`, the commutator curvature of an inner derivation `adOp (U x)` and
-left multiplication `leftMulCLM (A x)` equals `leftMulCLM (adOp (U x) (A x))`. -/
+/-- The commutator curvature of an inner derivation `adOp (U x)` and left multiplication
+`leftMulCLM (A x)` equals `leftMulCLM (adOp (U x) (A x))`. -/
 theorem fieldStrength_adOp_leftMulCLM (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
     fieldStrength (adOp (U x)) (leftMulCLM (A x)) = leftMulCLM (adOp (U x) (A x)) := by
   ext y
@@ -141,8 +138,8 @@ theorem fieldStrength_adOp_leftMulCLM (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg) 
     (U x * A x - A x * U x) * y
   noncomm_ring
 
-/-- Globally on all of `B.Alg`, the commutator curvature of two inner derivations `adOp (U x)` and
-`adOp (V x)` equals `adOp (U x * V x - V x * U x)`. -/
+/-- The commutator curvature of two inner derivations `adOp (U x)` and `adOp (V x)` equals
+`adOp (U x * V x - V x * U x)`. -/
 theorem fieldStrength_adOp_adOp (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
     fieldStrength (adOp (U x)) (adOp (V x)) = adOp (U x * V x - V x * U x) := by
   ext y
@@ -153,55 +150,3 @@ theorem fieldStrength_adOp_adOp (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
 
 end GeneralYangMills
 
-namespace BoundedSystem
-
-variable (B : BoundedSystem.{u})
-
-/-- Every `BoundedSystem` admits a non-abelian operator pair `(D, E)` built from an involutive
-`*-automorphism` and an odd step, with nonzero field strength, nonzero Yang-Mills current, and
-nonzero nonnegative Yang-Mills density. -/
-theorem exists_yang_mills_nonabelian_witness :
-    ∃ (D E : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
-      fieldStrength D E ≠ 0 ∧
-      ymCurrent D E ≠ 0 ∧
-      (0 : B.Alg) ≤ ymDensity D E x ∧
-      ymDensity D E x ≠ 0 := by
-  rcases B.exists_signAut_odd_step with ⟨Φ, e, hΦsymm, he_ne, _, _, hΦe⟩
-  have hΦinv : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by
-    simpa [hΦsymm] using Φ.apply_symm_apply y
-  let D : B.Alg →L[ℂ] B.Alg := starAlgHomCLM Φ.toStarAlgHom
-  let E : B.Alg →L[ℂ] B.Alg := leftMulCLM e
-  have hFE : ∀ y : B.Alg, fieldStrength D E y = (-2 : ℂ) • (e * Φ y) := fun y ↦ by
-    change Φ (e * y) - e * Φ y = (-2 : ℂ) • (e * Φ y)
-    rw [map_mul, hΦe, neg_mul, neg_smul, two_smul]
-    abel
-  have hCur : ∀ y : B.Alg, ymCurrent D E y = (4 : ℂ) • (e * y) := fun y ↦ by
-    change Φ (fieldStrength D E y) - fieldStrength D E (Φ y) = (4 : ℂ) • (e * y)
-    rw [hFE y, hFE (Φ y), map_smul, map_mul, hΦe, hΦinv, neg_mul, smul_neg, neg_smul,
-      neg_neg, sub_neg_eq_add, ← add_smul]
-    congr 1; norm_num
-  have hF1 : fieldStrength D E 1 = (-2 : ℂ) • e := by
-    rw [hFE 1, map_one, mul_one]
-  have hC1 : ymCurrent D E 1 = (4 : ℂ) • e := by
-    rw [hCur 1, mul_one]
-  have hF_ne : fieldStrength D E ≠ 0 := by
-    intro h0
-    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
-    change fieldStrength D E 1 = 0 at h1
-    rw [hF1] at h1
-    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
-  have hC_ne : ymCurrent D E ≠ 0 := by
-    intro h0
-    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
-    change ymCurrent D E 1 = 0 at h1
-    rw [hC1] at h1
-    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
-  have hdens_ne : ymDensity D E 1 ≠ 0 := by
-    unfold ymDensity
-    intro h0
-    have h1 : fieldStrength D E 1 = 0 := star_mul_self_eq_zero.mp h0
-    rw [hF1] at h1
-    exact he_ne ((smul_eq_zero.mp h1).resolve_left (by norm_num))
-  exact ⟨D, E, 1, hF_ne, hC_ne, ymDensity_nonneg D E 1, hdens_ne⟩
-
-end BoundedSystem

@@ -31,40 +31,55 @@ noncomputable def dirPropagator (f : B.Alg) : B.Alg :=
 theorem dirPropagator_zero : dirPropagator (0 : B.Alg) = 1 := by
   simp [dirPropagator]
 
-/-- Left Dyson equation `G = 1 + G * f` for `G = dirPropagator f`. -/
-theorem dirPropagator_dyson_left {f : B.Alg}
-    (hL : dirPropagator f * (1 - f) = 1) :
-    dirPropagator f = 1 + dirPropagator f * f := by
-  have h1 : dirPropagator f - dirPropagator f * f = 1 := by
-    simpa [mul_sub, mul_one] using hL
-  exact eq_add_of_sub_eq h1
+/-- Left Dyson equation `G = 1 + G * f` characterizes left invertibility `G * (1 - f) = 1`. -/
+theorem dirPropagator_dyson_left (f : B.Alg) :
+    dirPropagator f * (1 - f) = 1 ↔ dirPropagator f = 1 + dirPropagator f * f := by
+  constructor
+  · intro hL
+    have h1 : dirPropagator f - dirPropagator f * f = 1 := by
+      simpa [mul_sub, mul_one] using hL
+    exact eq_add_of_sub_eq h1
+  · intro h
+    have h1 : dirPropagator f - dirPropagator f * f = 1 := sub_eq_of_eq_add h
+    simpa [mul_sub, mul_one] using h1
 
-/-- Right Dyson equation `G = 1 + f * G` for `G = dirPropagator f`. -/
-theorem dirPropagator_dyson_right {f : B.Alg}
-    (hR : (1 - f) * dirPropagator f = 1) :
-    dirPropagator f = 1 + f * dirPropagator f := by
-  have h1 : dirPropagator f - f * dirPropagator f = 1 := by
-    simpa [sub_mul, one_mul] using hR
-  exact eq_add_of_sub_eq h1
+/-- Right Dyson equation `G = 1 + f * G` characterizes right invertibility `(1 - f) * G = 1`. -/
+theorem dirPropagator_dyson_right (f : B.Alg) :
+    (1 - f) * dirPropagator f = 1 ↔ dirPropagator f = 1 + f * dirPropagator f := by
+  constructor
+  · intro hR
+    have h1 : dirPropagator f - f * dirPropagator f = 1 := by
+      simpa [sub_mul, one_mul] using hR
+    exact eq_add_of_sub_eq h1
+  · intro h
+    have h1 : dirPropagator f - f * dirPropagator f = 1 := sub_eq_of_eq_add h
+    simpa [sub_mul, one_mul] using h1
 
-/-- Resolvent identity for the directed propagator. -/
-theorem dirPropagator_resolvent_diff (S T : B.Alg →L[ℂ] B.Alg) {f : B.Alg}
-    (hSL : dirPropagator (S f) * (1 - S f) = 1)
-    (hTR : (1 - T f) * dirPropagator (T f) = 1) :
+/-- An operator `S` has a left-invertible directed propagator. -/
+def IsLeftResolventOp (S : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, dirPropagator (S a) * (1 - S a) = 1
+
+/-- An operator `T` has a right-invertible directed propagator. -/
+def IsRightResolventOp (T : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, (1 - T a) * dirPropagator (T a) = 1
+
+/-- Resolvent identity for the directed propagator across resolvent operators `S, T`. -/
+theorem dirPropagator_resolvent_diff {S T : B.Alg →L[ℂ] B.Alg}
+    (hSL : IsLeftResolventOp S) (hTR : IsRightResolventOp T) (f : B.Alg) :
     dirPropagator (S f) - dirPropagator (T f) =
       dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
   have hdiff : (1 - T f) - (1 - S f) = S f - T f := by abel
   calc dirPropagator (S f) - dirPropagator (T f)
       = dirPropagator (S f) * ((1 - T f) * dirPropagator (T f)) -
           (dirPropagator (S f) * (1 - S f)) * dirPropagator (T f) := by
-            rw [hTR, hSL, mul_one, one_mul]
+            rw [hTR f, hSL f, mul_one, one_mul]
     _ = dirPropagator (S f) * ((1 - T f) - (1 - S f)) * dirPropagator (T f) := by
             noncomm_ring
     _ = dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
             rw [hdiff]
 
-/-- An element `f : B.Alg` is a nilpotent step if `(1 - f) * dirPropagator f = 1` and
-`dirPropagator f = 1 + f` (which implies `f * f = 0`). -/
+/-- An element is a nilpotent step if `(1 - f) * dirPropagator f = 1` and `dirPropagator f = 1 + f`
+(which implies `f * f = 0`). -/
 def IsNilpotentStep (f : B.Alg) : Prop :=
   (1 - f) * dirPropagator f = 1 ∧ dirPropagator f = 1 + f
 
@@ -143,7 +158,7 @@ theorem star_dirPropagator (f : B.Alg) : star (dirPropagator f) = dirPropagator 
       rw [hv, star_sub, star_one, star_star]
     rw [Ring.inverse_non_unit _ hu, star_zero, Ring.inverse_non_unit _ hnu]
 
-/-- `starHermitianCausalOp f` is self-adjoint for every `f : B.Alg`. -/
+/-- `starHermitianCausalOp f` is always self-adjoint. -/
 theorem isSelfAdjoint_starHermitianCausalOp (f : B.Alg) :
     IsSelfAdjoint (starHermitianCausalOp f) := by
   change star (Complex.I • (dirPropagator f - star (dirPropagator f))) =
@@ -178,34 +193,47 @@ theorem aut_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm 
     Φ (hermitianCausalOp Φ f) = -hermitianCausalOp Φ f := by
   simp [hermitianCausalOp, map_smul, aut_causalPropagator hinv]
 
-/-- `star (dirPropagator f) = bwdPropagator Φ f` when `Φ f = star f`. -/
-theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hf : Φ f = star f) : star (dirPropagator f) = bwdPropagator Φ f := by
-  rw [star_dirPropagator, ← hf, bwdPropagator_eq_dirPropagator]
+private theorem aut_add_star_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ) (f : B.Alg) :
+    Φ (f + Φ (star f)) = star (f + Φ (star f)) := by
+  have hΦ2 : ∀ x : B.Alg, Φ (Φ x) = x := fun x ↦ by
+    have h := Φ.symm_apply_apply x; rwa [hinv] at h
+  rw [map_add, hΦ2, star_add, map_star, star_star, add_comm]
 
-/-- `star (bwdPropagator Φ f) = dirPropagator f` when `Φ f = star f`. -/
-theorem star_bwdPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hf : Φ f = star f) : star (bwdPropagator Φ f) = dirPropagator f := by
-  rw [← star_dirPropagator_of_aut_eq_star hf, star_star]
+/-- For any involutive `*-automorphism` `Φ` and any `f`, the `Φ`-star-symmetrized element
+`f + Φ (star f)` satisfies `star (dirPropagator _) = bwdPropagator Φ _`. -/
+theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ)
+    (f : B.Alg) :
+    star (dirPropagator (f + Φ (star f))) = bwdPropagator Φ (f + Φ (star f)) := by
+  rw [star_dirPropagator, ← aut_add_star_eq_star hinv f, bwdPropagator_eq_dirPropagator]
 
-/-- `starCausalPropagator f = causalPropagator Φ f` when `Φ f = star f`. -/
-theorem starCausalPropagator_eq_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hf : Φ f = star f) : starCausalPropagator f = causalPropagator Φ f := by
+/-- For any involutive `*-automorphism` `Φ` and any `f`, the `Φ`-star-symmetrized element
+`f + Φ (star f)` satisfies `star (bwdPropagator Φ _) = dirPropagator _`. -/
+theorem star_bwdPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ)
+    (f : B.Alg) :
+    star (bwdPropagator Φ (f + Φ (star f))) = dirPropagator (f + Φ (star f)) := by
+  rw [← star_dirPropagator_of_aut_eq_star hinv f, star_star]
+
+/-- For any involutive `*-automorphism` `Φ` and any `f`, `starCausalPropagator` agrees with
+`causalPropagator Φ` on `f + Φ (star f)`. -/
+theorem starCausalPropagator_eq_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ)
+    (f : B.Alg) :
+    starCausalPropagator (f + Φ (star f)) = causalPropagator Φ (f + Φ (star f)) := by
   unfold starCausalPropagator causalPropagator
-  rw [star_dirPropagator_of_aut_eq_star hf]
+  rw [star_dirPropagator_of_aut_eq_star hinv f]
 
-/-- `symPropagator Φ f` is self-adjoint when `Φ f = star f`. -/
-theorem isSelfAdjoint_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hf : Φ f = star f) : IsSelfAdjoint (symPropagator Φ f) := by
-  change star (dirPropagator f + bwdPropagator Φ f) = dirPropagator f + bwdPropagator Φ f
-  rw [star_add, star_dirPropagator_of_aut_eq_star hf, star_bwdPropagator_of_aut_eq_star hf,
-    add_comm]
+/-- `symPropagator Φ (f + Φ (star f))` is self-adjoint for any involutive `Φ` and any `f`. -/
+theorem isSelfAdjoint_symPropagator {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ) (f : B.Alg) :
+    IsSelfAdjoint (symPropagator Φ (f + Φ (star f))) := by
+  change star (dirPropagator (f + Φ (star f)) + bwdPropagator Φ (f + Φ (star f))) =
+    dirPropagator (f + Φ (star f)) + bwdPropagator Φ (f + Φ (star f))
+  rw [star_add, star_dirPropagator_of_aut_eq_star hinv f,
+    star_bwdPropagator_of_aut_eq_star hinv f, add_comm]
 
-/-- `hermitianCausalOp Φ f` is self-adjoint when `Φ f = star f`. -/
-theorem isSelfAdjoint_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} {f : B.Alg}
-    (hf : Φ f = star f) : IsSelfAdjoint (hermitianCausalOp Φ f) := by
-  change star (Complex.I • (dirPropagator f - bwdPropagator Φ f)) =
-    Complex.I • (dirPropagator f - bwdPropagator Φ f)
-  rw [star_smul, star_sub, star_dirPropagator_of_aut_eq_star hf,
-    star_bwdPropagator_of_aut_eq_star hf, Complex.star_def, Complex.conj_I, neg_smul, ← smul_neg,
-    neg_sub]
+/-- `hermitianCausalOp Φ (f + Φ (star f))` is self-adjoint for any involutive `Φ` and any `f`. -/
+theorem isSelfAdjoint_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ) (f : B.Alg) :
+    IsSelfAdjoint (hermitianCausalOp Φ (f + Φ (star f))) := by
+  change star (Complex.I • (dirPropagator (f + Φ (star f)) - bwdPropagator Φ (f + Φ (star f)))) =
+    Complex.I • (dirPropagator (f + Φ (star f)) - bwdPropagator Φ (f + Φ (star f)))
+  rw [star_smul, star_sub, star_dirPropagator_of_aut_eq_star hinv f,
+    star_bwdPropagator_of_aut_eq_star hinv f, Complex.star_def, Complex.conj_I, neg_smul,
+    ← smul_neg, neg_sub]

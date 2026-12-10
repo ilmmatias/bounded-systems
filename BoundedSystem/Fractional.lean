@@ -7,7 +7,7 @@ This module defines the functional-calculus operators `opSqrt a` and `opAbs x` f
 `BoundedSystem`:
 
 - Self-adjointness, positivity, and square laws (`opSqrt_mul_self`, `opSqrt_star_mul_self`,
-  `opAbs_mul_self`, `opSqrt_zero`, `opSqrt_one`, `opAbs_eq_one_of_isometry`).
+  `opAbs_mul_self`, `opSqrt_zero`, `opSqrt_one`, `opAbs_eq_one_iff`).
 - Covariance under unital `*-endomorphisms` (`opSqrt_starAlgHom`, `opAbs_starAlgHom`).
 -/
 
@@ -45,7 +45,7 @@ theorem opSqrt_mul_self {a : B.Alg} (ha : (0 : B.Alg) ≤ a) : star (opSqrt a) *
     cfc_congr fun x hx ↦ Real.mul_self_sqrt (spectrum_nonneg_of_nonneg ha hx)
   rw [hcongr, cfc_id ℝ a]
 
-/-- For any nonnegative element `b`, `b = opSqrt (star b * b)`. -/
+/-- For any positive element `b`, `b = opSqrt (star b * b)`. -/
 theorem opSqrt_star_mul_self {b : B.Alg} (hb : (0 : B.Alg) ≤ b) :
     b = opSqrt (star b * b) := by
   have hb_sa : IsSelfAdjoint b := IsSelfAdjoint.of_nonneg hb
@@ -84,8 +84,14 @@ theorem opSqrt_one : opSqrt (1 : B.Alg) = 1 := by
   have h01 : (0 : B.Alg) ≤ 1 := by simp
   simpa using (opSqrt_star_mul_self (B := B) (b := 1) h01).symm
 
-theorem opAbs_eq_one_of_isometry {s : B.Alg} (hs : star s * s = 1) : opAbs s = 1 := by
-  rw [opAbs, hs, opSqrt_one]
+theorem opAbs_eq_one_iff (s : B.Alg) : opAbs s = 1 ↔ star s * s = 1 := by
+  constructor
+  · intro h
+    have hmul := opAbs_mul_self s
+    rw [h, star_one, mul_one] at hmul
+    exact hmul.symm
+  · intro hs
+    rw [opAbs, hs, opSqrt_one]
 
 theorem opSqrt_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) {a : B.Alg} (ha : (0 : B.Alg) ≤ a) :
     Φ (opSqrt a) = opSqrt (Φ a) := by

@@ -3,8 +3,7 @@ module
 public import BoundedSystem.CuntzModel
 
 /-!
-This module gives concrete witnesses demonstrating the necessity of the structural axioms of a
-`BoundedSystem`:
+This module demonstrates the necessity of the structural axioms of a `BoundedSystem`:
 
 - No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits a recursive splitting `(s₁, s₂)` with
   `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that
@@ -273,17 +272,10 @@ theorem cuntzUpper_mem_iff_and_not_acyclic :
 theorem boundedSystem_nonempty : Nonempty BoundedSystem.{0} :=
   ⟨cuntzModel⟩
 
-/-- `cuntzModel` is infinite-dimensional, non-commutative, and admits a nonzero nilpotent
-transition. -/
+/-- `cuntzModel` is infinite-dimensional and non-commutative. -/
 theorem cuntzModel_witness_properties :
     (¬ FiniteDimensional ℂ cuntzModel.Alg) ∧
-    (∃ x : cuntzModel.Alg, adOp x ≠ 0) ∧
-    (∃ e : cuntzModel.Alg,
-      e ≠ 0 ∧
-      Ring.inverse (1 - e) = 1 + e ∧
-      (1 - e) * Ring.inverse (1 - e) = 1 ∧
-      e * star e + star e * e = 1) :=
-  ⟨cuntzModel.not_finiteDimensional, cuntzModel.exists_not_commute,
-    cuntzModel.exists_square_zero_step⟩
+    (∃ x : cuntzModel.Alg, adOp x ≠ 0) :=
+  ⟨cuntzModel.not_finiteDimensional, cuntzModel.exists_not_commute⟩
 
 end BoundedSystem
