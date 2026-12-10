@@ -20,4 +20,3 @@ jobs:
       - uses: leanprover/lean-action@v1
       - name: Audit project
         run: lake env lean AuditProject.lean
-      - uses: leanprover-community/docgen-action@v1
