@@ -21,7 +21,7 @@ open BoundedSystem
 
 universe u
 
-section GeneralQuantumUncertainty
+section QuantumUncertainty
 
 variable {B : BoundedSystem.{u}}
 
@@ -90,5 +90,21 @@ theorem opDispersion_commutator_uncertainty {E T : B.Alg →L[ℂ] B.Alg}
   rw [hprod, map_add, map_add, map_smul] at hdisp_z
   rwa [hdisp_y, hdisp_Ty]
 
-end GeneralQuantumUncertainty
+/-- An operator `T` has central range when `adOp (T a) = 0` for all `a : B.Alg`. -/
+def IsCentralRange (T : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, adOp (T a) = 0
 
+/-- Because `B.Alg` has trivial center (`B.trivial_center`), any operator `T` with central range
+maps into scalar multiples of `1`, so its dispersion `opDispersion E (T x)` vanishes identically
+under every unital operator `E` (`E 1 = 1`). -/
+theorem opDispersion_eq_zero_of_centralRange {E T : B.Alg →L[ℂ] B.Alg} (hE1 : E 1 = 1)
+    (hT : IsCentralRange T) (x : B.Alg) :
+    opDispersion E (T x) = 0 := by
+  obtain ⟨ψ, _, hψ_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hψ1 : ψ 1 = 1 := by simpa using hψ_one
+  have hxc : T x = ψ (T x) • (1 : B.Alg) := (B.trivial_center (T x) ψ hψ1).mp (hT x)
+  unfold opDispersion
+  rw [hxc, star_smul, star_one, smul_mul_smul_comm, mul_one, map_smul, map_smul, map_smul, hE1,
+    smul_mul_smul_comm, mul_one, sub_self]
+
+end QuantumUncertainty

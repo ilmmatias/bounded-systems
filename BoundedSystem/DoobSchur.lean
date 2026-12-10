@@ -68,11 +68,6 @@ private theorem ringInverse_holoEvol (V : B.Alg) :
     Ring.inverse (holoEvol V) = holoEvol (-V) :=
   Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), holoEvol_mul_neg V, holoEvol_neg_mul V⟩
 
-private theorem isCondExp_idem {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (a : B.Alg) :
-    E (E a) = E a := by
-  have h : E (E a * 1) = E a * E 1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hE.2.2 a).1
-  rwa [mul_one, hE.1, mul_one] at h
-
 private theorem isCondExp_holoEvol {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (V : B.Alg) :
     E (holoEvol (E V)) = holoEvol (E V) := by
   have hpow : ∀ n : ℕ, E ((-E V) ^ n) = (-E V) ^ n := by
@@ -410,7 +405,9 @@ theorem harmonic_whitening_op {E Φ : B.Alg →L[ℂ] B.Alg}
     (hE : IsCondExp E) (hEΦ : E.comp (Φ.comp E) = E) (x : B.Alg) :
     E (star (E x) * (Φ (E x) - E x)) = 0 := by
   have hharm : E (Φ (E x)) = E x := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hEΦ
-  have hEx : E (E x) = E x := isCondExp_idem hE x
+  have hEx : E (E x) = E x := by
+    have h : E (E x * 1) = E x * E 1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hE.2.2 x).1
+    rwa [mul_one, hE.1, mul_one] at h
   have hm : E (E (star x) * (Φ (E x) - E x)) = E (star x) * E (Φ (E x) - E x) :=
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (Φ (E x) - E x)) (hE.2.2 (star x)).1
   rw [← hE.2.1 x, hm, map_sub, hharm, hEx, sub_self, mul_zero]
@@ -423,12 +420,17 @@ theorem martingale_increment_eq_genCarreDuChamp {E : B.Alg →L[ℂ] B.Alg}
     E (star (α (E x) - E x) * (α (E x) - E x)) =
       genCarreDuChamp (E.comp (starAlgHomCLM α) - 1) (E x) := by
   have hharm : E (α (E x)) = E x := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) hEα
-  have hEx : E (E x) = E x := isCondExp_idem hE x
+  have hEx : E (E x) = E x := by
+    have h : E (E x * 1) = E x * E 1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hE.2.2 x).1
+    rwa [mul_one, hE.1, mul_one] at h
   have hharmS : E (α (star (E x))) = star (E x) := by
     rw [← hE.2.1 x]
     exact congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (star x)) hEα
   have hEsx : E (star (E x)) = star (E x) := by
-    rw [← hE.2.1 x]; exact isCondExp_idem hE (star x)
+    rw [← hE.2.1 x]
+    have h : E (E (star x) * 1) = E (star x) * E 1 :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hE.2.2 (star x)).1
+    rwa [mul_one, hE.1, mul_one] at h
   have hL0 : E (star (E x) * (α (E x) - E x)) = 0 := by
     have hm : E (E (star x) * (α (E x) - E x)) = E (star x) * E (α (E x) - E x) :=
       congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (α (E x) - E x)) (hE.2.2 (star x)).1

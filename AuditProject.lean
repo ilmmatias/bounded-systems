@@ -111,6 +111,10 @@ def repeatedArgHeads : NameSet :=
   `StarAlgEquiv.trans, `StarRingEquiv.trans, `RingEquiv.trans, `Equiv.trans, `Function.comp,
   `Inner.inner }
 
+/-- Project definitions explicitly allowed to take identical operator arguments. -/
+def allowedRepeatedArgProjectDecls : NameSet :=
+  { `IsKreinAdjoint, `fieldStrength }
+
 private inductive WhitelistTier | hyp | defn | concl
   deriving BEq
 
@@ -155,21 +159,24 @@ private def isProjectModule (m : Name) : Bool :=
 private def isProjectConst (env : Environment) (c : Name) : Bool :=
   (moduleOf env c).any isProjectModule
 
-private partial def exprUsesCuntzGen (e : Expr) : Bool :=
+private partial def exprUsesCuntzGen (env : Environment) (e : Expr) : Bool :=
   let forbidden : NameSet :=
     { `BoundedSystem.cuntz_gen, `BoundedSystem.rec, `BoundedSystem.casesOn, `BoundedSystem.recOn }
-  if e.getUsedConstants.any forbidden.contains then true
-  else
-    let rec hasCuntzProj : Expr → Bool
-      | .proj `BoundedSystem 5 _ => true
-      | .proj _ _ s => hasCuntzProj s
-      | .app f a => hasCuntzProj f || hasCuntzProj a
-      | .lam _ t b _ => hasCuntzProj t || hasCuntzProj b
-      | .forallE _ t b _ => hasCuntzProj t || hasCuntzProj b
-      | .letE _ t v b _ => hasCuntzProj t || hasCuntzProj v || hasCuntzProj b
-      | .mdata _ b => hasCuntzProj b
-      | _ => false
-    hasCuntzProj e
+  match (getStructureFields env `BoundedSystem).idxOf? `cuntz_gen with
+  | none => true
+  | some cuntzIdx =>
+    if e.getUsedConstants.any forbidden.contains then true
+    else
+      let rec hasCuntzProj : Expr → Bool
+        | .proj `BoundedSystem idx s => idx == cuntzIdx || hasCuntzProj s
+        | .proj _ _ s => hasCuntzProj s
+        | .app f a => hasCuntzProj f || hasCuntzProj a
+        | .lam _ t b _ => hasCuntzProj t || hasCuntzProj b
+        | .forallE _ t b _ => hasCuntzProj t || hasCuntzProj b
+        | .letE _ t v b _ => hasCuntzProj t || hasCuntzProj v || hasCuntzProj b
+        | .mdata _ b => hasCuntzProj b
+        | _ => false
+      hasCuntzProj e
 
 private def isSystemField (env : Environment) (c : Name) : Bool :=
   (getStructureFields env `BoundedSystem).any fun f => `BoundedSystem ++ f == c
@@ -178,8 +185,13 @@ private def isSystemMember (env : Environment) (c : Name) : MetaM Bool := do
   if c == `BoundedSystem then return true
   unless (`BoundedSystem).isPrefixOf c && moduleOf env c == moduleOf env `BoundedSystem do
     return false
-  if c == `BoundedSystem.mk || c == `BoundedSystem.rec || isSystemField env c then return true
-  return isAuxRecursor env c || isNoConfusion env c || (← findDeclarationRanges? c).isNone
+  if c == `BoundedSystem.mk || c == `BoundedSystem.rec || c == `BoundedSystem.ctorIdx ||
+      c == `BoundedSystem.noConfusionType || isSystemField env c then return true
+  if isAuxRecursor env c || isNoConfusion env c then return true
+  if (← findDeclarationRanges? c).isNone then
+    if let some info := env.find? c then
+      return (← isProp info.type)
+  return false
 
 private def isCompilerAux (env : Environment) (c : Name) : MetaM Bool := do
   if (← findDeclarationRanges? c).isSome then return false
@@ -262,7 +274,7 @@ private partial def findAlgNormViolations (sIds : Array FVarId) (e : Expr) :
   let e := e.consumeMData
   let fn := e.getAppFn
   let args := e.getAppArgs
-  if (fn.isConstOf ``Norm.norm || fn.isConstOf ``NNNorm.nnnorm ||
+  if (fn.isConstOf ``Norm.norm || fn.isConstOf ``NNNorm.nnnorm || fn.isConstOf ``ENorm.enorm ||
       fn.isConstOf ``Dist.dist || fn.isConstOf ``EDist.edist) &&
       args.size >= 1 && isAlgOf args[0]! sIds then
     return #[s!"forbidden norm/dist on B.Alg ({← ppExpr e})"]
@@ -457,8 +469,9 @@ private partial def findSystemOnlyHypAtoms (sIds oIds : Array FVarId) (e : Expr)
 by unfolding all non-witness project `def`s, collapsing `let`/`β`/`ι`/projections, and distributing
 noncommutative products, scalar multiplications, stars, and linear maps over sums and
 differences. -/
-private def mkAuditSimpContext (env : Environment) : MetaM Simp.Context := do
+private def mkAuditSimpContext (env : Environment) : MetaM (Simp.Context × Array Name) := do
   let mut thms : SimpTheorems := {}
+  let mut failedUnfolds : Array Name := #[]
   for (c, info) in env.constants.map₁.toList do
     if isProjectConst env c then
       let mod? := moduleOf env c
@@ -468,7 +481,7 @@ private def mkAuditSimpContext (env : Environment) : MetaM Simp.Context := do
         if !(← isProp info.type) then
           try
             thms ← thms.addDeclToUnfold c
-          catch _ => pure ()
+          catch _ => failedUnfolds := failedUnfolds.push c
   let normRules : Array Name := #[
     ``mul_add, ``add_mul, ``sub_eq_add_neg, ``neg_add, ``neg_neg,
     ``mul_neg, ``neg_mul, ``smul_add, ``add_smul, ``smul_neg, ``neg_smul,
@@ -483,12 +496,30 @@ private def mkAuditSimpContext (env : Environment) : MetaM Simp.Context := do
       try
         thms ← thms.addConst r
       catch _ => pure ()
-  Simp.mkContext
+  let ctx ← Simp.mkContext
     (config := { zeta := true, beta := true, iota := true, proj := true, maxSteps := 2000 })
     (simpTheorems := #[thms])
+  return (ctx, failedUnfolds)
 
 /-- Canonicalizes an algebraic expression via `Meta.simp`. Returns `none` if `simp` throws, (e.g.
 `maxSteps` exceeded). -/
+private def mkSelfAppSimpContext (env : Environment) : MetaM Simp.Context := do
+  let mut thms : SimpTheorems := {}
+  let rules : Array Name := #[
+    ``map_add, ``map_sub, ``map_neg, ``map_smul, ``map_zero,
+    ``ContinuousLinearMap.add_apply, ``ContinuousLinearMap.sub_apply,
+    ``ContinuousLinearMap.neg_apply, ``ContinuousLinearMap.smul_apply,
+    ``ContinuousLinearMap.one_apply, ``ContinuousLinearMap.comp_apply
+  ]
+  for r in rules do
+    if env.contains r then
+      try
+        thms ← thms.addConst r
+      catch _ => pure ()
+  Simp.mkContext
+    (config := { zeta := true, beta := true, iota := true, proj := true, maxSteps := 200 })
+    (simpTheorems := #[thms])
+
 private def canonicalizeAlgExpr (ctx : Simp.Context) (e : Expr) : MetaM (Option Expr) := do
   try
     let (res, _) ← Meta.simp e ctx
@@ -757,12 +788,14 @@ private def dataArgs (e : Expr) : MetaM (Array Expr) := do
     out := out.push a.consumeMData
   return out
 
-private partial def findRepeatedArgViolations (env : Environment) (e : Expr) :
+private partial def findRepeatedArgViolations (ctx : Simp.Context) (env : Environment) (e : Expr)
+    (allowDirectSelfApp : Bool := false) :
     MetaM (Array String) := do
   let e := e.consumeMData
   let mut errs : Array String := #[]
   if let .const c _ := e.getAppFn then
-    if repeatedArgHeads.contains c then
+    if repeatedArgHeads.contains c ||
+        (isProjectConst env c && !allowedRepeatedArgProjectDecls.contains c) then
       let args ← dataArgs e
       for i in [:args.size] do
         for j in [i+1:args.size] do
@@ -773,29 +806,55 @@ private partial def findRepeatedArgViolations (env : Environment) (e : Expr) :
             same ← withoutModifyingState <| withReducible <| isDefEq a b
           if same then
             errs := errs.push s!"self-application {c} ({← ppExpr a})"
+    if !allowDirectSelfApp && c == ``DFunLike.coe then
+      let args := e.getAppArgs
+      if args.size >= 6 then
+        let fnArg := args[4]!.consumeMData
+        if let .fvar fid := fnArg then
+          for k in [5:args.size] do
+            let checkArg (argExpr : Expr) : MetaM (Array String) := do
+              let mut acc : Array String := #[]
+              let inner := argExpr.consumeMData
+              if inner.getAppFn.isConstOf ``DFunLike.coe then
+                let innerArgs := inner.getAppArgs
+                if innerArgs.size >= 6 && innerArgs[4]!.consumeMData == fnArg then
+                  acc := acc.push
+                    s!"direct self-application ({← ppExpr fnArg}) ({← ppExpr inner})"
+              return acc
+            errs := errs ++ (← checkArg args[k]!)
+            if args[k]!.containsFVar fid then
+              if let some canon ← canonicalizeAlgExpr ctx e then
+                if canon != e then
+                  for (_, term) in (collectSignedAddTerms canon true).getD [] do
+                    let t := term.consumeMData
+                    if t.getAppFn.isConstOf ``DFunLike.coe then
+                      let tArgs := t.getAppArgs
+                      if tArgs.size >= 6 && tArgs[4]!.consumeMData == fnArg then
+                        for m in [5:tArgs.size] do
+                          errs := errs ++ (← checkArg tArgs[m]!)
   match e with
-  | .proj _ _ s => return errs ++ (← findRepeatedArgViolations env s)
+  | .proj _ _ s => return errs ++ (← findRepeatedArgViolations ctx env s allowDirectSelfApp)
   | .lam n ty body _ =>
-      let a ← findRepeatedArgViolations env ty
+      let a ← findRepeatedArgViolations ctx env ty allowDirectSelfApp
       let b ← withLocalDeclD n ty fun fv =>
-        findRepeatedArgViolations env (body.instantiate1 fv)
+        findRepeatedArgViolations ctx env (body.instantiate1 fv) allowDirectSelfApp
       return errs ++ a ++ b
   | .forallE n ty body _ =>
-      let a ← findRepeatedArgViolations env ty
+      let a ← findRepeatedArgViolations ctx env ty allowDirectSelfApp
       let b ← withLocalDeclD n ty fun fv =>
-        findRepeatedArgViolations env (body.instantiate1 fv)
+        findRepeatedArgViolations ctx env (body.instantiate1 fv) allowDirectSelfApp
       return errs ++ a ++ b
   | .app fn arg =>
-      let mut sub ← findRepeatedArgViolations env fn
+      let mut sub ← findRepeatedArgViolations ctx env fn allowDirectSelfApp
       let argTy ← inferType arg
       if !(← isProp argTy) && (← isClass? argTy).isNone then
-        sub := sub ++ (← findRepeatedArgViolations env arg)
+        sub := sub ++ (← findRepeatedArgViolations ctx env arg allowDirectSelfApp)
       return errs ++ sub
   | .letE n t v b _ =>
-      let et ← findRepeatedArgViolations env t
-      let ev ← findRepeatedArgViolations env v
+      let et ← findRepeatedArgViolations ctx env t allowDirectSelfApp
+      let ev ← findRepeatedArgViolations ctx env v allowDirectSelfApp
       let eb ← withLetDecl n t v fun fv =>
-        findRepeatedArgViolations env (b.instantiate1 fv)
+        findRepeatedArgViolations ctx env (b.instantiate1 fv) allowDirectSelfApp
       return errs ++ et ++ ev ++ eb
   | _ => return errs
 
@@ -911,8 +970,10 @@ private partial def findExternalLambdas (usage : IO.Ref Usage) (sIds : Array FVa
   | .proj _ _ s => findExternalLambdas usage sIds s
   | .lam n ty body _ =>
     let mut errs : Array String := #[]
-    if !(← isProp ty) && (← isClass? ty).isNone &&
-        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isObsType usage ty sIds) then
+    if ty.consumeMData.isAppOf `BoundedSystem then
+      errs := errs.push s!"nested BoundedSystem lambda binder ({n})"
+    else if !(← isProp ty) && (← isClass? ty).isNone &&
+        !ty.isSort && !(← isObsType usage ty sIds) then
       errs := errs.push s!"external lambda binder ({n} : {← ppExpr ty})"
     let tyErrs ← findExternalLambdas usage sIds ty
     let tail ← withLocalDeclD n ty fun fv =>
@@ -920,8 +981,10 @@ private partial def findExternalLambdas (usage : IO.Ref Usage) (sIds : Array FVa
     pure (errs ++ tyErrs ++ tail)
   | .forallE n ty body _ =>
     let mut errs : Array String := #[]
-    if !(← isProp ty) && (← isClass? ty).isNone &&
-        !ty.isSort && !ty.isAppOf `BoundedSystem && !(← isObsType usage ty sIds) then
+    if ty.consumeMData.isAppOf `BoundedSystem then
+      errs := errs.push s!"nested BoundedSystem ∀ binder ({n})"
+    else if !(← isProp ty) && (← isClass? ty).isNone &&
+        !ty.isSort && !(← isObsType usage ty sIds) then
       errs := errs.push s!"external ∀ binder ({n} : {← ppExpr ty})"
     let tyErrs ← findExternalLambdas usage sIds ty
     let tail ← withLocalDeclD n ty fun fv =>
@@ -962,13 +1025,20 @@ private partial def auditNestedBody
       for fv in fvars do
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
-        if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
-            !ty.isAppOf `BoundedSystem && !(← isObsType usage ty systemIds) then
+        if ty.consumeMData.isAppOf `BoundedSystem then
+          errs := errs.push
+            s!"({modName}) {declName} [{decl.userName}]: nested BoundedSystem ∃ binder"
+        else if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
+            !(← isObsType usage ty systemIds) then
           if allowedExternalTypeTheorems.contains declName then
             markExtTypeUsed usage declName
           else
             errs := errs.push
               s!"({modName}) {declName} [{decl.userName}]: external ∃ binder {← ppExpr ty}"
+        if !(← isProp ty) && (← isClass? ty).isNone && isAlgOf ty systemIds &&
+            !body.containsFVar fv.fvarId! then
+          errs := errs.push
+            s!"({modName}) {declName} [{decl.userName}]: unused nested ∃ B.Alg binder"
         if !allowedExternalTypeTheorems.contains declName then
           let badTy ← inspectConsts usage .concl env conclClasses conclConsts ty finDecl?
           unless badTy.isEmpty do
@@ -1024,13 +1094,24 @@ private partial def auditNestedBody
         let fv := fvars[i]!
         let decl ← fv.fvarId!.getDecl
         let ty ← inferType fv
-        if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
-            !ty.isAppOf `BoundedSystem && !(← isObsType usage ty systemIds) then
+        if ty.consumeMData.isAppOf `BoundedSystem then
+          errs := errs.push
+            s!"({modName}) {declName} [{decl.userName}]: nested BoundedSystem ∀ binder"
+        else if !(← isProp ty) && (← isClass? ty).isNone && !ty.isSort &&
+            !(← isObsType usage ty systemIds) then
           if allowedExternalTypeTheorems.contains declName then
             markExtTypeUsed usage declName
           else
             errs := errs.push
               s!"({modName}) {declName} [{decl.userName}]: external nested ∀ binder {← ppExpr ty}"
+        if !(← isProp ty) && (← isClass? ty).isNone && isAlgOf ty systemIds then
+          let usedInLater := (List.range (fvars.size - (i + 1))).any fun off =>
+            (fvars[i + 1 + off]!).containsFVar fv.fvarId!
+          let usedInHyps ← (List.range (fvars.size - (i + 1))).anyM fun off => do
+            return (← inferType fvars[i + 1 + off]!).containsFVar fv.fvarId!
+          if !body.containsFVar fv.fvarId! && !usedInLater && !usedInHyps then
+            errs := errs.push
+              s!"({modName}) {declName} [{decl.userName}]: unused nested ∀ B.Alg binder"
         let bad ← inspectConsts usage .hyp env okClasses okConsts ty
         if !bad.isEmpty then
           errs := errs.push s!"({modName}) {declName} [{decl.userName}]: disallowed {bad}"
@@ -1167,6 +1248,47 @@ private def auditUnusedDecls (env : Environment) : MetaM (Array String) := do
           errs := errs.push s!"({modName}) {declName}: unreachable def"
   return errs
 
+private partial def collectSelfAdjointExprs (e : Expr) : Array Expr :=
+  let e := e.consumeMData
+  if e.isAppOfArity ``And 2 then
+    collectSelfAdjointExprs (e.getArg! 0) ++ collectSelfAdjointExprs (e.getArg! 1)
+  else if e.isAppOfArity ``IsSelfAdjoint 3 then
+    #[e.getArg! 2 |>.consumeMData]
+  else
+    #[]
+
+private partial def rewriteSelfAdjointStars (saExprs : Array Expr) (e : Expr) : Expr :=
+  let e' := e.consumeMData
+  if e'.isAppOfArity ``Star.star 3 then
+    let arg := rewriteSelfAdjointStars saExprs (e'.getArg! 2)
+    if saExprs.any (fun sa => sa == arg.consumeMData) then arg
+    else mkApp3 e'.getAppFn (e'.getArg! 0) (e'.getArg! 1) arg
+  else
+    match e with
+    | .app f a => .app (rewriteSelfAdjointStars saExprs f) (rewriteSelfAdjointStars saExprs a)
+    | .lam n t b bi =>
+      .lam n (rewriteSelfAdjointStars saExprs t) (rewriteSelfAdjointStars saExprs b) bi
+    | .forallE n t b bi =>
+      .forallE n (rewriteSelfAdjointStars saExprs t) (rewriteSelfAdjointStars saExprs b) bi
+    | .letE n t v b nd =>
+      .letE n (rewriteSelfAdjointStars saExprs t) (rewriteSelfAdjointStars saExprs v)
+        (rewriteSelfAdjointStars saExprs b) nd
+    | .proj s i x => .proj s i (rewriteSelfAdjointStars saExprs x)
+    | .mdata m b => .mdata m (rewriteSelfAdjointStars saExprs b)
+    | _ => e
+
+private def normalizeSelfAdjointProp (propTy : Expr) : MetaM Expr :=
+  forallTelescope propTy fun fvars body => do
+    let mut saExprs : Array Expr := #[]
+    for fv in fvars do
+      let ty ← inferType fv
+      if ← isProp ty then
+        saExprs := saExprs ++ collectSelfAdjointExprs ty
+    if saExprs.isEmpty then
+      return propTy
+    let mut newBody := rewriteSelfAdjointStars saExprs body
+    mkForallFVars fvars newBody
+
 private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Environment)
     (modName declName : Name) (conclClasses conclConsts : NameSet) (propTy : Expr)
     (finDecl? : Option Name := none) :
@@ -1203,6 +1325,14 @@ private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Env
         let (hasEq, n) := collectAlgPropHyps algIds ty
         hasAlgEq := hasAlgEq || hasEq
         algHypCount := algHypCount + n
+        let ty' := ty.consumeMData
+        if ty'.isAppOfArity ``Eq 3 then
+          let lhs := ty'.getArg! 1 |>.consumeMData
+          let rhs := ty'.getArg! 2 |>.consumeMData
+          if let (.fvar lId, .fvar rId) := (lhs, rhs) then
+            if oIds.contains lId && oIds.contains rId then
+              eAcc := eAcc.push
+                s!"({modName}) {declName}: obs binder aliasing ({← ppExpr lhs} = {← ppExpr rhs})"
     if !isPrivateName declName && (algHypCount >= 2 || hasAlgEq) then
       if allowedPointwiseTheorems.contains declName then
         usage.modify fun u => { u with pointwiseThms := u.pointwiseThms.insert declName }
@@ -1279,6 +1409,11 @@ private def auditPropType (usage : IO.Ref Usage) (ctx : Simp.Context) (env : Env
           markExtTypeUsed usage declName
         else
           eAcc := eAcc.push s!"({modName}) {declName}: conclusion ignores its observable args"
+    for aid in algIds do
+      if !content.containsFVar aid then
+        let decl ← aid.getDecl
+        eAcc := eAcc.push
+          s!"({modName}) {declName} [{decl.userName}]: unused B.Alg binder in conclusion"
     pure (sIds.size, firstOk, eAcc ++ negErrs ++ nestErrs)
 
 private partial def findDisallowedNumsInProp (ctx : Simp.Context) (env : Environment) (e : Expr) :
@@ -1382,9 +1517,12 @@ private def auditWhitelistUsage (u : Usage) (defClasses : NameSet) : Array Strin
 
 def auditProject : MetaM Unit := do
   let env ← getEnv
-  let simpCtx ← mkAuditSimpContext env
+  let (simpCtx, failedUnfolds) ← mkAuditSimpContext env
+  let selfAppCtx ← mkSelfAppSimpContext env
   let usage ← IO.mkRef ({} : Usage)
   let mut errs : Array String := #[]
+  for c in failedUnfolds do
+    errs := errs.push s!"failed to register unfold for project def: {c}"
   -- Check every `.lean` source file in the repo is imported and audited.
   for m in ← sourceModules "." .anonymous do
     if m == `AuditProject || m == `lakefile then continue
@@ -1474,7 +1612,8 @@ def auditProject : MetaM Unit := do
           unless badMul.isEmpty do
             errs := errs.push
               s!"({modName}) {declName}: disallowed engine mul {badMul.toList.eraseDups}"
-          let badRep ← findRepeatedArgViolations env t.type
+          let badRep ← findRepeatedArgViolations selfAppCtx env t.type
+                                                 (declName == `exists_cuntz_klein4_auts)
           unless badRep.isEmpty do
             errs := errs.push
               s!"({modName}) {declName}: disallowed engine self-apply {badRep.toList.eraseDups}"
@@ -1484,10 +1623,10 @@ def auditProject : MetaM Unit := do
       continue
     if modName != `BoundedSystem.System then
       let usesCuntz :=
-        exprUsesCuntzGen info.type ||
+        exprUsesCuntzGen env info.type ||
         match info with
-        | .thmInfo t => exprUsesCuntzGen t.value
-        | .defnInfo d => exprUsesCuntzGen d.value
+        | .thmInfo t => exprUsesCuntzGen env t.value
+        | .defnInfo d => exprUsesCuntzGen env d.value
         | _ => false
       if usesCuntz then
         errs := errs.push
@@ -1507,6 +1646,22 @@ def auditProject : MetaM Unit := do
           let msg := s!"proof def must take 1 `BoundedSystem` first (found {sysCount})"
           errs := errs.push s!"({modName}) {declName}: {msg}"
         errs := errs ++ localErrs
+        let normTy ← normalizeSelfAdjointProp d.type
+        let badMul ← findMulFactorViolations simpCtx env normTy
+        unless badMul.isEmpty do
+          errs := errs.push
+            s!"({modName}) {declName}: disallowed mul {badMul.toList.eraseDups}"
+        let badRep ← findRepeatedArgViolations selfAppCtx env d.type
+        unless badRep.isEmpty do
+          errs := errs.push
+            s!"({modName}) {declName}: disallowed self-apply {badRep.toList.eraseDups}"
+        let subcDefErrs ← findAlgSubcontainerViolations #[] d.type
+        for msg in subcDefErrs.toList.eraseDups do
+          errs := errs.push s!"({modName}) {declName}: {msg}"
+        let unusedHyps ← findUnusedPropHyps d.value
+        unless unusedHyps.isEmpty do
+          errs := errs.push
+            s!"({modName}) {declName}: unused Prop hypothesis(es) {unusedHyps.toList}"
       else
         let (sysCount, firstIsSys, hasDepDataArg, defHypErrs) ←
           forallTelescope d.type fun fvars _ => do
@@ -1623,7 +1778,7 @@ def auditProject : MetaM Unit := do
           unless badMul.isEmpty do
             errs := errs.push
               s!"({modName}) {declName}: disallowed def mul {badMul.toList.eraseDups}"
-          let badRep ← findRepeatedArgViolations env d.value
+          let badRep ← findRepeatedArgViolations selfAppCtx env d.value
           unless badRep.isEmpty do
             errs := errs.push
               s!"({modName}) {declName}: disallowed def self-apply {badRep.toList.eraseDups}"
@@ -1647,11 +1802,16 @@ def auditProject : MetaM Unit := do
         errs := errs.push
           s!"({modName}) {declName}: thm must take 1 `BoundedSystem` first (found {sysCount})"
       errs := errs ++ localErrs
-      let badMul ← findMulFactorViolations simpCtx env t.type
+      let normTy ← normalizeSelfAdjointProp t.type
+      let badSaNums ← findDisallowedNumsInProp simpCtx env normTy
+      unless badSaNums.isEmpty do
+        errs := errs.push
+          s!"({modName}) {declName}: disallowed self-adjoint num(s) {badSaNums.toList.eraseDups}"
+      let badMul ← findMulFactorViolations simpCtx env normTy
       unless badMul.isEmpty do
         errs := errs.push
           s!"({modName}) {declName}: disallowed mul {badMul.toList.eraseDups}"
-      let badRep ← findRepeatedArgViolations env t.type
+      let badRep ← findRepeatedArgViolations selfAppCtx env t.type
       unless badRep.isEmpty do
         errs := errs.push
           s!"({modName}) {declName}: disallowed self-apply {badRep.toList.eraseDups}"

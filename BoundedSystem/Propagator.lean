@@ -55,15 +55,15 @@ theorem dirPropagator_dyson_right (f : B.Alg) :
     have h1 : dirPropagator f - f * dirPropagator f = 1 := sub_eq_of_eq_add h
     simpa [sub_mul, one_mul] using h1
 
-/-- An operator `S` has a left-invertible directed propagator. -/
+/-- Any operator `S` has a left-invertible directed propagator. -/
 def IsLeftResolventOp (S : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, dirPropagator (S a) * (1 - S a) = 1
 
-/-- An operator `T` has a right-invertible directed propagator. -/
+/-- Any operator `T` has a right-invertible directed propagator. -/
 def IsRightResolventOp (T : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, (1 - T a) * dirPropagator (T a) = 1
 
-/-- Resolvent identity for the directed propagator across resolvent operators `S, T`. -/
+/-- Resolvent identity for the directed propagator across any resolvent operators `S, T`. -/
 theorem dirPropagator_resolvent_diff {S T : B.Alg →L[ℂ] B.Alg}
     (hSL : IsLeftResolventOp S) (hTR : IsRightResolventOp T) (f : B.Alg) :
     dirPropagator (S f) - dirPropagator (T f) =
@@ -73,6 +73,35 @@ theorem dirPropagator_resolvent_diff {S T : B.Alg →L[ℂ] B.Alg}
       = dirPropagator (S f) * ((1 - T f) * dirPropagator (T f)) -
           (dirPropagator (S f) * (1 - S f)) * dirPropagator (T f) := by
             rw [hTR f, hSL f, mul_one, one_mul]
+    _ = dirPropagator (S f) * ((1 - T f) - (1 - S f)) * dirPropagator (T f) := by
+            noncomm_ring
+    _ = dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
+            rw [hdiff]
+
+/-- Contractive resolvent identity for arbitrary bounded operators `S, T` with `‖S‖ < 1` and
+`‖T‖ < 1` on any unit-ball element (`‖leftMulCLM f‖ ≤ 1`). -/
+theorem dirPropagator_resolvent_diff_of_norm_lt {S T : B.Alg →L[ℂ] B.Alg}
+    (hS : ‖S‖ < 1) (hT : ‖T‖ < 1) (f : B.Alg) (hf : ‖leftMulCLM f‖ ≤ 1) :
+    dirPropagator (S f) - dirPropagator (T f) =
+      dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
+  have hf1 : ‖f‖ ≤ 1 := by
+    have h2 : ‖f‖ ≤ ‖leftMulCLM f‖ := by
+      simpa only [leftMulCLM, ContinuousLinearMap.mul_apply', mul_one, norm_one] using
+        (leftMulCLM f).le_opNorm 1
+    exact h2.trans hf
+  have hSf : ‖S f‖ < 1 :=
+    lt_of_le_of_lt (S.le_opNorm f) (lt_of_le_of_lt (mul_le_of_le_one_right (norm_nonneg S) hf1) hS)
+  have hTf : ‖T f‖ < 1 :=
+    lt_of_le_of_lt (T.le_opNorm f) (lt_of_le_of_lt (mul_le_of_le_one_right (norm_nonneg T) hf1) hT)
+  have hSL : dirPropagator (S f) * (1 - S f) = 1 :=
+    Ring.inverse_mul_cancel _ (isUnit_one_sub_of_norm_lt_one hSf)
+  have hTR : (1 - T f) * dirPropagator (T f) = 1 :=
+    Ring.mul_inverse_cancel _ (isUnit_one_sub_of_norm_lt_one hTf)
+  have hdiff : (1 - T f) - (1 - S f) = S f - T f := by abel
+  calc dirPropagator (S f) - dirPropagator (T f)
+      = dirPropagator (S f) * ((1 - T f) * dirPropagator (T f)) -
+          (dirPropagator (S f) * (1 - S f)) * dirPropagator (T f) := by
+            rw [hTR, hSL, mul_one, one_mul]
     _ = dirPropagator (S f) * ((1 - T f) - (1 - S f)) * dirPropagator (T f) := by
             noncomm_ring
     _ = dirPropagator (S f) * (S f - T f) * dirPropagator (T f) := by
@@ -193,18 +222,16 @@ theorem aut_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm 
     Φ (hermitianCausalOp Φ f) = -hermitianCausalOp Φ f := by
   simp [hermitianCausalOp, map_smul, aut_causalPropagator hinv]
 
-private theorem aut_add_star_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ) (f : B.Alg) :
-    Φ (f + Φ (star f)) = star (f + Φ (star f)) := by
-  have hΦ2 : ∀ x : B.Alg, Φ (Φ x) = x := fun x ↦ by
-    have h := Φ.symm_apply_apply x; rwa [hinv] at h
-  rw [map_add, hΦ2, star_add, map_star, star_star, add_comm]
-
 /-- For any involutive `*-automorphism` `Φ` and any `f`, the `Φ`-star-symmetrized element
 `f + Φ (star f)` satisfies `star (dirPropagator _) = bwdPropagator Φ _`. -/
 theorem star_dirPropagator_of_aut_eq_star {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.symm = Φ)
     (f : B.Alg) :
     star (dirPropagator (f + Φ (star f))) = bwdPropagator Φ (f + Φ (star f)) := by
-  rw [star_dirPropagator, ← aut_add_star_eq_star hinv f, bwdPropagator_eq_dirPropagator]
+  have hΦ2 : ∀ x : B.Alg, Φ (Φ x) = x := fun x ↦ by
+    have h := Φ.symm_apply_apply x; rwa [hinv] at h
+  have hsym : Φ (f + Φ (star f)) = star (f + Φ (star f)) := by
+    rw [map_add, hΦ2, star_add, map_star, star_star, add_comm]
+  rw [star_dirPropagator, ← hsym, bwdPropagator_eq_dirPropagator]
 
 /-- For any involutive `*-automorphism` `Φ` and any `f`, the `Φ`-star-symmetrized element
 `f + Φ (star f)` satisfies `star (bwdPropagator Φ _) = dirPropagator _`. -/

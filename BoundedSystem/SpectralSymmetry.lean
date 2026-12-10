@@ -18,7 +18,7 @@ open scoped ComplexOrder
 
 universe u
 
-section GeneralSpectralSymmetry
+section SpectralSymmetry
 
 variable {B : BoundedSystem.{u}}
 
@@ -67,4 +67,4 @@ theorem spectrum_fluxGenOf_neg_eq {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv : Φ.s
     dsimp only [g]; rw [map_add, hΦ2, star_add, map_star, star_star, add_comm]
   rw [fluxGenOf, map_smul, map_sub, map_star, hf, star_star, ← smul_neg, neg_sub]
 
-end GeneralSpectralSymmetry
+end SpectralSymmetry

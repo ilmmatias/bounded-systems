@@ -108,6 +108,13 @@ theorem exists_non_tracial_left_right_mul (ω : StrongDual ℂ B.Alg) (hω1 : ω
 def IsKmsAnalytic (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg) (a : B.Alg) : Prop :=
   ω.comp (leftMulCLM a) = ω.comp (rightMulCLM (σ a))
 
+/-- There always exists an `x : B.Alg` failing `IsKmsAnalytic ω 1 x` (an obstruction forced by
+`B.not_exists_tracial_linearMap`). -/
+theorem exists_not_kmsAnalytic_id (ω : StrongDual ℂ B.Alg) (hω1 : ω 1 = 1) :
+    ∃ x : B.Alg, ¬ IsKmsAnalytic ω (1 : B.Alg →ₗ[ℂ] B.Alg) x := by
+  rcases exists_non_tracial_left_right_mul ω hω1 with ⟨x, hx⟩
+  exact ⟨x, fun hkms ↦ hx hkms⟩
+
 /-- Under a KMS intertwining condition with modular map `σ : B.Alg →ₗ[ℂ] B.Alg`, evaluating `ω` on
 the Yang-Mills variation `ymDensity (D + η) E x - ymDensity D E x` twists the second linear term by
 `σ`. -/
@@ -1168,21 +1175,24 @@ theorem ym_krein_rgStep_stationary_implies_null (ω : StrongDual ℂ B.Alg) (Φ 
 def IsEuclYMStationary (σ : B.Alg →ₗ[ℂ] B.Alg) (U A : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, kmsAdOp σ (U a) (adOp (U a) (A a)) = 0
 
-/-- For `Φ = StarAlgEquiv.refl` and `L = 1`, stationarity in the faithful state `ω` forces flatness
-`adOp (U x) (A x) = 0`. -/
+/-- For `Φ = StarAlgEquiv.refl` and `L = 1`, Euclidean Yang-Mills stationarity in the faithful state
+`ω` is equivalent to global flatness `∀ a, adOp (U a) (A a) = 0`. -/
 theorem ym_eucl_stationary_iff_flat (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
     (U A : B.Alg →L[ℂ] B.Alg) (hKMS_u : IsKmsAnalyticRange ω σ U)
-    (hω_faith : IsFaithfulState ω) (x : B.Alg) :
-    IsEuclYMStationary σ U A → adOp (U x) (A x) = 0 := by
-  intro hstat
-  have hnull := ym_krein_stationary_implies_null ω (StarAlgEquiv.refl ℂ B.Alg) σ
-    1 U A rfl hKMS_u (fun _ ↦ rfl) hstat x
-  have hF1 : fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1 = adOp (U x) (A x) := by
-    change (U x * (A x * 1) - (A x * 1) * U x) - A x * (U x * 1 - 1 * U x) =
-      U x * A x - A x * U x
-    simp
-  rw [hF1] at hnull
-  exact star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg _) hnull)
+    (hω_faith : IsFaithfulState ω) :
+    IsEuclYMStationary σ U A ↔ ∀ a : B.Alg, adOp (U a) (A a) = 0 := by
+  constructor
+  · intro hstat a
+    have hnull := ym_krein_stationary_implies_null ω (StarAlgEquiv.refl ℂ B.Alg) σ
+      1 U A rfl hKMS_u (fun _ ↦ rfl) hstat a
+    have hF1 : fieldStrength (adOp (U a)) (leftMulCLM (A a)) 1 = adOp (U a) (A a) := by
+      change (U a * (A a * 1) - (A a * 1) * U a) - A a * (U a * 1 - 1 * U a) =
+        U a * A a - A a * U a
+      simp
+    rw [hF1] at hnull
+    exact star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg _) hnull)
+  · intro hflat a
+    rw [hflat a, map_zero]
 
 /-- The inverse metric of the discrete RG step `starAlgHomCLM α - 1` equals the squared operator
 modulus `star (opAbs (α x - x)) * opAbs (α x - x)`. -/

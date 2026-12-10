@@ -78,7 +78,7 @@ theorem invMetricOp_eq_curvature_of_harmonic {L E : B.Alg →L[ℂ] B.Alg}
 `T ∘ E = E`, `E ∘ T = E`, `‖T - E‖ < 1`), the Green operator `markovResolvent 1 (T - E)` maps the
 local quadratic variation `invMetricOp (T - 1) (E x)` to `(1 - E) (-(star (E x) * E x))`. -/
 theorem invMetricOp_profile_green_response {T E : B.Alg →L[ℂ] B.Alg}
-    (hE : E.comp (1 - E) = 0) (hTE : T.comp E = E) (hET : E.comp T = E)
+    (hE : E.comp (1 - E) = 0) (hTE : T.comp E = E)
     (hEstar : IsStarPreserving E) (hK : ‖T - E‖ < 1) (x : B.Alg) :
     markovResolvent 1 (T - E) (invMetricOp (T - 1) (E x)) =
       ((1 : B.Alg →L[ℂ] B.Alg) - E) (-(star (E x) * E x)) := by
@@ -93,7 +93,7 @@ theorem invMetricOp_profile_green_response {T E : B.Alg →L[ℂ] B.Alg}
       -(star (E x) * E x) - T (-(star (E x) * E x))
     abel
   rw [hcurv]
-  exact (riesz_potential_harmonic_decomp hE hTE hET hK (-(star (E x) * E x))).2.1
+  exact (riesz_potential_harmonic_decomp hE hTE hK (-(star (E x) * E x))).2.1
 
 /-- Covariance of `invMetricOp` under any `*-endomorphism` `Φ` intertwining `L` and `L'`. -/
 theorem invMetricOp_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} {L L' : B.Alg →L[ℂ] B.Alg}
@@ -148,4 +148,3 @@ theorem metricVariation_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg} {A A' L L' 
   rw [invMetricOp_starAlgHom hL x, hA' (invMetricOp L x), hcross, map_sub Φ]
 
 end GeneralRelativity
-

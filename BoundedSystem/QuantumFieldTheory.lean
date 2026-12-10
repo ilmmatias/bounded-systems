@@ -25,7 +25,7 @@ open BoundedSystem
 
 universe u
 
-section GeneralQFT
+section QuantumFieldTheory
 
 variable {B : BoundedSystem.{u}}
 
@@ -209,5 +209,4 @@ theorem opTwoPoint_moriZwanzig_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
     rw [hE', hL', hQ', hsemi, hQ', hL', hE']
   exact opTwoPoint_starAlgHom hmz x
 
-end GeneralQFT
-
+end QuantumFieldTheory

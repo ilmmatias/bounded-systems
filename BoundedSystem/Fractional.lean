@@ -17,7 +17,7 @@ open scoped ComplexOrder
 
 universe u
 
-section GeneralFractional
+section Fractional
 
 variable {B : BoundedSystem.{u}}
 
@@ -108,4 +108,4 @@ theorem opAbs_starAlgHom (Φ : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
   unfold opAbs
   rw [opSqrt_starAlgHom Φ (star_mul_self_nonneg x), map_mul, map_star]
 
-end GeneralFractional
+end Fractional

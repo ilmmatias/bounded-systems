@@ -19,7 +19,7 @@ open scoped ComplexOrder
 
 universe u
 
-section GeneralRGFlow
+section RGFlow
 
 variable {B : BoundedSystem.{u}}
 
@@ -148,4 +148,63 @@ theorem lyapunovOp_of_rgBeta_eq_zero {α : B.Alg →⋆ₐ[ℂ] B.Alg} {L : B.Al
     lyapunovOp L (α x) = α (lyapunovOp L x) :=
   lyapunovOp_starAlgHom ((rgBeta_eq_zero_iff α L).mp hfix) x
 
-end GeneralRGFlow
+/-- Every unital `*-endomorphism` `α : B.Alg →⋆ₐ[ℂ] B.Alg` preserves left-multiplication operator
+norms (`‖leftMulCLM (α x)‖ = ‖leftMulCLM x‖`), so RG coarse-graining preserves operator norms
+without kernel loss (via `B.starAlgHom_injective`). -/
+theorem rg_starAlgHom_leftMul_norm_eq (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg) :
+    ‖leftMulCLM (α x)‖ = ‖leftMulCLM x‖ := by
+  have hlm : ∀ a : B.Alg, ‖leftMulCLM a‖ = ‖a‖ := fun a ↦ by
+    apply le_antisymm
+    · exact ContinuousLinearMap.opNorm_le_bound _ (norm_nonneg a) fun y ↦ norm_mul_le a y
+    · simpa only [leftMulCLM, ContinuousLinearMap.mul_apply', mul_one, norm_one] using
+        (leftMulCLM a).le_opNorm (1 : B.Alg)
+  rw [hlm (α x), hlm x]
+  exact NonUnitalStarAlgHom.norm_map α.toNonUnitalStarAlgHom (B.starAlgHom_injective α) x
+
+/-- Under any `*-automorphism` `α`, an inner derivation `adOp H` is an RG fixed point
+(`rgBeta α.toStarAlgHom (adOp H) = 0`) if and only if `α` shifts `H` by a scalar multiple of `1`
+(`α H = H + ψ (α H - H) • 1`), an obstruction forced by `B.trivial_center`. -/
+theorem rgBeta_adOp_eq_zero_iff_scalar_shift (α : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (ψ : StrongDual ℂ B.Alg) (hψ1 : ψ 1 = 1) (H : B.Alg) :
+    rgBeta α.toStarAlgHom (adOp H) = 0 ↔ α H = H + ψ (α H - H) • (1 : B.Alg) := by
+  constructor
+  · intro hfix
+    have had : adOp (α H - H) = 0 := by
+      ext y
+      have h0 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (α.symm y)) hfix
+      rw [rgBeta_adOp] at h0
+      change (H - α H) * α (α.symm y) - α (α.symm y) * (H - α H) = 0 at h0
+      rw [α.apply_symm_apply] at h0
+      change (α H - H) * y - y * (α H - H) = 0
+      have hneg : (α H - H) * y - y * (α H - H) = -((H - α H) * y - y * (H - α H)) := by
+        noncomm_ring
+      rw [hneg, h0, neg_zero]
+    have hshift := (B.trivial_center (α H - H) ψ hψ1).mp had
+    exact eq_add_of_sub_eq' hshift
+  · intro hshift
+    set c : ℂ := ψ (α H - H)
+    have hsub : H - α.toStarAlgHom H = (-c) • (1 : B.Alg) := by
+      change H - α H = (-c) • (1 : B.Alg)
+      rw [hshift, sub_add_eq_sub_sub, sub_self, zero_sub, neg_smul]
+    rw [rgBeta_adOp, hsub]
+    ext y
+    change ((-c) • (1 : B.Alg)) * α y - α y * ((-c) • (1 : B.Alg)) = 0
+    rw [smul_mul_assoc, mul_smul_comm, one_mul, mul_one, sub_self]
+
+/-- Every `BoundedSystem` admits an isometric, non-surjective RG coarse-graining
+`α : B.Alg →⋆ₐ[ℂ] B.Alg` together with an observable `x` whose left-multiplication flow has nonzero
+scale defect (`rgBeta α (leftMulCLM x) ≠ 0`). -/
+theorem exists_proper_isometric_rg_flow :
+    ∃ (α : B.Alg →⋆ₐ[ℂ] B.Alg) (x : B.Alg),
+      Function.Injective α ∧ ¬ Function.Surjective α ∧
+        ‖leftMulCLM (α x)‖ = ‖leftMulCLM x‖ ∧ rgBeta α (leftMulCLM x) ≠ 0 := by
+  rcases B.exists_proper_starAlgHom with ⟨α, hnsurj⟩
+  have hnotall : ¬ ∀ y : B.Alg, ∃ z : B.Alg, α z = y := hnsurj
+  push Not at hnotall
+  rcases hnotall with ⟨x, hx⟩
+  refine ⟨α, x, B.starAlgHom_injective α, hnsurj, rg_starAlgHom_leftMul_norm_eq α x, ?_⟩
+  intro hzero
+  have hfix : α x = x := (rgBeta_leftMulCLM_eq_zero_iff α x).mp hzero
+  exact hx x hfix
+
+end RGFlow

@@ -611,13 +611,12 @@ section RieszDecomposition
 
 variable {B : BoundedSystem.{u}}
 
-/-- If `E` is an idempotent harmonic projection (`E ∘ (1 - E) = 0`, `T ∘ E = E`, `E ∘ T = E`) with
-`‖T - E‖ < 1`, then the Green potential `G = markovResolvent 1 (T - E)` solves the Poisson defect
-equation `(1 - T) (G (h - T h)) = h - T h`, recovers the transient component
-`G (h - T h) = (1 - E) h`, and leaves the `T`-harmonic boundary component
-`h - G (h - T h) = E h`. -/
+/-- If `E` is an idempotent harmonic projection (`E ∘ (1 - E) = 0`, `T ∘ E = E`) with `‖T - E‖ < 1`,
+then the Green potential `G = markovResolvent 1 (T - E)` solves the Poisson defect equation
+`(1 - T) (G (h - T h)) = h - T h`, recovers the transient component `G (h - T h) = (1 - E) h`, and
+leaves the `T`-harmonic boundary component `h - G (h - T h) = E h`. -/
 theorem riesz_potential_harmonic_decomp {T E : B.Alg →L[ℂ] B.Alg}
-    (hE : E.comp (1 - E) = 0) (hTE : T.comp E = E) (hET : E.comp T = E)
+    (hE : E.comp (1 - E) = 0) (hTE : T.comp E = E)
     (hK : ‖T - E‖ < 1) (h : B.Alg) :
     ((1 : B.Alg →L[ℂ] B.Alg) - T) (markovResolvent 1 (T - E) (h - T h)) = h - T h ∧
       markovResolvent 1 (T - E) (h - T h) = ((1 : B.Alg →L[ℂ] B.Alg) - E) h ∧
@@ -634,8 +633,6 @@ theorem riesz_potential_harmonic_decomp {T E : B.Alg →L[ℂ] B.Alg}
     exact (sub_eq_zero.mp h1).symm
   have hTE' : ∀ y : B.Alg, T (E y) = E y := fun y ↦
     congrArg (fun U : B.Alg →L[ℂ] B.Alg ↦ U y) hTE
-  have hET' : ∀ y : B.Alg, E (T y) = E y := fun y ↦
-    congrArg (fun U : B.Alg →L[ℂ] B.Alg ↦ U y) hET
   have hdef : ((1 : B.Alg →L[ℂ] B.Alg) - (T - E)) (((1 : B.Alg →L[ℂ] B.Alg) - E) h) = h - T h := by
     change (h - E h) - (T (h - E h) - E (h - E h)) = h - T h
     rw [map_sub, map_sub, hTE', hEE, sub_self, sub_zero]

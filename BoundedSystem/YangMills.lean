@@ -22,7 +22,7 @@ open BoundedSystem
 
 universe u
 
-section GeneralYangMills
+section YangMills
 
 variable {B : BoundedSystem.{u}}
 
@@ -148,5 +148,4 @@ theorem fieldStrength_adOp_adOp (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
     (U x * V x - V x * U x) * y - y * (U x * V x - V x * U x)
   noncomm_ring
 
-end GeneralYangMills
-
+end YangMills

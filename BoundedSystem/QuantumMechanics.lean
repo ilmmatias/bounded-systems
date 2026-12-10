@@ -42,7 +42,7 @@ open BoundedSystem
 
 universe u
 
-section GeneralQuantumMechanics
+section QuantumMechanics
 
 variable {B : BoundedSystem.{u}}
 
@@ -233,7 +233,7 @@ theorem innerDeriv_symGenOf_fluxGenOf_heisenbergEvol_iff (T : B.Alg →L[ℂ] B.
     ← map_mul (heisenbergEvol H hH)]
   exact (heisenbergEvol H hH).injective.eq_iff
 
-end GeneralQuantumMechanics
+end QuantumMechanics
 
 section ThermalUnitaryBridge
 
@@ -1175,5 +1175,107 @@ theorem twoSidedSubordSemigroup_internal_amp_positive (α : B.Alg →⋆ₐ[ℂ]
     change twoSidedSubordSemigroup S A y = P * (y * star P) at h
     change α P * (α y * star (α P)) = α (twoSidedSubordSemigroup S A y)
     rw [h, map_mul, map_mul, map_star]
+
+/-- Every `BoundedSystem` admits a self-adjoint observable `H` with nonzero inner derivation
+`adOp H ≠ 0` (via `B.exists_not_commute` and the self-adjoint decomposition
+`symGenOf`/`fluxGenOf`). -/
+theorem exists_selfAdjoint_adOp_ne_zero :
+    ∃ H : B.Alg, IsSelfAdjoint H ∧ adOp H ≠ 0 := by
+  rcases B.exists_not_commute with ⟨x, hx⟩
+  by_cases hs : adOp (symGenOf x) = 0
+  · refine ⟨fluxGenOf x, isSelfAdjoint_fluxGenOf x, fun hf ↦ hx ?_⟩
+    ext y
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hs
+    have h2 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hf
+    change (x + star x) * y - y * (x + star x) = 0 at h1
+    change (Complex.I • (x - star x)) * y - y * (Complex.I • (x - star x)) = 0 at h2
+    have h2' : (x - star x) * y - y * (x - star x) = 0 := by
+      rw [smul_mul_assoc, mul_smul_comm, ← smul_sub] at h2
+      have hmul := congrArg ((-Complex.I) • ·) h2
+      rwa [smul_smul, neg_mul, Complex.I_mul_I, neg_neg, one_smul, smul_zero] at hmul
+    have hsum : ((2 : ℂ) • (x * y - y * x)) = 0 := by
+      have hadd := congrArg₂ (· + ·) h1 h2'
+      rw [add_zero] at hadd
+      have hrew : ((x + star x) * y - y * (x + star x)) +
+          ((x - star x) * y - y * (x - star x)) = (2 : ℂ) • (x * y - y * x) := by
+        rw [add_mul, mul_add, sub_mul, mul_sub, two_smul]
+        abel
+      rwa [hrew] at hadd
+    have hfinal := congrArg (((2 : ℂ)⁻¹) • ·) hsum
+    rw [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at hfinal
+    exact hfinal
+  · exact ⟨symGenOf x, isSelfAdjoint_symGenOf x, hs⟩
+
+/-- Because `B.Alg` has trivial center (`B.trivial_center`), a self-adjoint Hamiltonian `H` has
+vanishing inner derivation (`adOp H = 0`) if and only if it is scalar (`H = ψ H • 1`) and generates
+trivial Heisenberg evolution (`starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom = 1`). -/
+theorem heisenbergEvol_eq_one_iff_adOp_eq_zero (ψ : StrongDual ℂ B.Alg) (hψ1 : ψ 1 = 1)
+    {H : B.Alg} (hH : IsSelfAdjoint H) :
+    adOp H = 0 ↔
+      H = ψ H • (1 : B.Alg) ∧ starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom = 1 := by
+  constructor
+  · intro had
+    have hHc : H = ψ H • (1 : B.Alg) := (B.trivial_center H ψ hψ1).mp had
+    refine ⟨hHc, ?_⟩
+    ext y
+    change unitaryEvol H * y * unitaryEvol (-H) = y
+    have hcomm : unitaryEvol H * y = y * unitaryEvol H := by
+      set c : ℂ := ψ H
+      have hIH : Complex.I • H = algebraMap ℂ B.Alg (Complex.I * c) := by
+        rw [hHc, smul_smul, Algebra.algebraMap_eq_smul_one]
+      have hexp : unitaryEvol H = algebraMap ℂ B.Alg (NormedSpace.exp (Complex.I * c)) := by
+        unfold unitaryEvol holoEvol
+        rw [neg_neg, hIH]
+        let : Module ℚ B.Alg := Module.compHom B.Alg (algebraMap ℚ ℂ)
+        let : IsScalarTower ℚ ℂ B.Alg := IsScalarTower.of_algebraMap_smul fun _ _ ↦ rfl
+        let : NormedAlgebra ℚ B.Alg := NormedAlgebra.restrictScalars ℚ ℂ B.Alg
+        exact (NormedSpace.map_exp (algebraMap ℂ B.Alg)
+          (algebraMapCLM ℂ B.Alg).continuous (Complex.I * c)).symm
+      rw [hexp, Algebra.commutes]
+    rw [hcomm, mul_assoc, unitaryEvol_mul_neg, mul_one]
+  · intro h
+    exact (B.trivial_center H ψ hψ1).mpr h.1
+
+/-- Every central idempotent multiplier (`E.comp (1 - E) = 0`, `E = leftMulCLM (E 1)`, and
+`adOp (E 1) = 0`) is trivial (`E = 0 ∨ E = 1`, hence `E x = 0 ∨ E x = x`), ruling out nontrivial
+classical superselection sector projections inside `B.Alg` (via `B.trivial_center`). -/
+theorem central_idempotent_eq_zero_or_one {E : B.Alg →L[ℂ] B.Alg}
+    (hE : E.comp (1 - E) = 0) (hleft : E = leftMulCLM (E 1)) (hcent : adOp (E 1) = 0)
+    (x : B.Alg) :
+    (E = 0 ∨ E = 1) ∧ (E x = 0 ∨ E x = x) := by
+  obtain ⟨ψ, _, hψ_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hψ1 : ψ 1 = 1 := by simpa using hψ_one
+  set c : ℂ := ψ (E 1)
+  have hpc : E 1 = c • (1 : B.Alg) := (B.trivial_center (E 1) ψ hψ1).mp hcent
+  have hEE1 : E (E 1) = E 1 := by
+    have h := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (1 : B.Alg)) hE
+    change E (1 - E 1) = 0 at h
+    rw [map_sub] at h
+    exact (sub_eq_zero.mp h).symm
+  have hmul : E 1 * E 1 = E 1 := by
+    have h := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (E 1)) hleft
+    change E (E 1) = E 1 * E 1 at h
+    rw [← h, hEE1]
+  have hsq : c * c = c := by
+    have h := congrArg ψ hmul
+    conv_lhs at h => rw [hpc, smul_mul_smul_comm, mul_one, map_smul, hψ1, smul_eq_mul, mul_one]
+    exact h
+  have hfac : c * (c - 1) = 0 := by
+    rw [mul_sub, mul_one, hsq, sub_self]
+  rcases mul_eq_zero.mp hfac with h0 | h1
+  · have hE0 : E = 0 := by
+      ext y
+      have hy := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hleft
+      change E y = E 1 * y at hy
+      rw [hy, hpc, h0, zero_smul, zero_mul]
+      rfl
+    exact ⟨Or.inl hE0, Or.inl (by rw [hE0]; rfl)⟩
+  · have hE1 : E = 1 := by
+      ext y
+      have hy := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hleft
+      change E y = E 1 * y at hy
+      rw [hy, hpc, sub_eq_zero.mp h1, one_smul, one_mul]
+      rfl
+    exact ⟨Or.inr hE1, Or.inr (by rw [hE1]; rfl)⟩
 
 end ThermalUnitaryBridge

@@ -1637,27 +1637,12 @@ theorem exists_cuntzModel_gaugeAction_preserves_dir :
     exact htr.symm
   rwa [hmul] at hback
 
-/-- Orthogonality of the two spatial Cuntz generators (`star cuntzS1Alg * cuntzS2Alg = 0`). -/
-theorem cuntzS1Alg_star_mul_s2 : star cuntzS1Alg * cuntzS2Alg = 0 := by
-  have hsq : star (star cuntzS1Alg * cuntzS2Alg) * (star cuntzS1Alg * cuntzS2Alg) = 0 := by
-    have hP1 : cuntzS1Alg * star cuntzS1Alg = 1 - cuntzS2Alg * star cuntzS2Alg :=
-      eq_sub_of_add_eq cuntzAlg_range_add
-    calc star (star cuntzS1Alg * cuntzS2Alg) * (star cuntzS1Alg * cuntzS2Alg)
-        = star cuntzS2Alg * (cuntzS1Alg * star cuntzS1Alg) * cuntzS2Alg := by
-            simp only [star_mul, star_star, mul_assoc]
-      _ = star cuntzS2Alg * (1 - cuntzS2Alg * star cuntzS2Alg) * cuntzS2Alg := by rw [hP1]
-      _ = star cuntzS2Alg * cuntzS2Alg -
-            (star cuntzS2Alg * cuntzS2Alg) * (star cuntzS2Alg * cuntzS2Alg) := by
-            rw [mul_sub, sub_mul, mul_one]; simp only [mul_assoc]
-      _ = 0 := by rw [cuntzS2Alg_star_mul, mul_one, sub_self]
-  exact star_mul_self_eq_zero.mp hsq
-
 /-- The canonical non-surjective shift `*-endomorphism` `x ↦ s₁ x s₁* + s₂ x s₂*` on `CuntzAlg`. -/
 noncomputable def cuntzShift : CuntzAlg →⋆ₐ[ℂ] CuntzAlg where
   toFun x := cuntzS1Alg * x * star cuntzS1Alg + cuntzS2Alg * x * star cuntzS2Alg
   map_one' := by rw [mul_one, mul_one]; exact cuntzAlg_range_add
   map_mul' x y := by
-    have h12 : star cuntzS1Alg * cuntzS2Alg = 0 := cuntzS1Alg_star_mul_s2
+    have h12 : star cuntzS1Alg * cuntzS2Alg = 0 := cuntzS1Alg_star_mul_S2
     have h21 : star cuntzS2Alg * cuntzS1Alg = 0 := by
       have h := congrArg star h12
       simpa only [star_mul, star_star, star_zero] using h
@@ -1705,12 +1690,12 @@ theorem cuntzShift_not_surjective : ¬ Function.Surjective cuntzShift := by
       calc star cuntzS1Alg * (cuntzS1Alg * x * star cuntzS1Alg * cuntzS2Alg)
           = (star cuntzS1Alg * cuntzS1Alg) * x * (star cuntzS1Alg * cuntzS2Alg) := by
               simp only [mul_assoc]
-        _ = 0 := by rw [cuntzS1Alg_star_mul_s2, mul_zero]
+        _ = 0 := by rw [cuntzS1Alg_star_mul_S2, mul_zero]
     have hb : star cuntzS1Alg * (cuntzS2Alg * x * star cuntzS2Alg * cuntzS2Alg) = 0 := by
       calc star cuntzS1Alg * (cuntzS2Alg * x * star cuntzS2Alg * cuntzS2Alg)
           = (star cuntzS1Alg * cuntzS2Alg) * (x * star cuntzS2Alg * cuntzS2Alg) := by
               simp only [mul_assoc]
-        _ = 0 := by rw [cuntzS1Alg_star_mul_s2, zero_mul]
+        _ = 0 := by rw [cuntzS1Alg_star_mul_S2, zero_mul]
     rw [ha, hb, add_zero]
   rw [hx] at hkill
   have h1eq : star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg) = 1 := by
@@ -1743,7 +1728,7 @@ theorem cuntzDir_retarded_rg_running :
             (cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS1Alg * cuntzS2Alg)
             = (star cuntzS1Alg * cuntzS1Alg) * (cuntzS1Alg * star cuntzS2Alg) *
                 (star cuntzS1Alg * cuntzS2Alg) := by simp only [mul_assoc]
-          _ = 0 := by rw [cuntzS1Alg_star_mul_s2, mul_zero]
+          _ = 0 := by rw [cuntzS1Alg_star_mul_S2, mul_zero]
       have hb : star cuntzS1Alg *
           (cuntzS2Alg * (cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg * cuntzS2Alg) = 0 := by
         calc star cuntzS1Alg *
@@ -1751,7 +1736,7 @@ theorem cuntzDir_retarded_rg_running :
             = (star cuntzS1Alg * cuntzS2Alg) *
                 ((cuntzS1Alg * star cuntzS2Alg) * star cuntzS2Alg * cuntzS2Alg) := by
                 simp only [mul_assoc]
-          _ = 0 := by rw [cuntzS1Alg_star_mul_s2, zero_mul]
+          _ = 0 := by rw [cuntzS1Alg_star_mul_S2, zero_mul]
       rw [ha, hb, add_zero]
     rw [heq] at hkill
     have h1eq : star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg * cuntzS2Alg) = 1 := by
@@ -2205,7 +2190,7 @@ theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ :
         _ = cuntzS1Alg * star cuntzS2Alg := by rw [cuntzS1Alg_star_mul, mul_one]
     have h2 : (cuntzS1Alg * star cuntzS2Alg) * (cuntzS1Alg * star cuntzS1Alg) = 0 := by
       have h21 : star cuntzS2Alg * cuntzS1Alg = 0 := by
-        have h := congrArg star cuntzS1Alg_star_mul_s2
+        have h := congrArg star cuntzS1Alg_star_mul_S2
         simpa only [star_mul, star_star, star_zero] using h
       calc (cuntzS1Alg * star cuntzS2Alg) * (cuntzS1Alg * star cuntzS1Alg)
           = cuntzS1Alg * (star cuntzS2Alg * cuntzS1Alg) * star cuntzS1Alg := by
@@ -3092,5 +3077,290 @@ theorem exists_boundedSystem_kms_relaxation_ergodic (B : BoundedSystem.{u}) {p�
     change φ (Ψ.symm (Ψ y)) = ω y at h
     simpa [Ψ.symm_apply_apply] using h
   exact ⟨T, ω, hT1, hTstar, hTnorm, hTnot_mul, hω1, hω_herm, hω_faith, hωT, hrelax, hergodic⟩
+
+/-- Every `BoundedSystem` admits a nontrivial internal conditional expectation
+`E : B.Alg →L[ℂ] B.Alg` (built from the internal `ℤ/2` Klein-4 symmetry `cuntzSignAut`, transported
+via `iso_cuntzModel B`) satisfying `IsCondExp E`, `IsKadisonSchwarz E`, `E.comp (1 - E) = 0`,
+`E ≠ 1`, and `E ≠ 0`. -/
+theorem exists_boundedSystem_condExp_nontrivial (B : BoundedSystem.{u}) :
+    ∃ E : B.Alg →L[ℂ] B.Alg,
+      IsCondExp E ∧ IsKadisonSchwarz E ∧ E.comp (1 - E) = 0 ∧ E ≠ 1 ∧ E ≠ 0 := by
+  rcases iso_cuntzModel B with ⟨Ψ⟩
+  let Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg := (Ψ.trans cuntzSignAut).trans Ψ.symm
+  have hΦ2 : ∀ x : B.Alg, Φ (Φ x) = x := fun x ↦ by
+    change Ψ.symm (cuntzSignAut (Ψ (Ψ.symm (cuntzSignAut (Ψ x))))) = x
+    rw [Ψ.apply_symm_apply, cuntzSignAut_involutive, Ψ.symm_apply_apply]
+  let E : B.Alg →L[ℂ] B.Alg :=
+    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
+  have hE_apply : ∀ x : B.Alg, E x = ((2 : ℂ)⁻¹) • (x + Φ x) := fun _ ↦ rfl
+  have hΦE : ∀ x : B.Alg, Φ (E x) = E x := fun x ↦ by
+    rw [hE_apply, map_smul, map_add, hΦ2, add_comm]
+  have hE1 : E 1 = 1 := by
+    rw [hE_apply, map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have hEstar : IsStarPreserving E := fun x ↦ by
+    rw [hE_apply, hE_apply, star_smul, star_add, map_star Φ, Complex.star_def,
+      map_inv₀, map_ofNat]
+  have hEbim : ∀ a : B.Alg,
+      E.comp (leftMulCLM (E a)) = (leftMulCLM (E a)).comp E ∧
+      E.comp (rightMulCLM (E a)) = (rightMulCLM (E a)).comp E := fun a ↦ by
+    constructor
+    · ext b
+      change E (E a * b) = E a * E b
+      rw [hE_apply (E a * b), hE_apply b, map_mul Φ, hΦE, ← mul_add, mul_smul_comm]
+    · ext b
+      change E (b * E a) = E b * E a
+      rw [hE_apply (b * E a), hE_apply b, map_mul Φ, hΦE, ← add_mul, smul_mul_assoc]
+  have hKS : IsKadisonSchwarz E := fun x ↦ by
+    apply sub_nonneg.mp
+    have hdiff : E (star x * x) - E (star x) * E x =
+        star (((2 : ℂ)⁻¹) • (x - Φ x)) * (((2 : ℂ)⁻¹) • (x - Φ x)) := by
+      have h2inv : star ((2 : ℂ)⁻¹) = (2 : ℂ)⁻¹ := by
+        rw [Complex.star_def, map_inv₀, map_ofNat]
+      rw [hE_apply, hE_apply, hE_apply, map_mul Φ, map_star Φ, star_smul, h2inv,
+        star_sub, smul_mul_smul_comm, smul_mul_smul_comm]
+      have hhalf : ((2 : ℂ)⁻¹) • (star x * x + star (Φ x) * Φ x) =
+          ((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹) • ((star x * x + star (Φ x) * Φ x) +
+            (star x * x + star (Φ x) * Φ x)) := by
+        rw [← two_smul ℂ (star x * x + star (Φ x) * Φ x), smul_smul]
+        congr 1
+        norm_num
+      rw [hhalf, ← smul_sub]
+      congr 1
+      simp only [add_mul, mul_add, sub_mul, mul_sub]
+      abel
+    rw [hdiff]
+    exact star_mul_self_nonneg _
+  have hidem : E.comp (1 - E) = 0 := by
+    ext x
+    change E (x - E x) = 0
+    rw [map_sub, hE_apply (E x), hΦE, ← two_smul ℂ (E x), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, sub_self]
+  have hEne1 : E ≠ 1 := by
+    intro h
+    have hs1 : E (Ψ.symm cuntzS1Alg) = Ψ.symm cuntzS1Alg :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (Ψ.symm cuntzS1Alg)) h
+    have hΦs1 : Φ (Ψ.symm cuntzS1Alg) = -Ψ.symm cuntzS1Alg := by
+      change Ψ.symm (cuntzSignAut (Ψ (Ψ.symm cuntzS1Alg))) = -Ψ.symm cuntzS1Alg
+      rw [Ψ.apply_symm_apply, cuntzSignAut_apply_s1, map_neg]
+    rw [hE_apply, hΦs1, add_neg_cancel, smul_zero] at hs1
+    have h0 : cuntzS1Alg = 0 := by
+      have h1 := congrArg Ψ hs1.symm
+      rw [Ψ.apply_symm_apply, map_zero] at h1
+      exact h1
+    have h10 : (1 : CuntzAlg) = 0 := by
+      rw [← cuntzS1Alg_star_mul, h0, mul_zero]
+    exact one_ne_zero h10
+  have hEne0 : E ≠ 0 := by
+    intro h
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h
+    change E 1 = 0 at h1
+    rw [hE1] at h1
+    exact one_ne_zero h1
+  exact ⟨E, ⟨hE1, hEstar, hEbim⟩, hKS, hidem, hEne1, hEne0⟩
+
+/-- Every `BoundedSystem` admits a nonzero nilpotent step `e : B.Alg` (`IsNilpotentStep e`) and a
+nonzero globally resolvent operator `S : B.Alg →L[ℂ] B.Alg` (`IsLeftResolventOp S` and
+`IsRightResolventOp S` on all of `B.Alg`). -/
+theorem exists_boundedSystem_nilpotent_resolvent (B : BoundedSystem.{u}) :
+    ∃ (S : B.Alg →L[ℂ] B.Alg) (e : B.Alg),
+      S ≠ 0 ∧ e ≠ 0 ∧ IsNilpotentStep e ∧ IsLeftResolventOp S ∧ IsRightResolventOp S := by
+  rcases iso_cuntzModel B with ⟨Ψ⟩
+  let e₀ : CuntzAlg := cuntzS1Alg * star cuntzS2Alg
+  have he₀_sq : e₀ * e₀ = 0 := by
+    dsimp only [e₀]
+    have h21 : star cuntzS2Alg * cuntzS1Alg = 0 := by
+      simpa [star_mul, star_star] using congrArg star cuntzS1Alg_star_mul_S2
+    calc (cuntzS1Alg * star cuntzS2Alg) * (cuntzS1Alg * star cuntzS2Alg)
+        = cuntzS1Alg * (star cuntzS2Alg * cuntzS1Alg) * star cuntzS2Alg := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have he₀_ne : e₀ ≠ 0 := by
+    intro h0
+    have h1 : star cuntzS1Alg * e₀ * cuntzS2Alg = 1 := by
+      dsimp only [e₀]
+      calc star cuntzS1Alg * (cuntzS1Alg * star cuntzS2Alg) * cuntzS2Alg
+          = (star cuntzS1Alg * cuntzS1Alg) * (star cuntzS2Alg * cuntzS2Alg) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, mul_one]
+    rw [h0, mul_zero, zero_mul] at h1
+    exact zero_ne_one h1
+  let e : B.Alg := Ψ.symm e₀
+  have he_sq : e * e = 0 := by
+    dsimp only [e]
+    rw [← map_mul Ψ.symm, he₀_sq, map_zero]
+  have he_ne : e ≠ 0 := fun h0 ↦ he₀_ne (by
+    have h := congrArg Ψ h0
+    rwa [Ψ.apply_symm_apply, map_zero] at h)
+  have hnilp_of_sq : ∀ x : B.Alg, x * x = 0 →
+      (1 - x) * dirPropagator x = 1 ∧ dirPropagator x * (1 - x) = 1 ∧
+        dirPropagator x = 1 + x := fun x hx ↦ by
+    have hL : (1 + x) * (1 - x) = 1 := by
+      simp [add_mul, mul_sub, hx]
+    have hR : (1 - x) * (1 + x) = 1 := by
+      simp [sub_mul, mul_add, hx]
+    let u : B.Algˣ := ⟨1 - x, 1 + x, hR, hL⟩
+    have hdir : dirPropagator x = 1 + x := by
+      unfold dirPropagator
+      exact Ring.inverse_unit u
+    refine ⟨?_, ?_, hdir⟩
+    · rw [hdir]; exact hR
+    · rw [hdir]; exact hL
+  obtain ⟨hR_e, _, hdir_e⟩ := hnilp_of_sq e he_sq
+  obtain ⟨ω, _, hω_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hω1 : ω 1 = 1 := by simpa using hω_one
+  let S : B.Alg →L[ℂ] B.Alg := ω.smulRight e
+  have hS_ne : S ≠ 0 := by
+    intro h0
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    change ω 1 • e = 0 at h1
+    rw [hω1, one_smul] at h1
+    exact he_ne h1
+  have hS_sq : ∀ a : B.Alg, S a * S a = 0 := fun a ↦ by
+    change (ω a • e) * (ω a • e) = 0
+    rw [smul_mul_smul_comm, he_sq, smul_zero]
+  refine ⟨S, e, hS_ne, he_ne, ⟨hR_e, hdir_e⟩, fun a ↦ (hnilp_of_sq (S a) (hS_sq a)).2.1,
+    fun a ↦ (hnilp_of_sq (S a) (hS_sq a)).1⟩
+
+/-- Every `BoundedSystem` admits a nonzero `*-preserving` derivation `D : B.Alg →L[ℂ] B.Alg`
+(`IsDerivation D ∧ IsStarPreserving D ∧ D ≠ 0`). -/
+theorem exists_boundedSystem_starDerivation_nontrivial (B : BoundedSystem.{u}) :
+    ∃ D : B.Alg →L[ℂ] B.Alg, IsDerivation D ∧ IsStarPreserving D ∧ D ≠ 0 := by
+  rcases exists_selfAdjoint_adOp_ne_zero (B := B) with ⟨H, hH, had⟩
+  let D : B.Alg →L[ℂ] B.Alg := Complex.I • adOp H
+  have hder : IsDerivation D := fun a ↦ by
+    ext b
+    change Complex.I • (H * (a * b) - (a * b) * H) =
+      (Complex.I • (H * a - a * H)) * b + a * (Complex.I • (H * b - b * H))
+    rw [smul_mul_assoc, mul_smul_comm, ← smul_add]
+    congr 1
+    noncomm_ring
+  have hstar : IsStarPreserving D := fun a ↦ by
+    change Complex.I • (H * star a - star a * H) = star (Complex.I • (H * a - a * H))
+    rw [star_smul, star_sub, star_mul, star_mul, hH.star_eq, Complex.star_def, Complex.conj_I,
+      neg_smul, ← smul_neg, neg_sub]
+  have hne : D ≠ 0 := by
+    intro h0
+    apply had
+    have h1 := congrArg ((-Complex.I) • ·) h0
+    simpa [D, smul_smul, neg_mul, Complex.I_mul_I] using h1
+  exact ⟨D, hder, hstar, hne⟩
+
+/-- Every `BoundedSystem` admits a nonzero operator `T : B.Alg →L[ℂ] B.Alg` with central range
+(`IsCentralRange T ∧ T ≠ 0`). -/
+theorem exists_boundedSystem_centralRange_nontrivial (B : BoundedSystem.{u}) :
+    ∃ T : B.Alg →L[ℂ] B.Alg, IsCentralRange T ∧ T ≠ 0 := by
+  obtain ⟨ω, _, hω_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hω1 : ω 1 = 1 := by simpa using hω_one
+  let T : B.Alg →L[ℂ] B.Alg := ω.smulRight (1 : B.Alg)
+  refine ⟨T, fun a ↦ ?_, fun h0 ↦ ?_⟩
+  · ext y
+    change (ω a • (1 : B.Alg)) * y - y * (ω a • (1 : B.Alg)) = 0
+    rw [smul_mul_assoc, mul_smul_comm, one_mul, mul_one, sub_self]
+  · have h1 := congrArg (fun F : B.Alg →L[ℂ] B.Alg ↦ F 1) h0
+    change ω 1 • (1 : B.Alg) = 0 at h1
+    rw [hω1, one_smul] at h1
+    exact one_ne_zero h1
+
+/-- Every `BoundedSystem` admits a nontrivial internal conditional expectation `E` together with a
+nontrivial involutive `*-automorphism` `Φ` (`Φ ≠ StarAlgEquiv.refl ℂ B.Alg`, `Φ.symm = Φ`)
+satisfying the `harmonic_whitening_op` / `martingale_increment_eq_genCarreDuChamp` compatibility
+condition `E.comp ((starAlgHomCLM Φ.toStarAlgHom).comp E) = E`. -/
+theorem exists_boundedSystem_condExp_compatAut (B : BoundedSystem.{u}) :
+    ∃ (E : B.Alg →L[ℂ] B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg),
+      IsCondExp E ∧ IsKadisonSchwarz E ∧ E ≠ 1 ∧ E ≠ 0 ∧
+        Φ ≠ StarAlgEquiv.refl ℂ B.Alg ∧ Φ.symm = Φ ∧
+        E.comp ((starAlgHomCLM Φ.toStarAlgHom).comp E) = E := by
+  rcases iso_cuntzModel B with ⟨Ψ⟩
+  let Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg := (Ψ.trans cuntzSignAut).trans Ψ.symm
+  have hΦ2 : ∀ x : B.Alg, Φ (Φ x) = x := fun x ↦ by
+    change Ψ.symm (cuntzSignAut (Ψ (Ψ.symm (cuntzSignAut (Ψ x))))) = x
+    rw [Ψ.apply_symm_apply, cuntzSignAut_involutive, Ψ.symm_apply_apply]
+  have hΦsymm : Φ.symm = Φ := by
+    ext x
+    have h := Φ.symm_apply_apply (Φ x)
+    rw [hΦ2] at h
+    exact h
+  have hΦs1 : Φ (Ψ.symm cuntzS1Alg) = -Ψ.symm cuntzS1Alg := by
+    change Ψ.symm (cuntzSignAut (Ψ (Ψ.symm cuntzS1Alg))) = -Ψ.symm cuntzS1Alg
+    rw [Ψ.apply_symm_apply, cuntzSignAut_apply_s1, map_neg]
+  have hs1_ne : Ψ.symm cuntzS1Alg ≠ 0 := by
+    intro h0
+    have h1 : cuntzS1Alg = 0 := by
+      have h := congrArg Ψ h0
+      rwa [Ψ.apply_symm_apply, map_zero] at h
+    have h10 : (1 : CuntzAlg) = 0 := by rw [← cuntzS1Alg_star_mul, h1, mul_zero]
+    exact one_ne_zero h10
+  have hΦne : Φ ≠ StarAlgEquiv.refl ℂ B.Alg := by
+    intro h
+    have h1 := congrArg (fun F : B.Alg ≃⋆ₐ[ℂ] B.Alg ↦ F (Ψ.symm cuntzS1Alg)) h
+    change Φ (Ψ.symm cuntzS1Alg) = Ψ.symm cuntzS1Alg at h1
+    rw [hΦs1] at h1
+    have h2 : (2 : ℂ) • Ψ.symm cuntzS1Alg = 0 := by
+      rw [two_smul]
+      exact eq_neg_iff_add_eq_zero.mp h1.symm
+    have h0 : Ψ.symm cuntzS1Alg = 0 := by
+      have h3 := congrArg (((2 : ℂ)⁻¹) • ·) h2
+      rwa [smul_smul, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul, smul_zero] at h3
+    exact hs1_ne h0
+  let E : B.Alg →L[ℂ] B.Alg :=
+    ((2 : ℂ)⁻¹) • ((1 : B.Alg →L[ℂ] B.Alg) + starAlgHomCLM Φ.toStarAlgHom)
+  have hE_apply : ∀ x : B.Alg, E x = ((2 : ℂ)⁻¹) • (x + Φ x) := fun _ ↦ rfl
+  have hΦE : ∀ x : B.Alg, Φ (E x) = E x := fun x ↦ by
+    rw [hE_apply, map_smul, map_add, hΦ2, add_comm]
+  have hE1 : E 1 = 1 := by
+    rw [hE_apply, map_one, ← two_smul ℂ (1 : B.Alg), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  have hEstar : IsStarPreserving E := fun x ↦ by
+    rw [hE_apply, hE_apply, star_smul, star_add, map_star Φ, Complex.star_def,
+      map_inv₀, map_ofNat]
+  have hEbim : ∀ a : B.Alg,
+      E.comp (leftMulCLM (E a)) = (leftMulCLM (E a)).comp E ∧
+      E.comp (rightMulCLM (E a)) = (rightMulCLM (E a)).comp E := fun a ↦ by
+    constructor
+    · ext b
+      change E (E a * b) = E a * E b
+      rw [hE_apply (E a * b), hE_apply b, map_mul Φ, hΦE, ← mul_add, mul_smul_comm]
+    · ext b
+      change E (b * E a) = E b * E a
+      rw [hE_apply (b * E a), hE_apply b, map_mul Φ, hΦE, ← add_mul, smul_mul_assoc]
+  have hKS : IsKadisonSchwarz E := fun x ↦ by
+    apply sub_nonneg.mp
+    have hdiff : E (star x * x) - E (star x) * E x =
+        star (((2 : ℂ)⁻¹) • (x - Φ x)) * (((2 : ℂ)⁻¹) • (x - Φ x)) := by
+      have h2inv : star ((2 : ℂ)⁻¹) = (2 : ℂ)⁻¹ := by
+        rw [Complex.star_def, map_inv₀, map_ofNat]
+      rw [hE_apply, hE_apply, hE_apply, map_mul Φ, map_star Φ, star_smul, h2inv,
+        star_sub, smul_mul_smul_comm, smul_mul_smul_comm]
+      have hhalf : ((2 : ℂ)⁻¹) • (star x * x + star (Φ x) * Φ x) =
+          ((2 : ℂ)⁻¹ * (2 : ℂ)⁻¹) • ((star x * x + star (Φ x) * Φ x) +
+            (star x * x + star (Φ x) * Φ x)) := by
+        rw [← two_smul ℂ (star x * x + star (Φ x) * Φ x), smul_smul]
+        congr 1
+        norm_num
+      rw [hhalf, ← smul_sub]
+      congr 1
+      simp only [add_mul, mul_add, sub_mul, mul_sub]
+      abel
+    rw [hdiff]
+    exact star_mul_self_nonneg _
+  have hEne1 : E ≠ 1 := by
+    intro h
+    have hs1 : E (Ψ.symm cuntzS1Alg) = Ψ.symm cuntzS1Alg :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (Ψ.symm cuntzS1Alg)) h
+    rw [hE_apply, hΦs1, add_neg_cancel, smul_zero] at hs1
+    exact hs1_ne hs1.symm
+  have hEne0 : E ≠ 0 := by
+    intro h
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h
+    change E 1 = 0 at h1
+    rw [hE1] at h1
+    exact one_ne_zero h1
+  have hEΦE : E.comp ((starAlgHomCLM Φ.toStarAlgHom).comp E) = E := by
+    ext x
+    change E (Φ (E x)) = E x
+    rw [hΦE, hE_apply (E x), hΦE, ← two_smul ℂ (E x), smul_smul,
+      inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0), one_smul]
+  exact ⟨E, Φ, ⟨hE1, hEstar, hEbim⟩, hKS, hEne1, hEne0, hΦne, hΦsymm, hEΦE⟩
 
 end BoundedSystem
