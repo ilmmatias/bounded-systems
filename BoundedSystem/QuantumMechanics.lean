@@ -1176,7 +1176,7 @@ theorem twoSidedSubordSemigroup_internal_amp_positive (α : B.Alg →⋆ₐ[ℂ]
     change α P * (α y * star (α P)) = α (twoSidedSubordSemigroup S A y)
     rw [h, map_mul, map_mul, map_star]
 
-/-- Every `BoundedSystem` admits a self-adjoint observable `H` with nonzero inner derivation
+/-- Every `BoundedSystem` has a self-adjoint observable `H` with nonzero inner derivation
 `adOp H ≠ 0` (via `B.exists_not_commute` and the self-adjoint decomposition
 `symGenOf`/`fluxGenOf`). -/
 theorem exists_selfAdjoint_adOp_ne_zero :
@@ -1277,5 +1277,30 @@ theorem central_idempotent_eq_zero_or_one {E : B.Alg →L[ℂ] B.Alg}
       rw [hy, hpc, sub_eq_zero.mp h1, one_smul, one_mul]
       rfl
     exact ⟨Or.inr hE1, Or.inr (by rw [hE1]; rfl)⟩
+
+/-- Every `BoundedSystem` has a nonzero `*-preserving` derivation `D : B.Alg →L[ℂ] B.Alg`
+(`IsDerivation D`, `IsStarPreserving D`, and `D x ≠ 0`). -/
+theorem exists_starDerivation_nontrivial :
+    ∃ (D : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+      IsDerivation D ∧ IsStarPreserving D ∧ D x ≠ 0 := by
+  rcases exists_selfAdjoint_adOp_ne_zero (B := B) with ⟨H, hH, had⟩
+  let D : B.Alg →L[ℂ] B.Alg := Complex.I • adOp H
+  have hD_ne : D ≠ 0 := fun h0 ↦ had (by
+    have h := congrArg ((-Complex.I) • ·) h0
+    simpa [D, smul_smul] using h)
+  have hnotall : ¬ ∀ y : B.Alg, D y = 0 := fun hall ↦ hD_ne (ContinuousLinearMap.ext hall)
+  push Not at hnotall
+  rcases hnotall with ⟨x, hx⟩
+  refine ⟨D, x, fun a ↦ ?_, fun a ↦ ?_, hx⟩
+  · apply ContinuousLinearMap.ext; intro y
+    change Complex.I • (H * (a * y) - (a * y) * H) =
+      (Complex.I • (H * a - a * H)) * y + a * (Complex.I • (H * y - y * H))
+    rw [smul_mul_assoc, mul_smul_comm, ← smul_add]
+    congr 1
+    simp only [sub_mul, mul_sub, mul_assoc]
+    abel
+  · change Complex.I • (H * star a - star a * H) = star (Complex.I • (H * a - a * H))
+    rw [star_smul, star_sub, star_mul, star_mul, hH.star_eq, Complex.star_def, Complex.conj_I,
+      neg_smul, ← smul_neg, neg_sub]
 
 end ThermalUnitaryBridge

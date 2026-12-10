@@ -103,11 +103,6 @@ theorem exists_non_tracial_left_right_mul (ω : StrongDual ℂ B.Alg) (hω1 : ω
   change ω (x * y - y * x) = 0
   rw [map_sub, hxy, sub_self]
 
-/-- An element `a` satisfies the KMS intertwining relation for `(ω, σ)` when
-`ω (a * y) = ω (y * σ a)`. -/
-def IsKmsAnalytic (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg) (a : B.Alg) : Prop :=
-  ω.comp (leftMulCLM a) = ω.comp (rightMulCLM (σ a))
-
 /-- There always exists an `x : B.Alg` failing `IsKmsAnalytic ω 1 x` (an obstruction forced by
 `B.not_exists_tracial_linearMap`). -/
 theorem exists_not_kmsAnalytic_id (ω : StrongDual ℂ B.Alg) (hω1 : ω 1 = 1) :
@@ -162,24 +157,6 @@ theorem kmsAdOp_one_ne_adOp_one (σ : B.Alg →ₗ[ℂ] B.Alg) (u : B.Alg)
   change star u * 1 - 1 * σ (star u) = 0 at h0
   rw [mul_one, one_mul] at h0
   exact hne (sub_eq_zero.mp h0).symm
-
-/-- A functional `ω` is Hermitian when `ω (star a) = star (ω a)`. -/
-def IsHermitianFunctional (ω : StrongDual ℂ B.Alg) : Prop :=
-  ∀ a : B.Alg, ω (star a) = star (ω a)
-
-/-- A functional `ω` is faithful on positive elements when `0 ≤ a` and `ω a = 0` imply `a = 0`. -/
-def IsFaithfulState (ω : StrongDual ℂ B.Alg) : Prop :=
-  ∀ a : B.Alg, (0 : B.Alg) ≤ a → ω a = 0 → a = 0
-
-/-- Every `star (U a)` in the range of `U` satisfies the KMS intertwining relation for `(ω, σ)`. -/
-def IsKmsAnalyticRange (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, IsKmsAnalytic ω σ (star (U a))
-
-/-- The automorphism `Φ` intertwines `σ` on `star (U a)`. -/
-def IsPhiSigmaEquivRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, Φ (σ (star (U a))) = σ (star (Φ (U a)))
 
 /-- The Krein pairing `ω (star a * Φ b)` is Hermitian whenever `ω` is Hermitian and invariant under
 the involutive `*-automorphism` `Φ`. -/
@@ -1353,5 +1330,71 @@ theorem kms_modular_unique_of_faithful (ω : StrongDual ℂ B.Alg) (σ₁ σ₂ 
       ω (star (σ₁ (star (U x)) - σ₂ (star (U x))) * σ₂ (star (U x))) at e2
     rw [← e1, ← e2, sub_self]
   exact sub_eq_zero.mp (star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg d) hωd))
+
+/-- `kmsAdOp σ (Φ (A x))` annihilates `L (adOp (U x) (A x))` for every `x`. -/
+def IsKreinOpYMCoupledStationary (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
+    (L U A : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ x : B.Alg, kmsAdOp σ (Φ (A x)) (L (adOp (U x) (A x))) = 0
+
+/-- Every `BoundedSystem` has a non-flat solution `(ω, Φ, σ, U, A)` of both coupled `L = 1`
+Yang-Mills Euler-Lagrange equations (`ym_krein_coupled_euler_lagrange`) with nontrivial involutive
+`ω`-preserving symmetry `Φ` (`Φ (U x) ≠ U x`), where its Krein action vanishes
+(`ym_krein_stationary_implies_null`), yet at `x` its field strength and Euclidean Yang-Mills action
+are nonzero and Euclidean stationarity `IsEuclYMStationary σ U A` fails
+(`ym_eucl_stationary_iff_flat`). -/
+theorem exists_nonflat_krein_ym_stationary :
+    ∃ (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
+      (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+      ω 1 = 1 ∧
+      IsHermitianFunctional ω ∧
+      IsFaithfulState ω ∧
+      Φ.symm = Φ ∧
+      Φ (U x) ≠ U x ∧
+      ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω ∧
+      IsKmsAnalyticRange ω σ U ∧
+      IsPhiSigmaEquivRange Φ σ U ∧
+      IsKmsAnalyticRange ω σ A ∧
+      IsPhiSigmaEquivRange Φ σ A ∧
+      IsKreinOpYMStationary Φ σ 1 U A ∧
+      IsKreinOpYMCoupledStationary Φ σ 1 U A ∧
+      ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
+          Φ (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1)) = 0 ∧
+      adOp (U x) (A x) ≠ 0 ∧
+      fieldStrength (adOp (U x)) (leftMulCLM (A x)) ≠ 0 ∧
+      ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
+          fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) ≠ 0 ∧
+      ¬ IsEuclYMStationary σ U A := by
+  rcases B.exists_sym_kms_krein_pair with
+    ⟨ω, Φ, σ, U, A, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U, hΦσ_U,
+      hKMS_A, hΦσ_A, horth, had_ne⟩
+  have hstat_U : IsKreinOpYMStationary Φ σ 1 U A := fun y ↦ by
+    change star (Φ (U y)) * adOp (U y) (A y) - adOp (U y) (A y) * σ (star (Φ (U y))) = 0
+    rw [(horth y).1, (horth y).2.1, sub_self]
+  have hstat_A : IsKreinOpYMCoupledStationary Φ σ 1 U A := fun y ↦ by
+    change star (Φ (A y)) * adOp (U y) (A y) - adOp (U y) (A y) * σ (star (Φ (A y))) = 0
+    rw [(horth y).2.2.1, (horth y).2.2.2, sub_self]
+  have hnull_x :
+      ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
+          Φ (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1)) = 0 :=
+    ym_krein_stationary_implies_null ω Φ σ 1 U A hΦinv hKMS_U hΦσ_U hstat_U x
+  have hF_x : fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1 = adOp (U x) (A x) := by
+    change (U x * (A x * 1) - (A x * 1) * U x) - A x * (U x * 1 - 1 * U x) =
+      U x * A x - A x * U x
+    simp
+  have hF_ne : fieldStrength (adOp (U x)) (leftMulCLM (A x)) ≠ 0 := by
+    intro h0
+    have h01 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    rw [hF_x, zero_apply] at h01
+    exact had_ne h01
+  have heucl_ne :
+      ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
+          fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) ≠ 0 := by
+    rw [hF_x]
+    intro h0
+    exact had_ne (star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg _) h0))
+  have hnot_eucl : ¬ IsEuclYMStationary σ U A := fun heucl ↦
+    had_ne ((ym_eucl_stationary_iff_flat ω σ U A hKMS_U hω_faith).mp heucl x)
+  exact ⟨ω, Φ, σ, U, A, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U, hΦσ_U,
+    hKMS_A, hΦσ_A, hstat_U, hstat_A, hnull_x, had_ne, hF_ne, heucl_ne, hnot_eucl⟩
 
 end UnifiedCoupling

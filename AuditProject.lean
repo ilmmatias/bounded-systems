@@ -1647,6 +1647,10 @@ def auditProject : MetaM Unit := do
           errs := errs.push s!"({modName}) {declName}: {msg}"
         errs := errs ++ localErrs
         let normTy ← normalizeSelfAdjointProp d.type
+        let badNormNums ← findDisallowedNumsInProp simpCtx env normTy
+        unless badNormNums.isEmpty do
+          errs := errs.push
+            s!"({modName}) {declName}: disallowed numeral {badNormNums.toList.eraseDups}"
         let badMul ← findMulFactorViolations simpCtx env normTy
         unless badMul.isEmpty do
           errs := errs.push

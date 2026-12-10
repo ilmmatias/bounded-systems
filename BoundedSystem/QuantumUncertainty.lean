@@ -107,4 +107,19 @@ theorem opDispersion_eq_zero_of_centralRange {E T : B.Alg →L[ℂ] B.Alg} (hE1 
   rw [hxc, star_smul, star_one, smul_mul_smul_comm, mul_one, map_smul, map_smul, map_smul, hE1,
     smul_mul_smul_comm, mul_one, sub_self]
 
+/-- Every `BoundedSystem` has a nonzero central-range operator `T : B.Alg →L[ℂ] B.Alg`
+(`IsCentralRange T` and `T x ≠ 0`). -/
+theorem exists_centralRange_nontrivial :
+    ∃ (T : B.Alg →L[ℂ] B.Alg) (x : B.Alg), IsCentralRange T ∧ T x ≠ 0 := by
+  obtain ⟨ω, _, hω_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hω1 : ω 1 = 1 := by simpa using hω_one
+  let T : B.Alg →L[ℂ] B.Alg := ω.smulRight (1 : B.Alg)
+  refine ⟨T, 1, fun y ↦ ?_, ?_⟩
+  · exact (B.trivial_center (T y) ω hω1).mpr (by
+      change ω y • (1 : B.Alg) = ω (ω y • (1 : B.Alg)) • (1 : B.Alg)
+      rw [map_smul, hω1, smul_eq_mul, mul_one])
+  · change ω 1 • (1 : B.Alg) ≠ 0
+    rw [hω1, one_smul]
+    exact one_ne_zero
+
 end QuantumUncertainty

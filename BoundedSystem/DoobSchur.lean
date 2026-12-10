@@ -506,6 +506,87 @@ theorem schurHarmonicExt_starAlgHom {Φ : B.Alg →⋆ₐ[ℂ] B.Alg}
       (Dinv (((1 : B.Alg →L[ℂ] B.Alg) - E) (L (E x)))))
   rw [hE', hL', h1E', hD', h1E', map_sub]
 
+/-- Every `BoundedSystem` has a nontrivial conditional expectation `E` (`IsCondExp E`,
+`IsKadisonSchwarz E`, `E ≠ 1`, `E ≠ 0`) together with a nontrivial involutive `*-automorphism` `Φ`
+(`Φ.symm = Φ`, `Φ x ≠ x`) satisfying `E ∘ Φ ∘ E = E`. -/
+theorem exists_condExp_compatAut :
+    ∃ (E : B.Alg →L[ℂ] B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (x : B.Alg),
+      IsCondExp E ∧ IsKadisonSchwarz E ∧ E ≠ 1 ∧ E ≠ 0 ∧
+        Φ.symm = Φ ∧ Φ x ≠ x ∧
+        E.comp ((starAlgHomCLM Φ.toStarAlgHom).comp E) = E := by
+  rcases B.exists_involutive_starAlgEquiv_ne_refl with ⟨Φ, x, hΦinv, hΦx⟩
+  have hΦ2 : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by simpa [hΦinv] using Φ.apply_symm_apply y
+  let E : B.Alg →L[ℂ] B.Alg := ((1 / 2 : ℝ) : ℂ) • (1 + starAlgHomCLM Φ.toStarAlgHom)
+  have hE_apply : ∀ y : B.Alg, E y = ((1 / 2 : ℝ) : ℂ) • (y + Φ y) := fun _ ↦ rfl
+  have hE1 : E 1 = 1 := by
+    rw [hE_apply, map_one, ← two_smul ℂ (1 : B.Alg), smul_smul]
+    norm_num
+  have hEstar : IsStarPreserving E := fun y ↦ by
+    rw [hE_apply, hE_apply, map_star, star_smul, star_add, Complex.star_def, Complex.conj_ofReal]
+  have hΦE : ∀ y : B.Alg, Φ (E y) = E y := fun y ↦ by
+    rw [hE_apply, map_smul, map_add, hΦ2, add_comm]
+  have hEbim : ∀ a : B.Alg,
+      E.comp (leftMulCLM (E a)) = (leftMulCLM (E a)).comp E ∧
+      E.comp (rightMulCLM (E a)) = (rightMulCLM (E a)).comp E := fun a ↦ by
+    constructor
+    · apply ContinuousLinearMap.ext; intro y
+      change E (E a * y) = E a * E y
+      rw [hE_apply (E a * y), hE_apply y, map_mul, hΦE, ← mul_add, mul_smul_comm]
+    · apply ContinuousLinearMap.ext; intro y
+      change E (y * E a) = E y * E a
+      rw [hE_apply (y * E a), hE_apply y, map_mul, hΦE, ← add_mul, smul_mul_assoc]
+  have hE_ks : IsKadisonSchwarz E := fun y ↦ by
+    have hdiff : E (star y * y) - E (star y) * E y =
+        ((1 / 4 : ℝ) : ℂ) • (star (y - Φ y) * (y - Φ y)) := by
+      rw [hE_apply, hE_apply, hE_apply, map_mul, map_star, smul_mul_smul_comm,
+        star_sub, add_mul, mul_add, mul_add, sub_mul, mul_sub, mul_sub]
+      have hhalf : ((1 / 2 : ℝ) : ℂ) = ((1 / 4 : ℝ) : ℂ) + ((1 / 4 : ℝ) : ℂ) := by norm_num
+      have hquarter : ((1 / 2 : ℝ) : ℂ) * ((1 / 2 : ℝ) : ℂ) = ((1 / 4 : ℝ) : ℂ) := by norm_num
+      rw [hquarter, smul_add, hhalf, add_smul, add_smul]
+      simp only [smul_add, smul_sub]
+      abel
+    have hnonneg : (0 : B.Alg) ≤ ((1 / 4 : ℝ) : ℂ) • (star (y - Φ y) * (y - Φ y)) := by
+      have h4 : (0 : ℝ) ≤ (1 / 4 : ℝ) := by norm_num
+      have hsmul : ((1 / 4 : ℝ) : ℂ) • (star (y - Φ y) * (y - Φ y)) =
+          (1 / 4 : ℝ) • (star (y - Φ y) * (y - Φ y)) := by
+        exact (Complex.coe_smul (1 / 4 : ℝ) (star (y - Φ y) * (y - Φ y))).symm
+      rw [hsmul]
+      exact smul_nonneg h4 (star_mul_self_nonneg (y - Φ y))
+    exact sub_nonneg.mp (hdiff ▸ hnonneg)
+  have hE_ne1 : E ≠ 1 := by
+    intro h1
+    have hx := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T x) h1
+    rw [hE_apply] at hx
+    change ((1 / 2 : ℝ) : ℂ) • (x + Φ x) = x at hx
+    have h2x := congrArg ((2 : ℂ) • ·) hx
+    rw [smul_smul, show (2 : ℂ) * ((1 / 2 : ℝ) : ℂ) = 1 by norm_num, one_smul, two_smul] at h2x
+    exact hΦx (add_left_cancel h2x)
+  have hE_ne0 : E ≠ 0 := by
+    intro h0
+    have h := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    rw [hE1] at h
+    exact one_ne_zero h
+  have hEΦE : E.comp ((starAlgHomCLM Φ.toStarAlgHom).comp E) = E := by
+    apply ContinuousLinearMap.ext; intro y
+    change E (Φ (E y)) = E y
+    rw [hΦE]
+    have h := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) (hEbim y).1
+    change E (E y * 1) = E y * E 1 at h
+    rwa [mul_one, hE1, mul_one] at h
+  exact ⟨E, Φ, x, ⟨hE1, hEstar, hEbim⟩, hE_ks, hE_ne1, hE_ne0, hΦinv, hΦx, hEΦE⟩
+
+/-- Every `BoundedSystem` has a nontrivial conditional expectation `E` (`IsCondExp E`,
+`IsKadisonSchwarz E`, `E x ≠ x`, `E ≠ 0`). -/
+theorem exists_condExp_nontrivial :
+    ∃ (E : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+      IsCondExp E ∧ IsKadisonSchwarz E ∧ E x ≠ x ∧ E ≠ 0 := by
+  rcases B.exists_condExp_compatAut with ⟨E, _, _, hE, hKS, hne1, hne0, _, _, _⟩
+  have hnotall : ¬ ∀ y : B.Alg, E y = y := fun hall ↦
+    hne1 (ContinuousLinearMap.ext hall)
+  push Not at hnotall
+  rcases hnotall with ⟨x, hx⟩
+  exact ⟨E, x, hE, hKS, hx, hne0⟩
+
 end CarreDuChampMetric
 
 end BoundedSystem

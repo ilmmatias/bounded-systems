@@ -264,3 +264,43 @@ theorem isSelfAdjoint_hermitianCausalOp {Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg} (hinv 
   rw [star_smul, star_sub, star_dirPropagator_of_aut_eq_star hinv f,
     star_bwdPropagator_of_aut_eq_star hinv f, Complex.star_def, Complex.conj_I, neg_smul,
     ← smul_neg, neg_sub]
+
+/-- Every `BoundedSystem` has a nonzero nilpotent step `e : B.Alg` (`IsNilpotentStep e`) and a
+nonzero globally resolvent operator `S : B.Alg →L[ℂ] B.Alg` (`IsLeftResolventOp S` and
+`IsRightResolventOp S` on all of `B.Alg`). -/
+theorem exists_nilpotent_resolvent :
+    ∃ (S : B.Alg →L[ℂ] B.Alg) (e : B.Alg),
+      S ≠ 0 ∧ e ≠ 0 ∧ IsNilpotentStep e ∧ IsLeftResolventOp S ∧ IsRightResolventOp S := by
+  rcases B.exists_nilpotent_step_element with ⟨e, he_ne, hRe, hdir_e⟩
+  have he_sq : e * e = 0 := by
+    rw [hdir_e] at hRe
+    have h1 : 1 - e * e = 1 := by
+      calc 1 - e * e = (1 - e) * (1 + e) := by simp [sub_mul, mul_add]
+        _ = 1 := hRe
+    simpa using h1
+  have hnilp_of_sq : ∀ x : B.Alg, x * x = 0 →
+      (1 - x) * dirPropagator x = 1 ∧ dirPropagator x * (1 - x) = 1 ∧
+        dirPropagator x = 1 + x := fun x hx ↦ by
+    have hL : (1 + x) * (1 - x) = 1 := by simp [add_mul, mul_sub, hx]
+    have hR : (1 - x) * (1 + x) = 1 := by simp [sub_mul, mul_add, hx]
+    let u : B.Algˣ := ⟨1 - x, 1 + x, hR, hL⟩
+    have hdir : dirPropagator x = 1 + x := by
+      unfold dirPropagator
+      exact Ring.inverse_unit u
+    refine ⟨?_, ?_, hdir⟩
+    · rw [hdir]; exact hR
+    · rw [hdir]; exact hL
+  obtain ⟨ω, _, hω_one⟩ := exists_dual_vector ℂ (1 : B.Alg) (by simp)
+  have hω1 : ω 1 = 1 := by simpa using hω_one
+  let S : B.Alg →L[ℂ] B.Alg := ω.smulRight e
+  have hS_ne : S ≠ 0 := by
+    intro h0
+    have h1 := congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T 1) h0
+    change ω 1 • e = 0 at h1
+    rw [hω1, one_smul] at h1
+    exact he_ne h1
+  have hS_sq : ∀ a : B.Alg, S a * S a = 0 := fun a ↦ by
+    change (ω a • e) * (ω a • e) = 0
+    rw [smul_mul_smul_comm, he_sq, smul_zero]
+  exact ⟨S, e, hS_ne, he_ne, ⟨hRe, hdir_e⟩, fun a ↦ (hnilp_of_sq (S a) (hS_sq a)).2.1,
+    fun a ↦ (hnilp_of_sq (S a) (hS_sq a)).1⟩

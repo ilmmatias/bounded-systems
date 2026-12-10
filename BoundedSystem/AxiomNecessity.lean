@@ -5,11 +5,11 @@ public import BoundedSystem.CuntzModel
 /-!
 This module demonstrates the necessity of the structural axioms of a `BoundedSystem`:
 
-- No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits a recursive splitting `(s₁, s₂)` with
+- No finite-dimensional nontrivial C⋆-algebra over `ℂ` has a recursive splitting `(s₁, s₂)` with
   `star s₁ * s₁ = 1`, `star s₂ * s₂ = 1`, and `s₁ * star s₁ + s₂ * star s₂ = 1`, showing that
   `cuntz_gen` implies infinite dimensionality.
 - The direct product `CuntzAlg × CuntzAlg` carries a diagonal non-generating splitting and commuting
-  Klein-4 automorphisms, yet admits the non-scalar central projection `(1, 0)`, showing why internal
+  Klein-4 automorphisms, yet has the non-scalar central projection `(1, 0)`, showing why internal
   generation by the recursive splitting is necessary to rule out disconnected islands and hidden
   multiplicity.
 - The closed upper-triangular subspace `cuntzUpper` on `CuntzAlg` satisfies the block-recursion
@@ -23,8 +23,8 @@ This module demonstrates the necessity of the structural axioms of a `BoundedSys
 
 namespace BoundedSystem
 
-/-- No finite-dimensional nontrivial C⋆-algebra over `ℂ` admits two isometries whose range
-projections sum to `1`. -/
+/-- No finite-dimensional nontrivial C⋆-algebra over `ℂ` has two isometries whose range projections
+sum to `1`. -/
 theorem not_exists_cuntz_splitting_of_finiteDimensional {A : Type*} [CStarAlgebra A] [Nontrivial A]
     [FiniteDimensional ℂ A] :
     ¬ ∃ s₁ s₂ : A, star s₁ * s₁ = 1 ∧ star s₂ * s₂ = 1 ∧ s₁ * star s₁ + s₂ * star s₂ = 1 := by

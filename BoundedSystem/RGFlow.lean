@@ -191,7 +191,7 @@ theorem rgBeta_adOp_eq_zero_iff_scalar_shift (α : B.Alg ≃⋆ₐ[ℂ] B.Alg)
     change ((-c) • (1 : B.Alg)) * α y - α y * ((-c) • (1 : B.Alg)) = 0
     rw [smul_mul_assoc, mul_smul_comm, one_mul, mul_one, sub_self]
 
-/-- Every `BoundedSystem` admits an isometric, non-surjective RG coarse-graining
+/-- Every `BoundedSystem` has an isometric, non-surjective RG coarse-graining
 `α : B.Alg →⋆ₐ[ℂ] B.Alg` together with an observable `x` whose left-multiplication flow has nonzero
 scale defect (`rgBeta α (leftMulCLM x) ≠ 0`). -/
 theorem exists_proper_isometric_rg_flow :
