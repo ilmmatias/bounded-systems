@@ -54,20 +54,6 @@ def IsCondExp (E : B.Alg →L[ℂ] B.Alg) : Prop :=
 def IsKadisonSchwarz (Φ : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, Φ (star a) * Φ a ≤ Φ (star a * a)
 
-private theorem holoEvol_mul_neg (V : B.Alg) : holoEvol V * holoEvol (-V) = 1 := by
-  have h := holoEvol_add_of_commute (1 : B.Alg →L[ℂ] B.Alg) (-1 : B.Alg →L[ℂ] B.Alg)
-    ((Commute.refl V).neg_right)
-  change holoEvol (V + -V) = holoEvol V * holoEvol (-V) at h
-  rw [add_neg_cancel, holoEvol_zero] at h
-  exact h.symm
-
-private theorem holoEvol_neg_mul (V : B.Alg) : holoEvol (-V) * holoEvol V = 1 := by
-  simpa [neg_neg] using holoEvol_mul_neg (-V)
-
-private theorem ringInverse_holoEvol (V : B.Alg) :
-    Ring.inverse (holoEvol V) = holoEvol (-V) :=
-  Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), holoEvol_mul_neg V, holoEvol_neg_mul V⟩
-
 private theorem isCondExp_holoEvol {E : B.Alg →L[ℂ] B.Alg} (hE : IsCondExp E) (V : B.Alg) :
     E (holoEvol (E V)) = holoEvol (E V) := by
   have hpow : ∀ n : ℕ, E ((-E V) ^ n) = (-E V) ^ n := by

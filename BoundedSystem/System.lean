@@ -102,30 +102,21 @@ def IsHermitianFunctional (ω : StrongDual ℂ B.Alg) : Prop :=
 def IsFaithfulState (ω : StrongDual ℂ B.Alg) : Prop :=
   ∀ a : B.Alg, (0 : B.Alg) ≤ a → ω a = 0 → a = 0
 
-/-- An element `a` satisfies the KMS intertwining relation for `(ω, σ)` when
-`ω (a * y) = ω (y * σ a)`. -/
-def IsKmsAnalytic (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg) (a : B.Alg) : Prop :=
-  ω.comp (leftMulCLM a) = ω.comp (rightMulCLM (σ a))
+/-- `V` is the KMS modular translate of `U` for `ω` when `ω (star (U a) * y) = ω (y * star (V a))`
+for all `a, y`. -/
+def IsKmsAnalyticPair (ω : StrongDual ℂ B.Alg) (U V : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, ω.comp (leftMulCLM (star (U a))) = ω.comp (rightMulCLM (star (V a)))
 
-/-- Every `star (U a)` in the range of `U` satisfies the KMS intertwining relation for `(ω, σ)`. -/
-def IsKmsAnalyticRange (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, IsKmsAnalytic ω σ (star (U a))
-
-/-- The automorphism `Φ` intertwines `σ` on `star (U a)`. -/
-def IsPhiSigmaEquivRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, Φ (σ (star (U a))) = σ (star (Φ (U a)))
-
-/-- Both `Φ (U x)` and `Φ (A x)` annihilate `adOp (U x) (A x)` on the left and via `σ` on the
+/-- Both `Φ (U x)` and `Φ (A x)` annihilate `adOp (U x) (A x)` on the left, while their
+`Φ`-transported modular translates `star (Φ (Vu x))` and `star (Φ (Va x))` annihilate it on the
 right. -/
-def IsKmsOrthogonalToComm (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U A : B.Alg →L[ℂ] B.Alg) : Prop :=
+def IsKmsOrthogonalToComm (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (U Vu A Va : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ x : B.Alg,
     star (Φ (U x)) * adOp (U x) (A x) = 0 ∧
-    adOp (U x) (A x) * σ (star (Φ (U x))) = 0 ∧
+    adOp (U x) (A x) * star (Φ (Vu x)) = 0 ∧
     star (Φ (A x)) * adOp (U x) (A x) = 0 ∧
-    adOp (U x) (A x) * σ (star (Φ (A x))) = 0
+    adOp (U x) (A x) * star (Φ (Va x)) = 0
 
 end SelfAdjointGenerators
 
@@ -454,24 +445,21 @@ theorem exists_involutive_starAlgEquiv_ne_refl :
       _ = 1 := h1
   exact zero_ne_one h01
 
-/-- Every `BoundedSystem` has a faithful Hermitian KMS state `(ω, σ)`, a nontrivial involutive
-`ω`-preserving
-`*-automorphism` `Φ`, and KMS-analytic `Φ`-equivariant operators `U, A` whose commutator
+/-- Every `BoundedSystem` has a faithful Hermitian state `ω`, a nontrivial involutive `ω`-preserving
+`*-automorphism` `Φ`, and KMS-analytic operator pairs `(U, Vu)` and `(A, Va)` whose commutator
 `adOp (U x) (A x)` is nonzero yet KMS-orthogonal to both `Φ (U x)` and `Φ (A x)`. -/
 theorem exists_sym_kms_krein_pair :
-    ∃ (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-      (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+    ∃ (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+      (U Vu A Va : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
       ω 1 = 1 ∧
       IsHermitianFunctional ω ∧
       IsFaithfulState ω ∧
       Φ.symm = Φ ∧
       Φ (U x) ≠ U x ∧
       ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω ∧
-      IsKmsAnalyticRange ω σ U ∧
-      IsPhiSigmaEquivRange Φ σ U ∧
-      IsKmsAnalyticRange ω σ A ∧
-      IsPhiSigmaEquivRange Φ σ A ∧
-      IsKmsOrthogonalToComm Φ σ U A ∧
+      IsKmsAnalyticPair ω U Vu ∧
+      IsKmsAnalyticPair ω A Va ∧
+      IsKmsOrthogonalToComm Φ U Vu A Va ∧
       adOp (U x) (A x) ≠ 0 := by
   rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, hgen⟩
   have hgen' : ∀ S : StarSubalgebra ℂ B.Alg, IsClosed (S : Set B.Alg) →
@@ -486,8 +474,8 @@ theorem exists_sym_kms_krein_pair :
   have hp : (0 : ℝ) < (1 / 2 : ℝ) := by norm_num
   have hpsum : (1 / 2 : ℝ) + (1 / 2 : ℝ) = 1 := by norm_num
   rcases exists_two_fold_kms_state h1 h2 hsum hgen' hp hp hpsum with
-    ⟨ωp, σ, S, hω1p, hωs1, hωs2, _, _, hfaithp, _, hs1S, hs2S, hs1starS, hs2starS, _,
-      hσs1, hσs2, _, hσs2star, hkms, hmulS, _, hflip_all, _⟩
+    ⟨ωp, σ, S, hω1p, hωs1, hωs2, _, _, hfaithp, _, hs1S, hs2S, hs1starS, _, _,
+      hσs1, hσs2, hσs1star, _, hkms, hmulS, _, hflip_all, _⟩
   let ω : StrongDual ℂ B.Alg :=
     ωp.toLinearMap.mkContinuousOfExistsBound
       (by rcases ωp.exists_norm_apply_le with ⟨C, hC⟩; exact ⟨C, hC⟩)
@@ -507,9 +495,9 @@ theorem exists_sym_kms_krein_pair :
   have hhalf_ne : (((1 / 2 : ℝ) : ℂ)) ≠ 0 := by norm_num
   have hσ1 : σ s₁ = (((1 / 2 : ℝ) : ℂ)) • s₁ := by rwa [hωs1] at hσs1
   have hσ2 : σ s₂ = (((1 / 2 : ℝ) : ℂ)) • s₂ := by rwa [hωs2] at hσs2
-  have hσ2star : σ (star s₂) = (((1 / 2 : ℝ) : ℂ))⁻¹ • star s₂ := by
-    rw [hωs2] at hσs2star
-    have h := congrArg ((((1 / 2 : ℝ) : ℂ))⁻¹ • ·) hσs2star
+  have hσ1star : σ (star s₁) = (((1 / 2 : ℝ) : ℂ))⁻¹ • star s₁ := by
+    rw [hωs1] at hσs1star
+    have h := congrArg ((((1 / 2 : ℝ) : ℂ))⁻¹ • ·) hσs1star
     rw [smul_smul, inv_mul_cancel₀ hhalf_ne, one_smul] at h
     exact h
   let u : B.Alg := s₁ * s₁ * star s₁ * star s₁
@@ -590,48 +578,43 @@ theorem exists_sym_kms_krein_pair :
     have h123 := hmulS (w₁ * w₂) h12.1 w₃ hw3
     have h1234 := hmulS (w₁ * w₂ * w₃) h123.1 w₄ hw4
     exact ⟨h1234.1, by rw [h1234.2, h123.2, h12.2]⟩
-  have hu_mem : u ∈ S := (hmem_quad s₁ s₁ (star s₁) (star s₁) hs1S hs1S hs1starS hs1starS).1
-  have hastar_mem : star a ∈ S := by
-    rw [ha_star]
-    exact (hmem_quad s₁ s₂ (star s₁) (star s₁) hs1S hs2S hs1starS hs1starS).1
-  have hKMS_U : IsKmsAnalyticRange ω σ U := fun x ↦ by
+  have hquad_u := hmem_quad s₁ s₁ (star s₁) (star s₁) hs1S hs1S hs1starS hs1starS
+  have hu_mem : u ∈ S := hquad_u.1
+  have hσ_u : σ u = u := by
+    change σ (s₁ * s₁ * star s₁ * star s₁) = s₁ * s₁ * star s₁ * star s₁
+    rw [hquad_u.2, hσ1, hσ1star]
+    simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
+    have hcoeff : (((1 / 2 : ℝ) : ℂ))⁻¹ * ((((1 / 2 : ℝ) : ℂ))⁻¹ *
+        ((((1 / 2 : ℝ) : ℂ)) * (((1 / 2 : ℝ) : ℂ)))) = 1 := by norm_num
+    rw [hcoeff, one_smul]
+  have hquad_a := hmem_quad s₁ s₂ (star s₁) (star s₁) hs1S hs2S hs1starS hs1starS
+  have hastar_mem : star a ∈ S := by rw [ha_star]; exact hquad_a.1
+  have hσ_astar : σ (star a) = star a := by
+    rw [ha_star, hquad_a.2, hσ1, hσ2, hσ1star]
+    simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
+    have hcoeff : (((1 / 2 : ℝ) : ℂ))⁻¹ * ((((1 / 2 : ℝ) : ℂ))⁻¹ *
+        ((((1 / 2 : ℝ) : ℂ)) * (((1 / 2 : ℝ) : ℂ)))) = 1 := by norm_num
+    rw [hcoeff, one_smul]
+  have hKMS_U : IsKmsAnalyticPair ω U U := fun x ↦ by
     apply ContinuousLinearMap.ext
     intro y
-    change ω (star (ω x • u) * y) = ω (y * σ (star (ω x • u)))
-    rw [star_smul, hu_star, smul_mul_assoc, map_smul, map_smul, mul_smul_comm, map_smul]
-    exact congrArg (star (ω x) • ·) ((hkms u hu_mem).2 y)
-  have hΦσ_U : IsPhiSigmaEquivRange Φ σ U := fun x ↦ by
-    change Φ (σ (star (ω x • u))) = σ (star (Φ (ω x • u)))
-    rw [star_smul, hu_star, map_smul, map_smul, map_smul, star_smul, ← map_star Φ, hu_star,
-      map_smul, (hflip.2 u hu_mem).2]
-  have hKMS_A : IsKmsAnalyticRange ω σ A := fun x ↦ by
+    change ω (star (ω x • u) * y) = ω (y * star (ω x • u))
+    rw [star_smul, hu_star, smul_mul_assoc, map_smul, mul_smul_comm, map_smul]
+    have h := (hkms u hu_mem).2 y
+    rw [hσ_u] at h
+    exact congrArg (star (ω x) • ·) h
+  have hKMS_A : IsKmsAnalyticPair ω A A := fun x ↦ by
     apply ContinuousLinearMap.ext
     intro y
-    change ω (star (ω x • a) * y) = ω (y * σ (star (ω x • a)))
-    rw [star_smul, smul_mul_assoc, map_smul, map_smul, mul_smul_comm, map_smul]
-    exact congrArg (star (ω x) • ·) ((hkms (star a) hastar_mem).2 y)
-  have hΦσ_A : IsPhiSigmaEquivRange Φ σ A := fun x ↦ by
-    change Φ (σ (star (ω x • a))) = σ (star (Φ (ω x • a)))
-    rw [star_smul, map_smul, map_smul, map_smul, star_smul, ← map_star Φ, map_smul,
-      (hflip.2 (star a) hastar_mem).2]
+    change ω (star (ω x • a) * y) = ω (y * star (ω x • a))
+    rw [star_smul, smul_mul_assoc, map_smul, mul_smul_comm, map_smul]
+    have h := (hkms (star a) hastar_mem).2 y
+    rw [hσ_astar] at h
+    exact congrArg (star (ω x) • ·) h
   have had_UA : ∀ x : B.Alg, adOp (U x) (A x) = (ω x * ω x) • a := fun x ↦ by
     change (ω x • u) * (ω x • a) - (ω x • a) * (ω x • u) = (ω x * ω x) • a
     rw [smul_mul_smul_comm, smul_mul_smul_comm, hua, hau, smul_zero, sub_zero]
-  have hσ_Φu_star : σ (star (Φ u)) = star (Φ u) := by
-    rw [hΦu_star, (hmem_quad s₂ s₂ (star s₂) (star s₂) hs2S hs2S hs2starS hs2starS).2,
-      hσ2, hσ2star]
-    simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
-    have hcoeff : (((1 / 2 : ℝ) : ℂ))⁻¹ * ((((1 / 2 : ℝ) : ℂ))⁻¹ *
-        ((((1 / 2 : ℝ) : ℂ)) * (((1 / 2 : ℝ) : ℂ)))) = 1 := by norm_num
-    rw [hcoeff, one_smul]
-  have hσ_Φa_star : σ (star (Φ a)) = star (Φ a) := by
-    rw [hΦa_star, (hmem_quad s₂ s₁ (star s₂) (star s₂) hs2S hs1S hs2starS hs2starS).2,
-      hσ2, hσ1, hσ2star]
-    simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
-    have hcoeff : (((1 / 2 : ℝ) : ℂ))⁻¹ * ((((1 / 2 : ℝ) : ℂ))⁻¹ *
-        ((((1 / 2 : ℝ) : ℂ)) * (((1 / 2 : ℝ) : ℂ)))) = 1 := by norm_num
-    rw [hcoeff, one_smul]
-  have horth : IsKmsOrthogonalToComm Φ σ U A := fun x ↦ by
+  have horth : IsKmsOrthogonalToComm Φ U U A A := fun x ↦ by
     rw [had_UA x]
     have hΦUx : star (Φ (U x)) = star (ω x) • star (Φ u) := by
       change star (Φ (ω x • u)) = star (ω x) • star (Φ u)
@@ -641,9 +624,9 @@ theorem exists_sym_kms_krein_pair :
       rw [map_smul Φ (ω x) a, star_smul]
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [hΦUx, smul_mul_smul_comm, hΦu_mul_a, smul_zero]
-    · rw [hΦUx, σ.map_smul, hσ_Φu_star, smul_mul_smul_comm, ha_mul_Φu, smul_zero]
+    · rw [hΦUx, smul_mul_smul_comm, ha_mul_Φu, smul_zero]
     · rw [hΦAx, smul_mul_smul_comm, hΦa_mul_a, smul_zero]
-    · rw [hΦAx, σ.map_smul, hσ_Φa_star, smul_mul_smul_comm, ha_mul_Φa, smul_zero]
+    · rw [hΦAx, smul_mul_smul_comm, ha_mul_Φa, smul_zero]
   have hΦU1_ne : Φ (U 1) ≠ U 1 := by
     intro heq
     have hu_eq : Φ u = u := by
@@ -655,7 +638,7 @@ theorem exists_sym_kms_krein_pair :
   have had_1 : adOp (U 1) (A 1) ≠ 0 := by
     rw [had_UA 1, hω1, mul_one, one_smul]
     exact ha_ne
-  exact ⟨ω, Φ, σ, U, A, 1, hω1, hω_herm, hω_faith, hΦinv, hΦU1_ne, hωΦ, hKMS_U, hΦσ_U,
-    hKMS_A, hΦσ_A, horth, had_1⟩
+  exact ⟨ω, Φ, U, U, A, A, 1, hω1, hω_herm, hω_faith, hΦinv, hΦU1_ne, hωΦ, hKMS_U,
+    hKMS_A, horth, had_1⟩
 
 end BoundedSystem

@@ -159,7 +159,8 @@ noncomputable def heisenbergConj (H : B.Alg) (E : B.Alg →L[ℂ] B.Alg) :
   ((leftMulCLM (unitaryEvol H)).comp (rightMulCLM (unitaryEvol (-H)))).comp
     (E.comp ((leftMulCLM (unitaryEvol (-H))).comp (rightMulCLM (unitaryEvol H))))
 
-private theorem heisenbergConj_intertwine (E : B.Alg →L[ℂ] B.Alg) {H : B.Alg}
+/-- `heisenbergConj H E` intertwines `E` with the Heisenberg automorphism `heisenbergEvol H hH`. -/
+theorem heisenbergConj_intertwine (E : B.Alg →L[ℂ] B.Alg) {H : B.Alg}
     (hH : IsSelfAdjoint H) :
     (heisenbergConj H E).comp (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom) =
       (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom).comp E := by
@@ -238,20 +239,6 @@ end QuantumMechanics
 section ThermalUnitaryBridge
 
 variable {B : BoundedSystem.{u}}
-
-private theorem qm_holoEvol_mul_neg (V : B.Alg) : holoEvol V * holoEvol (-V) = 1 := by
-  have h := holoEvol_add_of_commute (1 : B.Alg →L[ℂ] B.Alg) (-1 : B.Alg →L[ℂ] B.Alg) (H := V)
-    ((Commute.refl V).neg_right)
-  change holoEvol (V + -V) = holoEvol V * holoEvol (-V) at h
-  rw [add_neg_cancel, holoEvol_zero] at h
-  exact h.symm
-
-private theorem qm_holoEvol_neg_mul (V : B.Alg) : holoEvol (-V) * holoEvol V = 1 := by
-  simpa [neg_neg] using qm_holoEvol_mul_neg (-V)
-
-private theorem qm_ringInverse_holoEvol (V : B.Alg) :
-    Ring.inverse (holoEvol V) = holoEvol (-V) :=
-  Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), qm_holoEvol_mul_neg V, qm_holoEvol_neg_mul V⟩
 
 private theorem markovSemigroup_leftMulCLM (A : B.Alg) :
     markovSemigroup (leftMulCLM A) = leftMulCLM (holoEvol (-A)) := by
@@ -394,7 +381,7 @@ theorem markovSemigroup_adOp_kms_factor (S T : B.Alg →L[ℂ] B.Alg) {H : B.Alg
   rw [markovSemigroup_add hsplit hcomm_ad x]
   rfl
 
-/-- Feft multiplication is similarity-twisted by `holoEvol (T A)` while right multiplication is
+/-- Left multiplication is similarity-twisted by `holoEvol (T A)` while right multiplication is
 unchanged. -/
 theorem doobSim_adOp_holoEvol (T : B.Alg →L[ℂ] B.Alg) (A : B.Alg) :
     doobSim (adOp A) (holoEvol (T A)) =
@@ -402,8 +389,8 @@ theorem doobSim_adOp_holoEvol (T : B.Alg →L[ℂ] B.Alg) (A : B.Alg) :
   ext x
   change Ring.inverse (holoEvol (T A)) * (A * (holoEvol (T A) * x) - (holoEvol (T A) * x) * A) =
     holoEvol (-T A) * A * holoEvol (T A) * x - x * A
-  rw [qm_ringInverse_holoEvol, mul_sub]
-  simp only [← mul_assoc, qm_holoEvol_neg_mul, one_mul]
+  rw [ringInverse_holoEvol, mul_sub]
+  simp only [← mul_assoc, holoEvol_neg_mul, one_mul]
 
 /-- Any commuting thermal exponential `holoEvol (T A)` leaves `adOp A` invariant under `doobSim`. -/
 theorem doobSim_adOp_holoEvol_of_commute (T : B.Alg →L[ℂ] B.Alg) {A : B.Alg}
@@ -416,7 +403,7 @@ theorem doobSim_adOp_holoEvol_of_commute (T : B.Alg →L[ℂ] B.Alg) {A : B.Alg}
     unfold holoEvol
     rw [neg_neg]
     exact hcomm.exp_left
-  rw [doobSim_adOp_holoEvol, hcomm_exp.eq, mul_assoc, qm_holoEvol_neg_mul, mul_one]
+  rw [doobSim_adOp_holoEvol, hcomm_exp.eq, mul_assoc, holoEvol_neg_mul, mul_one]
   rfl
 
 /-- The thermal Doob `h`-transform of unitary Heisenberg evolution is the Markov semigroup of the
@@ -433,8 +420,8 @@ theorem doobSim_heisenbergEvol_holoEvol (T : B.Alg →L[ℂ] B.Alg) {H : B.Alg}
   change Ring.inverse (holoEvol (T H)) *
       ((Complex.I • H) * (holoEvol (T H) * x) - (holoEvol (T H) * x) * (Complex.I • H)) =
     holoEvol (-T H) * (Complex.I • H) * holoEvol (T H) * x - x * (Complex.I • H)
-  rw [qm_ringInverse_holoEvol, mul_sub]
-  simp only [← mul_assoc, qm_holoEvol_neg_mul, one_mul]
+  rw [ringInverse_holoEvol, mul_sub]
+  simp only [← mul_assoc, holoEvol_neg_mul, one_mul]
 
 /-- The resolvent of an inner derivation `adOp A` fixes its own generator `A` on `S A`. -/
 theorem markovResolvent_adOp_self {S Sinv : B.Alg →L[ℂ] B.Alg} {A : B.Alg}
@@ -681,11 +668,11 @@ private theorem levySubordGen_leftMulCLM_holoEvol_eq (S : B.Alg →L[ℂ] B.Alg)
   have hSL : S₁inv.comp S₁ = 1 := by
     ext x
     change holoEvol (-S A) * (holoEvol (S A) * x) = x
-    rw [← mul_assoc, qm_holoEvol_neg_mul, one_mul]
+    rw [← mul_assoc, holoEvol_neg_mul, one_mul]
   have hSR : S₁.comp S₁inv = 1 := by
     ext x
     change holoEvol (S A) * (holoEvol (-S A) * x) = x
-    rw [← mul_assoc, qm_holoEvol_mul_neg, one_mul]
+    rw [← mul_assoc, holoEvol_mul_neg, one_mul]
   rcases markovResolvent_spec_of_norm_lt hSL hSR hL with ⟨hRL, hRR, _⟩
   let r : B.Alg := markovResolvent S₁ (leftMulCLM A) 1
   have hResEq : markovResolvent S₁ (leftMulCLM A) = leftMulCLM r := by
@@ -756,10 +743,10 @@ theorem levySubordSemigroup_neg_rightMulCLM_holoEvol (S : B.Alg →L[ℂ] B.Alg)
   let S₂inv : B.Alg →L[ℂ] B.Alg := rightMulCLM (holoEvol (-S A))
   have hSL : S₂inv.comp S₂ = 1 := by
     ext x; change x * holoEvol (S A) * holoEvol (-S A) = x
-    rw [mul_assoc, qm_holoEvol_mul_neg, mul_one]
+    rw [mul_assoc, holoEvol_mul_neg, mul_one]
   have hSR : S₂.comp S₂inv = 1 := by
     ext x; change x * holoEvol (-S A) * holoEvol (S A) = x
-    rw [mul_assoc, qm_holoEvol_neg_mul, mul_one]
+    rw [mul_assoc, holoEvol_neg_mul, mul_one]
   rcases markovResolvent_spec_of_norm_lt hSL hSR hL with ⟨hRL, hRR, _⟩
   let r : B.Alg := markovResolvent S₂ (-rightMulCLM A) 1
   have hResEq : markovResolvent S₂ (-rightMulCLM A) = rightMulCLM r := by
@@ -995,6 +982,64 @@ def IsPositiveMap (T : B.Alg →L[ℂ] B.Alg) : Prop :=
 phrased in operator-composition form `T ∘ leftMulCLM a = leftMulCLM (T a) ∘ T`). -/
 def IsMultiplicativeMap (T : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, T.comp (leftMulCLM a) = (leftMulCLM (T a)).comp T
+
+/-- Internal Stinespring corner `stinespringOp K α x = star K * α x * K` on a `BoundedSystem`,
+packaging complete positivity with a single observable `K : B.Alg` and a unital `*-endomorphism`
+`α : B.Alg →⋆ₐ[ℂ] B.Alg`. -/
+noncomputable def stinespringOp (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
+  (leftMulCLM (star K)).comp ((rightMulCLM K).comp (starAlgHomCLM α))
+
+/-- Every internal Stinespring corner `stinespringOp K α` is positive (`IsPositiveMap`). -/
+theorem stinespringOp_positive (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    IsPositiveMap (stinespringOp K α) := fun x hx ↦ by
+  change (0 : B.Alg) ≤ star K * (α x * K)
+  have hαx : (0 : B.Alg) ≤ α x := by
+    rcases CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hx with ⟨b, rfl⟩
+    rw [map_mul, map_star]
+    exact star_mul_self_nonneg (α b)
+  rcases CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hαx with ⟨c, hc⟩
+  rw [hc]
+  have heq : star K * (star c * c * K) = star (c * K) * (c * K) := by
+    simp only [star_mul, mul_assoc]
+  rw [heq]
+  exact star_mul_self_nonneg (c * K)
+
+/-- Every internal Stinespring corner `stinespringOp K α` is star-preserving
+(`IsStarPreserving`). -/
+theorem stinespringOp_starPreserving (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    IsStarPreserving (stinespringOp K α) := fun x ↦ by
+  change star K * (α (star x) * K) = star (star K * (α x * K))
+  simp only [map_star, star_mul, star_star, mul_assoc]
+
+/-- Pre-composing `stinespringOp K α` with a unital `*-endomorphism` `β` yields
+`stinespringOp K (α.comp β)`. -/
+theorem stinespringOp_comp_starAlgHom (K : B.Alg) (α β : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    (stinespringOp K α).comp (starAlgHomCLM β) = stinespringOp K (α.comp β) := by
+  ext x
+  rfl
+
+/-- Post-composing `stinespringOp K α` with a unital `*-endomorphism` `β` yields
+`stinespringOp (β K) (β.comp α)`. -/
+theorem starAlgHom_comp_stinespringOp (K : B.Alg) (α β : B.Alg →⋆ₐ[ℂ] B.Alg) :
+    (starAlgHomCLM β).comp (stinespringOp K α) = stinespringOp (β K) (β.comp α) := by
+  ext x
+  change β (star K * (α x * K)) = star (β K) * (β (α x) * β K)
+  simp only [map_mul, map_star]
+
+/-- Every contractive two-sided subordinated semigroup `twoSidedSubordSemigroup S A` coincides
+identically with the internal Stinespring corner
+`stinespringOp (star P) (StarAlgHom.id ℂ B.Alg)`. -/
+theorem twoSidedSubordSemigroup_stinespring (S : B.Alg →L[ℂ] B.Alg) {A : B.Alg}
+    (hL1 : ‖(leftMulCLM (holoEvol (-S A))).comp (leftMulCLM A)‖ < 1) :
+    twoSidedSubordSemigroup S A =
+      stinespringOp
+        (star (levySubordSemigroup (leftMulCLM (holoEvol (S A))) (leftMulCLM A) 1))
+        (StarAlgHom.id ℂ B.Alg) := by
+  have hcoinc := levySubordSemigroup_schrodinger_heisenberg_coincide S hL1
+  rw [hcoinc]
+  ext x
+  change _ * (x * star _) = star (star _) * (x * star _)
+  rw [star_star]
 
 /-- For every contractive shift (`hL1`), `twoSidedSubordSemigroup S A` is positive (`IsPositiveMap`)
 and star-preserving (`IsStarPreserving`). Because its single Kraus operator `P = holoEvol (-g)` is

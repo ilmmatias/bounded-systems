@@ -8,6 +8,9 @@ public import Mathlib.Analysis.InnerProductSpace.l2Space
 public import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
 public import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
 public import Mathlib.Analysis.CStarAlgebra.PositiveLinearMap
+public import Mathlib.Analysis.SpecialFunctions.Exp
+public import Mathlib.Analysis.Calculus.Deriv.MeanValue
+public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 
 /-!
 This module constructs a C⋆-algebraic witness by realizing the Cuntz algebra `O₂ = C*(S₁, S₂)` on
@@ -1151,6 +1154,16 @@ theorem cuntzAlg_topClosure_adjoin :
   rcases hle x.2 with ⟨_, hxT⟩
   exact hxT
 
+/-- Any closed `*-subalgebra` of `CuntzAlg` containing `cuntzS1Alg` and `cuntzS2Alg` is all of
+`CuntzAlg`. -/
+theorem cuntzAlg_gen_closed (S : StarSubalgebra ℂ CuntzAlg) (hS : IsClosed (S : Set CuntzAlg))
+    (hs1 : cuntzS1Alg ∈ S) (hs2 : cuntzS2Alg ∈ S) (x : CuntzAlg) : x ∈ S := by
+  have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
+    rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
+  have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
+  rw [cuntzAlg_topClosure_adjoin] at hcl
+  exact hcl trivial
+
 /-- C⋆-algebraic witness `cuntzModel : BoundedSystem.{0}` realizing `O₂` on `CuntzHilb`. -/
 noncomputable def cuntzModel : BoundedSystem.{0} where
   Alg := CuntzAlg
@@ -1557,14 +1570,7 @@ theorem exists_cuntzModel_gaugeAction_preserves_dir :
       (∀ z₁ z₂ : Circle, γ (z₁ * z₂) = (γ z₁).trans (γ z₂)) ∧
       γ (-1) = cuntzSignAut ∧
       (∀ (z : Circle) (x : CuntzAlg), γ z x ∈ cuntzDir ↔ x ∈ cuntzDir) := by
-  have hgenC' : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ y : CuntzAlg, y ∈ S := by
-    intro S hS ht1' ht2' y
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgenC' := cuntzAlg_gen_closed
   obtain ⟨γ, hγ_gen, hγ_one, hγ_mul⟩ :=
     exists_cuntz_gaugeAction cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add hgenC'
   have hfwd : ∀ (z : Circle) (u : CuntzAlg), u ∈ cuntzDir → γ z u ∈ cuntzDir := by
@@ -1886,19 +1892,155 @@ theorem finiteKraus_completely_positive (m : ℕ) (K : Fin m → CuntzAlg)
   rw [← htot]
   exact Finset.sum_nonneg fun k _ ↦ star_mul_self_nonneg (z k)
 
-/-- `cuntzShift` is unital and multiplicative but non-surjective, while its Krein adjoint
-`cuntzTransfer Φ p₁ p₂` (via `isKreinAdjoint_cuntzShift`) is unital, star-preserving, norm `1`,
-completely positive of every order `n : ℕ` (Kraus rank `2` with `√pᵢ • Φ sᵢ`), and
-non-multiplicative (`¬ IsMultiplicativeMap`) for positive weights `p₁ + p₂ = 1`. -/
+private theorem stinespring_conj {B : BoundedSystem.{u}} (K : B.Alg) :
+    ∃ (K' : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (leftMulCLM (B := B) (star K)).comp (rightMulCLM (B := B) K) =
+        stinespringOp (B := B) K' α :=
+  ⟨K, StarAlgHom.id ℂ B.Alg, by ext x; rfl⟩
+
+private theorem stinespring_conj_right {B : BoundedSystem.{u}} (K : B.Alg) :
+    ∃ (K' : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (leftMulCLM (B := B) K).comp (rightMulCLM (B := B) (star K)) =
+        stinespringOp (B := B) K' α := by
+  refine ⟨star K, StarAlgHom.id ℂ B.Alg, ?_⟩
+  ext x
+  change K * (x * star K) = star (star K) * (x * star K)
+  rw [star_star]
+
+private theorem stinespring_smul {B : BoundedSystem.{u}} (c : ℝ) (hc : 0 ≤ c)
+    (T : B.Alg →L[ℂ] B.Alg)
+    (hT : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T = stinespringOp (B := B) K α) :
+    ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (c : ℂ) • T = stinespringOp (B := B) K α := by
+  rcases hT with ⟨K, α, rfl⟩
+  refine ⟨((Real.sqrt c : ℝ) : ℂ) • K, α, ?_⟩
+  ext x
+  change (c : ℂ) • (star K * (α x * K)) =
+    star (((Real.sqrt c : ℝ) : ℂ) • K) * (α x * (((Real.sqrt c : ℝ) : ℂ) • K))
+  rw [star_smul, Complex.star_def, Complex.conj_ofReal, smul_mul_assoc, mul_smul_comm,
+    mul_smul_comm, smul_smul]
+  congr 1
+  exact_mod_cast (Real.mul_self_sqrt hc).symm
+
+private theorem stinespring_comp {B : BoundedSystem.{u}} (T₁ T₂ : B.Alg →L[ℂ] B.Alg)
+    (h₁ : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T₁ = stinespringOp (B := B) K α)
+    (h₂ : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T₂ = stinespringOp (B := B) K α) :
+    ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      T₁.comp T₂ = stinespringOp (B := B) K α := by
+  rcases h₁ with ⟨K₁, α₁, rfl⟩
+  rcases h₂ with ⟨K₂, α₂, rfl⟩
+  refine ⟨α₁ K₂ * K₁, α₁.comp α₂, ?_⟩
+  ext x
+  change star K₁ * (α₁ (star K₂ * (α₂ x * K₂)) * K₁) =
+    star (α₁ K₂ * K₁) * (α₁ (α₂ x) * (α₁ K₂ * K₁))
+  simp only [map_mul, map_star, star_mul, mul_assoc]
+
+private theorem stinespring_add {B : BoundedSystem.{u}} (T₁ T₂ : B.Alg →L[ℂ] B.Alg)
+    (h₁ : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T₁ = stinespringOp (B := B) K α)
+    (h₂ : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T₂ = stinespringOp (B := B) K α) :
+    ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      T₁ + T₂ = stinespringOp (B := B) K α := by
+  rcases h₁ with ⟨K₁, α₁, rfl⟩
+  rcases h₂ with ⟨K₂, α₂, rfl⟩
+  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
+  have h12 : star s₁ * s₂ = 0 := by
+    have hsq : star (star s₁ * s₂) * (star s₁ * s₂) = 0 := by
+      have hP1 : s₁ * star s₁ = 1 - s₂ * star s₂ := eq_sub_of_add_eq hsum
+      calc star (star s₁ * s₂) * (star s₁ * s₂)
+          = star s₂ * (s₁ * star s₁) * s₂ := by simp only [star_mul, star_star, mul_assoc]
+        _ = star s₂ * (1 - s₂ * star s₂) * s₂ := by rw [hP1]
+        _ = star s₂ * s₂ - (star s₂ * s₂) * (star s₂ * s₂) := by
+            rw [mul_sub, sub_mul, mul_one]; simp only [mul_assoc]
+        _ = 0 := by rw [h2, mul_one, sub_self]
+    exact star_mul_self_eq_zero.mp hsq
+  have h21 : star s₂ * s₁ = 0 := by
+    have h := congrArg star h12
+    simpa only [star_mul, star_star, star_zero] using h
+  let α : B.Alg →⋆ₐ[ℂ] B.Alg :=
+    { toFun := fun x ↦ s₁ * α₁ x * star s₁ + s₂ * α₂ x * star s₂
+      map_one' := by rw [map_one, map_one, mul_one, mul_one]; exact hsum
+      map_mul' := fun x y ↦ by
+        rw [map_mul, map_mul]
+        have hc1 : (s₁ * α₁ x * star s₁) * (s₂ * α₂ y * star s₂) = 0 := by
+          calc (s₁ * α₁ x * star s₁) * (s₂ * α₂ y * star s₂)
+              = s₁ * α₁ x * (star s₁ * s₂) * α₂ y * star s₂ := by simp only [mul_assoc]
+            _ = 0 := by rw [h12, mul_zero, zero_mul, zero_mul]
+        have hc2 : (s₂ * α₂ x * star s₂) * (s₁ * α₁ y * star s₁) = 0 := by
+          calc (s₂ * α₂ x * star s₂) * (s₁ * α₁ y * star s₁)
+              = s₂ * α₂ x * (star s₂ * s₁) * α₁ y * star s₁ := by simp only [mul_assoc]
+            _ = 0 := by rw [h21, mul_zero, zero_mul, zero_mul]
+        have hd1 : (s₁ * α₁ x * star s₁) * (s₁ * α₁ y * star s₁) =
+            s₁ * (α₁ x * α₁ y) * star s₁ := by
+          calc (s₁ * α₁ x * star s₁) * (s₁ * α₁ y * star s₁)
+              = s₁ * α₁ x * (star s₁ * s₁) * α₁ y * star s₁ := by simp only [mul_assoc]
+            _ = s₁ * (α₁ x * α₁ y) * star s₁ := by rw [h1, mul_one]; simp only [mul_assoc]
+        have hd2 : (s₂ * α₂ x * star s₂) * (s₂ * α₂ y * star s₂) =
+            s₂ * (α₂ x * α₂ y) * star s₂ := by
+          calc (s₂ * α₂ x * star s₂) * (s₂ * α₂ y * star s₂)
+              = s₂ * α₂ x * (star s₂ * s₂) * α₂ y * star s₂ := by simp only [mul_assoc]
+            _ = s₂ * (α₂ x * α₂ y) * star s₂ := by rw [h2, mul_one]; simp only [mul_assoc]
+        rw [add_mul, mul_add, mul_add, hc1, hc2, hd1, hd2, add_zero, zero_add]
+      map_zero' := by simp
+      map_add' := fun x y ↦ by rw [map_add, map_add]; simp only [mul_add, add_mul]; abel
+      commutes' := fun c ↦ by
+        rw [Algebra.algebraMap_eq_smul_one, map_smul, map_smul, map_one, map_one, mul_smul_comm,
+          smul_mul_assoc, mul_smul_comm, smul_mul_assoc, ← smul_add, mul_one, mul_one, hsum]
+      map_star' := fun x ↦ by
+        simp only [map_star, star_add, star_mul, star_star, mul_assoc] }
+  refine ⟨s₁ * K₁ + s₂ * K₂, α, ?_⟩
+  ext x
+  change star K₁ * (α₁ x * K₁) + star K₂ * (α₂ x * K₂) =
+    star (s₁ * K₁ + s₂ * K₂) * ((s₁ * α₁ x * star s₁ + s₂ * α₂ x * star s₂) * (s₁ * K₁ + s₂ * K₂))
+  rw [star_add, star_mul, star_mul]
+  have hmulR : (s₁ * α₁ x * star s₁ + s₂ * α₂ x * star s₂) * (s₁ * K₁ + s₂ * K₂) =
+      s₁ * (α₁ x * K₁) + s₂ * (α₂ x * K₂) := by
+    rw [add_mul, mul_add, mul_add]
+    have t11 : (s₁ * α₁ x * star s₁) * (s₁ * K₁) = s₁ * (α₁ x * K₁) := by
+      calc (s₁ * α₁ x * star s₁) * (s₁ * K₁) = s₁ * α₁ x * (star s₁ * s₁) * K₁ := by
+            simp only [mul_assoc]
+        _ = s₁ * (α₁ x * K₁) := by rw [h1, mul_one]; simp only [mul_assoc]
+    have t12 : (s₁ * α₁ x * star s₁) * (s₂ * K₂) = 0 := by
+      calc (s₁ * α₁ x * star s₁) * (s₂ * K₂) = s₁ * α₁ x * (star s₁ * s₂) * K₂ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h12, mul_zero, zero_mul]
+    have t21 : (s₂ * α₂ x * star s₂) * (s₁ * K₁) = 0 := by
+      calc (s₂ * α₂ x * star s₂) * (s₁ * K₁) = s₂ * α₂ x * (star s₂ * s₁) * K₁ := by
+            simp only [mul_assoc]
+        _ = 0 := by rw [h21, mul_zero, zero_mul]
+    have t22 : (s₂ * α₂ x * star s₂) * (s₂ * K₂) = s₂ * (α₂ x * K₂) := by
+      calc (s₂ * α₂ x * star s₂) * (s₂ * K₂) = s₂ * α₂ x * (star s₂ * s₂) * K₂ := by
+            simp only [mul_assoc]
+        _ = s₂ * (α₂ x * K₂) := by rw [h2, mul_one]; simp only [mul_assoc]
+    rw [t11, t12, t21, t22, add_zero, zero_add]
+  rw [hmulR, add_mul, mul_add, mul_add]
+  have l11 : (star K₁ * star s₁) * (s₁ * (α₁ x * K₁)) = star K₁ * (α₁ x * K₁) := by
+    calc (star K₁ * star s₁) * (s₁ * (α₁ x * K₁)) = star K₁ * (star s₁ * s₁) * (α₁ x * K₁) := by
+          simp only [mul_assoc]
+      _ = star K₁ * (α₁ x * K₁) := by rw [h1, mul_one]
+  have l12 : (star K₁ * star s₁) * (s₂ * (α₂ x * K₂)) = 0 := by
+    calc (star K₁ * star s₁) * (s₂ * (α₂ x * K₂)) = star K₁ * (star s₁ * s₂) * (α₂ x * K₂) := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h12, mul_zero, zero_mul]
+  have l21 : (star K₂ * star s₂) * (s₁ * (α₁ x * K₁)) = 0 := by
+    calc (star K₂ * star s₂) * (s₁ * (α₁ x * K₁)) = star K₂ * (star s₂ * s₁) * (α₁ x * K₁) := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have l22 : (star K₂ * star s₂) * (s₂ * (α₂ x * K₂)) = star K₂ * (α₂ x * K₂) := by
+    calc (star K₂ * star s₂) * (s₂ * (α₂ x * K₂)) = star K₂ * (star s₂ * s₂) * (α₂ x * K₂) := by
+          simp only [mul_assoc]
+      _ = star K₂ * (α₂ x * K₂) := by rw [h2, mul_one]
+  rw [l11, l12, l21, l22, add_zero, zero_add]
+
+/-- For positive weights `p₁ + p₂ = 1`, `cuntzTransfer Φ p₁ p₂` is unital, `*-preserving`, norm `1`,
+an internal Stinespring corner (`stinespringOp`), and non-multiplicative
+(`¬ IsMultiplicativeMap`). -/
 theorem cuntzTransfer_quantum_channel (Φ : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg) {p₁ p₂ : ℝ}
     (hp₁ : 0 < p₁) (hp₂ : 0 < p₂) (hsum : p₁ + p₂ = 1) :
     cuntzTransfer Φ p₁ p₂ 1 = 1 ∧
     IsStarPreserving (B := cuntzModel) (cuntzTransfer Φ p₁ p₂) ∧
     ‖cuntzTransfer Φ p₁ p₂‖ = 1 ∧
-    (∀ (n : ℕ) (a b : Fin n → CuntzAlg),
-      (0 : CuntzAlg) ≤
-        ∑ i : Fin n, ∑ j : Fin n,
-          star (b i) * cuntzTransfer Φ p₁ p₂ (star (a i) * a j) * b j) ∧
+    (∃ (K : cuntzModel.Alg) (α : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg),
+      cuntzTransfer Φ p₁ p₂ = stinespringOp (B := cuntzModel) K α) ∧
     ¬ IsMultiplicativeMap (B := cuntzModel) (cuntzTransfer Φ p₁ p₂) := by
   let s₁ : CuntzAlg := Φ cuntzS1Alg
   let s₂ : CuntzAlg := Φ cuntzS2Alg
@@ -1963,23 +2105,11 @@ theorem cuntzTransfer_quantum_channel (Φ : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg) {p
       rw [hT1, norm_one, mul_one] at h
       exact h
     exact le_antisymm hle hge
-  have hcp : ∀ (n : ℕ) (a b : Fin n → CuntzAlg),
-      (0 : CuntzAlg) ≤
-        ∑ i : Fin n, ∑ j : Fin n,
-          star (b i) * cuntzTransfer Φ p₁ p₂ (star (a i) * a j) * b j := fun n a b ↦ by
-    let K : Fin 2 → CuntzAlg := ![(Real.sqrt p₁ : ℂ) • s₁, (Real.sqrt p₂ : ℂ) • s₂]
-    have hsq1 : (Real.sqrt p₁ : ℂ) * (Real.sqrt p₁ : ℂ) = (p₁ : ℂ) := by
-      exact_mod_cast Real.mul_self_sqrt (le_of_lt hp₁)
-    have hsq2 : (Real.sqrt p₂ : ℂ) * (Real.sqrt p₂ : ℂ) = (p₂ : ℂ) := by
-      exact_mod_cast Real.mul_self_sqrt (le_of_lt hp₂)
-    have hK_eq : ∀ y : CuntzAlg,
-        (∑ k : Fin 2, star (K k) * y * K k) = cuntzTransfer Φ p₁ p₂ y := fun y ↦ by
-      rw [Fin.sum_univ_two, hT_apply]
-      dsimp only [K, Matrix.cons_val_zero, Matrix.cons_val_one]
-      rw [star_smul, star_smul, Complex.star_def, Complex.conj_ofReal, Complex.conj_ofReal,
-        smul_mul_assoc, smul_mul_assoc, mul_smul_comm, smul_smul, hsq1,
-        smul_mul_assoc, smul_mul_assoc, mul_smul_comm, smul_smul, hsq2]
-    simpa only [hK_eq] using finiteKraus_completely_positive 2 K n a b
+  have hcp : ∃ (K : cuntzModel.Alg) (α : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg),
+      cuntzTransfer Φ p₁ p₂ = stinespringOp (B := cuntzModel) K α :=
+    stinespring_add (B := cuntzModel) _ _
+      (stinespring_smul (B := cuntzModel) p₁ hp₁.le _ (stinespring_conj (B := cuntzModel) s₁))
+      (stinespring_smul (B := cuntzModel) p₂ hp₂.le _ (stinespring_conj (B := cuntzModel) s₂))
   have hnot_mul : ¬ IsMultiplicativeMap (B := cuntzModel) (cuntzTransfer Φ p₁ p₂) := by
     intro hmul
     let e : CuntzAlg := s₁ * star s₁
@@ -2014,17 +2144,6 @@ theorem cuntzTransfer_quantum_channel (Φ : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg) {p
     exact one_ne_zero ((smul_eq_zero.mp hdiff).resolve_left hcoeff_ne)
   exact ⟨hT1, hstar, hnorm, hcp, hnot_mul⟩
 
-/-- If `ω` satisfies the KMS relation `ω (a * y) = ω (y * σ a)` on `S` and `star (F x) ∈ S` for
-every `x`, then `IsKmsAnalyticRange ω σ F` holds. -/
-theorem isKmsAnalyticRange_of_star_mem (ω : StrongDual ℂ CuntzAlg) (σ : CuntzAlg →ₗ[ℂ] CuntzAlg)
-    (S : Set CuntzAlg) (F : CuntzAlg →L[ℂ] CuntzAlg)
-    (hkms : ∀ a ∈ S, ∀ y : CuntzAlg, ω (a * y) = ω (y * σ a))
-    (hmem : ∀ x : CuntzAlg, star (F x) ∈ S) :
-    IsKmsAnalyticRange (B := cuntzModel) ω σ F := fun (x : CuntzAlg) ↦ by
-  apply ContinuousLinearMap.ext
-  intro (y : CuntzAlg)
-  exact hkms (star (F x)) (hmem x) y
-
 private structure CuntzKmsData (p₁ p₂ : ℝ) where
   ωp : CuntzAlg →ₚ[ℂ] ℂ
   ω : StrongDual ℂ CuntzAlg
@@ -2050,14 +2169,7 @@ private structure CuntzKmsData (p₁ p₂ : ℝ) where
 
 private theorem mkCuntzKmsData {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (hp₂ : 0 < p₂)
     (hp_sum : p₁ + p₂ = 1) : Nonempty (CuntzKmsData p₁ p₂) := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   rcases exists_two_fold_kms_state cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add
     hgen hp₁ hp₂ hp_sum with
     ⟨ωp, σ, S, hω1, hωs1, hωs2, _, _, hfaith, _, hs1S, hs2S, hs1starS, _, _, hσs1, hσs2, hσs1star,
@@ -2125,58 +2237,94 @@ theorem exists_cuntzShift_kms_krein_euler_lagrange {p₁ p₂ : ℝ} (hp₁ : 0 
   exact ym_krein_rgStep_transfer_euler_lagrange (B := cuntzModel) K.ω cuntzSignAut cuntzShift
     (cuntzTransfer cuntzSignAut p₁ p₂) L A hT hL_symm K.hΦinv K.hωΦ K.hω_herm K.hω_faith x
 
-/-- For any positive weights `p₁ + p₂ = 1`, the weighted KMS state `(ω, σ)`, parity `cuntzSignAut`,
-derivation `D = adOp (s₁ * star s₁)`, and rank-one potential `A x = ω x • (s₁ * star s₂)` satisfy
-`IsKmsAnalyticRange ω σ (D.comp A)` and `IsPhiSigmaPosRescaleRange cuntzSignAut σ W (D.comp A)`
-(with `W = leftMulCLM (√(p₂/p₁) • 1)`), yielding nonzero field strength `D (A 1) = s₁ * star s₂ ≠ 0`
-and positive backreaction source
-`D (A 1) * cuntzSignAut (σ (star (D (A 1)))) = (p₂ / p₁) • (s₁ * star s₁) ≥ 0`. -/
+/-- For any faithful `ω` and any `V` satisfying `IsKmsAnalyticPair ω U V`,
+`kmsTranslate ω U = V`. -/
+noncomputable def kmsTranslate {B : BoundedSystem.{u}} (ω : StrongDual ℂ B.Alg)
+    (U : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg := by
+  classical
+  exact if h : ∃ V : B.Alg →L[ℂ] B.Alg, IsKmsAnalyticPair ω U V then Classical.choose h else U
+
+/-- Whenever `U` has a KMS modular translate for `ω`, `kmsTranslate ω U` satisfies
+`IsKmsAnalyticPair ω U (kmsTranslate ω U)`. -/
+theorem kmsTranslate_spec {B : BoundedSystem.{u}} (ω : StrongDual ℂ B.Alg)
+    (U : B.Alg →L[ℂ] B.Alg) (h : ∃ V : B.Alg →L[ℂ] B.Alg, IsKmsAnalyticPair ω U V) :
+    IsKmsAnalyticPair ω U (kmsTranslate ω U) := by
+  classical
+  unfold kmsTranslate
+  simp only [h, ↓reduceDIte]
+  exact Classical.choose_spec h
+
+/-- In any faithful state `ω`, `kmsTranslate ω U` equals every operator `V` satisfying
+`IsKmsAnalyticPair ω U V`. -/
+theorem kmsTranslate_eq_of_faithful {B : BoundedSystem.{u}} (ω : StrongDual ℂ B.Alg)
+    (U V : B.Alg →L[ℂ] B.Alg) (hω_faith : IsFaithfulState ω)
+    (hKMS : IsKmsAnalyticPair ω U V) :
+    kmsTranslate ω U = V := by
+  apply ContinuousLinearMap.ext
+  intro x
+  exact kms_modular_unique_of_faithful ω U (kmsTranslate ω U) V hω_faith
+    (kmsTranslate_spec ω U ⟨V, hKMS⟩) hKMS x
+
+/-- For any positive weights `p₁ + p₂ = 1`, the weighted KMS state `ω`, parity `cuntzSignAut`,
+derivation `D = adOp (s₁ * star s₁)`, rank-one potential `A x = ω x • (s₁ * star s₂)`, and
+canonical modular translate `V = kmsTranslate ω (D.comp A) = (p₂ / p₁) • (D.comp A)` satisfy
+`IsKmsAnalyticPair ω (D.comp A) V` and `IsPhiPosRescalePair cuntzSignAut W (D.comp A) V` (with
+`W = leftMulCLM (√(p₂/p₁) • 1)`), yielding nonzero field strength `D (A 1) = s₁ * star s₂ ≠ 0` and
+positive backreaction source
+`D (A 1) * cuntzSignAut (star (V 1)) = (p₂ / p₁) • (s₁ * star s₁) ≥ 0`. -/
 theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (hp₂ : 0 < p₂)
     (hp_sum : p₁ + p₂ = 1) :
-    ∃ (ω : StrongDual ℂ CuntzAlg) (σ : CuntzAlg →ₗ[ℂ] CuntzAlg)
-      (D D' A W : CuntzAlg →L[ℂ] CuntzAlg),
+    ∃ (ω : StrongDual ℂ CuntzAlg)
+      (D D' A V W : CuntzAlg →L[ℂ] CuntzAlg),
       IsHermitianFunctional (B := cuntzModel) ω ∧
       IsFaithfulState (B := cuntzModel) ω ∧
       D 1 = 0 ∧
       IsKreinAdjoint (B := cuntzModel) ω cuntzSignAut D D' ∧
-      IsKmsAnalyticRange (B := cuntzModel) ω σ (D.comp A) ∧
-      IsPhiSigmaPosRescaleRange (B := cuntzModel) cuntzSignAut σ W (D.comp A) ∧
+      IsKmsAnalyticPair (B := cuntzModel) ω (D.comp A) V ∧
+      kmsTranslate (B := cuntzModel) ω (D.comp A) = ((p₂ / p₁ : ℝ) : ℂ) • (D.comp A) ∧
+      IsPhiPosRescalePair (B := cuntzModel) cuntzSignAut W (D.comp A) V ∧
       D (A 1) = cuntzS1Alg * star cuntzS2Alg ∧
       D (A 1) ≠ 0 ∧
-      D (A 1) * cuntzSignAut (σ (star (D (A 1)))) =
+      D (A 1) * cuntzSignAut (star (V 1)) =
         ((p₂ / p₁ : ℝ) : ℂ) • (cuntzS1Alg * star cuntzS1Alg) ∧
-      (0 : CuntzAlg) ≤ D (A 1) * cuntzSignAut (σ (star (D (A 1)))) ∧
-      D (A 1) * cuntzSignAut (σ (star (D (A 1)))) ≠ 0 := by
+      (0 : CuntzAlg) ≤ D (A 1) * cuntzSignAut (star (V 1)) ∧
+      D (A 1) * cuntzSignAut (star (V 1)) ≠ 0 := by
   obtain ⟨K⟩ := mkCuntzKmsData hp₁ hp₂ hp_sum
   let u : CuntzAlg := cuntzS1Alg * star cuntzS1Alg
   let e : CuntzAlg := cuntzS1Alg * star cuntzS2Alg
   let U : CuntzAlg →L[ℂ] CuntzAlg := K.ω.smulRight u
   let D : CuntzAlg →L[ℂ] CuntzAlg := adOp (B := cuntzModel) (U 1)
-  let D' : CuntzAlg →L[ℂ] CuntzAlg := kmsAdOp (B := cuntzModel) K.σ (cuntzSignAut (U 1))
+  let D' : CuntzAlg →L[ℂ] CuntzAlg := kmsKreinAdOp (B := cuntzModel) cuntzSignAut U U 1
   let A : CuntzAlg →L[ℂ] CuntzAlg := K.ω.smulRight e
+  let V : CuntzAlg →L[ℂ] CuntzAlg := ((p₂ / p₁ : ℝ) : ℂ) • (D.comp A)
   let W : CuntzAlg →L[ℂ] CuntzAlg :=
     leftMulCLM (B := cuntzModel) (((Real.sqrt (p₂ / p₁) : ℝ) : ℂ) • (1 : CuntzAlg))
   have hU1 : U 1 = u := by
     change K.ω 1 • u = u
     rw [K.hω1, one_smul]
   have hD1 : D 1 = 0 := by change U 1 * 1 - 1 * U 1 = 0; simp
-  have hu_mem : u ∈ K.S := (K.hmulS cuntzS1Alg K.hs1S (star cuntzS1Alg) K.hs1starS).1
+  have hp1_ne : (p₁ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hp₁)
+  have hσ1s : K.σ (star cuntzS1Alg) = (p₁ : ℂ)⁻¹ • star cuntzS1Alg := by
+    have h := congrArg ((p₁ : ℂ)⁻¹ • ·) K.hσs1star
+    rw [smul_smul, inv_mul_cancel₀ hp1_ne, one_smul] at h
+    exact h
+  have hu_pair := K.hmulS cuntzS1Alg K.hs1S (star cuntzS1Alg) K.hs1starS
+  have hu_mem : u ∈ K.S := hu_pair.1
   have hu_star : star u = u := by dsimp only [u]; rw [star_mul, star_star]
-  have hKMS_U : IsKmsAnalyticRange (B := cuntzModel) K.ω K.σ U :=
-    isKmsAnalyticRange_of_star_mem K.ω K.σ { a : CuntzAlg | ∃ c : ℂ, a = c • u } U
-      (fun a ha y ↦ by
-        rcases ha with ⟨c, rfl⟩
-        rw [smul_mul_assoc, map_smul, map_smul, mul_smul_comm, map_smul]
-        exact congrArg (c • ·) ((K.hkms u hu_mem).2 y))
-      (fun x ↦ ⟨star (K.ω x), by change star (K.ω x • u) = _; rw [star_smul, hu_star]⟩)
-  have hΦσ_U : IsPhiSigmaEquivRange (B := cuntzModel) cuntzSignAut K.σ U := by
-    intro (a : CuntzAlg)
-    have h := K.hΦS u hu_mem
-    change cuntzSignAut (K.σ (star (K.ω a • u))) = K.σ (star (cuntzSignAut (K.ω a • u)))
-    rw [star_smul, hu_star, map_smul, map_smul, map_smul, star_smul, ← map_star cuntzSignAut,
-      hu_star, map_smul, h.2]
+  have hσ_u : K.σ u = u := by
+    change K.σ (cuntzS1Alg * star cuntzS1Alg) = cuntzS1Alg * star cuntzS1Alg
+    rw [hu_pair.2, K.hσs1, hσ1s, smul_mul_assoc, mul_smul_comm, smul_smul,
+      mul_inv_cancel₀ hp1_ne, one_smul]
+  have hKMS_U : IsKmsAnalyticPair (B := cuntzModel) K.ω U U := fun (x : CuntzAlg) ↦ by
+    apply ContinuousLinearMap.ext
+    intro (y : CuntzAlg)
+    change K.ω (star (K.ω x • u) * y) = K.ω (y * star (K.ω x • u))
+    rw [star_smul, hu_star, smul_mul_assoc, map_smul, mul_smul_comm, map_smul]
+    have h := (K.hkms u hu_mem).2 y
+    rw [hσ_u] at h
+    exact congrArg (star (K.ω x) • ·) h
   have hadj : IsKreinAdjoint (B := cuntzModel) K.ω cuntzSignAut D D' :=
-    isKreinAdjoint_adOp_kms (B := cuntzModel) K.ω cuntzSignAut K.σ U K.hΦinv hKMS_U hΦσ_U 1
+    isKreinAdjoint_adOp_kms (B := cuntzModel) K.ω cuntzSignAut U U K.hΦinv hKMS_U 1
   have hDe : D e = e := by
     change U 1 * e - e * U 1 = e
     rw [hU1]
@@ -2199,28 +2347,28 @@ theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ :
   have hDA : ∀ x : CuntzAlg, (D.comp A) x = K.ω x • e := fun x ↦ by
     change D (K.ω x • e) = K.ω x • e
     rw [map_smul, hDe]
+  have hV_star : ∀ x : CuntzAlg,
+      star (V x) = ((p₂ / p₁ : ℝ) : ℂ) • star ((D.comp A) x) := fun x ↦ by
+    change star (((p₂ / p₁ : ℝ) : ℂ) • (D.comp A) x) = _
+    rw [star_smul, Complex.star_def, Complex.conj_ofReal]
   have hestar_mem : star e ∈ K.S := by
     have hse : star e = cuntzS2Alg * star cuntzS1Alg := by
       dsimp only [e]; rw [star_mul, star_star]
     rw [hse]
     exact (K.hmulS cuntzS2Alg K.hs2S (star cuntzS1Alg) K.hs1starS).1
-  have hKMS_f : IsKmsAnalyticRange (B := cuntzModel) K.ω K.σ (D.comp A) :=
-    isKmsAnalyticRange_of_star_mem K.ω K.σ { a : CuntzAlg | ∃ c : ℂ, a = c • star e } (D.comp A)
-      (fun a ha y ↦ by
-        rcases ha with ⟨c, rfl⟩
-        rw [smul_mul_assoc, map_smul, map_smul, mul_smul_comm, map_smul]
-        exact congrArg (c • ·) ((K.hkms (star e) hestar_mem).2 y))
-      (fun x ↦ ⟨star (K.ω x), by rw [hDA x, star_smul]⟩)
   have hσ_estar : K.σ (star e) = ((p₂ / p₁ : ℝ) : ℂ) • star e := by
     have hse : star e = cuntzS2Alg * star cuntzS1Alg := by
       dsimp only [e]; rw [star_mul, star_star]
-    have hp1_ne : (p₁ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr (ne_of_gt hp₁)
-    have hσ1s : K.σ (star cuntzS1Alg) = (p₁ : ℂ)⁻¹ • star cuntzS1Alg := by
-      have h := congrArg ((p₁ : ℂ)⁻¹ • ·) K.hσs1star
-      rw [smul_smul, inv_mul_cancel₀ hp1_ne, one_smul] at h
-      exact h
     rw [hse, (K.hmulS cuntzS2Alg K.hs2S (star cuntzS1Alg) K.hs1starS).2, K.hσs2, hσ1s,
       smul_mul_assoc, mul_smul_comm, smul_smul, Complex.ofReal_div, div_eq_mul_inv]
+  have hKMS_f : IsKmsAnalyticPair (B := cuntzModel) K.ω (D.comp A) V := fun (x : CuntzAlg) ↦ by
+    apply ContinuousLinearMap.ext
+    intro (y : CuntzAlg)
+    change K.ω (star ((D.comp A) x) * y) = K.ω (y * star (V x))
+    rw [hV_star x, hDA x, star_smul, smul_mul_assoc, map_smul, smul_comm, mul_smul_comm, map_smul]
+    have h := (K.hkms (star e) hestar_mem).2 y
+    rw [hσ_estar] at h
+    exact congrArg (star (K.ω x) • ·) h
   have hΦ_estar : cuntzSignAut (star e) = star e := by
     dsimp only [e]
     rw [star_mul, star_star, map_mul, map_star, cuntzSignAut_apply_s2, cuntzSignAut_apply_s1,
@@ -2231,11 +2379,10 @@ theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ :
       rw [mul_one]
     rw [hW1, star_smul, star_one, Complex.star_def, Complex.conj_ofReal, smul_mul_smul_comm,
       mul_one, ← Complex.ofReal_mul, Real.mul_self_sqrt (div_nonneg (le_of_lt hp₂) (le_of_lt hp₁))]
-  have hpos_range : IsPhiSigmaPosRescaleRange (B := cuntzModel) cuntzSignAut K.σ W (D.comp A) := by
+  have hpos_range : IsPhiPosRescalePair (B := cuntzModel) cuntzSignAut W (D.comp A) V := by
     intro (a : CuntzAlg)
-    change cuntzSignAut (K.σ (star ((D.comp A) a))) = (star (W 1) * W 1) * star ((D.comp A) a)
-    rw [hDA a, hWsq, star_smul, map_smul, map_smul, hσ_estar, map_smul, hΦ_estar, smul_mul_assoc,
-      one_mul, smul_comm]
+    change cuntzSignAut (star (V a)) = (star (W 1) * W 1) * star ((D.comp A) a)
+    rw [hV_star a, hDA a, hWsq, star_smul, map_smul, map_smul, hΦ_estar, smul_mul_assoc, one_mul]
   have hDA1 : D (A 1) = e := by
     have h := hDA 1
     change D (A 1) = K.ω 1 • e at h
@@ -2250,19 +2397,19 @@ theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ :
         _ = 1 := by rw [cuntzS1Alg_star_mul, cuntzS2Alg_star_mul, mul_one]
     rw [h0, zero_mul, mul_zero] at h1
     exact zero_ne_one h1
-  have hΘ_eq : D (A 1) * cuntzSignAut (K.σ (star (D (A 1)))) =
+  have hΘ_eq : D (A 1) * cuntzSignAut (star (V 1)) =
       ((p₂ / p₁ : ℝ) : ℂ) • (cuntzS1Alg * star cuntzS1Alg) := by
-    rw [hDA1, hσ_estar, map_smul, hΦ_estar, mul_smul_comm]
+    rw [hV_star 1, ContinuousLinearMap.comp_apply, hDA1, map_smul, hΦ_estar, mul_smul_comm]
     congr 1
     dsimp only [e]
     calc (cuntzS1Alg * star cuntzS2Alg) * star (cuntzS1Alg * star cuntzS2Alg)
         = cuntzS1Alg * (star cuntzS2Alg * cuntzS2Alg) * star cuntzS1Alg := by
             rw [star_mul, star_star]; simp only [mul_assoc]
       _ = cuntzS1Alg * star cuntzS1Alg := by rw [cuntzS2Alg_star_mul, mul_one]
-  have hΘ_pos : (0 : CuntzAlg) ≤ D (A 1) * cuntzSignAut (K.σ (star (D (A 1)))) :=
-    backreaction_source_nonneg_of_posRescaleRange (B := cuntzModel) cuntzSignAut K.σ W
-      (D.comp A) hpos_range 1
-  have hΘ_ne : D (A 1) * cuntzSignAut (K.σ (star (D (A 1)))) ≠ 0 := by
+  have hΘ_pos : (0 : CuntzAlg) ≤ D (A 1) * cuntzSignAut (star (V 1)) :=
+    backreaction_source_nonneg_of_posRescalePair (B := cuntzModel) cuntzSignAut W
+      (D.comp A) V hpos_range 1
+  have hΘ_ne : D (A 1) * cuntzSignAut (star (V 1)) ≠ 0 := by
     rw [hΘ_eq]
     intro h0
     have hratio_ne : ((p₂ / p₁ : ℝ) : ℂ) ≠ 0 :=
@@ -2275,36 +2422,25 @@ theorem exists_cuntz_fieldDep_backreaction_nonvacuous {p₁ p₂ : ℝ} (hp₁ :
         _ = 1 := by rw [cuntzS1Alg_star_mul, mul_one]
     rw [hu0, mul_zero, zero_mul] at h1
     exact zero_ne_one h1
-  exact ⟨K.ω, K.σ, D, D', A, W, K.hω_herm, K.hω_faith, hD1, hadj, hKMS_f, hpos_range, hDA1,
+  have htrans : kmsTranslate (B := cuntzModel) K.ω (D.comp A) =
+      ((p₂ / p₁ : ℝ) : ℂ) • (D.comp A) :=
+    kmsTranslate_eq_of_faithful (B := cuntzModel) K.ω (D.comp A) V K.hω_faith hKMS_f
+  exact ⟨K.ω, D, D', A, V, W, K.hω_herm, K.hω_faith, hD1, hadj, hKMS_f, htrans, hpos_range, hDA1,
     by rw [hDA1]; exact he_ne, hΘ_eq, hΘ_pos, hΘ_ne⟩
 
-/-- Full arbitrary-order Complete Positivity of `twoSidedSubordSemigroup S A` on `cuntzModel`,
-as the rank-1 case of `finiteKraus_completely_positive`. -/
+/-- Internal Stinespring complete positivity (`stinespringOp`) of `twoSidedSubordSemigroup S A`
+on `cuntzModel`. -/
 theorem twoSidedSubordSemigroup_completely_positive
     (S : cuntzModel.Alg →L[ℂ] cuntzModel.Alg) {A : cuntzModel.Alg}
     (hL1 : ‖(leftMulCLM (B := cuntzModel) (holoEvol (B := cuntzModel) (-S A))).comp
       (leftMulCLM (B := cuntzModel) A)‖ < 1)
-    (n : ℕ) (a b : Fin n → cuntzModel.Alg) :
-    (0 : cuntzModel.Alg) ≤
-      ∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * twoSidedSubordSemigroup (B := cuntzModel) S A (star (a i) * a j) * b j := by
-  have hcoinc := levySubordSemigroup_schrodinger_heisenberg_coincide (B := cuntzModel) S hL1
-  let P : CuntzAlg := levySubordSemigroup (B := cuntzModel)
-    (leftMulCLM (B := cuntzModel) (holoEvol (B := cuntzModel) (S A)))
-    (leftMulCLM (B := cuntzModel) A) 1
-  have hTx : ∀ y : CuntzAlg,
-      (∑ k : Fin 1, star ((fun _ : Fin 1 ↦ star P) k) * y * (fun _ : Fin 1 ↦ star P) k) =
-        twoSidedSubordSemigroup (B := cuntzModel) S A y := fun y ↦ by
-    have h := congrArg (fun F : cuntzModel.Alg →L[ℂ] cuntzModel.Alg ↦ F y) hcoinc
-    change twoSidedSubordSemigroup (B := cuntzModel) S A y = P * (y * star P) at h
-    rw [Fin.sum_univ_one, star_star, h, mul_assoc]
-  have h := finiteKraus_completely_positive 1 (fun _ ↦ star P) n a b
-  simp_rw [hTx] at h
-  exact h
+    : ∃ (K : cuntzModel.Alg) (α : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg),
+        twoSidedSubordSemigroup (B := cuntzModel) S A = stinespringOp (B := cuntzModel) K α :=
+  ⟨_, _, twoSidedSubordSemigroup_stinespring (B := cuntzModel) S hL1⟩
 
 /-- For any `0 < t < 1`, `A = (I * t) • 1` and `S = -(π / (2t)) • 1` satisfy `hL1`, `star A = -A`,
 and `star (holoEvol (S A)) = -holoEvol (S A)`, yielding an unconditionally unital, contractive,
-multiplicative, completely positive channel of every order `n : ℕ`. -/
+multiplicative, internal Stinespring (`stinespringOp`) channel. -/
 theorem exists_twoSidedSubordSemigroup_skew_channel_nonvacuous {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
     ∃ (S : cuntzModel.Alg →L[ℂ] cuntzModel.Alg) (A : cuntzModel.Alg),
       ‖(leftMulCLM (B := cuntzModel) (holoEvol (B := cuntzModel) (-S A))).comp
@@ -2314,11 +2450,8 @@ theorem exists_twoSidedSubordSemigroup_skew_channel_nonvacuous {t : ℝ} (ht0 : 
       twoSidedSubordSemigroup (B := cuntzModel) S A 1 = 1 ∧
       ‖twoSidedSubordSemigroup (B := cuntzModel) S A‖ = 1 ∧
       IsMultiplicativeMap (B := cuntzModel) (twoSidedSubordSemigroup (B := cuntzModel) S A) ∧
-      (∀ (n : ℕ) (a b : Fin n → cuntzModel.Alg),
-        (0 : cuntzModel.Alg) ≤
-          ∑ i : Fin n, ∑ j : Fin n,
-            star (b i) * twoSidedSubordSemigroup (B := cuntzModel) S A (star (a i) * a j) *
-              b j) := by
+      ∃ (K : cuntzModel.Alg) (α : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg),
+        twoSidedSubordSemigroup (B := cuntzModel) S A = stinespringOp (B := cuntzModel) K α := by
   let A : cuntzModel.Alg := (Complex.I * (t : ℂ)) • (1 : cuntzModel.Alg)
   let S : cuntzModel.Alg →L[ℂ] cuntzModel.Alg :=
     ((-(Real.pi / (2 * t)) : ℝ) : ℂ) • (1 : cuntzModel.Alg →L[ℂ] cuntzModel.Alg)
@@ -2928,6 +3061,19 @@ theorem twoSidedSubordSemigroup_cuntzShift_amp_eq
     mul_add, add_mul, mul_add, mul_add]
   simp only [mul_assoc, add_assoc]
 
+/-- The `2 × 2` `cuntzShift`-amplification of `twoSidedSubordSemigroup S A` is an internal
+Stinespring corner (`stinespringOp`). -/
+theorem twoSidedSubordSemigroup_cuntzShift_amp_cp
+    (S : cuntzModel.Alg →L[ℂ] cuntzModel.Alg) (A : cuntzModel.Alg) :
+    let P : CuntzAlg := levySubordSemigroup (B := cuntzModel)
+      (leftMulCLM (B := cuntzModel) (holoEvol (B := cuntzModel) (S A)))
+      (leftMulCLM (B := cuntzModel) A) 1
+    ∃ (K : cuntzModel.Alg) (α : cuntzModel.Alg →⋆ₐ[ℂ] cuntzModel.Alg),
+      ((leftMulCLM (B := cuntzModel) (cuntzShift P)).comp
+        (rightMulCLM (B := cuntzModel) (star (cuntzShift P)))) =
+        stinespringOp (B := cuntzModel) K α :=
+  stinespring_conj_right (B := cuntzModel) _
+
 /-- Every `BoundedSystem` is `*-algebra`-isomorphic to `cuntzModel`. -/
 theorem iso_cuntzModel (B : BoundedSystem.{u}) :
     Nonempty (B.Alg ≃⋆ₐ[ℂ] CuntzAlg) := by
@@ -2940,14 +3086,7 @@ theorem iso_cuntzModel (B : BoundedSystem.{u}) :
     have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
     rw [hgenB] at hcl
     exact hcl trivial
-  have hgenC' : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ y : CuntzAlg, y ∈ S := by
-    intro S hS ht1' ht2' y
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgenC' := cuntzAlg_gen_closed
   obtain ⟨Φ, _, _, _⟩ := existsUnique_cuntz_starAlgEquiv h1 h2 hsum hgenB'
     cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add hgenC'
   exact ⟨Φ⟩
@@ -3108,14 +3247,7 @@ theorem kmsPhase_mul_star (p t : ℝ) : kmsPhase p t * star (kmsPhase p t) = 1 :
 /-- 1-parameter KMS modular `*-automorphism` group `σ_t` on `CuntzAlg`, sending `s₁ ↦ p₁^{it} • s₁`
 and `s₂ ↦ p₂^{it} • s₂`. -/
 noncomputable def cuntzKmsFlow (p₁ p₂ : ℝ) (t : ℝ) : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   have h1 : star (kmsPhase p₁ t • cuntzS1Alg) * (kmsPhase p₁ t • cuntzS1Alg) = 1 := by
     rw [star_smul, smul_mul_smul_comm, kmsPhase_star_mul, cuntzS1Alg_star_mul, one_smul]
   have h2 : star (kmsPhase p₂ t • cuntzS2Alg) * (kmsPhase p₂ t • cuntzS2Alg) = 1 := by
@@ -3141,14 +3273,7 @@ noncomputable def cuntzKmsFlow (p₁ p₂ : ℝ) (t : ℝ) : CuntzAlg ≃⋆ₐ[
 private theorem cuntzKmsFlow_spec (p₁ p₂ t : ℝ) :
     cuntzKmsFlow p₁ p₂ t cuntzS1Alg = kmsPhase p₁ t • cuntzS1Alg ∧
     cuntzKmsFlow p₁ p₂ t cuntzS2Alg = kmsPhase p₂ t • cuntzS2Alg := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   have h1 : star (kmsPhase p₁ t • cuntzS1Alg) * (kmsPhase p₁ t • cuntzS1Alg) = 1 := by
     rw [star_smul, smul_mul_smul_comm, kmsPhase_star_mul, cuntzS1Alg_star_mul, one_smul]
   have h2 : star (kmsPhase p₂ t • cuntzS2Alg) * (kmsPhase p₂ t • cuntzS2Alg) = 1 := by
@@ -3175,14 +3300,7 @@ private theorem cuntzKmsFlow_spec (p₁ p₂ t : ℝ) :
 private theorem cuntzAlg_starAlgEquiv_eq_of_gens (Φ Ψ : CuntzAlg ≃⋆ₐ[ℂ] CuntzAlg)
     (h1 : Φ cuntzS1Alg = Ψ cuntzS1Alg) (h2 : Φ cuntzS2Alg = Ψ cuntzS2Alg) :
     Φ = Ψ := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   let eqSub : StarSubalgebra ℂ CuntzAlg :=
     { carrier := { x : CuntzAlg | Φ x = Ψ x }
       mul_mem' := fun ha hb ↦ by
@@ -3237,14 +3355,7 @@ theorem cuntzKmsFlow_comm_cuntzTransfer (p₁ p₂ t : ℝ) (y : CuntzAlg) :
 
 theorem cuntzKmsFlow_continuous (p₁ p₂ : ℝ) (y : CuntzAlg) :
     Continuous (fun t : ℝ ↦ cuntzKmsFlow p₁ p₂ t y) := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro z (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   let contSub : StarSubalgebra ℂ CuntzAlg :=
     { carrier := { x : CuntzAlg | Continuous (fun t : ℝ ↦ cuntzKmsFlow p₁ p₂ t x) }
       mul_mem' := fun ha hb ↦ by
@@ -3800,110 +3911,67 @@ private theorem continuous_rg_h_theorem {B : BoundedSystem.{u}}
       linarith [hnonneg (P s y)]
   exact ⟨hderiv_re, hnonneg, hstrict, hanti⟩
 
-private theorem clm_exp_cp_of_kraus {B : BoundedSystem.{u}} (T : B.Alg →L[ℂ] B.Alg)
-    (s1 s2 : B.Alg) {p₁ p₂ s : ℝ}
-    (hp₁ : 0 < p₁) (hp₂ : 0 < p₂) (hs : 0 ≤ s)
-    (hT_kraus : ∀ x : B.Alg,
-      T x = (p₁ : ℂ) • (star s1 * x * s1) + (p₂ : ℂ) • (star s2 * x * s2))
-    (n : ℕ) (a b : Fin n → B.Alg) :
-    (0 : B.Alg) ≤ ∑ i : Fin n, ∑ j : Fin n,
-      star (b i) * (Real.exp (-s) • NormedSpace.exp (s • T)) (star (a i) * a j) * b j := by
-  have hp1_c : (0 : ℂ) ≤ (p₁ : ℂ) :=
-    Complex.le_def.mpr ⟨by rw [Complex.ofReal_re]; exact hp₁.le,
-      by rw [Complex.ofReal_im]; rfl⟩
-  have hp2_c : (0 : ℂ) ≤ (p₂ : ℂ) :=
-    Complex.le_def.mpr ⟨by rw [Complex.ofReal_re]; exact hp₂.le,
-      by rw [Complex.ofReal_im]; rfl⟩
-  have hTpow_cp : ∀ (k : ℕ) (n : ℕ) (a b : Fin n → B.Alg),
-      (0 : B.Alg) ≤ ∑ i : Fin n, ∑ j : Fin n, star (b i) * (T ^ k) (star (a i) * a j) * b j := by
-    intro k
-    induction k with
-    | zero =>
-      intro n a b
-      have heq : (∑ i : Fin n, ∑ j : Fin n, star (b i) * (star (a i) * a j) * b j) =
-          star (∑ i : Fin n, a i * b i) * (∑ j : Fin n, a j * b j) := by
-        rw [star_sum, Finset.sum_mul]
-        refine Finset.sum_congr rfl fun i _ ↦ ?_
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun j _ ↦ ?_
-        simp only [star_mul, mul_assoc]
-      simpa only [pow_zero, one_apply_eq_self, heq] using
-        star_mul_self_nonneg (∑ i : Fin n, a i * b i)
+private theorem clm_exp_stinespring_closure {B : BoundedSystem.{u}} (T : B.Alg →L[ℂ] B.Alg)
+    {s : ℝ} (hs : 0 ≤ s)
+    (hT_cp : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), T = stinespringOp (B := B) K α) :
+    ∀ ε : ℝ, 0 < ε → ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      ‖Real.exp (-s) • NormedSpace.exp (s • T) - stinespringOp (B := B) K α‖ < ε := by
+  have h0_cp : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (0 : B.Alg →L[ℂ] B.Alg) = stinespringOp (B := B) K α := by
+    refine ⟨0, StarAlgHom.id ℂ B.Alg, ?_⟩
+    ext x
+    change (0 : B.Alg) = star (0 : B.Alg) * (x * 0)
+    simp
+  have h1_cp : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (1 : B.Alg →L[ℂ] B.Alg) = stinespringOp (B := B) K α := by
+    refine ⟨1, StarAlgHom.id ℂ B.Alg, ?_⟩
+    ext x
+    change x = star (1 : B.Alg) * (x * 1)
+    rw [star_one, one_mul, mul_one]
+  have hpow_cp : ∀ n : ℕ, ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      T ^ n = stinespringOp (B := B) K α := fun n ↦ by
+    induction n with
+    | zero => simpa only [pow_zero] using h1_cp
     | succ k ih =>
-      intro n a b
-      have hstep : (∑ i : Fin n, ∑ j : Fin n,
-          star (b i) * (T ^ (k + 1)) (star (a i) * a j) * b j) =
-          (p₁ : ℂ) • (∑ i : Fin n, ∑ j : Fin n,
-            star (s1 * b i) * (T ^ k) (star (a i) * a j) * (s1 * b j)) +
-          (p₂ : ℂ) • (∑ i : Fin n, ∑ j : Fin n,
-            star (s2 * b i) * (T ^ k) (star (a i) * a j) * (s2 * b j)) := by
-        simp only [clm_pow_succ_apply, hT_kraus, mul_add, add_mul, Finset.sum_add_distrib,
-          Finset.smul_sum, mul_smul_comm, smul_mul_assoc, star_mul, mul_assoc]
-      rw [hstep]
-      exact add_nonneg
-        (smul_nonneg hp1_c (ih n a (fun i ↦ s1 * b i)))
-        (smul_nonneg hp2_c (ih n a (fun i ↦ s2 * b i)))
-  have hterm_pos : ∀ k : ℕ, (0 : B.Alg) ≤
-      ∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * (((k.factorial : ℝ)⁻¹ • (s • T) ^ k) (star (a i) * a j)) * b j := by
-    intro k
-    have heq : (∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * (((k.factorial : ℝ)⁻¹ • (s • T) ^ k) (star (a i) * a j)) * b j) =
-        (((k.factorial : ℝ)⁻¹ * s ^ k : ℝ) : ℂ) •
-          (∑ i : Fin n, ∑ j : Fin n, star (b i) * (T ^ k) (star (a i) * a j) * b j) := by
-      rw [smul_pow, Finset.smul_sum]
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
-      rw [Finset.smul_sum]
-      refine Finset.sum_congr rfl fun j _ ↦ ?_
-      simp only [FunLike.coe_smul, Pi.smul_apply, smul_smul, mul_smul_comm, smul_mul_assoc,
-        real_smul_eq_complex_smul]
+      rw [pow_succ]
+      exact stinespring_comp (B := B) _ _ ih hT_cp
+  have hterm_cp : ∀ n : ℕ, ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      ((n.factorial : ℝ)⁻¹ • (s • T) ^ n) = stinespringOp (B := B) K α := fun n ↦ by
+    rw [smul_pow, smul_smul]
+    have hcoef : (0 : ℝ) ≤ (n.factorial : ℝ)⁻¹ * s ^ n := by positivity
+    have heq : ((n.factorial : ℝ)⁻¹ * s ^ n) • (T ^ n) =
+        (((n.factorial : ℝ)⁻¹ * s ^ n : ℝ) : ℂ) • (T ^ n) := by
+      ext x; exact real_smul_eq_complex_smul _ _
     rw [heq]
-    have hcoef : (0 : ℝ) ≤ (k.factorial : ℝ)⁻¹ * s ^ k := by positivity
-    have hcoef_c : (0 : ℂ) ≤ (((k.factorial : ℝ)⁻¹ * s ^ k : ℝ) : ℂ) :=
-      Complex.le_def.mpr ⟨by rw [Complex.ofReal_re]; exact hcoef,
-        by rw [Complex.ofReal_im]; rfl⟩
-    exact smul_nonneg hcoef_c (hTpow_cp k n a b)
-  have hsum_ij : ∀ i j : Fin n,
-      HasSum (fun k : ℕ ↦
-        star (b i) * (((k.factorial : ℝ)⁻¹ • (s • T) ^ k) (star (a i) * a j)) * b j)
-        (star (b i) * NormedSpace.exp (s • T) (star (a i) * a j) * b j) := fun i j ↦ by
-    have h1 := (clm_expSeries_hasSum (s • T)).map
-      (ContinuousLinearMap.apply ℂ B.Alg (star (a i) * a j))
-      (ContinuousLinearMap.apply ℂ B.Alg (star (a i) * a j)).continuous
-    have hL : Continuous (fun z : B.Alg ↦ star (b i) * z * b j) :=
-      (continuous_const.mul continuous_id).mul continuous_const
-    let fL : B.Alg →+ B.Alg :=
-      { toFun := fun z ↦ star (b i) * z * b j
-        map_zero' := by simp
-        map_add' := fun x y ↦ by rw [mul_add, add_mul] }
-    exact h1.map fL hL
-  have hsum : HasSum (fun k : ℕ ↦
-      ∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * (((k.factorial : ℝ)⁻¹ • (s • T) ^ k) (star (a i) * a j)) * b j)
-      (∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * NormedSpace.exp (s • T) (star (a i) * a j) * b j) :=
-    hasSum_sum fun i _ ↦ hasSum_sum fun j _ ↦ hsum_ij i j
-  have hexp_pos : (0 : B.Alg) ≤
-      ∑ i : Fin n, ∑ j : Fin n,
-        star (b i) * NormedSpace.exp (s • T) (star (a i) * a j) * b j :=
-    CStarAlgebra.isClosed_nonneg.mem_of_tendsto hsum
-      (Filter.Eventually.of_forall fun F ↦ Finset.sum_nonneg fun k _ ↦ hterm_pos k)
-  have hP_sum : (∑ i : Fin n, ∑ j : Fin n,
-      star (b i) * (Real.exp (-s) • NormedSpace.exp (s • T)) (star (a i) * a j) * b j) =
-      ((Real.exp (-s) : ℝ) : ℂ) •
-        (∑ i : Fin n, ∑ j : Fin n,
-          star (b i) * NormedSpace.exp (s • T) (star (a i) * a j) * b j) := by
-    rw [Finset.smul_sum]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Finset.smul_sum]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    simp only [FunLike.coe_smul, Pi.smul_apply, mul_smul_comm, smul_mul_assoc,
-      real_smul_eq_complex_smul]
-  rw [hP_sum]
-  have hexp_c : (0 : ℂ) ≤ ((Real.exp (-s) : ℝ) : ℂ) :=
-    Complex.le_def.mpr ⟨by rw [Complex.ofReal_re]; exact (Real.exp_pos (-s)).le,
-      by rw [Complex.ofReal_im]; rfl⟩
-  exact smul_nonneg hexp_c hexp_pos
+    exact stinespring_smul (B := B) _ hcoef _ (hpow_cp n)
+  have hsum_cp : ∀ F : Finset ℕ, ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+      (Real.exp (-s) • ∑ n ∈ F, ((n.factorial : ℝ)⁻¹ • (s • T) ^ n)) =
+        stinespringOp (B := B) K α := by
+    intro F
+    have hF : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+        (∑ n ∈ F, ((n.factorial : ℝ)⁻¹ • (s • T) ^ n)) = stinespringOp (B := B) K α := by
+      classical
+      induction F using Finset.induction_on with
+      | empty => simpa using h0_cp
+      | insert a s' ha ih =>
+        rw [Finset.sum_insert ha]
+        exact stinespring_add (B := B) _ _ (hterm_cp a) ih
+    have heq : Real.exp (-s) • (∑ n ∈ F, ((n.factorial : ℝ)⁻¹ • (s • T) ^ n)) =
+        ((Real.exp (-s) : ℝ) : ℂ) • (∑ n ∈ F, ((n.factorial : ℝ)⁻¹ • (s • T) ^ n)) := by
+      ext x; exact real_smul_eq_complex_smul _ _
+    rw [heq]
+    exact stinespring_smul (B := B) _ (Real.exp_pos (-s)).le _ hF
+  intro ε hε
+  have hhas : HasSum (fun n : ℕ ↦ Real.exp (-s) • ((n.factorial : ℝ)⁻¹ • (s • T) ^ n))
+      (Real.exp (-s) • NormedSpace.exp (s • T)) :=
+    (clm_expSeries_hasSum (s • T)).const_smul (Real.exp (-s))
+  have htend := Metric.tendsto_nhds.mp hhas ε hε
+  rcases Filter.Eventually.exists htend with ⟨F, hF⟩
+  rcases hsum_cp F with ⟨K, α, hKα⟩
+  refine ⟨K, α, ?_⟩
+  rw [← hKα]
+  rw [← Finset.smul_sum, dist_comm, dist_eq_norm] at hF
+  exact hF
 
 private theorem cuntzKmsFlow_analytic_kms {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (hp₂ : 0 < p₂)
     (hp_sum : p₁ + p₂ = 1) (ω₀ : StrongDual ℂ CuntzAlg)
@@ -3913,14 +3981,7 @@ private theorem cuntzKmsFlow_analytic_kms {p₁ p₂ : ℝ} (hp₁ : 0 < p₁) (
       ∀ b ∈ S₀, ∃ F : ℂ → CuntzAlg, Differentiable ℂ F ∧
         (∀ t : ℝ, F (t : ℂ) = cuntzKmsFlow p₁ p₂ t b) ∧
         (∀ a : CuntzAlg, ω₀ (b * a) = ω₀ (a * F (-Complex.I))) := by
-  have hgen : ∀ S : StarSubalgebra ℂ CuntzAlg, IsClosed (S : Set CuntzAlg) →
-      cuntzS1Alg ∈ S → cuntzS2Alg ∈ S → ∀ x : CuntzAlg, x ∈ S := by
-    intro S hS hs1 hs2 x
-    have hadj : StarAlgebra.adjoin ℂ ({cuntzS1Alg, cuntzS2Alg} : Set CuntzAlg) ≤ S := by
-      rw [StarAlgebra.adjoin_le_iff]; rintro y (rfl | rfl) <;> assumption
-    have hcl := StarSubalgebra.topologicalClosure_minimal hadj hS
-    rw [cuntzAlg_topClosure_adjoin] at hcl
-    exact hcl trivial
+  have hgen := cuntzAlg_gen_closed
   rcases exists_two_fold_kms_state cuntzS1Alg_star_mul cuntzS2Alg_star_mul cuntzAlg_range_add
     hgen hp₁ hp₂ hp_sum with
     ⟨ωp, σ_mod, _, hω1p, hωs1, hωs2, hωpT_raw, _, _, _, hs1S, hs2S, hs1starS, hs2starS, _,
@@ -4147,8 +4208,8 @@ theorem exists_boundedSystem_modular_flow_and_rg_semigroup (B : BoundedSystem.{u
       (∀ s t : ℝ, (P s).comp (P t) = P (s + t)) ∧
       (∀ s : ℝ, HasDerivAt P (P s * L) s) ∧
       (∀ s : ℝ, 0 ≤ s → P s 1 = 1 ∧ IsStarPreserving (P s) ∧ IsPositiveMap (P s) ∧
-        (∀ (n : ℕ) (a b : Fin n → B.Alg),
-          (0 : B.Alg) ≤ ∑ i : Fin n, ∑ j : Fin n, star (b i) * P s (star (a i) * a j) * b j) ∧
+        (∀ ε : ℝ, 0 < ε → ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+          ‖P s - stinespringOp (B := B) K α‖ < ε) ∧
         ‖P s‖ = 1) ∧
       (ω 1 = 1 ∧ IsHermitianFunctional ω ∧ IsFaithfulState ω) ∧
       (∀ (s : ℝ) (y : B.Alg), ω (P s y) = ω y) ∧
@@ -4358,8 +4419,8 @@ theorem exists_boundedSystem_modular_flow_and_rg_semigroup (B : BoundedSystem.{u
   have hPderiv : ∀ s : ℝ, HasDerivAt P (P s * L) s := fun s ↦ hasDerivAt_exp_smul_const L s
   have hPprops : ∀ s : ℝ, 0 ≤ s →
       P s 1 = 1 ∧ IsStarPreserving (P s) ∧ IsPositiveMap (P s) ∧
-      (∀ (n : ℕ) (a b : Fin n → B.Alg),
-        (0 : B.Alg) ≤ ∑ i : Fin n, ∑ j : Fin n, star (b i) * P s (star (a i) * a j) * b j) ∧
+      (∀ ε : ℝ, 0 < ε → ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+        ‖P s - stinespringOp (B := B) K α‖ < ε) ∧
       ‖P s‖ = 1 := fun s hs ↦ by
     have hP_eq : P s = Real.exp (-s) • NormedSpace.exp (s • T) := exp_sub_one_eq_smul_exp T s
     have hT_rsmul : ∀ (r : ℝ) (z : B.Alg), T (r • z) = r • T z := fun r z ↦ by
@@ -4457,24 +4518,35 @@ theorem exists_boundedSystem_modular_flow_and_rg_semigroup (B : BoundedSystem.{u
         rw [hP1, norm_one, mul_one] at h
         exact h
       exact le_antisymm hle hge
-    have hPcp : ∀ (n : ℕ) (a b : Fin n → B.Alg),
-        (0 : B.Alg) ≤ ∑ i : Fin n, ∑ j : Fin n, star (b i) * P s (star (a i) * a j) * b j := by
-      have hT_kraus : ∀ x : B.Alg,
-          T x = (p₁ : ℂ) • (star (Ψ.symm cuntzS1Alg) * x * Ψ.symm cuntzS1Alg) +
-            (p₂ : ℂ) • (star (Ψ.symm cuntzS2Alg) * x * Ψ.symm cuntzS2Alg) := fun x ↦ by
-        have hT0 : T₀ (Ψ x) =
-            (p₁ : ℂ) • (star cuntzS1Alg * Ψ x * cuntzS1Alg) +
-              (p₂ : ℂ) • (star cuntzS2Alg * Ψ x * cuntzS2Alg) := by
-          change (p₁ : ℂ) • (star (cuntzSignAut cuntzS1Alg) * Ψ x * cuntzSignAut cuntzS1Alg) +
-            (p₂ : ℂ) • (star (cuntzSignAut cuntzS2Alg) * Ψ x * cuntzSignAut cuntzS2Alg) = _
-          simp only [cuntzSignAut_apply_s1, cuntzSignAut_apply_s2, star_neg, neg_mul, mul_neg,
-            neg_neg]
-        change Ψ.symm (T₀ (Ψ x)) = _
-        rw [hT0]
-        simp only [map_add, map_smul, map_mul, map_star, Ψ.symm_apply_apply]
-      intro n a b
+    have hPcp : ∀ ε : ℝ, 0 < ε →
+        ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+          ‖P s - stinespringOp (B := B) K α‖ < ε := by
+      have hT_cp : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg),
+          T = stinespringOp (B := B) K α := by
+        have hT_eq : T =
+            (p₁ : ℂ) • ((leftMulCLM (B := B) (star (Ψ.symm cuntzS1Alg))).comp
+              (rightMulCLM (B := B) (Ψ.symm cuntzS1Alg))) +
+            (p₂ : ℂ) • ((leftMulCLM (B := B) (star (Ψ.symm cuntzS2Alg))).comp
+              (rightMulCLM (B := B) (Ψ.symm cuntzS2Alg))) := by
+          ext x
+          have hT0 : T₀ (Ψ x) =
+              (p₁ : ℂ) • (star cuntzS1Alg * Ψ x * cuntzS1Alg) +
+                (p₂ : ℂ) • (star cuntzS2Alg * Ψ x * cuntzS2Alg) := by
+            change (p₁ : ℂ) • (star (cuntzSignAut cuntzS1Alg) * Ψ x * cuntzSignAut cuntzS1Alg) +
+              (p₂ : ℂ) • (star (cuntzSignAut cuntzS2Alg) * Ψ x * cuntzSignAut cuntzS2Alg) = _
+            simp only [cuntzSignAut_apply_s1, cuntzSignAut_apply_s2, star_neg, neg_mul, mul_neg,
+              neg_neg]
+          change Ψ.symm (T₀ (Ψ x)) =
+            (p₁ : ℂ) • (star (Ψ.symm cuntzS1Alg) * (x * Ψ.symm cuntzS1Alg)) +
+            (p₂ : ℂ) • (star (Ψ.symm cuntzS2Alg) * (x * Ψ.symm cuntzS2Alg))
+          rw [hT0]
+          simp only [map_add, map_smul, map_mul, map_star, Ψ.symm_apply_apply, mul_assoc]
+        rw [hT_eq]
+        exact stinespring_add (B := B) _ _
+          (stinespring_smul (B := B) p₁ hp₁.le _ (stinespring_conj (B := B) _))
+          (stinespring_smul (B := B) p₂ hp₂.le _ (stinespring_conj (B := B) _))
       rw [hP_eq]
-      exact clm_exp_cp_of_kraus T (Ψ.symm cuntzS1Alg) (Ψ.symm cuntzS2Alg) hp₁ hp₂ hs hT_kraus n a b
+      exact clm_exp_stinespring_closure T hs hT_cp
     exact ⟨hP1, hPstar, hPpos, hPcp, hPnorm⟩
   have hωP : ∀ (s : ℝ) (y : B.Alg), ω (P s y) = ω y := fun s y ↦ by
     have hω_rsmul : ∀ (r : ℝ) (z : B.Alg), ω (r • z) = r • ω z := fun r z ↦ by
@@ -4525,5 +4597,667 @@ theorem exists_boundedSystem_modular_flow_and_rg_semigroup (B : BoundedSystem.{u
     transport_analytic_kms B Ψ hp₁ hp₂ hp_sum ω₀ hergodic₀ U Uinv (fun _ ↦ rfl) (fun _ ↦ rfl)
   exact ⟨σ, L, P, ω, hσ0, hσadd, hσcont, hσne, hωσ, hσ_kms, hPσ, hP0, hPadd, hPderiv, hPprops,
     ⟨hω1, hω_herm, hω_faith⟩, hωP, hPrelax, hPergodic, hHderiv, hHnonneg, hHstrict, hHanti⟩
+
+private theorem levySubordSemigroup_adOp_proj_formula (B : BoundedSystem.{u})
+    {p : B.Alg} (hp_idem : p * p = p) (hp_norm : ‖p‖ ≤ 1)
+    {c : ℝ} (hc : 2 < |c|) :
+    let q : B.Alg := 1 - p
+    let lamP : ℂ := (Complex.I * (c : ℂ)) / ((c : ℂ) - Complex.I)
+    let lamM : ℂ := (-Complex.I * (c : ℂ)) / ((c : ℂ) + Complex.I)
+    ∀ x : B.Alg,
+      levySubordSemigroup (B := B) ((c : ℂ) • (1 : B.Alg →L[ℂ] B.Alg))
+          (adOp (B := B) (Complex.I • p)) x =
+        p * x * p + q * x * q +
+          Complex.exp lamP • (p * x * q) + Complex.exp lamM • (q * x * p) := by
+  intro q lamP lamM
+  have hc_ne : (c : ℂ) ≠ 0 := by
+    have h0 : c ≠ 0 := by intro h; rw [h, abs_zero] at hc; linarith
+    exact Complex.ofReal_ne_zero.mpr h0
+  have hcmI : (c : ℂ) - Complex.I ≠ 0 := by
+    intro h
+    have him := congrArg Complex.im h
+    simp at him
+  have hcpI : (c : ℂ) + Complex.I ≠ 0 := by
+    intro h
+    have him := congrArg Complex.im h
+    simp at him
+  let S : B.Alg →L[ℂ] B.Alg := (c : ℂ) • (1 : B.Alg →L[ℂ] B.Alg)
+  let Sinv : B.Alg →L[ℂ] B.Alg := (c : ℂ)⁻¹ • (1 : B.Alg →L[ℂ] B.Alg)
+  let D : B.Alg →L[ℂ] B.Alg := adOp (B := B) (Complex.I • p)
+  have hSL : Sinv.comp S = 1 := by
+    ext x
+    change (c : ℂ)⁻¹ • ((c : ℂ) • x) = x
+    rw [smul_smul, inv_mul_cancel₀ hc_ne, one_smul]
+  have hSR : S.comp Sinv = 1 := by
+    ext x
+    change (c : ℂ) • ((c : ℂ)⁻¹ • x) = x
+    rw [smul_smul, mul_inv_cancel₀ hc_ne, one_smul]
+  have hnormD : ‖Sinv.comp D‖ < 1 := by
+    have hbound : ‖Sinv.comp D‖ ≤ 2 / |c| := by
+      refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) (fun x ↦ ?_)
+      change ‖(c : ℂ)⁻¹ • (Complex.I • p * x - x * (Complex.I • p))‖ ≤ (2 / |c|) * ‖x‖
+      rw [norm_smul, norm_inv, Complex.norm_real, Real.norm_eq_abs, smul_mul_assoc,
+        mul_smul_comm, ← smul_sub, norm_smul, Complex.norm_I, one_mul]
+      have hsub : ‖p * x - x * p‖ ≤ 2 * ‖x‖ := by
+        calc ‖p * x - x * p‖ ≤ ‖p * x‖ + ‖x * p‖ := norm_sub_le _ _
+          _ ≤ ‖p‖ * ‖x‖ + ‖x‖ * ‖p‖ := add_le_add (norm_mul_le _ _) (norm_mul_le _ _)
+          _ ≤ 1 * ‖x‖ + ‖x‖ * 1 := add_le_add
+              (mul_le_mul_of_nonneg_right hp_norm (norm_nonneg _))
+              (mul_le_mul_of_nonneg_left hp_norm (norm_nonneg _))
+          _ = 2 * ‖x‖ := by ring
+      calc |c|⁻¹ * ‖p * x - x * p‖ ≤ |c|⁻¹ * (2 * ‖x‖) :=
+            mul_le_mul_of_nonneg_left hsub (inv_nonneg.mpr (abs_nonneg _))
+        _ = (2 / |c|) * ‖x‖ := by ring
+    have hlt : 2 / |c| < 1 := (div_lt_one (by linarith)).mpr hc
+    exact lt_of_le_of_lt hbound hlt
+  have hspec := markovResolvent_spec_of_norm_lt hSL hSR hnormD
+  have hres_left : ∀ y : B.Alg, markovResolvent S D ((S - D) y) = y := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hspec.1
+  have hpq : p * q = 0 := by dsimp only [q]; rw [mul_sub, mul_one, hp_idem, sub_self]
+  have hqp : q * p = 0 := by dsimp only [q]; rw [sub_mul, one_mul, hp_idem, sub_self]
+  have hqq : q * q = q := by
+    dsimp only [q]; rw [mul_sub, mul_one, sub_mul, one_mul, hp_idem]; abel
+  have hD_pp : ∀ x : B.Alg, D (p * x * p) = 0 := fun x ↦ by
+    change Complex.I • p * (p * x * p) - (p * x * p) * (Complex.I • p) = 0
+    have hL : p * (p * x * p) = p * x * p := by
+      simp only [← mul_assoc, hp_idem]
+    have hR : (p * x * p) * p = p * x * p := by
+      rw [mul_assoc (p * x) p p, hp_idem]
+    rw [smul_mul_assoc, mul_smul_comm, hL, hR, sub_self]
+  have hD_qq : ∀ x : B.Alg, D (q * x * q) = 0 := fun x ↦ by
+    change Complex.I • p * (q * x * q) - (q * x * q) * (Complex.I • p) = 0
+    have hL : p * (q * x * q) = 0 := by
+      rw [← mul_assoc, ← mul_assoc, hpq, zero_mul, zero_mul]
+    have hR : (q * x * q) * p = 0 := by
+      rw [mul_assoc (q * x) q p, hqp, mul_zero]
+    rw [smul_mul_assoc, mul_smul_comm, hL, hR, smul_zero, sub_self]
+  have hD_pq : ∀ x : B.Alg, D (p * x * q) = Complex.I • (p * x * q) := fun x ↦ by
+    change Complex.I • p * (p * x * q) - (p * x * q) * (Complex.I • p) = Complex.I • (p * x * q)
+    have hL : p * (p * x * q) = p * x * q := by
+      simp only [← mul_assoc, hp_idem]
+    have hR : (p * x * q) * p = 0 := by
+      rw [mul_assoc (p * x) q p, hqp, mul_zero]
+    rw [smul_mul_assoc, mul_smul_comm, hL, hR, smul_zero, sub_zero]
+  have hD_qp : ∀ x : B.Alg, D (q * x * p) = (-Complex.I) • (q * x * p) := fun x ↦ by
+    change Complex.I • p * (q * x * p) - (q * x * p) * (Complex.I • p) =
+      (-Complex.I) • (q * x * p)
+    have hL : p * (q * x * p) = 0 := by
+      rw [← mul_assoc, ← mul_assoc, hpq, zero_mul, zero_mul]
+    have hR : (q * x * p) * p = q * x * p := by
+      rw [mul_assoc (q * x) p p, hp_idem]
+    rw [smul_mul_assoc, mul_smul_comm, hL, hR, smul_zero, zero_sub, ← neg_smul]
+  let L : B.Alg →L[ℂ] B.Alg := levySubordGen (B := B) S D
+  have hL_pp : ∀ x : B.Alg, L (p * x * p) = 0 := fun x ↦ by
+    have hSD : (S - D) (p * x * p) = (c : ℂ) • (p * x * p) := by
+      change (c : ℂ) • (p * x * p) - D (p * x * p) = _
+      rw [hD_pp, sub_zero]
+    have hr : markovResolvent S D (S (p * x * p)) = p * x * p := by
+      change markovResolvent S D ((c : ℂ) • (p * x * p)) = p * x * p
+      rw [← hSD, hres_left]
+    change D (markovResolvent S D (S (p * x * p))) = 0
+    rw [hr, hD_pp]
+  have hL_qq : ∀ x : B.Alg, L (q * x * q) = 0 := fun x ↦ by
+    have hSD : (S - D) (q * x * q) = (c : ℂ) • (q * x * q) := by
+      change (c : ℂ) • (q * x * q) - D (q * x * q) = _
+      rw [hD_qq, sub_zero]
+    have hr : markovResolvent S D (S (q * x * q)) = q * x * q := by
+      change markovResolvent S D ((c : ℂ) • (q * x * q)) = q * x * q
+      rw [← hSD, hres_left]
+    change D (markovResolvent S D (S (q * x * q))) = 0
+    rw [hr, hD_qq]
+  have hL_pq : ∀ x : B.Alg, L (p * x * q) = lamP • (p * x * q) := fun x ↦ by
+    have hSD : (S - D) (p * x * q) = ((c : ℂ) - Complex.I) • (p * x * q) := by
+      change (c : ℂ) • (p * x * q) - D (p * x * q) = _
+      rw [hD_pq, ← sub_smul]
+    have hr1 : markovResolvent S D (((c : ℂ) - Complex.I) • (p * x * q)) = p * x * q := by
+      rw [← hSD, hres_left]
+    have hr : markovResolvent S D (S (p * x * q)) =
+        ((c : ℂ) / ((c : ℂ) - Complex.I)) • (p * x * q) := by
+      change markovResolvent S D ((c : ℂ) • (p * x * q)) = _
+      have hsc : (c : ℂ) • (p * x * q) =
+          ((c : ℂ) / ((c : ℂ) - Complex.I)) • (((c : ℂ) - Complex.I) • (p * x * q)) := by
+        rw [smul_smul, div_mul_cancel₀ _ hcmI]
+      rw [hsc, map_smul, hr1]
+    change D (markovResolvent S D (S (p * x * q))) = lamP • (p * x * q)
+    rw [hr, map_smul, hD_pq, smul_smul]
+    congr 1
+    dsimp only [lamP]
+    ring
+  have hL_qp : ∀ x : B.Alg, L (q * x * p) = lamM • (q * x * p) := fun x ↦ by
+    have hSD : (S - D) (q * x * p) = ((c : ℂ) + Complex.I) • (q * x * p) := by
+      change (c : ℂ) • (q * x * p) - D (q * x * p) = _
+      rw [hD_qp, neg_smul, sub_neg_eq_add, ← add_smul]
+    have hr1 : markovResolvent S D (((c : ℂ) + Complex.I) • (q * x * p)) = q * x * p := by
+      rw [← hSD, hres_left]
+    have hr : markovResolvent S D (S (q * x * p)) =
+        ((c : ℂ) / ((c : ℂ) + Complex.I)) • (q * x * p) := by
+      change markovResolvent S D ((c : ℂ) • (q * x * p)) = _
+      have hsc : (c : ℂ) • (q * x * p) =
+          ((c : ℂ) / ((c : ℂ) + Complex.I)) • (((c : ℂ) + Complex.I) • (q * x * p)) := by
+        rw [smul_smul, div_mul_cancel₀ _ hcpI]
+      rw [hsc, map_smul, hr1]
+    change D (markovResolvent S D (S (q * x * p))) = lamM • (q * x * p)
+    rw [hr, map_smul, hD_qp, smul_smul]
+    congr 1
+    dsimp only [lamM]
+    ring
+  have hexp_eig : ∀ (z : ℂ) (y : B.Alg), L y = z • y →
+      NormedSpace.exp L y = Complex.exp z • y := fun z y hy ↦ by
+    have hpow : ∀ n : ℕ, (L ^ n) y = z ^ n • y := fun n ↦ by
+      induction n with
+      | zero => simp
+      | succ k ih =>
+        rw [pow_succ']
+        change L ((L ^ k) y) = z ^ (k + 1) • y
+        rw [ih, map_smul, hy, smul_smul, ← pow_succ]
+    have hsumL : HasSum (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹) • (L ^ n)) (NormedSpace.exp L) := by
+      rw [NormedSpace.exp_eq_tsum (𝕂 := ℂ)]
+      have hs := NormedSpace.expSeries_summable (𝕂 := ℂ) L
+      simpa [NormedSpace.expSeries_apply_eq] using hs.hasSum
+    have hev := (ContinuousLinearMap.apply ℂ B.Alg y).hasSum hsumL
+    have hsumC : HasSum (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹ * z ^ n) • y) (Complex.exp z • y) := by
+      have hs : HasSum (fun n : ℕ ↦ (n.factorial : ℂ)⁻¹ * z ^ n) (Complex.exp z) := by
+        rw [Complex.exp_eq_exp_ℂ]
+        simpa [div_eq_inv_mul] using NormedSpace.expSeries_div_hasSum_exp z
+      exact hs.smul_const y
+    have heq : (fun n : ℕ ↦ ((ContinuousLinearMap.apply ℂ B.Alg y)
+        (((n.factorial : ℂ)⁻¹) • (L ^ n)))) =
+        (fun n : ℕ ↦ ((n.factorial : ℂ)⁻¹ * z ^ n) • y) := by
+      ext n
+      change ((n.factorial : ℂ)⁻¹) • ((L ^ n) y) = _
+      rw [hpow n, smul_smul]
+    rw [heq] at hev
+    exact hev.unique hsumC
+  intro x
+  have hdecomp : x = p * x * p + q * x * q + p * x * q + q * x * p := by
+    have h1 : p + q = 1 := by dsimp only [q]; abel
+    calc x = (p + q) * x * (p + q) := by rw [h1, one_mul, mul_one]
+      _ = p * x * p + q * x * q + p * x * q + q * x * p := by noncomm_ring
+  have h00 : NormedSpace.exp L (p * x * p) = p * x * p := by
+    simpa [Complex.exp_zero] using hexp_eig 0 (p * x * p) (by simpa using hL_pp x)
+  have h11 : NormedSpace.exp L (q * x * q) = q * x * q := by
+    simpa [Complex.exp_zero] using hexp_eig 0 (q * x * q) (by simpa using hL_qq x)
+  have h01 : NormedSpace.exp L (p * x * q) = Complex.exp lamP • (p * x * q) :=
+    hexp_eig lamP (p * x * q) (hL_pq x)
+  have h10 : NormedSpace.exp L (q * x * p) = Complex.exp lamM • (q * x * p) :=
+    hexp_eig lamM (q * x * p) (hL_qp x)
+  change NormedSpace.exp L x = _
+  conv_lhs => rw [hdecomp]
+  rw [map_add, map_add, map_add, h00, h11, h01, h10]
+
+/-- Complete positivity dichotomy on the `adOp` subordinated-semigroup branch for every
+`BoundedSystem`: for any `c > 2`, there exists a nontrivial self-adjoint projection `p : B.Alg`
+such that `levySubordSemigroup (c • 1) (adOp (I • p))` is a unital, star-preserving, completely
+positive, strictly non-multiplicative quantum dephasing channel, whereas at the opposite shift
+`-c` the map `levySubordSemigroup ((-c) • 1) (adOp (I • p))` remains unital and star-preserving
+but fails positivity (`¬ IsPositiveMap`). -/
+theorem exists_boundedSystem_levySubordSemigroup_adOp_dichotomy (B : BoundedSystem.{u})
+    {c : ℝ} (hc : 2 < c) :
+    ∃ p : B.Alg,
+      IsSelfAdjoint p ∧ p * p = p ∧ p ≠ 0 ∧ p ≠ 1 ∧
+      let Tp : B.Alg →L[ℂ] B.Alg :=
+        levySubordSemigroup (B := B) ((c : ℂ) • (1 : B.Alg →L[ℂ] B.Alg))
+          (adOp (B := B) (Complex.I • p))
+      let Tm : B.Alg →L[ℂ] B.Alg :=
+        levySubordSemigroup (B := B) (((-c : ℝ) : ℂ) • (1 : B.Alg →L[ℂ] B.Alg))
+          (adOp (B := B) (Complex.I • p))
+      Tp 1 = 1 ∧
+      IsStarPreserving (B := B) Tp ∧
+      IsPositiveMap (B := B) Tp ∧
+      (∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), Tp = stinespringOp (B := B) K α) ∧
+      ¬ IsMultiplicativeMap (B := B) Tp ∧
+      Tm 1 = 1 ∧
+      IsStarPreserving (B := B) Tm ∧
+      ¬ IsPositiveMap (B := B) Tm := by
+  rcases B.cuntz_gen with ⟨s₁, s₂, h1, h2, hsum, _⟩
+  let p : B.Alg := s₁ * star s₁
+  let q : B.Alg := 1 - p
+  let v : B.Alg := s₁ * star s₂
+  have hp_star : star p = p := by dsimp only [p]; rw [star_mul, star_star]
+  have hp_idem : p * p = p := by
+    dsimp only [p]
+    calc (s₁ * star s₁) * (s₁ * star s₁) = s₁ * (star s₁ * s₁) * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * star s₁ := by rw [h1, mul_one]
+  have hq_eq : q = s₂ * star s₂ := by
+    dsimp only [q, p]
+    exact (eq_sub_of_add_eq' hsum).symm
+  have hq_star : star q = q := by rw [hq_eq, star_mul, star_star]
+  have hq_idem : q * q = q := by
+    rw [hq_eq]
+    calc (s₂ * star s₂) * (s₂ * star s₂) = s₂ * (star s₂ * s₂) * star s₂ := by simp only [mul_assoc]
+      _ = s₂ * star s₂ := by rw [h2, mul_one]
+  have hpq : p * q = 0 := by dsimp only [q]; rw [mul_sub, mul_one, hp_idem, sub_self]
+  have hqp : q * p = 0 := by dsimp only [q]; rw [sub_mul, one_mul, hp_idem, sub_self]
+  have h12 : star s₁ * s₂ = 0 := by
+    have hsq : star (star s₁ * s₂) * (star s₁ * s₂) = 0 := by
+      calc star (star s₁ * s₂) * (star s₁ * s₂)
+          = star s₂ * p * s₂ := by dsimp only [p]; simp only [star_mul, star_star, mul_assoc]
+        _ = star s₂ * (1 - s₂ * star s₂) * s₂ := by
+            have : p = 1 - s₂ * star s₂ := eq_sub_of_add_eq hsum
+            rw [this]
+        _ = star s₂ * s₂ - (star s₂ * s₂) * (star s₂ * s₂) := by
+            rw [mul_sub, sub_mul, mul_one]; simp only [mul_assoc]
+        _ = 0 := by rw [h2, mul_one, sub_self]
+    exact star_mul_self_eq_zero.mp hsq
+  have h21 : star s₂ * s₁ = 0 := by
+    simpa only [star_mul, star_star, star_zero] using congrArg star h12
+  have hs1_norm : ‖s₁‖ = 1 := by
+    have hsq : ‖s₁‖ * ‖s₁‖ = 1 := by
+      rw [← CStarRing.norm_star_mul_self, h1, norm_one]
+    nlinarith [norm_nonneg s₁]
+  have hp_norm : ‖p‖ ≤ 1 := by
+    dsimp only [p]
+    calc ‖s₁ * star s₁‖ ≤ ‖s₁‖ * ‖star s₁‖ := norm_mul_le _ _
+      _ = 1 := by rw [norm_star, hs1_norm, mul_one]
+  have hp_ne0 : p ≠ 0 := by
+    intro h0
+    have h := congrArg (fun y : B.Alg ↦ star s₁ * y * s₁) h0
+    dsimp only [p] at h
+    have hL : star s₁ * (s₁ * star s₁) * s₁ = 1 := by
+      calc star s₁ * (s₁ * star s₁) * s₁ = (star s₁ * s₁) * (star s₁ * s₁) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h1, mul_one]
+    rw [hL, mul_zero, zero_mul] at h
+    exact one_ne_zero h
+  have hp_ne1 : p ≠ 1 := by
+    intro h1p
+    have hq0 : q = 0 := by dsimp only [q]; rw [h1p, sub_self]
+    rw [hq_eq] at hq0
+    have h := congrArg (fun y : B.Alg ↦ star s₂ * y * s₂) hq0
+    have hL : star s₂ * (s₂ * star s₂) * s₂ = 1 := by
+      calc star s₂ * (s₂ * star s₂) * s₂ = (star s₂ * s₂) * (star s₂ * s₂) := by
+            simp only [mul_assoc]
+        _ = 1 := by rw [h2, mul_one]
+    rw [hL, mul_zero, zero_mul] at h
+    exact one_ne_zero h
+  have hpv : p * v = v := by
+    dsimp only [p, v]
+    calc (s₁ * star s₁) * (s₁ * star s₂) = s₁ * (star s₁ * s₁) * star s₂ := by
+          simp only [mul_assoc]
+      _ = s₁ * star s₂ := by rw [h1, mul_one]
+  have hvq : v * q = v := by
+    rw [hq_eq]; dsimp only [v]
+    calc (s₁ * star s₂) * (s₂ * star s₂) = s₁ * (star s₂ * s₂) * star s₂ := by
+          simp only [mul_assoc]
+      _ = s₁ * star s₂ := by rw [h2, mul_one]
+  have hvp : v * p = 0 := by
+    dsimp only [p, v]
+    calc (s₁ * star s₂) * (s₁ * star s₁) = s₁ * (star s₂ * s₁) * star s₁ := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hqv : q * v = 0 := by
+    rw [hq_eq]; dsimp only [v]
+    calc (s₂ * star s₂) * (s₁ * star s₂) = s₂ * (star s₂ * s₁) * star s₂ := by
+          simp only [mul_assoc]
+      _ = 0 := by rw [h21, mul_zero, zero_mul]
+  have hvstar_p : star v * p = star v := by
+    simpa only [star_mul, hp_star] using congrArg star hpv
+  have hvstar_q : star v * q = 0 := by
+    simpa only [star_mul, hq_star, star_zero] using congrArg star hqv
+  have hq_vstar : q * star v = star v := by
+    simpa only [star_mul, hq_star] using congrArg star hvq
+  have hp_vstar : p * star v = 0 := by
+    simpa only [star_mul, hp_star, star_zero] using congrArg star hvp
+  have hvvstar : v * star v = p := by
+    dsimp only [v, p]
+    rw [star_mul, star_star]
+    calc s₁ * star s₂ * (s₂ * star s₁) = s₁ * (star s₂ * s₂) * star s₁ := by simp only [mul_assoc]
+      _ = s₁ * star s₁ := by rw [h2, mul_one]
+  have hvstarv : star v * v = q := by
+    rw [hq_eq]; dsimp only [v]
+    rw [star_mul, star_star]
+    calc s₂ * star s₁ * (s₁ * star s₂) = s₂ * (star s₁ * s₁) * star s₂ := by simp only [mul_assoc]
+      _ = s₂ * star s₂ := by rw [h1, mul_one]
+  have hlam_split : ∀ d : ℝ,
+      let lamP : ℂ := (Complex.I * (d : ℂ)) / ((d : ℂ) - Complex.I)
+      let lamM : ℂ := (-Complex.I * (d : ℂ)) / ((d : ℂ) + Complex.I)
+      Complex.exp lamP = ((Real.exp (-d / (d ^ 2 + 1)) : ℝ) : ℂ) *
+          Complex.exp (Complex.I * ((d ^ 2 / (d ^ 2 + 1) : ℝ) : ℂ)) ∧
+      Complex.exp lamM = ((Real.exp (-d / (d ^ 2 + 1)) : ℝ) : ℂ) *
+          Complex.exp (-Complex.I * ((d ^ 2 / (d ^ 2 + 1) : ℝ) : ℂ)) := fun d ↦ by
+    dsimp only
+    have hden_r : (0 : ℝ) < d ^ 2 + 1 := by positivity
+    have hden_c : (d : ℂ) ^ 2 + 1 ≠ 0 := by
+      exact_mod_cast ne_of_gt hden_r
+    have hdm : (d : ℂ) - Complex.I ≠ 0 := by
+      intro h; have := congrArg Complex.im h; simp at this
+    have hdp : (d : ℂ) + Complex.I ≠ 0 := by
+      intro h; have := congrArg Complex.im h; simp at this
+    have h1 : (Complex.I * (d : ℂ)) / ((d : ℂ) - Complex.I) =
+        ((-d / (d ^ 2 + 1) : ℝ) : ℂ) + Complex.I * ((d ^ 2 / (d ^ 2 + 1) : ℝ) : ℂ) := by
+      rw [div_eq_iff hdm]
+      push_cast
+      field_simp [hden_c]
+      ring_nf
+      simp only [Complex.I_sq]
+      ring
+    have h2 : (-Complex.I * (d : ℂ)) / ((d : ℂ) + Complex.I) =
+        ((-d / (d ^ 2 + 1) : ℝ) : ℂ) + (-Complex.I * ((d ^ 2 / (d ^ 2 + 1) : ℝ) : ℂ)) := by
+      rw [div_eq_iff hdp]
+      push_cast
+      field_simp [hden_c]
+      ring_nf
+      simp only [Complex.I_sq]
+      ring
+    refine ⟨?_, ?_⟩
+    · rw [h1, Complex.exp_add, Complex.ofReal_exp]
+    · rw [h2, Complex.exp_add, Complex.ofReal_exp]
+  have hstar_expI : ∀ t : ℝ, star (Complex.exp (Complex.I * (t : ℂ))) =
+      Complex.exp (-Complex.I * (t : ℂ)) := fun t ↦ by
+    rw [Complex.star_def, ← Complex.exp_conj, map_mul, Complex.conj_I, Complex.conj_ofReal]
+  have hTp_form := levySubordSemigroup_adOp_proj_formula B hp_idem hp_norm (c := c)
+    (by rw [abs_of_pos (by linarith)]; exact hc)
+  have hTm_form := levySubordSemigroup_adOp_proj_formula B hp_idem hp_norm (c := -c)
+    (by rw [abs_neg, abs_of_pos (by linarith)]; exact hc)
+  dsimp only at hTp_form hTm_form
+  let Tp : B.Alg →L[ℂ] B.Alg :=
+    levySubordSemigroup (B := B) ((c : ℂ) • (1 : B.Alg →L[ℂ] B.Alg))
+      (adOp (B := B) (Complex.I • p))
+  let Tm : B.Alg →L[ℂ] B.Alg :=
+    levySubordSemigroup (B := B) (((-c : ℝ) : ℂ) • (1 : B.Alg →L[ℂ] B.Alg))
+      (adOp (B := B) (Complex.I • p))
+  let rp : ℝ := Real.exp (-c / (c ^ 2 + 1))
+  let thp : ℝ := c ^ 2 / (c ^ 2 + 1)
+  have hrp_pos : 0 < rp := Real.exp_pos _
+  have hrp_lt1 : rp < 1 := by
+    dsimp only [rp]
+    rw [Real.exp_lt_one_iff]
+    exact div_neg_of_neg_of_pos (by linarith) (by positivity)
+  let U : B.Alg := Complex.exp (Complex.I * (thp : ℂ)) • p + q
+  have hU_star : star U = Complex.exp (-Complex.I * (thp : ℂ)) • p + q := by
+    dsimp only [U]
+    rw [star_add, star_smul, hp_star, hq_star, hstar_expI]
+  have hUxU : ∀ x : B.Alg, U * x * star U =
+      p * x * p + q * x * q +
+        Complex.exp (Complex.I * (thp : ℂ)) • (p * x * q) +
+        Complex.exp (-Complex.I * (thp : ℂ)) • (q * x * p) := fun x ↦ by
+    dsimp only [U]; rw [hU_star]
+    have he : Complex.exp (Complex.I * (thp : ℂ)) * Complex.exp (-Complex.I * (thp : ℂ)) = 1 := by
+      rw [← Complex.exp_add]
+      have : Complex.I * (thp : ℂ) + -Complex.I * (thp : ℂ) = 0 := by ring
+      rw [this, Complex.exp_zero]
+    simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, smul_add, smul_smul,
+      mul_comm (Complex.exp (-Complex.I * (thp : ℂ))), he, one_smul]
+    abel
+  have hTp_kraus : ∀ x : B.Alg, Tp x =
+      (((Real.sqrt rp : ℝ) : ℂ) • U) * x * star (((Real.sqrt rp : ℝ) : ℂ) • U) +
+        (((Real.sqrt (1 - rp) : ℝ) : ℂ) • p) * x * star (((Real.sqrt (1 - rp) : ℝ) : ℂ) • p) +
+        (((Real.sqrt (1 - rp) : ℝ) : ℂ) • q) * x * star (((Real.sqrt (1 - rp) : ℝ) : ℂ) • q) := by
+    intro x
+    have hsp := hlam_split c
+    dsimp only at hsp
+    have hTp_x : Tp x = p * x * p + q * x * q +
+        ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) • (p * x * q) +
+        ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ))) • (q * x * p) := by
+      simpa only [hsp.1, hsp.2] using hTp_form x
+    have hsr : star ((Real.sqrt rp : ℝ) : ℂ) * ((Real.sqrt rp : ℝ) : ℂ) = (rp : ℂ) := by
+      rw [Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
+        Real.mul_self_sqrt (le_of_lt hrp_pos)]
+    have hs1r : star ((Real.sqrt (1 - rp) : ℝ) : ℂ) * ((Real.sqrt (1 - rp) : ℝ) : ℂ) =
+        ((1 - rp : ℝ) : ℂ) := by
+      rw [Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
+        Real.mul_self_sqrt (by linarith)]
+    simp only [star_smul, smul_mul_assoc, mul_smul_comm, smul_smul, hsr, hs1r, hp_star, hq_star,
+      hUxU x]
+    rw [hTp_x]
+    simp only [smul_add, smul_smul]
+    have hcomb : ∀ y : B.Alg, (rp : ℂ) • y + ((1 - rp : ℝ) : ℂ) • y = y := fun y ↦ by
+      rw [← add_smul]
+      have : (rp : ℂ) + ((1 - rp : ℝ) : ℂ) = 1 := by push_cast; ring
+      rw [this, one_smul]
+    calc p * x * p + q * x * q +
+          ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) • (p * x * q) +
+          ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ))) • (q * x * p)
+        = ((rp : ℂ) • (p * x * p) + ((1 - rp : ℝ) : ℂ) • (p * x * p)) +
+          ((rp : ℂ) • (q * x * q) + ((1 - rp : ℝ) : ℂ) • (q * x * q)) +
+          ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) • (p * x * q) +
+          ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ))) • (q * x * p) := by
+            rw [hcomb (p * x * p), hcomb (q * x * q)]
+      _ = _ := by abel
+  have hTp1 : Tp 1 = 1 := by
+    have h := hTp_form 1
+    change Tp 1 = p * 1 * p + q * 1 * q + _ • (p * 1 * q) + _ • (q * 1 * p) at h
+    simp only [mul_one, hp_idem, hq_idem, hpq, hqp, smul_zero, add_zero] at h
+    have h1pq : p + q = 1 := by dsimp only [q]; abel
+    rw [h1pq] at h
+    exact h
+  have hTp_star : IsStarPreserving (B := B) Tp := fun x ↦ by
+    rw [hTp_kraus (star x), hTp_kraus x]
+    simp only [star_add, star_mul, star_star, mul_assoc]
+  have hTp_cp : ∃ (K : B.Alg) (α : B.Alg →⋆ₐ[ℂ] B.Alg), Tp = stinespringOp (B := B) K α := by
+    let K1 : B.Alg := ((Real.sqrt rp : ℝ) : ℂ) • U
+    let K2 : B.Alg := ((Real.sqrt (1 - rp) : ℝ) : ℂ) • p
+    let K3 : B.Alg := ((Real.sqrt (1 - rp) : ℝ) : ℂ) • q
+    have hTp_eq : Tp =
+        ((leftMulCLM (B := B) K1).comp (rightMulCLM (B := B) (star K1))) +
+        ((leftMulCLM (B := B) K2).comp (rightMulCLM (B := B) (star K2))) +
+        ((leftMulCLM (B := B) K3).comp (rightMulCLM (B := B) (star K3))) := by
+      ext x
+      rw [hTp_kraus x]
+      change K1 * x * star K1 + K2 * x * star K2 + K3 * x * star K3 =
+        K1 * (x * star K1) + K2 * (x * star K2) + K3 * (x * star K3)
+      simp only [mul_assoc]
+    rw [hTp_eq]
+    exact stinespring_add (B := B) _ _
+      (stinespring_add (B := B) _ _
+        (stinespring_conj_right (B := B) K1) (stinespring_conj_right (B := B) K2))
+      (stinespring_conj_right (B := B) K3)
+  have hTp_pos : IsPositiveMap (B := B) Tp := by
+    rcases hTp_cp with ⟨K, α, hKα⟩
+    rw [hKα]
+    exact stinespringOp_positive (B := B) K α
+  have hTp_not_mul : ¬ IsMultiplicativeMap (B := B) Tp := by
+    intro hmul
+    have hsp := hlam_split c
+    dsimp only at hsp
+    have hTv : Tp v = ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) • v := by
+      have h := hTp_form v
+      change Tp v = p * v * p + q * v * q + _ • (p * v * q) + _ • (q * v * p) at h
+      simp only [hpv, hvp, hqv, hvq, zero_mul, smul_zero, zero_add, add_zero] at h
+      rw [hsp.1] at h
+      exact h
+    have hTvstar : Tp (star v) = ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ))) • star v := by
+      have h := hTp_form (star v)
+      change Tp (star v) = p * star v * p + q * star v * q +
+        _ • (p * star v * q) + _ • (q * star v * p) at h
+      simp only [hp_vstar, hq_vstar, hvstar_q, hvstar_p, zero_mul, smul_zero, zero_add,
+        add_zero] at h
+      rw [hsp.2] at h
+      exact h
+    have hTp_p : Tp p = p := by
+      have h := hTp_form p
+      change Tp p = p * p * p + q * p * q + _ • (p * p * q) + _ • (q * p * p) at h
+      simp only [hp_idem, hpq, hqp, zero_mul, smul_zero, add_zero] at h
+      exact h
+    have hvv : Tp (v * star v) = Tp v * Tp (star v) :=
+      congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T (star v)) (hmul v)
+    rw [hvvstar, hTp_p, hTv, hTvstar, smul_mul_smul_comm, hvvstar] at hvv
+    have he : ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) *
+        ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ))) = ((rp * rp : ℝ) : ℂ) := by
+      have h1 : Complex.exp (Complex.I * (thp : ℂ)) * Complex.exp (-Complex.I * (thp : ℂ)) = 1 := by
+        rw [← Complex.exp_add]
+        have : Complex.I * (thp : ℂ) + -Complex.I * (thp : ℂ) = 0 := by ring
+        rw [this, Complex.exp_zero]
+      calc ((rp : ℂ) * Complex.exp (Complex.I * (thp : ℂ))) *
+            ((rp : ℂ) * Complex.exp (-Complex.I * (thp : ℂ)))
+          = ((rp : ℂ) * (rp : ℂ)) *
+              (Complex.exp (Complex.I * (thp : ℂ)) * Complex.exp (-Complex.I * (thp : ℂ))) := by
+                ring
+        _ = ((rp * rp : ℝ) : ℂ) := by rw [h1, mul_one]; push_cast; ring
+    rw [he] at hvv
+    have hdiff : ((1 - rp * rp : ℝ) : ℂ) • p = 0 := by
+      rw [show ((1 - rp * rp : ℝ) : ℂ) = (1 : ℂ) - ((rp * rp : ℝ) : ℂ) by push_cast; ring,
+        sub_smul, one_smul, ← hvv, sub_self]
+    have hcoeff_ne : ((1 - rp * rp : ℝ) : ℂ) ≠ 0 := by
+      apply Complex.ofReal_ne_zero.mpr
+      nlinarith
+    exact hp_ne0 ((smul_eq_zero.mp hdiff).resolve_left hcoeff_ne)
+  have hTm1 : Tm 1 = 1 := by
+    have h := hTm_form 1
+    change Tm 1 = p * 1 * p + q * 1 * q + _ • (p * 1 * q) + _ • (q * 1 * p) at h
+    simp only [mul_one, hp_idem, hq_idem, hpq, hqp, smul_zero, add_zero] at h
+    have h1pq : p + q = 1 := by dsimp only [q]; abel
+    rw [h1pq] at h
+    exact h
+  have hTm_star : IsStarPreserving (B := B) Tm := fun x ↦ by
+    have hsm := hlam_split (-c)
+    dsimp only at hsm
+    have hL := hTm_form (star x)
+    have hR := hTm_form x
+    change Tm (star x) = p * star x * p + q * star x * q +
+      _ • (p * star x * q) + _ • (q * star x * p) at hL
+    change Tm x = p * x * p + q * x * q + _ • (p * x * q) + _ • (q * x * p) at hR
+    rw [hL, hR, hsm.1, hsm.2]
+    simp only [star_add, star_smul, star_mul, hp_star, hq_star, Complex.star_def,
+      Complex.conj_ofReal, mul_assoc]
+    have h1 : star (Complex.exp (Complex.I * (((-c) ^ 2 / ((-c) ^ 2 + 1) : ℝ) : ℂ))) =
+        Complex.exp (-Complex.I * (((-c) ^ 2 / ((-c) ^ 2 + 1) : ℝ) : ℂ)) := hstar_expI _
+    have h2 : star (Complex.exp (-Complex.I * (((-c) ^ 2 / ((-c) ^ 2 + 1) : ℝ) : ℂ))) =
+        Complex.exp (Complex.I * (((-c) ^ 2 / ((-c) ^ 2 + 1) : ℝ) : ℂ)) := by
+      have h := congrArg star h1
+      simpa only [star_star] using h.symm
+    rw [Complex.star_def] at h1 h2
+    rw [h1, h2, mul_comm (Complex.exp (-Complex.I * _)), mul_comm (Complex.exp (Complex.I * _))]
+    abel
+  have hTm_not_pos : ¬ IsPositiveMap (B := B) Tm := by
+    intro hpos
+    have hsm := hlam_split (-c)
+    dsimp only at hsm
+    let rm : ℝ := Real.exp (-(-c) / ((-c) ^ 2 + 1))
+    let thm : ℝ := (-c) ^ 2 / ((-c) ^ 2 + 1)
+    have hrm_gt1 : 1 < rm := by
+      dsimp only [rm]
+      rw [Real.one_lt_exp_iff]
+      exact div_pos (by linarith) (by positivity)
+    let y : B.Alg := star (p + v) * (p + v)
+    have hy_nonneg : (0 : B.Alg) ≤ y := star_mul_self_nonneg (p + v)
+    have hy_eq : y = 1 + v + star v := by
+      dsimp only [y]
+      rw [star_add, hp_star, add_mul, mul_add, mul_add, hp_idem, hpv, hvstar_p, hvstarv]
+      have h1pq : p + q = 1 := by dsimp only [q]; abel
+      calc p + v + (star v + q) = (p + q) + v + star v := by abel
+        _ = 1 + v + star v := by rw [h1pq]
+    have hTmv : Tm v = ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) • v := by
+      have h := hTm_form v
+      change Tm v = p * v * p + q * v * q + _ • (p * v * q) + _ • (q * v * p) at h
+      simp only [hpv, hvp, hqv, hvq, zero_mul, smul_zero, zero_add, add_zero] at h
+      rw [hsm.1] at h
+      exact h
+    have hTmvstar : Tm (star v) = ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) • star v := by
+      have h := hTm_form (star v)
+      change Tm (star v) = p * star v * p + q * star v * q +
+        _ • (p * star v * q) + _ • (q * star v * p) at h
+      simp only [hp_vstar, hq_vstar, hvstar_q, hvstar_p, zero_mul, smul_zero, zero_add,
+        add_zero] at h
+      rw [hsm.2] at h
+      exact h
+    have hTmy : Tm y = 1 + ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) • v +
+        ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) • star v := by
+      rw [hy_eq, map_add, map_add, hTm1, hTmv, hTmvstar]
+    let z : B.Alg := p - Complex.exp (-Complex.I * (thm : ℂ)) • star v
+    have hz_star : star z = p - Complex.exp (Complex.I * (thm : ℂ)) • v := by
+      dsimp only [z]
+      rw [star_sub, hp_star, star_smul, star_star]
+      have h1 := congrArg star (hstar_expI thm)
+      rw [star_star] at h1
+      rw [h1]
+    have hprod : star z * Tm y * z = ((2 * (1 - rm) : ℝ) : ℂ) • p := by
+      have he1 : Complex.exp (Complex.I * (thm : ℂ)) *
+          Complex.exp (-Complex.I * (thm : ℂ)) = 1 := by
+        rw [← Complex.exp_add]
+        have : Complex.I * (thm : ℂ) + -Complex.I * (thm : ℂ) = 0 := by ring
+        rw [this, Complex.exp_zero]
+      have he2 : Complex.exp (-Complex.I * (thm : ℂ)) *
+          Complex.exp (Complex.I * (thm : ℂ)) = 1 := by
+        rw [mul_comm]; exact he1
+      rw [hTmy, hz_star]
+      dsimp only [z]
+      have h1z : (p - Complex.exp (Complex.I * (thm : ℂ)) • v) *
+          (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v) = (2 : ℂ) • p := by
+        rw [sub_mul, mul_sub, mul_sub, hp_idem, mul_smul_comm, hp_vstar, smul_zero, sub_zero,
+          smul_mul_assoc, hvp, smul_zero, zero_sub, smul_mul_smul_comm, he1, one_smul, hvvstar,
+          sub_neg_eq_add, two_smul]
+      have hvz : (p - Complex.exp (Complex.I * (thm : ℂ)) • v) * v *
+          (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v) =
+          (-Complex.exp (-Complex.I * (thm : ℂ))) • p := by
+        rw [sub_mul, hpv, smul_mul_assoc]
+        have hvv0 : v * v = 0 := by
+          dsimp only [v]
+          calc s₁ * star s₂ * (s₁ * star s₂) = s₁ * (star s₂ * s₁) * star s₂ := by
+                simp only [mul_assoc]
+            _ = 0 := by rw [h21, mul_zero, zero_mul]
+        rw [hvv0, smul_zero, sub_zero, mul_sub, hvp, zero_sub, mul_smul_comm, hvvstar, neg_smul]
+      have hvsz : (p - Complex.exp (Complex.I * (thm : ℂ)) • v) * star v *
+          (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v) =
+          (-Complex.exp (Complex.I * (thm : ℂ))) • p := by
+        rw [sub_mul, hp_vstar, zero_sub, smul_mul_assoc, hvvstar, neg_mul, smul_mul_assoc,
+          mul_sub, hp_idem, mul_smul_comm, hp_vstar, smul_zero, sub_zero, neg_smul]
+      calc (p - Complex.exp (Complex.I * (thm : ℂ)) • v) *
+            (1 + ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) • v +
+              ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) • star v) *
+            (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v)
+          = (p - Complex.exp (Complex.I * (thm : ℂ)) • v) *
+              (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v) +
+            ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) •
+              ((p - Complex.exp (Complex.I * (thm : ℂ)) • v) * v *
+                (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v)) +
+            ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) •
+              ((p - Complex.exp (Complex.I * (thm : ℂ)) • v) * star v *
+                (p - Complex.exp (-Complex.I * (thm : ℂ)) • star v)) := by
+            simp only [mul_add, add_mul, mul_one, mul_smul_comm, smul_mul_assoc]
+        _ = (2 : ℂ) • p +
+            (((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) *
+              (-Complex.exp (-Complex.I * (thm : ℂ)))) • p +
+            (((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) *
+              (-Complex.exp (Complex.I * (thm : ℂ)))) • p := by
+            rw [h1z, hvz, hvsz, smul_smul, smul_smul]
+        _ = ((2 * (1 - rm) : ℝ) : ℂ) • p := by
+            rw [← add_smul, ← add_smul]
+            congr 1
+            have ha : ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) *
+                (-Complex.exp (-Complex.I * (thm : ℂ))) = -(rm : ℂ) := by
+              calc ((rm : ℂ) * Complex.exp (Complex.I * (thm : ℂ))) *
+                    (-Complex.exp (-Complex.I * (thm : ℂ)))
+                  = -(rm : ℂ) * (Complex.exp (Complex.I * (thm : ℂ)) *
+                      Complex.exp (-Complex.I * (thm : ℂ))) := by ring
+                _ = -(rm : ℂ) := by rw [he1, mul_one]
+            have hb : ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) *
+                (-Complex.exp (Complex.I * (thm : ℂ))) = -(rm : ℂ) := by
+              calc ((rm : ℂ) * Complex.exp (-Complex.I * (thm : ℂ))) *
+                    (-Complex.exp (Complex.I * (thm : ℂ)))
+                  = -(rm : ℂ) * (Complex.exp (-Complex.I * (thm : ℂ)) *
+                      Complex.exp (Complex.I * (thm : ℂ))) := by ring
+                _ = -(rm : ℂ) := by rw [he2, mul_one]
+            rw [ha, hb]
+            push_cast
+            ring
+    have hTmy_nonneg : (0 : B.Alg) ≤ Tm y := hpos y hy_nonneg
+    have hconj_nonneg : (0 : B.Alg) ≤ star z * Tm y * z := by
+      rw [CStarAlgebra.nonneg_iff_eq_star_mul_self] at hTmy_nonneg
+      rcases hTmy_nonneg with ⟨a, ha⟩
+      rw [ha]
+      have : star z * (star a * a) * z = star (a * z) * (a * z) := by
+        simp only [star_mul, mul_assoc]
+      rw [this]
+      exact star_mul_self_nonneg _
+    rw [hprod] at hconj_nonneg
+    have hpos_p : (0 : B.Alg) ≤ p := by
+      dsimp only [p]
+      simpa only [star_star] using star_mul_self_nonneg (star s₁)
+    have hneg_nonneg : (0 : B.Alg) ≤ -(((2 * (1 - rm) : ℝ) : ℂ) • p) := by
+      have heq : -(((2 * (1 - rm) : ℝ) : ℂ) • p) = (2 * (rm - 1) : ℝ) • p := by
+        rw [← neg_smul, ← Complex.coe_smul]
+        congr 1
+        push_cast
+        ring
+      rw [heq]
+      exact smul_nonneg (by linarith) hpos_p
+    have hle0 : ((2 * (1 - rm) : ℝ) : ℂ) • p ≤ 0 := neg_nonneg.mp hneg_nonneg
+    have hzero : ((2 * (1 - rm) : ℝ) : ℂ) • p = 0 := le_antisymm hle0 hconj_nonneg
+    have hcoeff_ne : ((2 * (1 - rm) : ℝ) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (by linarith)
+    exact hp_ne0 ((smul_eq_zero.mp hzero).resolve_left hcoeff_ne)
+  exact ⟨p, hp_star, hp_idem, hp_ne0, hp_ne1, hTp1, hTp_star, hTp_pos, hTp_cp, hTp_not_mul,
+    hTm1, hTm_star, hTm_not_pos⟩
 
 end BoundedSystem

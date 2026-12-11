@@ -55,11 +55,13 @@ theorem dirPropagator_dyson_right (f : B.Alg) :
     have h1 : dirPropagator f - f * dirPropagator f = 1 := sub_eq_of_eq_add h
     simpa [sub_mul, one_mul] using h1
 
-/-- Any operator `S` has a left-invertible directed propagator. -/
+/-- An operator `S` is a left resolvent operator when `dirPropagator (S a) * (1 - S a) = 1` for
+all `a`. -/
 def IsLeftResolventOp (S : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, dirPropagator (S a) * (1 - S a) = 1
 
-/-- Any operator `T` has a right-invertible directed propagator. -/
+/-- An operator `T` is a right resolvent operator when `(1 - T a) * dirPropagator (T a) = 1` for
+all `a`. -/
 def IsRightResolventOp (T : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ a : B.Alg, (1 - T a) * dirPropagator (T a) = 1
 

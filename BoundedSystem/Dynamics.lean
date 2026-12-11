@@ -175,6 +175,22 @@ noncomputable def heisenbergEvol (H : B.Alg) (hH : IsSelfAdjoint H) : B.Alg ≃�
   map_star' x := by
     simp only [star_mul, star_unitaryEvol hH, star_unitaryEvol hH.neg, neg_neg, mul_assoc]
 
+/-- `holoEvol V * holoEvol (-V) = 1`. -/
+theorem holoEvol_mul_neg (V : B.Alg) : holoEvol V * holoEvol (-V) = 1 := by
+  have h := holoEvol_add_of_commute (1 : B.Alg →L[ℂ] B.Alg) (-1 : B.Alg →L[ℂ] B.Alg)
+    ((Commute.refl V).neg_right)
+  change holoEvol (V + -V) = holoEvol V * holoEvol (-V) at h
+  rw [add_neg_cancel, holoEvol_zero] at h
+  exact h.symm
+
+/-- `holoEvol (-V) * holoEvol V = 1`. -/
+theorem holoEvol_neg_mul (V : B.Alg) : holoEvol (-V) * holoEvol V = 1 := by
+  simpa [neg_neg] using holoEvol_mul_neg (-V)
+
+/-- The ring inverse of `holoEvol V` is `holoEvol (-V)`. -/
+theorem ringInverse_holoEvol (V : B.Alg) : Ring.inverse (holoEvol V) = holoEvol (-V) :=
+  Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), holoEvol_mul_neg V, holoEvol_neg_mul V⟩
+
 end HolomorphicAndUnitaryEvolution
 
 namespace BoundedSystem

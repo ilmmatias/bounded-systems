@@ -77,9 +77,9 @@ def allowedHypClasses : NameSet :=
 /-- Constants allowed in theorem hypotheses and predicate bodies. -/
 def allowedHypConstants : NameSet :=
   { `And, `Commute, `Complex, `ContinuousLinearMap, `ContinuousLinearMap.comp,
-    `ContinuousLinearMap.funLike, `Eq, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike, `Ne,
-    `Real, `RingHom.id, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.symm,
-    `StarAlgEquiv.toStarAlgHom, `StarAlgHom, `StrongDual }
+    `ContinuousLinearMap.funLike, `Eq, `IsSelfAdjoint, `Ne, `Real, `RingHom.id, `StarAlgEquiv,
+    `StarAlgEquiv.instFunLike, `StarAlgEquiv.symm, `StarAlgEquiv.toStarAlgHom, `StarAlgHom,
+    `StrongDual }
 
 /-- Extra typeclasses allowed in data definition bodies and return types. -/
 def allowedDefClassesExtra : NameSet :=
@@ -94,15 +94,15 @@ def allowedConclClassesExtra : NameSet :=
 def allowedDefConstants : NameSet :=
   { `AddHom.mk, `AlgHom.toLinearMap, `Complex, `Complex.I, `ContinuousLinearMap,
     `ContinuousLinearMap.comp, `ContinuousLinearMap.flip, `ContinuousLinearMap.funLike,
-    `ContinuousLinearMap.mul, `Equiv.mk, `IsSelfAdjoint, `LinearMap, `LinearMap.instFunLike,
-    `LinearMap.mk, `LinearMap.mkContinuous, `NormedSpace.exp, `Real, `Real.sqrt, `Ring.inverse,
-    `RingEquiv.mk, `RingHom.id, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk,
-    `StarAlgHom, `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `cfc }
+    `ContinuousLinearMap.mul, `Equiv.mk, `IsSelfAdjoint, `LinearMap, `LinearMap.mk,
+    `LinearMap.mkContinuous, `NormedSpace.exp, `Real, `Real.sqrt, `Ring.inverse, `RingEquiv.mk,
+    `RingHom.id, `StarAlgEquiv, `StarAlgEquiv.instFunLike, `StarAlgEquiv.mk, `StarAlgHom,
+    `StarAlgHom.toAlgHom, `StarRingEquiv.mk, `cfc }
 
 /-- Extra constants allowed in theorem conclusions, `∃` bodies, and `let` bindings. -/
 def allowedConclConstantsExtra : NameSet :=
-  { `Function.Injective, `Function.Surjective, `LinearMap.comp, `Set, `StarAlgHom.comp,
-    `StarAlgHom.id, `StarAlgHom.instFunLike, `spectrum }
+  { `Function.Injective, `Function.Surjective, `LinearMap.comp, `LinearMap.instFunLike, `Set,
+    `StarAlgHom.comp, `StarAlgHom.id, `StarAlgHom.instFunLike, `spectrum }
 
 /-- Heads where feeding the same argument twice encodes a square / depth-2 step. -/
 def repeatedArgHeads : NameSet :=
@@ -148,7 +148,7 @@ private def markExtTypeUsed (usage : IO.Ref Usage) (declName : Name) : MetaM Uni
 
 /-- Recognized observable type heads (policed via `Usage.obsBranches`). -/
 private def obsBranches : NameSet :=
-  { `BoundedSystem.Alg, `ContinuousLinearMap, `LinearMap, `StarAlgHom, `StarAlgEquiv, `StrongDual }
+  { `BoundedSystem.Alg, `ContinuousLinearMap, `StarAlgHom, `StarAlgEquiv, `StrongDual }
 
 private def moduleOf (env : Environment) (c : Name) : Option Name :=
   (env.getModuleIdxFor? c).bind fun i => env.header.moduleNames[i.toNat]?
@@ -355,11 +355,6 @@ private def matchObsType? (ty : Expr) (sIds : Array FVarId) : Option Name :=
         ((isAlgOf args[8]! sIds || args[8]!.isConstOf `Complex) ||
           (args.size >= 10 && (isAlgOf args[9]! sIds || args[9]!.isConstOf `Complex))) then
       some `ContinuousLinearMap
-    else none
-  else if ty.isAppOf `LinearMap then
-    if args.size >= 7 && isAlgOf args[5]! sIds &&
-        (isAlgOf args[6]! sIds || args[6]!.isConstOf `Complex) then
-      some `LinearMap
     else none
   else if ty.isAppOf `StarAlgHom then
     if args.size >= 3 && isAlgOf args[1]! sIds &&

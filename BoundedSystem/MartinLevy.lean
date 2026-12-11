@@ -37,25 +37,6 @@ section MartinKernel
 
 variable {B : BoundedSystem.{u}}
 
-private theorem ml_ringInverse_holoEvol {B : BoundedSystem.{u}} (V : B.Alg) :
-    Ring.inverse (holoEvol V) * holoEvol V = 1 ∧ holoEvol V * Ring.inverse (holoEvol V) = 1 := by
-  have hmul : holoEvol V * holoEvol (-V) = 1 := by
-    have h := holoEvol_add_of_commute (1 : B.Alg →L[ℂ] B.Alg) (-1 : B.Alg →L[ℂ] B.Alg)
-      ((Commute.refl V).neg_right)
-    change holoEvol (V + -V) = holoEvol V * holoEvol (-V) at h
-    rw [add_neg_cancel, holoEvol_zero] at h
-    exact h.symm
-  have hneg : holoEvol (-V) * holoEvol V = 1 := by
-    have h := holoEvol_add_of_commute (-1 : B.Alg →L[ℂ] B.Alg) (1 : B.Alg →L[ℂ] B.Alg)
-      ((Commute.refl V).neg_left)
-    change holoEvol (-V + V) = holoEvol (-V) * holoEvol V at h
-    rw [neg_add_cancel, holoEvol_zero] at h
-    exact h.symm
-  have hinv : Ring.inverse (holoEvol V) = holoEvol (-V) :=
-    Ring.inverse_unit ⟨holoEvol V, holoEvol (-V), hmul, hneg⟩
-  rw [hinv]
-  exact ⟨hneg, hmul⟩
-
 /-- Resolvent `Ring.inverse (S - L)` for a shift operator `S` and linear operator `L`. -/
 noncomputable def markovResolvent (S L : B.Alg →L[ℂ] B.Alg) : B.Alg →L[ℂ] B.Alg :=
   Ring.inverse (S - L)
@@ -157,7 +138,10 @@ theorem markovResolvent_doobSim {S Sinv L : B.Alg →L[ℂ] B.Alg}
     doobSim (markovResolvent S L) (holoEvol V) =
       markovResolvent (doobSim S (holoEvol V)) (doobSim L (holoEvol V)) := by
   set h : B.Alg := holoEvol V
-  rcases ml_ringInverse_holoEvol V with ⟨hL, hR⟩
+  have hL : Ring.inverse (holoEvol V) * holoEvol V = 1 := by
+    rw [ringInverse_holoEvol, holoEvol_neg_mul]
+  have hR : holoEvol V * Ring.inverse (holoEvol V) = 1 := by
+    rw [ringInverse_holoEvol, holoEvol_mul_neg]
   change Ring.inverse h * h = 1 at hL
   change h * Ring.inverse h = 1 at hR
   have hleft := (markovResolvent_spec_of_norm_lt hSL hSR hn).1
@@ -273,7 +257,10 @@ theorem markovSemigroup_one {L : B.Alg →L[ℂ] B.Alg} (hcons : L 1 = 0) :
 theorem markovSemigroup_doobSim (L : B.Alg →L[ℂ] B.Alg) (V : B.Alg) :
     doobSim (markovSemigroup L) (holoEvol V) = markovSemigroup (doobSim L (holoEvol V)) := by
   set h : B.Alg := holoEvol V
-  rcases ml_ringInverse_holoEvol V with ⟨hL, hR⟩
+  have hL : Ring.inverse (holoEvol V) * holoEvol V = 1 := by
+    rw [ringInverse_holoEvol, holoEvol_neg_mul]
+  have hR : holoEvol V * Ring.inverse (holoEvol V) = 1 := by
+    rw [ringInverse_holoEvol, holoEvol_mul_neg]
   change Ring.inverse h * h = 1 at hL
   change h * Ring.inverse h = 1 at hR
   let _ : Module ℚ (B.Alg →L[ℂ] B.Alg) := Module.compHom (B.Alg →L[ℂ] B.Alg) (algebraMap ℚ ℂ)
@@ -338,7 +325,8 @@ theorem levySubordGen_doobSim {S Sinv L : B.Alg →L[ℂ] B.Alg}
     doobSim (levySubordGen S L) (holoEvol V) =
       levySubordGen (doobSim S (holoEvol V)) (doobSim L (holoEvol V)) := by
   set h : B.Alg := holoEvol V
-  rcases ml_ringInverse_holoEvol V with ⟨_, hR⟩
+  have hR : holoEvol V * Ring.inverse (holoEvol V) = 1 := by
+    rw [ringInverse_holoEvol, holoEvol_mul_neg]
   change h * Ring.inverse h = 1 at hR
   unfold levySubordGen
   rw [← markovResolvent_doobSim hSL hSR hn V]

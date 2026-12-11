@@ -16,14 +16,16 @@ This module unifies the renormalization-group beta-function (`RGFlow`), non-abel
 - For any `*-derivation` `D` and any linear operator `L`, the Lie variation `metricVariation D L x`
   equals `invMetricOp (fieldStrength D L) x`.
 - Every normalized functional `ω` is non-tracial (`ω ∘ leftMulCLM u ≠ ω ∘ rightMulCLM u` for some
-  `u`), and any KMS modular map `σ : B.Alg →ₗ[ℂ] B.Alg` twists the linear term in the Yang-Mills
-  variational expansion and the two-point function (`state_opTwoPoint_kms_twist`).
-- The `ω`-adjoint `IsStateAdjoint ω D Ddag`, KMS-deformed adjoint `kmsAdOp σ u` of `adOp u` built
-  from the modular map `σ`, separation between `kmsAdOp σ u` and `adOp (star u)`, and Euclidean
-  flatness (`ym_eucl_stationary_iff_flat`).
+  `u`), and any KMS analytic operator pair `(U, V)` (`IsKmsAnalyticPair ω U V`) twists the linear
+  term in the Yang-Mills variational expansion and the two-point function
+  (`state_opTwoPoint_kms_twist`).
+- The `ω`-adjoint `IsStateAdjoint ω D Ddag`, KMS-deformed adjoint `kmsAdOp U V x` of `adOp (U x)`,
+  separation between `kmsAdOp U V x` and `adOp (star (U x))`, and Euclidean flatness
+  (`ym_eucl_stationary_iff_flat`).
 - Indefinite Krein pairing `ω (star a * Φ b)` built from an `ω`-invariant involutive
-  `*-automorphism` `Φ`, Krein adjoint `IsKreinAdjoint ω Φ D Dkrein` (with `kmsAdOp σ (Φ u)` for
-  `adOp u`), RG-metric coupling on `starAlgHomCLM α - 1` (including its `opAbs` square law), linear
+  `*-automorphism` `Φ`, Krein adjoint `IsKreinAdjoint ω Φ D Dkrein` (with `kmsKreinAdOp Φ U V x`
+  for `adOp (U x)`), RG-metric coupling on `starAlgHomCLM α - 1` (including its `opAbs` square
+  law), linear
   and coupled nonlinear Krein Euler-Lagrange equations (`ym_krein_euler_lagrange`,
   `ym_krein_coupled_euler_lagrange`), `*-endomorphism` covariance of the Krein Yang-Mills current
   (`kreinYMCurrent_starAlgHom`), and nullity (`ym_krein_stationary_implies_null`).
@@ -103,60 +105,74 @@ theorem exists_non_tracial_left_right_mul (ω : StrongDual ℂ B.Alg) (hω1 : ω
   change ω (x * y - y * x) = 0
   rw [map_sub, hxy, sub_self]
 
-/-- There always exists an `x : B.Alg` failing `IsKmsAnalytic ω 1 x` (an obstruction forced by
-`B.not_exists_tracial_linearMap`). -/
-theorem exists_not_kmsAnalytic_id (ω : StrongDual ℂ B.Alg) (hω1 : ω 1 = 1) :
-    ∃ x : B.Alg, ¬ IsKmsAnalytic ω (1 : B.Alg →ₗ[ℂ] B.Alg) x := by
+/-- There always exists `x : B.Alg` with `V x ≠ x` (forced by `B.not_exists_tracial_linearMap`). -/
+theorem exists_kms_modular_ne_id (ω : StrongDual ℂ B.Alg) (hω1 : ω 1 = 1)
+    (V : B.Alg →L[ℂ] B.Alg) (hKMS : IsKmsAnalyticPair ω 1 V) :
+    ∃ x : B.Alg, V x ≠ x := by
+  by_contra h
+  push Not at h
   rcases exists_non_tracial_left_right_mul ω hω1 with ⟨x, hx⟩
-  exact ⟨x, fun hkms ↦ hx hkms⟩
+  have h1 := hKMS (star x)
+  have hv : V (star x) = star x := h (star x)
+  change ω.comp (leftMulCLM (star (star x))) = ω.comp (rightMulCLM (star (V (star x)))) at h1
+  rw [hv, star_star] at h1
+  exact hx h1
 
-/-- Under a KMS intertwining condition with modular map `σ : B.Alg →ₗ[ℂ] B.Alg`, evaluating `ω` on
+/-- Under a KMS intertwining pair `IsKmsAnalyticPair ω (fieldStrength η E) V`, evaluating `ω` on
 the Yang-Mills variation `ymDensity (D + η) E x - ymDensity D E x` twists the second linear term by
-`σ`. -/
-theorem ymDensity_variation_kms (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (D E η : B.Alg →L[ℂ] B.Alg) (x : B.Alg)
-    (hkms : IsKmsAnalytic ω σ (star (fieldStrength η E x))) :
+`star (V x)`. -/
+theorem ymDensity_variation_kms (ω : StrongDual ℂ B.Alg)
+    (D E η V : B.Alg →L[ℂ] B.Alg) (x : B.Alg)
+    (hkms : IsKmsAnalyticPair ω (fieldStrength η E) V) :
     ω (ymDensity (D + η) E x - ymDensity D E x) =
       ω (star (fieldStrength D E x) * fieldStrength η E x) +
-        ω (fieldStrength D E x * σ (star (fieldStrength η E x))) +
+        ω (fieldStrength D E x * star (V x)) +
         ω (ymDensity η E x) := by
   rw [ymDensity_variation, map_add, map_add]
-  have htwist := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (fieldStrength D E x)) hkms
+  have htwist := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (fieldStrength D E x)) (hkms x)
   change ω (star (fieldStrength η E x) * fieldStrength D E x) =
-    ω (fieldStrength D E x * σ (star (fieldStrength η E x))) at htwist
+    ω (fieldStrength D E x * star (V x)) at htwist
   rw [htwist]
 
 /-- `Ddag` is the `ω`-adjoint of `D` when `ω (star (D x) * y) = ω (star x * Ddag y)`. -/
 def IsStateAdjoint (ω : StrongDual ℂ B.Alg) (D Ddag : B.Alg →L[ℂ] B.Alg) : Prop :=
   ∀ x : B.Alg, ω.comp (leftMulCLM (star (D x))) = (ω.comp (leftMulCLM (star x))).comp Ddag
 
-/-- The KMS-deformed adjoint `y ↦ star u * y - y * σ (star u)` of the inner derivation `adOp u`,
-defined from the modular map `σ : B.Alg →ₗ[ℂ] B.Alg`. -/
-noncomputable def kmsAdOp (σ : B.Alg →ₗ[ℂ] B.Alg) (u : B.Alg) : B.Alg →L[ℂ] B.Alg :=
-  leftMulCLM (star u) - rightMulCLM (σ (star u))
+/-- The KMS-deformed adjoint `y ↦ star (U x) * y - y * star (V x)` of the inner derivation
+`adOp (U x)` for a KMS analytic pair `(U, V)`. -/
+noncomputable def kmsAdOp (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg) : B.Alg →L[ℂ] B.Alg :=
+  leftMulCLM (star (U x)) - rightMulCLM (star (V x))
 
-/-- Whenever `star u` satisfies `IsKmsAnalytic ω σ (star u)`, `kmsAdOp σ u` is the `ω`-adjoint of
-`adOp u`. -/
-theorem isStateAdjoint_adOp_kms (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg) (u : B.Alg)
-    (hKMS_su : IsKmsAnalytic ω σ (star u)) :
-    IsStateAdjoint ω (adOp u) (kmsAdOp σ u) := by
-  intro x
+/-- The `Φ`-transported KMS-deformed adjoint `y ↦ star (Φ (U x)) * y - y * star (Φ (V x))` of
+`adOp (U x)` in the Krein pairing `(ω, Φ)`. -/
+noncomputable def kmsKreinAdOp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (U V : B.Alg →L[ℂ] B.Alg)
+    (x : B.Alg) : B.Alg →L[ℂ] B.Alg :=
+  leftMulCLM (star (Φ (U x))) - rightMulCLM (star (Φ (V x)))
+
+/-- Whenever `(U, V)` satisfies `IsKmsAnalyticPair ω U V`, `kmsAdOp U V x` is the `ω`-adjoint of
+`adOp (U x)`. -/
+theorem isStateAdjoint_adOp_kms (ω : StrongDual ℂ B.Alg) (U V : B.Alg →L[ℂ] B.Alg)
+    (hKMS : IsKmsAnalyticPair ω U V) (x : B.Alg) :
+    IsStateAdjoint ω (adOp (U x)) (kmsAdOp U V x) := by
+  intro z
   ext y
-  change ω (star (u * x - x * u) * y) = ω (star x * (star u * y - y * σ (star u)))
+  change ω (star (U x * z - z * U x) * y) = ω (star z * (star (U x) * y - y * star (V x)))
   rw [star_sub, star_mul, star_mul, sub_mul, map_sub, mul_sub, map_sub, mul_assoc, mul_assoc]
-  have htw := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star x * y)) hKMS_su
-  change ω (star u * (star x * y)) = ω ((star x * y) * σ (star u)) at htw
+  have htw := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star z * y)) (hKMS x)
+  change ω (star (U x) * (star z * y)) = ω ((star z * y) * star (V x)) at htw
   rw [htw, mul_assoc]
 
-/-- Whenever `σ (star u) ≠ star u`, the untwisted adjoint `adOp (star u)` annihilates `1` while the
-KMS-deformed adjoint `kmsAdOp σ u` does not. -/
-theorem kmsAdOp_one_ne_adOp_one (σ : B.Alg →ₗ[ℂ] B.Alg) (u : B.Alg)
-    (hne : σ (star u) ≠ star u) :
-    adOp (star u) 1 = 0 ∧ kmsAdOp σ u 1 ≠ 0 := by
-  refine ⟨by change star u * 1 - 1 * star u = 0; rw [mul_one, one_mul, sub_self], fun h0 ↦ ?_⟩
-  change star u * 1 - 1 * σ (star u) = 0 at h0
+/-- Whenever `V x ≠ U x`, the untwisted adjoint `adOp (star (U x))` annihilates `1` while the
+KMS-deformed adjoint `kmsAdOp U V x` does not. -/
+theorem kmsAdOp_one_ne_adOp_one (U V : B.Alg →L[ℂ] B.Alg) (x : B.Alg)
+    (hne : V x ≠ U x) :
+    adOp (star (U x)) 1 = 0 ∧ kmsAdOp U V x 1 ≠ 0 := by
+  refine ⟨by change star (U x) * 1 - 1 * star (U x) = 0; rw [mul_one, one_mul, sub_self],
+    fun h0 ↦ ?_⟩
+  change star (U x) * 1 - 1 * star (V x) = 0 at h0
   rw [mul_one, one_mul] at h0
-  exact hne (sub_eq_zero.mp h0).symm
+  have hs : star (V x) = star (U x) := (sub_eq_zero.mp h0).symm
+  exact hne (star_injective hs)
 
 /-- The Krein pairing `ω (star a * Φ b)` is Hermitian whenever `ω` is Hermitian and invariant under
 the involutive `*-automorphism` `Φ`. -/
@@ -202,24 +218,24 @@ def IsKreinAdjoint (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
     ω.comp ((leftMulCLM (star (D x))).comp (starAlgHomCLM Φ.toStarAlgHom)) =
       (ω.comp ((leftMulCLM (star x)).comp (starAlgHomCLM Φ.toStarAlgHom))).comp Dkrein
 
-/-- Whenever `U` has KMS-analytic range for `(ω, σ)` and `Φ` intertwines `σ` on `star (U ·)`,
-`kmsAdOp σ (Φ (U x))` is the Krein `(ω, Φ)`-adjoint of `adOp (U x)`. -/
+/-- Whenever `(U, V)` satisfies `IsKmsAnalyticPair ω U V` and `Φ` is involutive,
+`kmsKreinAdOp Φ U V x` is the Krein `(ω, Φ)`-adjoint of `adOp (U x)`. -/
 theorem isKreinAdjoint_adOp_kms (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (U : B.Alg →L[ℂ] B.Alg) (hΦinv : Φ.symm = Φ)
-    (hKMS : IsKmsAnalyticRange ω σ U) (hΦσ : IsPhiSigmaEquivRange Φ σ U) (x : B.Alg) :
-    IsKreinAdjoint ω Φ (adOp (U x)) (kmsAdOp σ (Φ (U x))) := by
+    (U V : B.Alg →L[ℂ] B.Alg) (hΦinv : Φ.symm = Φ)
+    (hKMS : IsKmsAnalyticPair ω U V) (x : B.Alg) :
+    IsKreinAdjoint ω Φ (adOp (U x)) (kmsKreinAdOp Φ U V x) := by
   have hΦ2 : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by simpa [hΦinv] using Φ.apply_symm_apply y
-  have hadj := isStateAdjoint_adOp_kms ω σ (U x) (hKMS x)
+  have hadj := isStateAdjoint_adOp_kms ω U V hKMS x
   intro z
   ext y
-  change ω (star (adOp (U x) z) * Φ y) = ω (star z * Φ (kmsAdOp σ (Φ (U x)) y))
+  change ω (star (adOp (U x) z) * Φ y) = ω (star z * Φ (kmsKreinAdOp Φ U V x y))
   have h1 := congrArg (fun S : StrongDual ℂ B.Alg ↦ S (Φ y)) (hadj z)
-  change ω (star (adOp (U x) z) * Φ y) = ω (star z * kmsAdOp σ (U x) (Φ y)) at h1
+  change ω (star (adOp (U x) z) * Φ y) = ω (star z * kmsAdOp U V x (Φ y)) at h1
   rw [h1]
   congr 2
-  change star (U x) * Φ y - Φ y * σ (star (U x)) =
-    Φ (star (Φ (U x)) * y - y * σ (star (Φ (U x))))
-  rw [map_sub Φ, map_mul Φ, map_mul Φ, map_star Φ, hΦ2, ← hΦσ x, hΦ2]
+  change star (U x) * Φ y - Φ y * star (V x) =
+    Φ (star (Φ (U x)) * y - y * star (Φ (V x)))
+  rw [map_sub Φ, map_mul Φ, map_mul Φ, map_star Φ, map_star Φ, hΦ2, hΦ2]
 
 /-- For a faithful functional `ω` on `ymDensity D E x`, the Yang-Mills action `ω (ymDensity D E x)`
 vanishes if and only if `fieldStrength D E x = 0`. -/
@@ -255,48 +271,55 @@ theorem state_invMetricOp_rg_fixed_point (ω : StrongDual ℂ B.Alg) {α : B.Alg
   rw [invMetricOp_rg_fixed_point hfp, hα]
 
 /-- KMS fluctuation-dissipation twist for any linear resolvent/propagator `R`:
-`ω (opTwoPoint R (U x)) = ω (R (U x) * σ (star (U x)))` whenever `U` has KMS-analytic range. -/
-theorem state_opTwoPoint_kms_twist (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (R U : B.Alg →L[ℂ] B.Alg) (hKMS : IsKmsAnalyticRange ω σ U) (x : B.Alg) :
-    ω (opTwoPoint R (U x)) = ω (R (U x) * σ (star (U x))) := by
+`ω (opTwoPoint R (U x)) = ω (R (U x) * star (V x))` whenever `IsKmsAnalyticPair ω U V`. -/
+theorem state_opTwoPoint_kms_twist (ω : StrongDual ℂ B.Alg)
+    (R U V : B.Alg →L[ℂ] B.Alg) (hKMS : IsKmsAnalyticPair ω U V) (x : B.Alg) :
+    ω (opTwoPoint R (U x)) = ω (R (U x) * star (V x)) := by
   unfold opTwoPoint
   exact congrArg (fun T : StrongDual ℂ B.Alg ↦ T (R (U x))) (hKMS x)
 
-/-- `IsKmsAnalyticRange` is closed under addition of operators. -/
-theorem isKmsAnalyticRange_add (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    {U V : B.Alg →L[ℂ] B.Alg} (hU : IsKmsAnalyticRange ω σ U)
-    (hV : IsKmsAnalyticRange ω σ V) (x : B.Alg) :
-    IsKmsAnalytic ω σ (star ((U + V) x)) := by
+/-- `IsKmsAnalyticPair` is closed under addition of pairs. -/
+theorem isKmsAnalyticPair_add (ω : StrongDual ℂ B.Alg)
+    {U₁ V₁ U₂ V₂ : B.Alg →L[ℂ] B.Alg} (h1 : IsKmsAnalyticPair ω U₁ V₁)
+    (h2 : IsKmsAnalyticPair ω U₂ V₂) (x : B.Alg) :
+    ω.comp (leftMulCLM (star ((U₁ + U₂) x))) = ω.comp (rightMulCLM (star ((V₁ + V₂) x))) := by
   ext y
-  change ω (star (U x + V x) * y) = ω (y * σ (star (U x + V x)))
-  rw [star_add, add_mul, map_add, map_add, mul_add, map_add]
-  have hu := congrArg (fun T : StrongDual ℂ B.Alg ↦ T y) (hU x)
-  have hv := congrArg (fun T : StrongDual ℂ B.Alg ↦ T y) (hV x)
-  change ω (star (U x) * y) = ω (y * σ (star (U x))) at hu
-  change ω (star (V x) * y) = ω (y * σ (star (V x))) at hv
+  change ω (star (U₁ x + U₂ x) * y) = ω (y * star (V₁ x + V₂ x))
+  rw [star_add, star_add, add_mul, map_add, mul_add, map_add]
+  have hu := congrArg (fun T : StrongDual ℂ B.Alg ↦ T y) (h1 x)
+  have hv := congrArg (fun T : StrongDual ℂ B.Alg ↦ T y) (h2 x)
+  change ω (star (U₁ x) * y) = ω (y * star (V₁ x)) at hu
+  change ω (star (U₂ x) * y) = ω (y * star (V₂ x)) at hv
   rw [hu, hv]
 
-/-- `IsKmsAnalyticRange` is closed under right composition with any continuous linear operator. -/
-theorem isKmsAnalyticRange_comp (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    {U : B.Alg →L[ℂ] B.Alg} (hU : IsKmsAnalyticRange ω σ U)
+/-- `IsKmsAnalyticPair` is closed under right composition with any continuous linear operator. -/
+theorem isKmsAnalyticPair_comp (ω : StrongDual ℂ B.Alg)
+    {U V : B.Alg →L[ℂ] B.Alg} (hUV : IsKmsAnalyticPair ω U V)
     (T : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
-    IsKmsAnalytic ω σ (star ((U.comp T) x)) :=
-  hU (T x)
+    ω.comp (leftMulCLM (star ((U.comp T) x))) = ω.comp (rightMulCLM (star ((V.comp T) x))) :=
+  hUV (T x)
 
-/-- `IsPhiSigmaEquivRange` is closed under addition of operators. -/
-theorem isPhiSigmaEquivRange_add (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    {U V : B.Alg →L[ℂ] B.Alg} (hU : IsPhiSigmaEquivRange Φ σ U)
-    (hV : IsPhiSigmaEquivRange Φ σ V) (x : B.Alg) :
-    Φ (σ (star ((U + V) x))) = σ (star (Φ ((U + V) x))) := by
-  change Φ (σ (star (U x + V x))) = σ (star (Φ (U x + V x)))
-  rw [star_add, map_add, map_add, map_add, star_add, map_add, hU x, hV x]
-
-/-- `IsPhiSigmaEquivRange` is closed under right composition with any continuous linear operator. -/
-theorem isPhiSigmaEquivRange_comp (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    {U : B.Alg →L[ℂ] B.Alg} (hU : IsPhiSigmaEquivRange Φ σ U)
-    (T : B.Alg →L[ℂ] B.Alg) (x : B.Alg) :
-    Φ (σ (star ((U.comp T) x))) = σ (star (Φ ((U.comp T) x))) :=
-  hU (T x)
+/-- Any `ω`-preserving involutive `*-automorphism` `Φ` automatically transports KMS analytic pairs
+(`IsKmsAnalyticPair ω U V` implies `IsKmsAnalyticPair ω (Φ ∘ U) (Φ ∘ V)`). -/
+theorem isKmsAnalyticPair_phi (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    {U V : B.Alg →L[ℂ] B.Alg} (hΦinv : Φ.symm = Φ)
+    (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
+    (hUV : IsKmsAnalyticPair ω U V) (x : B.Alg) :
+    ω.comp (leftMulCLM (star (((starAlgHomCLM Φ.toStarAlgHom).comp U) x))) =
+      ω.comp (rightMulCLM (star (((starAlgHomCLM Φ.toStarAlgHom).comp V) x))) := by
+  have hΦ2 : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by simpa [hΦinv] using Φ.apply_symm_apply y
+  ext y
+  change ω (star (Φ (U x)) * y) = ω (y * star (Φ (V x)))
+  have hL : ω (star (Φ (U x)) * y) = ω (star (U x) * Φ y) := by
+    have h1 := (congrArg (fun L : StrongDual ℂ B.Alg ↦ L (star (U x) * Φ y)) hωΦ).symm
+    change ω (star (U x) * Φ y) = ω (Φ (star (U x) * Φ y)) at h1
+    rw [h1, map_mul Φ, map_star Φ, hΦ2]
+  have hR : ω (y * star (Φ (V x))) = ω (Φ y * star (V x)) := by
+    have h1 := (congrArg (fun L : StrongDual ℂ B.Alg ↦ L (Φ y * star (V x))) hωΦ).symm
+    change ω (Φ y * star (V x)) = ω (Φ (Φ y * star (V x))) at h1
+    rw [h1, map_mul Φ, map_star Φ, hΦ2]
+  rw [hL, hR]
+  exact congrArg (fun T : StrongDual ℂ B.Alg ↦ T (Φ y)) (hUV x)
 
 /-- Sum-of-squares form of the inverse metric for the discrete RG generator `starAlgHomCLM α - 1`
 (`invMetricOp (starAlgHomCLM α - 1) x = star (α x - x) * (α x - x)`). -/
@@ -417,22 +440,22 @@ theorem ym_krein_euler_lagrange_general (ω : StrongDual ℂ B.Alg) (Φ : B.Alg 
 /-- For any Krein-symmetric operator `L : B.Alg →L[ℂ] B.Alg` (`IsKreinAdjoint ω Φ L L`), the first
 variation of the Krein Yang-Mills action `ω (star (F 1) * Φ (L (F 1)))` (where
 `F = fieldStrength (adOp (U x)) (leftMulCLM (A x))`) with respect to `A` vanishes if and only if the
-field equation `kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) = 0` holds. -/
+field equation `kmsKreinAdOp Φ U V x (L (adOp (U x) (A x))) = 0` holds. -/
 theorem ym_krein_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (L U A : B.Alg →L[ℂ] B.Alg)
+    (L U V A : B.Alg →L[ℂ] B.Alg)
     (hL_symm : IsKreinAdjoint ω Φ L L) (hΦinv : Φ.symm = Φ)
     (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
-    (hKMS_u : IsKmsAnalyticRange ω σ U) (hΦσ_u : IsPhiSigmaEquivRange Φ σ U)
+    (hKMS_u : IsKmsAnalyticPair ω U V)
     (hω_herm : IsHermitianFunctional ω) (hω_faith : IsFaithfulState ω) (x : B.Alg) :
     (∀ H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
           Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (H 1)) 1))) +
         ω (star (fieldStrength (adOp (U x)) (leftMulCLM (H 1)) 1) *
           Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1))) = 0) ↔
-      kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) = 0 := by
+      kmsKreinAdOp Φ U V x (L (adOp (U x) (A x))) = 0 := by
   have hD1 : adOp (U x) 1 = 0 := by change U x * 1 - 1 * U x = 0; simp
-  exact ym_krein_euler_lagrange_general ω Φ (adOp (U x)) (kmsAdOp σ (Φ (U x))) L A hD1
-    (isKreinAdjoint_adOp_kms ω Φ σ U hΦinv hKMS_u hΦσ_u x) hL_symm hΦinv hωΦ hω_herm hω_faith x
+  exact ym_krein_euler_lagrange_general ω Φ (adOp (U x)) (kmsKreinAdOp Φ U V x) L A hD1
+    (isKreinAdjoint_adOp_kms ω Φ U V hΦinv hKMS_u x) hL_symm hΦinv hωΦ hω_herm hω_faith x
 
 /-- Any `ω`-preserving `*-automorphism` `α` commuting with `Φ` gives the Krein adjoint
 `(starAlgHomCLM α - 1)† = starAlgHomCLM α.symm - 1`. -/
@@ -767,14 +790,14 @@ theorem ym_krein_coupled_euler_lagrange_general (ω : StrongDual ℂ B.Alg) (Φ 
     rw [hherm K H, hv0, star_zero, add_zero]
 
 /-- Adding the metric variation `δL(H) y = H 1 * y + Φ (star (H 1)) * y` to the Krein Yang-Mills
-variation produces the quadratic stress-energy source `D (A x) * Φ (σ (star (D (A x))))` in the
+variation produces the quadratic stress-energy source `D (A x) * Φ (star (V x))` in the
 Euler-Lagrange equation. -/
 theorem ym_krein_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (D D' L A : B.Alg →L[ℂ] B.Alg)
+    (D D' L A V : B.Alg →L[ℂ] B.Alg)
     (hD1 : D 1 = 0) (hadj : IsKreinAdjoint ω Φ D D')
     (hL_symm : IsKreinAdjoint ω Φ L L) (hΦinv : Φ.symm = Φ)
     (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
-    (hKMS_f : IsKmsAnalyticRange ω σ (D.comp A))
+    (hKMS_f : IsKmsAnalyticPair ω (D.comp A) V)
     (hω_herm : IsHermitianFunctional ω) (hω_faith : IsFaithfulState ω) (x : B.Alg) :
     (∀ H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength D (leftMulCLM (A x)) 1) *
@@ -784,13 +807,13 @@ theorem ym_krein_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B
         ω (star (fieldStrength D (leftMulCLM (A x)) 1) *
           Φ ((leftMulCLM (H 1) + leftMulCLM (Φ (star (H 1))))
             (fieldStrength D (leftMulCLM (A x)) 1))) = 0) ↔
-      D' (L (D (A x))) + D (A x) * Φ (σ (star (D (A x)))) = 0 := by
+      D' (L (D (A x))) + D (A x) * Φ (star (V x)) = 0 := by
   have hΦ2 : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by simpa [hΦinv] using Φ.apply_symm_apply y
   have hF1 : ∀ b : B.Alg, fieldStrength D (leftMulCLM b) 1 = D b := fun b ↦ by
     change D (b * 1) - b * D 1 = D b
     rw [mul_one, hD1, mul_zero, sub_zero]
   set f : B.Alg := D (A x)
-  set Θ : B.Alg := f * Φ (σ (star f))
+  set Θ : B.Alg := f * Φ (star (V x))
   have hvarF : ∀ H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength D (leftMulCLM (H 1)) 1) *
         Φ (L (fieldStrength D (leftMulCLM (A x)) 1))) =
@@ -824,9 +847,9 @@ theorem ym_krein_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B
     rw [hΦsplit, mul_add, map_add]
     have h2 : ω (star f * (star (H 1) * Φ f)) = ω (star (H 1) * Φ Θ) := by
       have hkms := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star (H 1) * Φ f)) (hKMS_f x)
-      change ω (star f * (star (H 1) * Φ f)) = ω ((star (H 1) * Φ f) * σ (star f)) at hkms
+      change ω (star f * (star (H 1) * Φ f)) = ω ((star (H 1) * Φ f) * star (V x)) at hkms
       rw [hkms, mul_assoc]
-      have hΦΘ : Φ Θ = Φ f * σ (star f) := by
+      have hΦΘ : Φ Θ = Φ f * star (V x) := by
         dsimp only [Θ]
         rw [map_mul, hΦ2]
       rw [hΦΘ]
@@ -887,13 +910,13 @@ theorem isKreinAdjoint_fieldDepMetric (ω : StrongDual ℂ B.Alg) (Φ : B.Alg �
   rw [h1, h2, map_add, map_add, hL, add_comm (star (A x) * Φ b) (Φ (A x) * Φ b)]
 
 /-- The metric variation `L_eff(A x + H 1) - L_eff(A x)` yields the quadratic KMS-twisted
-stress-energy source `D (A x) * Φ (σ (star (D (A x))))`. -/
+stress-energy source `D (A x) * Φ (star (V x))`. -/
 theorem ym_krein_fieldDep_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg)
-    (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg) (D D' L A : B.Alg →L[ℂ] B.Alg)
+    (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (D D' L A V : B.Alg →L[ℂ] B.Alg)
     (hD1 : D 1 = 0) (hadj : IsKreinAdjoint ω Φ D D')
     (hL_symm : IsKreinAdjoint ω Φ L L) (hΦinv : Φ.symm = Φ)
     (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
-    (hKMS_f : IsKmsAnalyticRange ω σ (D.comp A))
+    (hKMS_f : IsKmsAnalyticPair ω (D.comp A) V)
     (hω_herm : IsHermitianFunctional ω) (hω_faith : IsFaithfulState ω) (x : B.Alg) :
     (∀ H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength D (leftMulCLM (A x)) 1) *
@@ -907,7 +930,7 @@ theorem ym_krein_fieldDep_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg
               (L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x)))))
             (fieldStrength D (leftMulCLM (A x)) 1))) = 0) ↔
       D' ((L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x)))) (D (A x))) +
-        D (A x) * Φ (σ (star (D (A x)))) = 0 := by
+        D (A x) * Φ (star (V x)) = 0 := by
   have hLeff : IsKreinAdjoint ω Φ
       (L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x))))
       (L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x)))) :=
@@ -922,107 +945,102 @@ theorem ym_krein_fieldDep_backreaction_euler_lagrange (ω : StrongDual ℂ B.Alg
       H 1 * y + Φ (star (H 1)) * y
     rw [star_add, map_add, add_mul, add_mul]
     abel
-  simpa only [hdiff] using ym_krein_backreaction_euler_lagrange ω Φ σ D D'
-    (L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x)))) A
+  simpa only [hdiff] using ym_krein_backreaction_euler_lagrange ω Φ D D'
+    (L + leftMulCLM (A x) + leftMulCLM (Φ (star (A x)))) A V
     hD1 hadj hLeff hΦinv hωΦ hKMS_f hω_herm hω_faith x
 
-/-- `Φ ∘ σ` acts on `star (F a)` by left multiplication by the positive element `star (W 1) * W 1`
-across the range of `F` (covering every positive real modular eigenvalue `λ = |w|² ≥ 0` via
-`W = leftMulCLM w`, and reducing to fixed modes at `W = 1`). -/
-def IsPhiSigmaPosRescaleRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (W F : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, Φ (σ (star (F a))) = (star (W 1) * W 1) * star (F a)
+/-- `Φ (star (V a))` acts on `star (F a)` by left multiplication by the positive element
+`star (W 1) * W 1` across the range of `F` (covering every positive real modular eigenvalue
+`λ = |w|² ≥ 0` via `W = leftMulCLM w`, and reducing to fixed modes at `W = 1`). -/
+def IsPhiPosRescalePair (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (W F V : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, Φ (star (V a)) = (star (W 1) * W 1) * star (F a)
 
-/-- `Φ ∘ σ` fixes `star (F a)` across the range of `F` (the `W = 1` specialization of
-`IsPhiSigmaPosRescaleRange`). -/
-def IsPhiSigmaFixedRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (F : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, Φ (σ (star (F a))) = star (F a)
+/-- `Φ (star (V a)) = star (F a)` across the range of `F` (the `W = 1` specialization of
+`IsPhiPosRescalePair`). -/
+def IsPhiFixedPair (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (F V : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, Φ (star (V a)) = star (F a)
 
 /-- The source equals `star (W 1 * star (F x)) * (W 1 * star (F x)) ≥ 0` in the C⋆-algebra order. -/
-theorem backreaction_source_nonneg_of_posRescaleRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (W F : B.Alg →L[ℂ] B.Alg)
-    (hpos : IsPhiSigmaPosRescaleRange Φ σ W F) (x : B.Alg) :
-    (0 : B.Alg) ≤ F x * Φ (σ (star (F x))) := by
-  have heq : F x * Φ (σ (star (F x))) = star (W 1 * star (F x)) * (W 1 * star (F x)) := by
+theorem backreaction_source_nonneg_of_posRescalePair (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (W F V : B.Alg →L[ℂ] B.Alg)
+    (hpos : IsPhiPosRescalePair Φ W F V) (x : B.Alg) :
+    (0 : B.Alg) ≤ F x * Φ (star (V x)) := by
+  have heq : F x * Φ (star (V x)) = star (W 1 * star (F x)) * (W 1 * star (F x)) := by
     rw [hpos x, star_mul, star_star]
     simp only [mul_assoc]
   rw [heq]
   exact star_mul_self_nonneg (W 1 * star (F x))
 
-/-- Under `IsPhiSigmaFixedRange Φ σ F`, the source `F x * Φ (σ (star (F x)))` is positive
-(`0 ≤ F x * Φ (σ (star (F x)))`) in the C⋆-algebra order. -/
-theorem backreaction_source_nonneg_of_fixedRange (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (F : B.Alg →L[ℂ] B.Alg)
-    (hfix : IsPhiSigmaFixedRange Φ σ F) (x : B.Alg) :
-    (0 : B.Alg) ≤ F x * Φ (σ (star (F x))) :=
-  backreaction_source_nonneg_of_posRescaleRange Φ σ 1 F (fun a ↦ by
-    change Φ (σ (star (F a))) = (star (1 : B.Alg) * 1) * star (F a)
+/-- Under `IsPhiFixedPair Φ F V`, the source `F x * Φ (star (V x))` is positive
+(`0 ≤ F x * Φ (star (V x))`) in the C⋆-algebra order. -/
+theorem backreaction_source_nonneg_of_fixedPair (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (F V : B.Alg →L[ℂ] B.Alg)
+    (hfix : IsPhiFixedPair Φ F V) (x : B.Alg) :
+    (0 : B.Alg) ≤ F x * Φ (star (V x)) :=
+  backreaction_source_nonneg_of_posRescalePair Φ 1 F V (fun a ↦ by
+    change Φ (star (V a)) = (star (1 : B.Alg) * 1) * star (F a)
     rw [star_one, mul_one, one_mul, hfix a]) x
 
-/-- `ω (star (adOp (U x) a) * Φ b) - ω (star a * Φ (kmsAdOp σ (Φ (U x)) b))` equals the right-action
-pairing against the modular defect `Φ (σ (star (U x))) - σ (star (Φ (U x)))`. -/
+/-- Comparing the true Krein adjoint `kmsKreinAdOp Φ U V x` against an arbitrary candidate `VΦ` for
+`Φ ∘ U` isolates the right-action defect `star (Φ (V x)) - star (VΦ x)`. By `kms_anomaly_vanishes`,
+this defect vanishes identically whenever `VΦ` is the genuine KMS modular translate of `Φ ∘ U` in a
+faithful `Φ`-invariant state. -/
 theorem kreinAdjoint_adOp_modular_anomaly (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (U : B.Alg →L[ℂ] B.Alg) (hΦinv : Φ.symm = Φ)
-    (hKMS : IsKmsAnalyticRange ω σ U) (x : B.Alg) :
+    (U V VΦ : B.Alg →L[ℂ] B.Alg) (hΦinv : Φ.symm = Φ)
+    (hKMS : IsKmsAnalyticPair ω U V) (x : B.Alg) :
     IsKreinAdjoint ω Φ (adOp (U x))
-      (kmsAdOp σ (Φ (U x)) -
-        rightMulCLM (Φ (σ (star (U x))) - σ (star (Φ (U x))))) := by
-  have hΦ2 : ∀ y : B.Alg, Φ (Φ y) = y := fun y ↦ by simpa [hΦinv] using Φ.apply_symm_apply y
-  have hadj := isStateAdjoint_adOp_kms ω σ (U x) (hKMS x)
-  intro a
-  ext b
-  have h1 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (Φ b)) (hadj a)
-  change ω (star (adOp (U x) a) * Φ b) =
-    ω (star a * (star (U x) * Φ b - Φ b * σ (star (U x)))) at h1
-  change ω (star (adOp (U x) a) * Φ b) =
-    ω (star a * Φ ((kmsAdOp σ (Φ (U x)) -
-      rightMulCLM (Φ (σ (star (U x))) - σ (star (Φ (U x))))) b))
-  rw [h1]
-  congr 1
-  congr 1
-  change star (U x) * Φ b - Φ b * σ (star (U x)) =
-    Φ (star (Φ (U x)) * b - b * σ (star (Φ (U x))) -
-      b * (Φ (σ (star (U x))) - σ (star (Φ (U x)))))
-  rw [map_sub, map_sub, map_mul, map_mul, map_mul, map_star Φ, hΦ2, map_sub, hΦ2, mul_sub]
-  abel
+      (kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x -
+        rightMulCLM (star (Φ (V x)) - star (VΦ x))) := by
+  have heq : kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x -
+      rightMulCLM (star (Φ (V x)) - star (VΦ x)) = kmsKreinAdOp Φ U V x := by
+    ext b
+    change (star (Φ (U x)) * b - b * star (VΦ x)) -
+        b * (star (Φ (V x)) - star (VΦ x)) =
+      star (Φ (U x)) * b - b * star (Φ (V x))
+    rw [mul_sub]
+    abel
+  rw [heq]
+  exact isKreinAdjoint_adOp_kms ω Φ U V hΦinv hKMS x
 
-/-- Breaking `Φ ∘ σ = σ ∘ Φ` places the modular anomaly current
-`L (adOp (U x) (A x)) * (Φ (σ (star (U x))) - σ (star (Φ (U x))))` on the RHS of the field
-equation. -/
+/-- Rewriting the Krein Euler-Lagrange equation against an arbitrary candidate `VΦ` for `Φ ∘ U`
+places the mismatch current `L (adOp (U x) (A x)) * (star (Φ (V x)) - star (VΦ x))` on the RHS. By
+`kms_anomaly_vanishes`, this term vanishes whenever `VΦ` is the genuine KMS modular translate of
+`Φ ∘ U`. -/
 theorem ym_krein_anomalous_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (L U A : B.Alg →L[ℂ] B.Alg)
+    (L U V VΦ A : B.Alg →L[ℂ] B.Alg)
     (hL_symm : IsKreinAdjoint ω Φ L L) (hΦinv : Φ.symm = Φ)
     (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
-    (hKMS_u : IsKmsAnalyticRange ω σ U)
+    (hKMS_u : IsKmsAnalyticPair ω U V)
     (hω_herm : IsHermitianFunctional ω) (hω_faith : IsFaithfulState ω) (x : B.Alg) :
     (∀ H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
           Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (H 1)) 1))) +
         ω (star (fieldStrength (adOp (U x)) (leftMulCLM (H 1)) 1) *
           Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1))) = 0) ↔
-      kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) =
-        L (adOp (U x) (A x)) * (Φ (σ (star (U x))) - σ (star (Φ (U x)))) := by
+      kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x (L (adOp (U x) (A x))) =
+        L (adOp (U x) (A x)) * (star (Φ (V x)) - star (VΦ x)) := by
   have hD1 : adOp (U x) 1 = 0 := by change U x * 1 - 1 * U x = 0; simp
   have hbase := ym_krein_euler_lagrange_general ω Φ (adOp (U x))
-    (kmsAdOp σ (Φ (U x)) - rightMulCLM (Φ (σ (star (U x))) - σ (star (Φ (U x))))) L A
-    hD1 (kreinAdjoint_adOp_modular_anomaly ω Φ σ U hΦinv hKMS_u x)
+    (kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x -
+      rightMulCLM (star (Φ (V x)) - star (VΦ x))) L A
+    hD1 (kreinAdjoint_adOp_modular_anomaly ω Φ U V VΦ hΦinv hKMS_u x)
     hL_symm hΦinv hωΦ hω_herm hω_faith x
   rw [hbase]
-  change kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) -
-      L (adOp (U x) (A x)) * (Φ (σ (star (U x))) - σ (star (Φ (U x)))) = 0 ↔ _
+  change kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x (L (adOp (U x) (A x))) -
+      L (adOp (U x) (A x)) * (star (Φ (V x)) - star (VΦ x)) = 0 ↔ _
   exact sub_eq_zero
 
 /-- Simultaneous variation of both potentials `U` (by `K`) and `A` (by `H`) in the Krein action
 `ω (star (F 1) * Φ (L (F 1)))` vanishes if and only if both coupled field equations
-`kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) = 0` and
-`kmsAdOp σ (Φ (A x)) (L (adOp (U x) (A x))) = 0` hold. -/
+`kmsKreinAdOp Φ U Vu x (L (adOp (U x) (A x))) = 0` and
+`kmsKreinAdOp Φ A Va x (L (adOp (U x) (A x))) = 0` hold. -/
 theorem ym_krein_coupled_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (L U A : B.Alg →L[ℂ] B.Alg)
+    (L U Vu A Va : B.Alg →L[ℂ] B.Alg)
     (hL_symm : IsKreinAdjoint ω Φ L L) (hΦinv : Φ.symm = Φ)
     (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
-    (hKMS_u : IsKmsAnalyticRange ω σ U) (hΦσ_u : IsPhiSigmaEquivRange Φ σ U)
-    (hKMS_a : IsKmsAnalyticRange ω σ A) (hΦσ_a : IsPhiSigmaEquivRange Φ σ A)
+    (hKMS_u : IsKmsAnalyticPair ω U Vu) (hKMS_a : IsKmsAnalyticPair ω A Va)
     (hω_herm : IsHermitianFunctional ω) (hω_faith : IsFaithfulState ω) (x : B.Alg) :
     (∀ K H : B.Alg →L[ℂ] B.Alg,
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
@@ -1031,8 +1049,8 @@ theorem ym_krein_coupled_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg 
         ω (star ((fieldStrength (adOp (K 1)) (leftMulCLM (A x)) +
             fieldStrength (adOp (U x)) (leftMulCLM (H 1))) 1) *
           Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1))) = 0) ↔
-      kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) = 0 ∧
-        kmsAdOp σ (Φ (A x)) (L (adOp (U x) (A x))) = 0 := by
+      kmsKreinAdOp Φ U Vu x (L (adOp (U x) (A x))) = 0 ∧
+        kmsKreinAdOp Φ A Va x (L (adOp (U x) (A x))) = 0 := by
   have hF1 : ∀ a b : B.Alg, fieldStrength (adOp a) (leftMulCLM b) 1 = adOp a b := fun a b ↦ by
     change (a * (b * 1) - (b * 1) * a) - b * (a * 1 - 1 * a) = a * b - b * a
     simp
@@ -1047,18 +1065,18 @@ theorem ym_krein_coupled_euler_lagrange (ω : StrongDual ℂ B.Alg) (Φ : B.Alg 
       (U x * H 1 - H 1 * U x) - (A x * K 1 - K 1 * A x)
     abel
   have hgen := ym_krein_coupled_euler_lagrange_general ω Φ
-    (adOp (U x)) (kmsAdOp σ (Φ (U x))) (adOp (A x)) (kmsAdOp σ (Φ (A x))) L
+    (adOp (U x)) (kmsKreinAdOp Φ U Vu x) (adOp (A x)) (kmsKreinAdOp Φ A Va x) L
     ((adOp (U x)).comp A)
-    (isKreinAdjoint_adOp_kms ω Φ σ U hΦinv hKMS_u hΦσ_u x)
-    (isKreinAdjoint_adOp_kms ω Φ σ A hΦinv hKMS_a hΦσ_a x)
+    (isKreinAdjoint_adOp_kms ω Φ U Vu hΦinv hKMS_u x)
+    (isKreinAdjoint_adOp_kms ω Φ A Va hΦinv hKMS_a x)
     hL_symm hΦinv hωΦ hω_herm hω_faith x
   simpa only [hF1 (U x) (A x), hsum1, ContinuousLinearMap.comp_apply] using hgen
 
 /-- Krein Yang-Mills stationarity
-`kmsAdOp σ (Φ (U a)) (L (adOp (U a) (A a))) = 0`. -/
-def IsKreinOpYMStationary (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (L U A : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, kmsAdOp σ (Φ (U a)) (L (adOp (U a) (A a))) = 0
+`kmsKreinAdOp Φ U V a (L (adOp (U a) (A a))) = 0`. -/
+def IsKreinOpYMStationary (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (L U V A : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, kmsKreinAdOp Φ U V a (L (adOp (U a) (A a))) = 0
 
 /-- Any solution of the generalized Krein Yang-Mills field equation `D' (L (D (A x))) = 0` for
 conservative `D` (`D 1 = 0`) with Krein adjoint `D'` is null in the Krein Yang-Mills action. -/
@@ -1081,14 +1099,14 @@ theorem ym_krein_stationary_implies_null_general (ω : StrongDual ℂ B.Alg) (Φ
 /-- Any solution of the Krein Yang-Mills field equation is null in the Krein Yang-Mills action
 `ω (star (F 1) * Φ (L (F 1)))`. -/
 theorem ym_krein_stationary_implies_null (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (L U A : B.Alg →L[ℂ] B.Alg)
+    (L U V A : B.Alg →L[ℂ] B.Alg)
     (hΦinv : Φ.symm = Φ)
-    (hKMS_u : IsKmsAnalyticRange ω σ U) (hΦσ_u : IsPhiSigmaEquivRange Φ σ U)
-    (hstat : IsKreinOpYMStationary Φ σ L U A) (x : B.Alg) :
+    (hKMS_u : IsKmsAnalyticPair ω U V)
+    (hstat : IsKreinOpYMStationary Φ L U V A) (x : B.Alg) :
     ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
       Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1))) = 0 := by
-  have hadj : IsKreinAdjoint ω Φ (adOp (U x)) (kmsAdOp σ (Φ (U x))) :=
-    isKreinAdjoint_adOp_kms ω Φ σ U hΦinv hKMS_u hΦσ_u x
+  have hadj : IsKreinAdjoint ω Φ (adOp (U x)) (kmsKreinAdOp Φ U V x) :=
+    isKreinAdjoint_adOp_kms ω Φ U V hΦinv hKMS_u x
   have hF1 : fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1 = adOp (U x) (A x) := by
     change (U x * (A x * 1) - (A x * 1) * U x) - A x * (U x * 1 - 1 * U x) =
       U x * A x - A x * U x
@@ -1096,31 +1114,40 @@ theorem ym_krein_stationary_implies_null (ω : StrongDual ℂ B.Alg) (Φ : B.Alg
   rw [hF1]
   have h2 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (L (adOp (U x) (A x)))) (hadj (A x))
   change ω (star (adOp (U x) (A x)) * Φ (L (adOp (U x) (A x)))) =
-    ω (star (A x) * Φ (kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))))) at h2
+    ω (star (A x) * Φ (kmsKreinAdOp Φ U V x (L (adOp (U x) (A x))))) at h2
   rw [hstat x, map_zero, mul_zero, map_zero] at h2
   exact h2
 
-/-- Breaking `IsPhiSigmaEquivRange` breaks exact action-nullity: on any naive solution
-`IsKreinOpYMStationary Φ σ L U A`, the Krein Yang-Mills action equals the modular anomaly pairing
-`-ω (star (A x) * Φ (L (adOp (U x) (A x)) * (Φ (σ (star (U x))) - σ (star (Φ (U x))))))`. -/
+/-- Naive Krein Yang-Mills stationarity with respect to a proposed modular translate `VΦ` for
+`Φ ∘ U`: `kmsAdOp (Φ ∘ U) VΦ a (L (adOp (U a) (A a))) = 0`. -/
+def IsKreinOpYMStationaryWith (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (L U VΦ A : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ a (L (adOp (U a) (A a))) = 0
+
+/-- On any configuration satisfying `IsKreinOpYMStationaryWith Φ L U VΦ A`, the Krein Yang-Mills
+action equals the mismatch pairing
+`-ω (star (A x) * Φ (L (adOp (U x) (A x)) * (star (Φ (V x)) - star (VΦ x))))`, which vanishes by
+`kms_anomaly_vanishes` whenever `VΦ` is the genuine KMS modular translate of `Φ ∘ U`. -/
 theorem ym_krein_modular_anomaly_action (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
-    (σ : B.Alg →ₗ[ℂ] B.Alg) (L U A : B.Alg →L[ℂ] B.Alg)
-    (hΦinv : Φ.symm = Φ) (hKMS_u : IsKmsAnalyticRange ω σ U)
-    (hstat : IsKreinOpYMStationary Φ σ L U A) (x : B.Alg) :
+    (L U V VΦ A : B.Alg →L[ℂ] B.Alg)
+    (hΦinv : Φ.symm = Φ) (hKMS_u : IsKmsAnalyticPair ω U V)
+    (hstat : IsKreinOpYMStationaryWith Φ L U VΦ A)
+    (x : B.Alg) :
     ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
         Φ (L (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1))) =
       -ω (star (A x) * Φ (L (adOp (U x) (A x)) *
-        (Φ (σ (star (U x))) - σ (star (Φ (U x)))))) := by
+        (star (Φ (V x)) - star (VΦ x)))) := by
   have hF1 : fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1 = adOp (U x) (A x) := by
     change (U x * (A x * 1) - (A x * 1) * U x) - A x * (U x * 1 - 1 * U x) =
       U x * A x - A x * U x
     simp
   rw [hF1]
   have h2 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (L (adOp (U x) (A x))))
-    (kreinAdjoint_adOp_modular_anomaly ω Φ σ U hΦinv hKMS_u x (A x))
+    (kreinAdjoint_adOp_modular_anomaly ω Φ U V VΦ hΦinv hKMS_u x (A x))
   change ω (star (adOp (U x) (A x)) * Φ (L (adOp (U x) (A x)))) =
-    ω (star (A x) * Φ (kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x))) -
-      L (adOp (U x) (A x)) * (Φ (σ (star (U x))) - σ (star (Φ (U x)))))) at h2
+    ω (star (A x) * Φ (kmsAdOp ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ x
+      (L (adOp (U x) (A x))) -
+      L (adOp (U x) (A x)) * (star (Φ (V x)) - star (VΦ x)))) at h2
   rw [hstat x, zero_sub, map_neg, mul_neg, map_neg] at h2
   exact h2
 
@@ -1148,20 +1175,20 @@ theorem ym_krein_rgStep_stationary_implies_null (ω : StrongDual ℂ B.Alg) (Φ 
     simp
   simpa only [hrg, star_neg, map_neg, neg_mul, mul_neg, neg_neg] using hnull
 
-/-- Euclidean Yang-Mills stationarity `kmsAdOp σ (U a) (adOp (U a) (A a)) = 0`. -/
-def IsEuclYMStationary (σ : B.Alg →ₗ[ℂ] B.Alg) (U A : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ a : B.Alg, kmsAdOp σ (U a) (adOp (U a) (A a)) = 0
+/-- Euclidean Yang-Mills stationarity `kmsAdOp U V a (adOp (U a) (A a)) = 0`. -/
+def IsEuclYMStationary (U V A : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ a : B.Alg, kmsAdOp U V a (adOp (U a) (A a)) = 0
 
 /-- For `Φ = StarAlgEquiv.refl` and `L = 1`, Euclidean Yang-Mills stationarity in the faithful state
 `ω` is equivalent to global flatness `∀ a, adOp (U a) (A a) = 0`. -/
-theorem ym_eucl_stationary_iff_flat (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (U A : B.Alg →L[ℂ] B.Alg) (hKMS_u : IsKmsAnalyticRange ω σ U)
+theorem ym_eucl_stationary_iff_flat (ω : StrongDual ℂ B.Alg)
+    (U V A : B.Alg →L[ℂ] B.Alg) (hKMS_u : IsKmsAnalyticPair ω U V)
     (hω_faith : IsFaithfulState ω) :
-    IsEuclYMStationary σ U A ↔ ∀ a : B.Alg, adOp (U a) (A a) = 0 := by
+    IsEuclYMStationary U V A ↔ ∀ a : B.Alg, adOp (U a) (A a) = 0 := by
   constructor
   · intro hstat a
-    have hnull := ym_krein_stationary_implies_null ω (StarAlgEquiv.refl ℂ B.Alg) σ
-      1 U A rfl hKMS_u (fun _ ↦ rfl) hstat a
+    have hnull := ym_krein_stationary_implies_null ω (StarAlgEquiv.refl ℂ B.Alg)
+      1 U V A rfl hKMS_u hstat a
     have hF1 : fieldStrength (adOp (U a)) (leftMulCLM (A a)) 1 = adOp (U a) (A a) := by
       change (U a * (A a * 1) - (A a * 1) * U a) - A a * (U a * 1 - 1 * U a) =
         U a * A a - A a * U a
@@ -1188,117 +1215,69 @@ theorem invMetricOp_heisenberg_self {H : B.Alg} (hH : IsSelfAdjoint H) :
 /-- Heisenberg-picture covariance of the inverse metric `invMetricOp`. -/
 theorem invMetricOp_heisenbergConj (L T : B.Alg →L[ℂ] B.Alg) {H : B.Alg} (hH : IsSelfAdjoint H) :
     invMetricOp (heisenbergConj H L) (heisenbergEvol H hH (T H)) =
-      heisenbergEvol H hH (invMetricOp L (T H)) := by
-  have hint : (heisenbergConj H L).comp (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom) =
-      (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom).comp L := by
-    ext y
-    change unitaryEvol H * (L (unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) *
-      unitaryEvol H)) * unitaryEvol (-H)) = unitaryEvol H * L y * unitaryEvol (-H)
-    have hy : unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H) = y := by
-      calc unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H)
-          = (unitaryEvol (-H) * unitaryEvol H) * y * (unitaryEvol (-H) * unitaryEvol H) := by
-            simp only [mul_assoc]
-        _ = y := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
-    rw [hy, mul_assoc]
-  exact invMetricOp_starAlgHom hint (T H)
+      heisenbergEvol H hH (invMetricOp L (T H)) :=
+  invMetricOp_starAlgHom (heisenbergConj_intertwine L hH) (T H)
 
 /-- Heisenberg-picture covariance of the Yang-Mills density `ymDensity`. -/
 theorem ymDensity_heisenbergConj (D E T : B.Alg →L[ℂ] B.Alg) {H : B.Alg} (hH : IsSelfAdjoint H) :
     ymDensity (heisenbergConj H D) (heisenbergConj H E) (heisenbergEvol H hH (T H)) =
-      heisenbergEvol H hH (ymDensity D E (T H)) := by
-  have hD : (heisenbergConj H D).comp (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom) =
-      (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom).comp D := by
-    ext y
-    change unitaryEvol H * (D (unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) *
-      unitaryEvol H)) * unitaryEvol (-H)) = unitaryEvol H * D y * unitaryEvol (-H)
-    have hy : unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H) = y := by
-      calc unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H)
-          = (unitaryEvol (-H) * unitaryEvol H) * y * (unitaryEvol (-H) * unitaryEvol H) := by
-            simp only [mul_assoc]
-        _ = y := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
-    rw [hy, mul_assoc]
-  have hE : (heisenbergConj H E).comp (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom) =
-      (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom).comp E := by
-    ext y
-    change unitaryEvol H * (E (unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) *
-      unitaryEvol H)) * unitaryEvol (-H)) = unitaryEvol H * E y * unitaryEvol (-H)
-    have hy : unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H) = y := by
-      calc unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H)
-          = (unitaryEvol (-H) * unitaryEvol H) * y * (unitaryEvol (-H) * unitaryEvol H) := by
-            simp only [mul_assoc]
-        _ = y := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
-    rw [hy, mul_assoc]
-  exact ymDensity_starAlgHom hD hE (T H)
+      heisenbergEvol H hH (ymDensity D E (T H)) :=
+  ymDensity_starAlgHom (heisenbergConj_intertwine D hH) (heisenbergConj_intertwine E hH) (T H)
 
 /-- Heisenberg-picture covariance of the QFT two-point function `opTwoPoint`. -/
 theorem opTwoPoint_heisenbergConj (R T : B.Alg →L[ℂ] B.Alg) {H : B.Alg} (hH : IsSelfAdjoint H) :
     opTwoPoint (heisenbergConj H R) (heisenbergEvol H hH (T H)) =
-      heisenbergEvol H hH (opTwoPoint R (T H)) := by
-  have hR : (heisenbergConj H R).comp (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom) =
-      (starAlgHomCLM (heisenbergEvol H hH).toStarAlgHom).comp R := by
-    ext y
-    change unitaryEvol H * (R (unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) *
-      unitaryEvol H)) * unitaryEvol (-H)) = unitaryEvol H * R y * unitaryEvol (-H)
-    have hy : unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H) = y := by
-      calc unitaryEvol (-H) * ((unitaryEvol H * y * unitaryEvol (-H)) * unitaryEvol H)
-          = (unitaryEvol (-H) * unitaryEvol H) * y * (unitaryEvol (-H) * unitaryEvol H) := by
-            simp only [mul_assoc]
-        _ = y := by rw [unitaryEvol_neg_mul, one_mul, mul_one]
-    rw [hy, mul_assoc]
-  exact opTwoPoint_starAlgHom hR (T H)
+      heisenbergEvol H hH (opTwoPoint R (T H)) :=
+  opTwoPoint_starAlgHom (heisenbergConj_intertwine R hH) (T H)
 
 /-- KMS-twisted Dyson-Schwinger equation for the interacting two-point function:
 `ω (opTwoPoint (R (L + V)) (U x)) - ω (opTwoPoint (R L) (U x))` equals
-`ω (R L (V (R (L + V) (U x))) * σ (star (U x)))`. -/
-theorem state_opTwoPoint_dyson_kms_twist (ω : StrongDual ℂ B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    {S Sinv L V : B.Alg →L[ℂ] B.Alg} (U : B.Alg →L[ℂ] B.Alg)
+`ω (R L (V (R (L + V) (U x))) * star (W x))` for any KMS analytic pair `(U, W)`. -/
+theorem state_opTwoPoint_dyson_kms_twist (ω : StrongDual ℂ B.Alg)
+    {S Sinv L V : B.Alg →L[ℂ] B.Alg} (U W : B.Alg →L[ℂ] B.Alg)
     (hSL : Sinv.comp S = 1) (hSR : S.comp Sinv = 1)
     (hL : ‖Sinv.comp L‖ < 1) (hLV : ‖Sinv.comp (L + V)‖ < 1)
-    (hKMS : IsKmsAnalyticRange ω σ U) (x : B.Alg) :
+    (hKMS : IsKmsAnalyticPair ω U W) (x : B.Alg) :
     ω (opTwoPoint (markovResolvent S (L + V)) (U x)) -
         ω (opTwoPoint (markovResolvent S L) (U x)) =
-      ω (markovResolvent S L (V (markovResolvent S (L + V) (U x))) * σ (star (U x))) := by
+      ω (markovResolvent S L (V (markovResolvent S (L + V) (U x))) * star (W x)) := by
   rw [← map_sub, opTwoPoint_dyson_eq hSL hSR hL hLV (U x)]
   exact congrArg (fun T : StrongDual ℂ B.Alg ↦
     T (markovResolvent S L (V (markovResolvent S (L + V) (U x))))) (hKMS x)
 
-/-- A unital `*-endomorphism` `Ψ` intertwines modular maps `σ` and `σ'` when
-`σ' (Ψ y) = Ψ (σ y)`. -/
-def IsModularIntertwining (Ψ : B.Alg →⋆ₐ[ℂ] B.Alg) (σ σ' : B.Alg →ₗ[ℂ] B.Alg) : Prop :=
-  ∀ y : B.Alg, σ' (starAlgHomCLM Ψ y) = starAlgHomCLM Ψ (σ y)
-
-/-- Covariance of the Krein Yang-Mills current `kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x)))` under
-any unital `*-endomorphism` `Ψ` intertwining `(Φ, Φ')`, `(σ, σ')`, `(L, L')`, `(U, U')`, and
+/-- Covariance of the Krein Yang-Mills current `kmsKreinAdOp Φ U V x (L (adOp (U x) (A x)))` under
+any unital `*-endomorphism` `Ψ` intertwining `(Φ, Φ')`, `(L, L')`, `(U, U')`, `(V, V')`, and
 `(A, A')`. -/
 theorem kreinYMCurrent_starAlgHom {Ψ : B.Alg →⋆ₐ[ℂ] B.Alg}
-    {Φ Φ' : B.Alg ≃⋆ₐ[ℂ] B.Alg} {σ σ' : B.Alg →ₗ[ℂ] B.Alg}
-    {L L' U U' A A' : B.Alg →L[ℂ] B.Alg}
+    {Φ Φ' : B.Alg ≃⋆ₐ[ℂ] B.Alg}
+    {L L' U U' V V' A A' : B.Alg →L[ℂ] B.Alg}
     (hΦ : (starAlgHomCLM Φ'.toStarAlgHom).comp (starAlgHomCLM Ψ) =
       (starAlgHomCLM Ψ).comp (starAlgHomCLM Φ.toStarAlgHom))
-    (hσ : IsModularIntertwining Ψ σ σ')
     (hL : L'.comp (starAlgHomCLM Ψ) = (starAlgHomCLM Ψ).comp L)
     (hU : U'.comp (starAlgHomCLM Ψ) = (starAlgHomCLM Ψ).comp U)
+    (hV : V'.comp (starAlgHomCLM Ψ) = (starAlgHomCLM Ψ).comp V)
     (hA : A'.comp (starAlgHomCLM Ψ) = (starAlgHomCLM Ψ).comp A) (x : B.Alg) :
-    kmsAdOp σ' (Φ' (U' (Ψ x))) (L' (adOp (U' (Ψ x)) (A' (Ψ x)))) =
-      Ψ (kmsAdOp σ (Φ (U x)) (L (adOp (U x) (A x)))) := by
+    kmsKreinAdOp Φ' U' V' (Ψ x) (L' (adOp (U' (Ψ x)) (A' (Ψ x)))) =
+      Ψ (kmsKreinAdOp Φ U V x (L (adOp (U x) (A x)))) := by
   have hΦ' : ∀ y : B.Alg, Φ' (Ψ y) = Ψ (Φ y) := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hΦ
-  have hσ' : ∀ y : B.Alg, σ' (Ψ y) = Ψ (σ y) := hσ
   have hL' : ∀ y : B.Alg, L' (Ψ y) = Ψ (L y) := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hL
   have hU' : ∀ y : B.Alg, U' (Ψ y) = Ψ (U y) := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hU
+  have hV' : ∀ y : B.Alg, V' (Ψ y) = Ψ (V y) := fun y ↦
+    congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hV
   have hA' : ∀ y : B.Alg, A' (Ψ y) = Ψ (A y) := fun y ↦
     congrArg (fun T : B.Alg →L[ℂ] B.Alg ↦ T y) hA
   have had : adOp (U' (Ψ x)) (A' (Ψ x)) = Ψ (adOp (U x) (A x)) := by
     change U' (Ψ x) * A' (Ψ x) - A' (Ψ x) * U' (Ψ x) = Ψ (U x * A x - A x * U x)
     rw [hU', hA', map_sub, map_mul, map_mul]
-  rw [had, hL', hU', hΦ']
-  change star (Ψ (Φ (U x))) * Ψ (L (adOp (U x) (A x))) -
-      Ψ (L (adOp (U x) (A x))) * σ' (star (Ψ (Φ (U x)))) =
+  rw [had, hL']
+  change star (Φ' (U' (Ψ x))) * Ψ (L (adOp (U x) (A x))) -
+      Ψ (L (adOp (U x) (A x))) * star (Φ' (V' (Ψ x))) =
     Ψ (star (Φ (U x)) * L (adOp (U x) (A x)) -
-      L (adOp (U x) (A x)) * σ (star (Φ (U x))))
-  rw [← map_star Ψ, hσ', map_sub, map_mul, map_mul]
+      L (adOp (U x) (A x)) * star (Φ (V x)))
+  rw [hU', hV', hΦ', hΦ', ← map_star Ψ, ← map_star Ψ, map_sub, map_mul, map_mul]
 
 /-- Energy conservation as an RG fixed point (`rgBeta (heisenbergEvol H hH) (adOp H) = 0`). -/
 theorem rgBeta_heisenbergEvol_adOp {H : B.Alg} (hH : IsSelfAdjoint H) :
@@ -1310,73 +1289,89 @@ theorem rgBeta_heisenbergEvol_adOp {H : B.Alg} (hH : IsSelfAdjoint H) :
   change (0 : B.Alg) * heisenbergEvol H hH x - heisenbergEvol H hH x * (0 : B.Alg) = 0
   simp
 
-/-- For any faithful functional `ω`, any two modular maps `σ₁, σ₂` satisfying
-`IsKmsAnalyticRange ω σ₁ U` and `IsKmsAnalyticRange ω σ₂ U` agree on `star (U x)`. -/
-theorem kms_modular_unique_of_faithful (ω : StrongDual ℂ B.Alg) (σ₁ σ₂ : B.Alg →ₗ[ℂ] B.Alg)
-    (U : B.Alg →L[ℂ] B.Alg) (hω_faith : IsFaithfulState ω)
-    (h1 : IsKmsAnalyticRange ω σ₁ U) (h2 : IsKmsAnalyticRange ω σ₂ U) (x : B.Alg) :
-    σ₁ (star (U x)) = σ₂ (star (U x)) := by
-  let d : B.Alg := σ₁ (star (U x)) - σ₂ (star (U x))
+/-- For any faithful functional `ω`, any two KMS modular translates `V₁, V₂` of `U` satisfying
+`IsKmsAnalyticPair ω U V₁` and `IsKmsAnalyticPair ω U V₂` agree at every `x`. -/
+theorem kms_modular_unique_of_faithful (ω : StrongDual ℂ B.Alg)
+    (U V₁ V₂ : B.Alg →L[ℂ] B.Alg) (hω_faith : IsFaithfulState ω)
+    (h1 : IsKmsAnalyticPair ω U V₁) (h2 : IsKmsAnalyticPair ω U V₂) (x : B.Alg) :
+    V₁ x = V₂ x := by
+  let d : B.Alg := star (V₁ x) - star (V₂ x)
   have hωd : ω (star d * d) = 0 := by
     dsimp only [d]
     rw [mul_sub, map_sub]
-    have e1 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star (σ₁ (star (U x)) - σ₂ (star (U x)))))
-      (h1 x)
-    have e2 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star (σ₁ (star (U x)) - σ₂ (star (U x)))))
-      (h2 x)
-    change ω (star (U x) * star (σ₁ (star (U x)) - σ₂ (star (U x)))) =
-      ω (star (σ₁ (star (U x)) - σ₂ (star (U x))) * σ₁ (star (U x))) at e1
-    change ω (star (U x) * star (σ₁ (star (U x)) - σ₂ (star (U x)))) =
-      ω (star (σ₁ (star (U x)) - σ₂ (star (U x))) * σ₂ (star (U x))) at e2
+    have e1 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star (star (V₁ x) - star (V₂ x)))) (h1 x)
+    have e2 := congrArg (fun T : StrongDual ℂ B.Alg ↦ T (star (star (V₁ x) - star (V₂ x)))) (h2 x)
+    change ω (star (U x) * star (star (V₁ x) - star (V₂ x))) =
+      ω (star (star (V₁ x) - star (V₂ x)) * star (V₁ x)) at e1
+    change ω (star (U x) * star (star (V₁ x) - star (V₂ x))) =
+      ω (star (star (V₁ x) - star (V₂ x)) * star (V₂ x)) at e2
     rw [← e1, ← e2, sub_self]
-  exact sub_eq_zero.mp (star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg d) hωd))
+  have hs : star (V₁ x) = star (V₂ x) :=
+    sub_eq_zero.mp (star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg d) hωd))
+  exact star_injective hs
 
-/-- `kmsAdOp σ (Φ (A x))` annihilates `L (adOp (U x) (A x))` for every `x`. -/
-def IsKreinOpYMCoupledStationary (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-    (L U A : B.Alg →L[ℂ] B.Alg) : Prop :=
-  ∀ x : B.Alg, kmsAdOp σ (Φ (A x)) (L (adOp (U x) (A x))) = 0
+/-- For a faithful `Φ`-invariant state `ω` and involutive `Φ`, any KMS modular translate `VΦ` of
+`Φ ∘ U` coincides with `Φ ∘ V` whenever `(U, V)` is a KMS analytic pair, so the modular anomaly
+`star (Φ (V x)) - star (VΦ x)` vanishes identically. -/
+theorem kms_anomaly_vanishes (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (U V VΦ : B.Alg →L[ℂ] B.Alg) (hΦinv : Φ.symm = Φ)
+    (hωΦ : ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω)
+    (hω_faith : IsFaithfulState ω)
+    (hKMS : IsKmsAnalyticPair ω U V)
+    (hKMSΦ : IsKmsAnalyticPair ω ((starAlgHomCLM Φ.toStarAlgHom).comp U) VΦ) (x : B.Alg) :
+    VΦ x = Φ (V x) ∧ star (Φ (V x)) - star (VΦ x) = 0 := by
+  have hphi : IsKmsAnalyticPair ω ((starAlgHomCLM Φ.toStarAlgHom).comp U)
+      ((starAlgHomCLM Φ.toStarAlgHom).comp V) :=
+    isKmsAnalyticPair_phi ω Φ hΦinv hωΦ hKMS
+  have heq : VΦ x = Φ (V x) :=
+    kms_modular_unique_of_faithful ω ((starAlgHomCLM Φ.toStarAlgHom).comp U)
+      VΦ ((starAlgHomCLM Φ.toStarAlgHom).comp V) hω_faith hKMSΦ hphi x
+  exact ⟨heq, by rw [heq, sub_self]⟩
 
-/-- Every `BoundedSystem` has a non-flat solution `(ω, Φ, σ, U, A)` of both coupled `L = 1`
+/-- `kmsKreinAdOp Φ A Va x` annihilates `L (adOp (U x) (A x))` for every `x`. -/
+def IsKreinOpYMCoupledStationary (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+    (L U A Va : B.Alg →L[ℂ] B.Alg) : Prop :=
+  ∀ x : B.Alg, kmsKreinAdOp Φ A Va x (L (adOp (U x) (A x))) = 0
+
+/-- Every `BoundedSystem` has a non-flat solution `(ω, Φ, U, Vu, A, Va)` of both coupled `L = 1`
 Yang-Mills Euler-Lagrange equations (`ym_krein_coupled_euler_lagrange`) with nontrivial involutive
 `ω`-preserving symmetry `Φ` (`Φ (U x) ≠ U x`), where its Krein action vanishes
 (`ym_krein_stationary_implies_null`), yet at `x` its field strength and Euclidean Yang-Mills action
-are nonzero and Euclidean stationarity `IsEuclYMStationary σ U A` fails
+are nonzero and Euclidean stationarity `IsEuclYMStationary U Vu A` fails
 (`ym_eucl_stationary_iff_flat`). -/
 theorem exists_nonflat_krein_ym_stationary :
-    ∃ (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg) (σ : B.Alg →ₗ[ℂ] B.Alg)
-      (U A : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
+    ∃ (ω : StrongDual ℂ B.Alg) (Φ : B.Alg ≃⋆ₐ[ℂ] B.Alg)
+      (U Vu A Va : B.Alg →L[ℂ] B.Alg) (x : B.Alg),
       ω 1 = 1 ∧
       IsHermitianFunctional ω ∧
       IsFaithfulState ω ∧
       Φ.symm = Φ ∧
       Φ (U x) ≠ U x ∧
       ω.comp (starAlgHomCLM Φ.toStarAlgHom) = ω ∧
-      IsKmsAnalyticRange ω σ U ∧
-      IsPhiSigmaEquivRange Φ σ U ∧
-      IsKmsAnalyticRange ω σ A ∧
-      IsPhiSigmaEquivRange Φ σ A ∧
-      IsKreinOpYMStationary Φ σ 1 U A ∧
-      IsKreinOpYMCoupledStationary Φ σ 1 U A ∧
+      IsKmsAnalyticPair ω U Vu ∧
+      IsKmsAnalyticPair ω A Va ∧
+      IsKreinOpYMStationary Φ 1 U Vu A ∧
+      IsKreinOpYMCoupledStationary Φ 1 U A Va ∧
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
           Φ (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1)) = 0 ∧
       adOp (U x) (A x) ≠ 0 ∧
       fieldStrength (adOp (U x)) (leftMulCLM (A x)) ≠ 0 ∧
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
           fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) ≠ 0 ∧
-      ¬ IsEuclYMStationary σ U A := by
+      ¬ IsEuclYMStationary U Vu A := by
   rcases B.exists_sym_kms_krein_pair with
-    ⟨ω, Φ, σ, U, A, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U, hΦσ_U,
-      hKMS_A, hΦσ_A, horth, had_ne⟩
-  have hstat_U : IsKreinOpYMStationary Φ σ 1 U A := fun y ↦ by
-    change star (Φ (U y)) * adOp (U y) (A y) - adOp (U y) (A y) * σ (star (Φ (U y))) = 0
+    ⟨ω, Φ, U, Vu, A, Va, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U,
+      hKMS_A, horth, had_ne⟩
+  have hstat_U : IsKreinOpYMStationary Φ 1 U Vu A := fun y ↦ by
+    change star (Φ (U y)) * adOp (U y) (A y) - adOp (U y) (A y) * star (Φ (Vu y)) = 0
     rw [(horth y).1, (horth y).2.1, sub_self]
-  have hstat_A : IsKreinOpYMCoupledStationary Φ σ 1 U A := fun y ↦ by
-    change star (Φ (A y)) * adOp (U y) (A y) - adOp (U y) (A y) * σ (star (Φ (A y))) = 0
+  have hstat_A : IsKreinOpYMCoupledStationary Φ 1 U A Va := fun y ↦ by
+    change star (Φ (A y)) * adOp (U y) (A y) - adOp (U y) (A y) * star (Φ (Va y)) = 0
     rw [(horth y).2.2.1, (horth y).2.2.2, sub_self]
   have hnull_x :
       ω (star (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1) *
           Φ (fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1)) = 0 :=
-    ym_krein_stationary_implies_null ω Φ σ 1 U A hΦinv hKMS_U hΦσ_U hstat_U x
+    ym_krein_stationary_implies_null ω Φ 1 U Vu A hΦinv hKMS_U hstat_U x
   have hF_x : fieldStrength (adOp (U x)) (leftMulCLM (A x)) 1 = adOp (U x) (A x) := by
     change (U x * (A x * 1) - (A x * 1) * U x) - A x * (U x * 1 - 1 * U x) =
       U x * A x - A x * U x
@@ -1392,9 +1387,9 @@ theorem exists_nonflat_krein_ym_stationary :
     rw [hF_x]
     intro h0
     exact had_ne (star_mul_self_eq_zero.mp (hω_faith _ (star_mul_self_nonneg _) h0))
-  have hnot_eucl : ¬ IsEuclYMStationary σ U A := fun heucl ↦
-    had_ne ((ym_eucl_stationary_iff_flat ω σ U A hKMS_U hω_faith).mp heucl x)
-  exact ⟨ω, Φ, σ, U, A, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U, hΦσ_U,
-    hKMS_A, hΦσ_A, hstat_U, hstat_A, hnull_x, had_ne, hF_ne, heucl_ne, hnot_eucl⟩
+  have hnot_eucl : ¬ IsEuclYMStationary U Vu A := fun heucl ↦
+    had_ne ((ym_eucl_stationary_iff_flat ω U Vu A hKMS_U hω_faith).mp heucl x)
+  exact ⟨ω, Φ, U, Vu, A, Va, x, hω1, hω_herm, hω_faith, hΦinv, hΦne, hωΦ, hKMS_U,
+    hKMS_A, hstat_U, hstat_A, hnull_x, had_ne, hF_ne, heucl_ne, hnot_eucl⟩
 
 end UnifiedCoupling
